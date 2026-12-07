@@ -1,34 +1,85 @@
 <p align="center"><img src="marca/zululog-logo-escuro.png" alt="ZuluLog" width="560"></p>
 
-**ZuluLog** is a free, open-source, lightweight logbook for ham radio operators, inspired by the
-classic DX-oriented loggers but with a modern interface. Windows first; Linux and macOS come for free
-with Tauri.
+<p align="center">
+<b>Free, open-source, lightweight ham radio logbook for Windows</b><br>
+<b>Log de radioamador grátis, de código aberto e leve para Windows</b>
+</p>
 
-**ZuluLog** é um log de radioamador grátis, de código aberto e leve, inspirado nos logs clássicos
-para DX, com interface moderna.
+<p align="center"><a href="../../releases/latest"><b>⬇ Download / Baixar</b></a></p>
 
-## Status — 0.3.0 (fases 1 a 3: log, rádio/WSJT-X, DX Cluster, QRZ/HamQTH, backup)
+---
+
+## 🇧🇷 Português
+
+O **ZuluLog** nasceu da vontade de ter um log rápido, no estilo dos logs clássicos para DX (como o
+Logger32), mas com uma interface moderna. Abre em menos de um segundo, pesa poucos MB e é grátis para
+sempre (GPL).
+
+### O que ele faz
+
+- **Entrada de QSO** com relógio UTC, banda pela frequência e RST padrão por modo (Enter grava, Esc limpa)
+- **País, zonas, hora local, distância e rumo** pelo indicativo (Big CTY do AD1C embutida e atualizável)
+- **Quadro de trabalhado/confirmado** por banda e modo, com aviso de *país novo*, *banda nova* e *modo novo*
+- **QRZ.com (XML) ou HamQTH (grátis)**: ficha completa da estação com foto, endereço, grid, licença,
+  LoTW/eQSL e QSL via; preenche nome, QTH e grid sozinho
+- **Controle do rádio (CAT)**: Yaesu novo (FT-710, FT-991, FTDX10…), Yaesu antigo (FT-817/857/897),
+  Icom CI-V, Kenwood/Elecraft, Hamlib rigctld ou frequência vinda do WSJT-X; porta COM, baud, bits,
+  paridade, handshake, DTR/RTS e botão *Testar conexão*
+- **WSJT-X / JTDX** por UDP: QSOs de FT8/FT4 gravados sozinhos, sem duplicar
+- **DX Cluster** (telnet) com lista mundial de clusters testados e o RBN; spots coloridos pelo que valem
+  para o *seu* log; clique e o rádio vai para a frequência; **banda-mapa** com a régua da banda
+- **Mapa-múndi** com linha cinza ao vivo, sua estação, caminho até o indicativo, QSOs e spots
+- **Diplomas**: DXCC, WAZ, WAS, WAC, WPX e IOTA por banda e modo, com o que falta
+- **LoTW** (envio pelo TQSL e download das confirmações) e **eQSL** (envio e cartões recebidos)
+- **Importa e exporta ADIF** (traz o log do Log4OM e de outros com todos os campos)
+- **Banco SQLite** com backup automático diário e botão *Fazer backup agora*
+- **Assistente de configuração** na primeira vez
+
+### Instalar
+
+1. Baixe o `ZuluLog_x.y.z_x64-setup.exe` em **[Releases](../../releases/latest)** e instale.
+2. O assistente abre sozinho: indicativo, grid, rádio, WSJT-X e internet (cluster e QRZ).
+3. Para trazer o log antigo: no Log4OM (ou outro), exporte em ADIF e use **Importar ADIF**.
+
+Configurações comuns de rádio:
+
+| Rádio | Porta | Velocidade | Observação |
+|---|---|---|---|
+| FT-710 / FT-991A / FTDX10 | COM *Enhanced* do USB | 38400 | menu CAT RTS ligado |
+| FT-817 / FT-857 / FT-897 | interface CAT | 4800 (menu 019 no 897) | 8N2, já vem pronto |
+| Icom (CI-V) | USB | 19200 | endereço CI-V do modelo |
+
+A porta COM só abre em um programa de cada vez: se o WSJT-X controla o rádio, escolha
+*"Pela frequência do WSJT-X / JTDX"* no ZuluLog.
+
+---
+
+## 🇺🇸 English
+
+**ZuluLog** is a fast logbook in the spirit of the classic DX loggers, with a modern interface. It starts
+in under a second, the installer is a few MB, and it is free forever (GPL).
+
+### Features
 
 - QSO entry with UTC clock, band from frequency, default RST per mode (Enter saves, Esc clears)
-- Country, zones, local time, distance and bearing from the callsign (cty.csv / cty.dat by AD1C)
-- Worked/confirmed matrix per band × mode group and alerts: new one, new band, new mode
-- Previous QSOs with the station; name/QTH/grid filled from the last QSO
-- ADIF import (Log4OM and others, all fields preserved, duplicates skipped) and export
-- Edit and delete QSOs; LoTW / QSL / eQSL confirmation flags
-- SQLite log file (`zululog.db`); Big CTY country file bundled, updatable from the internet
-- Rig control (CAT): Yaesu new CAT (FT-710, FT-991, FTDX10…), Yaesu old CAT (FT-817/857/897),
-  Icom CI-V, Kenwood/Elecraft, Hamlib rigctld, or frequency taken from WSJT-X; several rigs saved
-- WSJT-X / JTDX over UDP: status, and FT8/FT4 QSOs logged automatically (no duplicates)
+- Country, zones, local time, distance and bearing from the callsign (AD1C Big CTY, bundled and updatable)
+- Worked/confirmed matrix per band and mode with *new one*, *new band* and *new mode* alerts
+- **QRZ.com (XML) or HamQTH (free)** lookup: full station card with photo, address, grid, licence,
+  LoTW/eQSL and QSL route; fills name, QTH and grid
+- **Rig control (CAT)**: Yaesu new and old CAT, Icom CI-V, Kenwood/Elecraft, Hamlib rigctld or the
+  frequency from WSJT-X; full serial settings and a *Test connection* button
+- **WSJT-X / JTDX** over UDP: FT8/FT4 QSOs logged automatically, no duplicates
+- **DX Cluster** (telnet) with a worldwide list of tested nodes and the RBN; spots coloured by what they
+  mean for *your* log; click to QSY; **band map**
+- **World map** with live grey line, your station, path to the call, QSOs and spots
+- **Awards**: DXCC, WAZ, WAS, WAC, WPX and IOTA by band and mode
+- **LoTW** (upload through TQSL, download confirmations) and **eQSL** (upload and inbox)
+- ADIF import/export, SQLite log with daily automatic backup, first-run setup wizard
 
-## Roadmap
+Download the installer from **[Releases](../../releases/latest)**. Interface currently in Portuguese;
+translations are welcome.
 
-| Fase | O quê |
-|---|---|
-| 1 | Log, ADIF, país pelo indicativo, quadro de trabalhado ✅ |
-| 2 | Controle do rádio (CAT) e WSJT-X/JTDX por UDP ✅ |
-| 3 | DX Cluster (telnet) com cores por país/banda novos |
-| 4 | LoTW (TQSL), eQSL, Club Log, consulta QRZ/HamQTH |
-| 5 | Mapa, linha cinza, etiquetas de QSL, backup automático, idiomas |
+---
 
 ## Build
 
@@ -36,18 +87,19 @@ Requires Node 20+, Rust (rustup) and, on Windows, the Visual Studio C++ Build To
 
 ```
 npm install
-npm run tauri dev      # programa em modo de desenvolvimento
-npm run tauri build    # instalador .exe/.msi em src-tauri/target/release/bundle
-npm test               # testes
+npm run tauri dev      # app in development mode
+npm run tauri build    # installer (.exe/.msi) in src-tauri/target/release/bundle
+npm test               # interface tests
+cd src-tauri && cargo test   # core tests (CAT, WSJT-X, cluster, TQSL, backup)
 ```
 
 `npm run dev` opens only the interface in a browser (log kept in localStorage) for UI work.
 
-## Credits
+## Credits / Créditos
 
 - **By Edimilson Pereira de Lucena, PR8EP**
-
 - Country data: Jim Reisert AD1C, <https://www.country-files.com>
+- Map: Natural Earth (public domain), via world-atlas
 - Built with Tauri, Svelte and SQLite
 
 ## License

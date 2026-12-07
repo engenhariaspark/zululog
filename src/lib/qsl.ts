@@ -1,0 +1,164 @@
+/** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
+import { parseAdif, recordToQso, qsoToRecord } from './adif';
+import { modeGroup } from './bands';
+import type { Qso } from './types';
+
+export interface QslSettings {
+  lotwUser: string;
+  lotwPassword: string;
+  tqslPath: string;
+  location: string;
+  /** última data (AAAA-MM-DD) em que baixamos confirmações do LoTW */
+  lotwSince: string;
+  eqslUser: string;
+  eqslPassword: string;
+  eqslNick: string;
+  eqslSince: string;
+}
+
+export const emptyQsl: QslSettings = {
+  lotwUser: '',
+  lotwPassword: '',
+  tqslPath: '',
+  location: '',
+  lotwSince: '',
+  eqslUser: '',
+  eqslPassword: '',
+  eqslNick: '',
+  eqslSince: '',
+};
+
+export interface Confirmation {
+  call: string;
+  start: string;
+  band: string;
+  mode: string;
+  /** data da confirmação AAAAMMDD */
+  date?: string;
+  /** campos que a confirmação traz e o QSO pode não ter */
+  fields: Record<string, string>;
+}
+
+/** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
+export function parseConfirmations(adif: string, which: 'lotw' | 'eqsl'): Confirmation[] {
+  const out: Confirmation[] = [];
+  for (const r of parseAdif(adif).records) {
+    if (which === 'lotw' && r.QSL_RCVD && r.QSL_RCVD.toUpperCase() !== 'Y') continue;
+    const q = recordToQso(r);
+    if (!q) continue;
+    const fields: Record<string, string> = {};
+    for (const k of ['STATE', 'CNTY', 'IOTA', 'GRIDSQUARE', 'CQZ', 'ITUZ', 'DXCC']) if (r[k]) fields[k] = r[k];
+    out.push({
+      call: q.call,
+      start: q.start,
+      band: q.band,
+      mode: q.mode,
+      date: which === 'lotw' ? r.QSLRDATE : r.QSLRDATE ?? r.RCVD_DATE,
+      fields,
+    });
+  }
+  return out;
+}
+
+const base = (c: string) => {
+  const parts = c.toUpperCase().split('/');
+  return parts.reduce((a, b) => (b.length > a.length ? b : a), '');
+};
+
+/**
+ * Acha no log o QSO da confirmação: mesmo indicativo (sem /P etc.), mesma banda,
+ * mesmo grupo de modo e horário com diferença de até 30 minutos.
+ */
+export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | undefined {
+  const list = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
+  const t = Date.parse(c.start);
+  let best: Qso | undefined;
+  let bestDiff = 30 * 60_000 + 1;
+  for (const q of list) {
+    if (q.band !== c.band || modeGroup(q.mode) !== modeGroup(c.mode)) continue;
+    const d = Math.abs(Date.parse(q.start) - t);
+    if (d < bestDiff) {
+      bestDiff = d;
+      best = q;
+    }
+  }
+  return best;
+}
+
+export function indexByCall(log: Qso[]): Map<string, Qso[]> {
+  const m = new Map<string, Qso[]>();
+  for (const q of log) {
+    const k = base(q.call);
+    const l = m.get(k);
+    if (l) l.push(q);
+    else m.set(k, [q]);
+  }
+  return m;
+}
+
+/** Aplica as confirmações; devolve só os QSOs que mudaram (cópias novas). */
+export function applyConfirmations(log: Qso[], confs: Confirmation[], which: 'lotw' | 'eqsl'): { changed: Qso[]; unmatched: number } {
+  const idx = indexByCall(log);
+  const changed = new Map<Qso, Qso>();
+  let unmatched = 0;
+  for (const c of confs) {
+    const orig = matchConfirmation(log, c, idx);
+    if (!orig) {
+      unmatched++;
+      continue;
+    }
+    const cur = changed.get(orig) ?? { ...orig, extra: { ...orig.extra } };
+    if (which === 'lotw') {
+      cur.lotwRcvd = 'Y';
+      cur.lotwSent = 'Y';
+      if (c.date) cur.extra.LOTW_QSLRDATE = c.date;
+    } else {
+      cur.eqslRcvd = 'Y';
+      cur.eqslSent = 'Y';
+      if (c.date) cur.extra.EQSL_QSLRDATE = c.date;
+    }
+    if (c.fields.STATE && !cur.extra.STATE) cur.extra.STATE = c.fields.STATE;
+    if (c.fields.CNTY && !cur.extra.CNTY) cur.extra.CNTY = c.fields.CNTY;
+    if (c.fields.IOTA && !cur.extra.IOTA) cur.extra.IOTA = c.fields.IOTA;
+    if (c.fields.GRIDSQUARE && !cur.grid) cur.grid = c.fields.GRIDSQUARE;
+    const same =
+      orig.lotwRcvd === cur.lotwRcvd &&
+      orig.eqslRcvd === cur.eqslRcvd &&
+      orig.grid === cur.grid &&
+      JSON.stringify(orig.extra) === JSON.stringify(cur.extra) &&
+      orig.lotwSent === cur.lotwSent &&
+      orig.eqslSent === cur.eqslSent;
+    if (!same) changed.set(orig, cur);
+  }
+  return { changed: [...changed.values()], unmatched };
+}
+
+/** ADIF enxuto para o eQSL (só o que ele usa). */
+export function eqslAdif(qsos: Qso[], nick: string): string {
+  const f = (k: string, v: string) => `<${k}:${[...v].length}>${v}`;
+  const keep = ['CALL', 'QSO_DATE', 'TIME_ON', 'BAND', 'MODE', 'SUBMODE', 'RST_SENT', 'FREQ', 'PROP_MODE', 'SAT_NAME', 'COMMENT'];
+  const lines = [f('PROGRAMID', 'ZuluLog'), '<EOH>'];
+  for (const q of qsos) {
+    const r = qsoToRecord(q);
+    const parts = keep.filter((k) => r[k]).map((k) => f(k === 'COMMENT' ? 'QSLMSG' : k, r[k]));
+    if (nick) parts.push(f('APP_EQSL_QTH_NICKNAME', nick));
+    lines.push(parts.join(' ') + ' <EOR>');
+  }
+  return lines.join('\n');
+}
+
+/** Lê a resposta do eQSL: quantos entraram e se houve erro. */
+export function eqslResult(html: string): { added: number; dups: number; error?: string } {
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const m = /Result:\s*(\d+)\s+out of\s+(\d+)\s+records added/i.exec(text);
+  const dups = (text.match(/Duplicate/gi) ?? []).length;
+  if (m) return { added: Number(m[1]), dups };
+  const err = /Error:\s*([^.]+)/i.exec(text);
+  return { added: 0, dups, error: err ? err[1].trim() : text.slice(0, 160) };
+}
+
+/** Link do arquivo .adi na página de download do eQSL. */
+export function eqslDownloadLink(html: string): string | undefined {
+  const m = /downloadedfiles[\\/]+([^"'\s>]+\.adi)/i.exec(html);
+  return m ? `https://www.eqsl.cc/downloadedfiles/${m[1]}` : undefined;
+}

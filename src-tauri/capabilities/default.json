@@ -24,6 +24,12 @@
         },
         {
           "url": "https://www.hamqth.com/*"
+        },
+        {
+          "url": "https://lotw.arrl.org/*"
+        },
+        {
+          "url": "https://www.eqsl.cc/*"
         }
       ]
     },

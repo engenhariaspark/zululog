@@ -1,4 +1,4 @@
-/** Estado do programa: log, base de países, estação e avisos. */
+/** Estado do programa: log, base de paÃ­ses, estaÃ§Ã£o e avisos. */
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
 import { openStore, type LogStore } from './store';
@@ -14,7 +14,7 @@ import { bandOf, defaultRst } from './bands';
 import { cluster, db } from './net.svelte';
 import type { SpotItem } from './spots';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -28,7 +28,7 @@ export interface Draft {
   qth: string;
   grid: string;
   comment: string;
-  /** Data e hora UTC do início; vazio = segue o relógio. */
+  /** Data e hora UTC do inÃ­cio; vazio = segue o relÃ³gio. */
   date: string;
   time: string;
   txPwr: string;
@@ -52,6 +52,7 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
   };
 }
 
+export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl';
 export type SettingsTab = 'estacao' | 'radio' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
@@ -59,7 +60,7 @@ class AppState {
   log = $state<Qso[]>([]);
   station = $state<Station>(loadStation());
   cty = $state<CtyDb>(new CtyDb());
-  /** Data da base de países em uso (AAAA-MM-DD). */
+  /** Data da base de paÃ­ses em uso (AAAA-MM-DD). */
   ctyDate = $state(BUNDLED_CTY_DATE);
   ctyUpdating = $state(false);
   ready = $state(false);
@@ -69,6 +70,13 @@ class AppState {
   editing = $state<Qso | null>(null);
   settingsOpen = $state(false);
   settingsTab = $state<SettingsTab>('estacao');
+
+  /** O que aparece embaixo: log, mapa, os dois, diplomas ou confirmaÃ§Ãµes. */
+  view = $state<View>((localStorage.getItem('zululog.view') as View) || 'lado');
+  setView(v: View) {
+    this.view = v;
+    localStorage.setItem('zululog.view', v);
+  }
 
   wizardOpen = $state(false);
   wizardStep = $state(0);
@@ -87,7 +95,7 @@ class AppState {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   async init() {
-    // a base atualizada pelo usuário vale se for mais nova que a do programa
+    // a base atualizada pelo usuÃ¡rio vale se for mais nova que a do programa
     const saved = loadCtyText();
     const useSaved = saved && saved.date >= BUNDLED_CTY_DATE && CtyDb.parse(saved.text).size > 0;
     this.cty = CtyDb.parse(useSaved ? saved.text : bundledCty);
@@ -97,7 +105,7 @@ class AppState {
       this.storeKind = this.store.kind;
       this.log = await this.store.all();
     } catch (e) {
-      this.notify('Não consegui abrir o log: ' + String(e), 'erro');
+      this.notify('NÃ£o consegui abrir o log: ' + String(e), 'erro');
     }
     this.ready = true;
     if (!this.station.call) this.openWizard(0);
@@ -106,23 +114,23 @@ class AppState {
     await cluster.init(() => this.station.call);
     try {
       const p = await db.autoBackup(this.store?.backupTo?.bind(this.store));
-      if (p) console.info('backup automático:', p);
+      if (p) console.info('backup automÃ¡tico:', p);
     } catch (e) {
-      this.notify('Backup automático falhou: ' + String(e), 'erro');
+      this.notify('Backup automÃ¡tico falhou: ' + String(e), 'erro');
     }
   }
 
-  /** Cópia do banco agora (aba Banco de dados). */
+  /** CÃ³pia do banco agora (aba Banco de dados). */
   async backupNow() {
     try {
       const p = await db.backupNow(this.store?.backupTo?.bind(this.store));
       this.notify('Backup gravado em ' + p);
     } catch (e) {
-      this.notify('Não consegui fazer o backup: ' + String(e), 'erro');
+      this.notify('NÃ£o consegui fazer o backup: ' + String(e), 'erro');
     }
   }
 
-  /** Clique num spot: indicativo, banda, modo e o rádio vai para a frequência. */
+  /** Clique num spot: indicativo, banda, modo e o rÃ¡dio vai para a frequÃªncia. */
   takeSpot(s: SpotItem) {
     const oldMode = this.draft.mode;
     this.draft.call = s.call;
@@ -142,7 +150,7 @@ class AppState {
   private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null) {
     this.wsjtxChain = this.wsjtxChain
       .then(() => this.logFromWsjtx(adif, qso))
-      .catch((e) => this.notify('Não consegui gravar o QSO do WSJT-X: ' + String(e), 'erro'));
+      .catch((e) => this.notify('NÃ£o consegui gravar o QSO do WSJT-X: ' + String(e), 'erro'));
   }
 
   private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null) {
@@ -200,7 +208,7 @@ class AppState {
     return this.cty.lookup(call);
   }
 
-  /** Completa país, continente e zonas pelo cty quando o QSO não traz. */
+  /** Completa paÃ­s, continente e zonas pelo cty quando o QSO nÃ£o traz. */
   private fillEntity(q: Qso): Qso {
     if (q.dxcc && q.country) return q;
     const info = this.cty.lookup(q.call);
@@ -227,11 +235,18 @@ class AppState {
     this.notify(`QSO com ${q.call} alterado`);
   }
 
+  /** Grava vÃ¡rios QSOs alterados de uma vez (confirmaÃ§Ãµes do LoTW/eQSL). */
+  async updateMany(qs: Qso[]) {
+    for (const q of qs) await this.store.update(q);
+    const m = new Map(qs.map((q) => [q.id, q]));
+    this.log = this.log.map((x) => m.get(x.id) ?? x);
+  }
+
   async deleteQso(q: Qso) {
     if (q.id === undefined) return;
     await this.store.remove(q.id);
     this.log = this.log.filter((x) => x.id !== q.id);
-    this.notify(`QSO com ${q.call} excluído`);
+    this.notify(`QSO com ${q.call} excluÃ­do`);
   }
 
   saveStation(s: Station) {
@@ -263,9 +278,9 @@ class AppState {
     }
     if (fresh.length) this.log = await this.store.addMany(fresh);
     const parts = [`${fresh.length} QSOs importados de ${f.name}`];
-    if (dups) parts.push(`${dups} já estavam no log`);
+    if (dups) parts.push(`${dups} jÃ¡ estavam no log`);
     if (bad) parts.push(`${bad} sem indicativo, data, banda ou modo`);
-    this.notify(parts.join(' · '), fresh.length || !bad ? 'ok' : 'erro');
+    this.notify(parts.join(' Â· '), fresh.length || !bad ? 'ok' : 'erro');
   }
 
   async exportAdif() {
@@ -276,24 +291,24 @@ class AppState {
   }
 
   async loadCty() {
-    const f = await pickTextFile('Base de países (cty.csv ou cty.dat)', ['csv', 'dat']);
+    const f = await pickTextFile('Base de paÃ­ses (cty.csv ou cty.dat)', ['csv', 'dat']);
     if (!f) return;
     const db = CtyDb.parse(f.text);
     if (!db.size) {
-      this.notify(`${f.name} não parece um cty.csv ou cty.dat`, 'erro');
+      this.notify(`${f.name} nÃ£o parece um cty.csv ou cty.dat`, 'erro');
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
     saveCtyText(f.text, today);
     this.cty = db;
     this.ctyDate = today;
-    this.notify(`Base de países carregada: ${db.size} entidades`);
+    this.notify(`Base de paÃ­ses carregada: ${db.size} entidades`);
   }
 
-  /** Baixa a Big CTY mais nova do country-files.com (só no programa instalado). */
+  /** Baixa a Big CTY mais nova do country-files.com (sÃ³ no programa instalado). */
   async updateCty() {
     if (!isTauri()) {
-      this.notify('Atualizar pela internet só funciona no programa instalado', 'erro');
+      this.notify('Atualizar pela internet sÃ³ funciona no programa instalado', 'erro');
       return;
     }
     this.ctyUpdating = true;
@@ -303,14 +318,14 @@ class AppState {
       if (!r.ok) throw new Error(`o site respondeu ${r.status}`);
       const text = await r.text();
       const db = CtyDb.parse(text);
-      if (db.size < 300) throw new Error('o arquivo baixado não parece a base de países');
+      if (db.size < 300) throw new Error('o arquivo baixado nÃ£o parece a base de paÃ­ses');
       const today = new Date().toISOString().slice(0, 10);
       saveCtyText(text, today);
       this.cty = db;
       this.ctyDate = today;
-      this.notify(`Base de países atualizada: ${db.size} entidades`);
+      this.notify(`Base de paÃ­ses atualizada: ${db.size} entidades`);
     } catch (e) {
-      this.notify('Não consegui atualizar a base: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+      this.notify('NÃ£o consegui atualizar a base: ' + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.ctyUpdating = false;
     }

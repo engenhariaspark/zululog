@@ -1,8 +1,8 @@
 {
   "name": "zululog",
   "private": true,
-  "version": "0.3.0",
-  "description": "ZuluLog — lightweight ham radio logger",
+  "version": "0.4.0",
+  "description": "ZuluLog â€” lightweight ham radio logger",
   "author": "Edimilson Pereira de Lucena PR8EP",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -17,6 +17,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tauri-apps/cli": "^2.13.0",
+    "@types/topojson-client": "^3.1.5",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
@@ -28,6 +29,8 @@
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
     "@tauri-apps/plugin-http": "^2.10.0",
-    "@tauri-apps/plugin-sql": "^2.7.0"
+    "@tauri-apps/plugin-sql": "^2.7.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   }
 }

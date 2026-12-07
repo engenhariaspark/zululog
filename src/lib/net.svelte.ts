@@ -266,3 +266,6 @@ export function fmtBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
+
+// só no modo de desenvolvimento: acesso pelo console para testar telas
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__zulu = { cluster, lookup };

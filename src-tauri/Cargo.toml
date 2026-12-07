@@ -1,7 +1,7 @@
 [package]
 name = "zululog"
-version = "0.3.0"
-description = "ZuluLog — lightweight ham radio logger"
+version = "0.4.0"
+description = "ZuluLog â€” lightweight ham radio logger"
 authors = ["Edimilson Pereira de Lucena PR8EP"]
 license = "GPL-3.0-or-later"
 edition = "2021"

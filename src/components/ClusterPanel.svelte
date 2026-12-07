@@ -4,11 +4,18 @@
   import { cluster, clusterAddress } from '../lib/net.svelte';
   import { CLUSTERS, type SpotItem } from '../lib/spots';
   import { alertFor, matrixIndex, type Alert } from '../lib/worked';
+  import BandMap from './BandMap.svelte';
 
   /** Spots ao vivo, coloridos pelo que valem para o seu log. */
   let band = $state('');
   let onlyNeeded = $state(false);
   let showConsole = $state(false);
+  let mode = $state<'lista' | 'banda'>((localStorage.getItem('zululog.cluster.view') as 'lista' | 'banda') || 'lista');
+  $effect(() => localStorage.setItem('zululog.cluster.view', mode));
+  function alertOf(s: SpotItem): Alert | undefined {
+    const info = app.lookup(s.call);
+    return info ? alertFor(index(info), s.band, s.mode) : undefined;
+  }
   let cmd = $state('');
   let now = $state(Date.now());
   const t = setInterval(() => (now = Date.now()), 30_000);
@@ -78,10 +85,16 @@
 
   {#if cluster.cfg.enabled || cluster.spots.length}
     <div class="filters">
+      <span class="seg">
+        <button class:sel={mode === 'lista'} onclick={() => (mode = 'lista')}>Lista</button>
+        <button class:sel={mode === 'banda'} onclick={() => (mode = 'banda')} title="Régua da banda do QSO/rádio">Banda {app.draft.band}</button>
+      </span>
+      {#if mode === 'lista'}
       <select bind:value={band} title="Banda">
         <option value="">Todas</option>
         {#each bands as b (b)}<option value={b}>{b}</option>{/each}
       </select>
+      {/if}
       <label class="ck"><input type="checkbox" bind:checked={onlyNeeded} /> Só os que preciso</label>
     </div>
 
@@ -95,6 +108,12 @@
       </form>
     {/if}
 
+    {#if mode === 'banda'}
+      <BandMap
+        spots={onlyNeeded ? cluster.spots.filter((s) => { const a = alertOf(s); return a && a !== 'WORKED' && a !== 'CONFIRMED'; }) : cluster.spots}
+        {alertOf}
+      />
+    {:else}
     <div class="list">
       {#each rows as s (s.call + s.band + s.freqKhz)}
         <button class="spot {s.alert ?? ''}" onclick={() => app.takeSpot(s)} title="{s.alert ? TIP[s.alert] + ' · ' : ''}{s.country} · por {s.spotter}{s.comment ? ' · ' + s.comment : ''}">
@@ -113,6 +132,7 @@
         </div>
       {/each}
     </div>
+    {/if}
     <div class="legend">
       <span class="k NEW_ONE">País novo</span><span class="k NEW_BAND">Banda/modo</span><span class="k WORKED">Trab.</span><span
         class="k CONFIRMED">Conf.</span
@@ -168,10 +188,34 @@
   }
   .filters {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     padding: 6px 10px;
     border-bottom: 1px solid var(--line);
+  }
+  .seg {
+    display: inline-flex;
+  }
+  .seg button {
+    padding: 2px 8px;
+    font-size: 12px;
+    border-radius: 0;
+    background: transparent;
+    border: 1px solid var(--line-2);
+    color: var(--muted);
+  }
+  .seg button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  .seg button:last-child {
+    border-radius: 0 6px 6px 0;
+    border-left: 0;
+  }
+  .seg button.sel {
+    color: var(--text);
+    background: #22d3ee1f;
+    border-color: var(--accent);
   }
   .filters select {
     width: auto;

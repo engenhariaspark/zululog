@@ -5,6 +5,7 @@
   import { bearing, distanceKm, gridToLatLon, isGrid } from '../lib/geo';
   import { alertFor, entityMatrix, GROUPS, totals, type Alert } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
+  import StationCard from './StationCard.svelte';
 
   let now = $state(Date.now());
   const t = setInterval(() => (now = Date.now()), 30000);
@@ -12,13 +13,22 @@
 
   const call = $derived(app.draft.call.length >= 2 ? app.draft.call : '');
   const info = $derived(call ? app.lookup(call) : undefined);
+  const qd = $derived(lookup.data && lookup.data.call === call ? lookup.data : undefined);
   const matrix = $derived(info ? entityMatrix(app.log, info) : undefined);
   const alert = $derived(matrix ? alertFor(matrix, app.draft.band, app.draft.mode) : undefined);
   const previous = $derived(call ? app.log.filter((q) => q.call === call).slice(-8).reverse() : []);
   const tot = $derived(totals(app.log));
 
   const myPos = $derived(isGrid(app.station.grid) ? gridToLatLon(app.station.grid) : undefined);
-  const dxPos = $derived(isGrid(app.draft.grid) ? gridToLatLon(app.draft.grid) : info ? { lat: info.lat, lon: info.lon } : undefined);
+  const dxPos = $derived(
+    isGrid(app.draft.grid)
+      ? gridToLatLon(app.draft.grid)
+      : qd?.lat !== undefined && qd?.lon !== undefined
+        ? { lat: qd.lat, lon: qd.lon }
+        : info
+          ? { lat: info.lat, lon: info.lon }
+          : undefined,
+  );
   const path = $derived(
     myPos && dxPos ? { km: distanceKm(myPos, dxPos), az: bearing(myPos, dxPos) } : undefined,
   );
@@ -60,7 +70,6 @@
       if (!app.draft.grid && d.grid) app.draft.grid = d.grid;
     }, 600);
   });
-  const qd = $derived(lookup.data && lookup.data.call === call ? lookup.data : undefined);
 
   const fmtDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`;
 </script>
@@ -98,6 +107,15 @@
     </div>
 
     <div class="detail">
+      {#if lookup.active}
+        {#if qd}
+          <StationCard d={qd} km={path?.km} az={path?.az} />
+        {:else if lookup.loading}
+          <p class="empty small">Consultando {lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}…</p>
+        {:else if lookup.error}
+          <p class="empty small">{lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}: {lookup.error === 'não encontrado' ? 'indicativo não encontrado.' : '⚠ ' + lookup.error}</p>
+        {/if}
+      {/if}
       {#if info}
         <div class="country">
           <div class="cname">{info.name}{#if info.waeOnly}<small> (só WAE)</small>{/if}</div>
@@ -150,32 +168,6 @@
         <p class="empty">Carregue a base de países para ver país, zonas e o quadro.</p>
       {/if}
 
-      {#if lookup.active}
-        <div class="qrz">
-          <div class="sub">{lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}</div>
-          {#if qd}
-            <div class="qrow">
-              {#if qd.image}<img src={qd.image} alt={qd.call} referrerpolicy="no-referrer" />{/if}
-              <div class="qinfo">
-                {#if qd.name}<b>{qd.name}</b>{/if}
-                <span>{[qd.qth, qd.state, qd.country].filter(Boolean).join(' · ')}</span>
-                {#if qd.grid}<span class="mono">Grid {qd.grid}</span>{/if}
-                <span class="tags">
-                  {#if qd.lotw}<em>LoTW</em>{/if}
-                  {#if qd.eqsl}<em>eQSL</em>{/if}
-                  {#if qd.qslVia}<em title="QSL via">QSL: {qd.qslVia}</em>{/if}
-                </span>
-                {#if qd.email}<span class="mono small">{qd.email}</span>{/if}
-              </div>
-            </div>
-          {:else if lookup.loading}
-            <p class="empty small">Consultando…</p>
-          {:else if lookup.error}
-            <p class="empty small">{lookup.error === 'não encontrado' ? 'Não encontrado.' : '⚠ ' + lookup.error}</p>
-          {/if}
-        </div>
-      {/if}
-
       <div class="prev">
         <div class="sub">QSOs anteriores com {call}</div>
         {#if previous.length}
@@ -201,43 +193,6 @@
 </section>
 
 <style>
-  .qrow {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-  }
-  .qrow img {
-    width: 84px;
-    max-height: 96px;
-    object-fit: cover;
-    border-radius: 6px;
-    border: 1px solid var(--line-2);
-  }
-  .qinfo {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .qinfo b {
-    color: var(--text);
-    font-size: 14px;
-  }
-  .tags {
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  .tags em {
-    font-style: normal;
-    font-size: 11px;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--panel-2);
-    border: 1px solid var(--line-2);
-    color: var(--text);
-  }
   .callpanel {
     display: flex;
     flex-direction: column;

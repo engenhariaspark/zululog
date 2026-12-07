@@ -27,6 +27,21 @@ export interface CallData {
   qslVia?: string;
   lotw?: boolean;
   eqsl?: boolean;
+  /** Linha 1 do endereço (rua). */
+  street?: string;
+  zip?: string;
+  county?: string;
+  nick?: string;
+  born?: string;
+  licClass?: string;
+  expires?: string;
+  url?: string;
+  iota?: string;
+  cqz?: number;
+  ituz?: number;
+  aliases?: string;
+  /** Página do indicativo no site da consulta. */
+  page?: string;
   /** "QRZ.com" ou "HamQTH" */
   source: string;
 }
@@ -82,6 +97,19 @@ export function qrzCallsign(xml: string): CallData | undefined {
     qslVia: tag(c, 'qslmgr'),
     lotw: yes(tag(c, 'lotw')),
     eqsl: yes(tag(c, 'eqsl')),
+    street: tag(c, 'addr1'),
+    zip: tag(c, 'zip'),
+    county: tag(c, 'county'),
+    nick: tag(c, 'nickname'),
+    born: tag(c, 'born'),
+    licClass: tag(c, 'class'),
+    expires: tag(c, 'expdate'),
+    url: tag(c, 'url'),
+    iota: tag(c, 'iota'),
+    cqz: num(tag(c, 'cqzone')),
+    ituz: num(tag(c, 'ituzone')),
+    aliases: tag(c, 'aliases'),
+    page: `https://www.qrz.com/db/${call.toUpperCase()}`,
     source: 'QRZ.com',
   };
 }
@@ -110,6 +138,16 @@ export function hamqthCallsign(xml: string): CallData | undefined {
     qslVia: tag(c, 'qsl_via'),
     lotw: yes(tag(c, 'lotw')),
     eqsl: yes(tag(c, 'eqsl')),
+    street: tag(c, 'adr_street1'),
+    zip: tag(c, 'adr_zip'),
+    county: tag(c, 'us_county'),
+    nick: tag(c, 'nick'),
+    born: tag(c, 'birth_year'),
+    url: tag(c, 'web'),
+    iota: tag(c, 'iota'),
+    cqz: num(tag(c, 'cq')),
+    ituz: num(tag(c, 'itu')),
+    page: `https://www.hamqth.com/${call.toUpperCase()}`,
     source: 'HamQTH',
   };
 }

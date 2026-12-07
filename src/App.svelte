@@ -10,6 +10,18 @@
   import EditDialog from './components/EditDialog.svelte';
   import SetupWizard from './components/SetupWizard.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
+  import WorldMap from './components/WorldMap.svelte';
+  import Awards from './components/Awards.svelte';
+  import QslSync from './components/QslSync.svelte';
+  import type { View } from './lib/app.svelte';
+
+  const VIEWS: [View, string][] = [
+    ['lado', 'Log + Mapa'],
+    ['log', 'Log'],
+    ['mapa', 'Mapa'],
+    ['diplomas', 'Diplomas'],
+    ['qsl', 'LoTW / eQSL'],
+  ];
 
   onMount(() => app.init());
   const tot = $derived(totals(app.log));
@@ -23,7 +35,19 @@
       <QsoEntry />
       <CallPanel />
       <ClusterPanel />
-      <div class="log"><LogTable /></div>
+      <div class="bottom">
+        <nav class="views">
+          {#each VIEWS as [id, label] (id)}
+            <button class:sel={app.view === id} onclick={() => app.setView(id)}>{label}</button>
+          {/each}
+        </nav>
+        <div class="area">
+          {#if app.view === 'log' || app.view === 'lado'}<div class="cell" class:half={app.view === 'lado'}><LogTable /></div>{/if}
+          {#if app.view === 'mapa' || app.view === 'lado'}<div class="cell"><WorldMap /></div>{/if}
+          {#if app.view === 'diplomas'}<div class="cell"><Awards /></div>{/if}
+          {#if app.view === 'qsl'}<div class="cell"><QslSync /></div>{/if}
+        </div>
+      </div>
     </main>
   {/if}
 
@@ -54,16 +78,49 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 400px minmax(420px, 1fr) 320px;
-    grid-template-rows: auto minmax(180px, 1fr);
+    grid-template-rows: auto minmax(260px, 1fr);
     gap: 10px;
     padding: 10px;
   }
-  .log {
+  .bottom {
     grid-column: 1 / -1;
     min-height: 0;
     display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
-  .log :global(.logtable) {
+  .views {
+    display: flex;
+    gap: 4px;
+  }
+  .views button {
+    padding: 3px 12px;
+    font-size: 12px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .views button.sel {
+    color: var(--text);
+    border-color: var(--accent);
+    background: #22d3ee14;
+  }
+  .area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 10px;
+  }
+  .cell {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+  }
+  .cell.half {
+    flex: 1.15;
+  }
+  .cell > :global(*) {
     flex: 1;
   }
   footer {

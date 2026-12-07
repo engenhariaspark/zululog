@@ -3,6 +3,7 @@
 mod backup;
 mod cluster;
 mod rig;
+mod tqsl;
 mod wsjtx;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -30,6 +31,9 @@ pub fn run() {
             backup::backup_default_dir,
             backup::backup_prune,
             backup::open_folder,
+            backup::open_url,
+            tqsl::tqsl_info,
+            tqsl::tqsl_upload,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o ZuluLog");

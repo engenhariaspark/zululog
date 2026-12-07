@@ -5,6 +5,20 @@
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
   import { logModeFromRig, rig } from '../lib/rig.svelte';
+  import { lookup } from '../lib/net.svelte';
+
+  /** Campos do QRZ.com/HamQTH que vão para o ADIF (estado, condado, IOTA, e-mail, QSL via). */
+  function qrzExtra(call: string): Record<string, string> {
+    const d = lookup.data;
+    const x: Record<string, string> = {};
+    if (!d || d.call !== call) return x;
+    if (d.state) x.STATE = d.state.toUpperCase();
+    if (d.county) x.CNTY = d.county;
+    if (d.iota) x.IOTA = d.iota.toUpperCase();
+    if (d.email) x.EMAIL = d.email;
+    if (d.qslVia) x.QSL_VIA = d.qslVia;
+    return x;
+  }
 
   const d = app.draft;
   let callEl: HTMLInputElement;
@@ -132,7 +146,7 @@
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
       txPwr: Number(dr.txPwr) || app.station.txPwr || undefined,
-      extra: {},
+      extra: qrzExtra(dr.call),
     };
     if (q.end! < q.start) q.end = undefined;
     await app.addQso(q);
