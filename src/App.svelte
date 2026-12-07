@@ -40,7 +40,7 @@
     <span>{tot.qsos.toLocaleString('pt-BR')} QSOs</span>
     <span>DXCC {tot.dxccWorked} trabalhados · {tot.dxccConfirmed} confirmados</span>
     <span>Base de países: {app.cty.size ? `${app.cty.size} entidades` : 'não carregada'}</span>
-    <span class="r">{app.storeKind === 'sqlite' ? 'zululog.db' : 'modo navegador'} · v{VERSION}</span>
+    <span class="r">By Edimilson Pereira de Lucena PR8EP · {app.storeKind === 'sqlite' ? 'zululog.db' : 'modo navegador'} · v{VERSION}</span>
   </footer>
 </div>
 

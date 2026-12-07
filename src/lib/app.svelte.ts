@@ -2,11 +2,15 @@
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
 import { openStore, type LogStore } from './store';
-import { loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
+import { BUNDLED_CTY_DATE, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
+import bundledCty from '../data/cty.csv?raw';
+import { isTauri } from './store';
+
+const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { dupKey, parseAdif, recordToQso, writeAdif } from './adif';
 import { pickTextFile, saveTextFile } from './fileio';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -49,6 +53,9 @@ class AppState {
   log = $state<Qso[]>([]);
   station = $state<Station>(loadStation());
   cty = $state<CtyDb>(new CtyDb());
+  /** Data da base de países em uso (AAAA-MM-DD). */
+  ctyDate = $state(BUNDLED_CTY_DATE);
+  ctyUpdating = $state(false);
   ready = $state(false);
   storeKind = $state<'sqlite' | 'browser'>('browser');
   toast = $state<{ text: string; kind: 'ok' | 'erro' } | null>(null);
@@ -60,8 +67,11 @@ class AppState {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   async init() {
-    const ctyText = loadCtyText();
-    if (ctyText) this.cty = CtyDb.parse(ctyText);
+    // a base atualizada pelo usuário vale se for mais nova que a do programa
+    const saved = loadCtyText();
+    const useSaved = saved && saved.date >= BUNDLED_CTY_DATE && CtyDb.parse(saved.text).size > 0;
+    this.cty = CtyDb.parse(useSaved ? saved.text : bundledCty);
+    this.ctyDate = useSaved ? saved.date : BUNDLED_CTY_DATE;
     try {
       this.store = await openStore();
       this.storeKind = this.store.kind;
@@ -166,9 +176,37 @@ class AppState {
       this.notify(`${f.name} não parece um cty.csv ou cty.dat`, 'erro');
       return;
     }
-    saveCtyText(f.text);
+    const today = new Date().toISOString().slice(0, 10);
+    saveCtyText(f.text, today);
     this.cty = db;
-    this.notify(`Base de países carregada: ${db.size} entidades${db.version ? ' (' + db.version + ')' : ''}`);
+    this.ctyDate = today;
+    this.notify(`Base de países carregada: ${db.size} entidades`);
+  }
+
+  /** Baixa a Big CTY mais nova do country-files.com (só no programa instalado). */
+  async updateCty() {
+    if (!isTauri()) {
+      this.notify('Atualizar pela internet só funciona no programa instalado', 'erro');
+      return;
+    }
+    this.ctyUpdating = true;
+    try {
+      const { fetch } = await import('@tauri-apps/plugin-http');
+      const r = await fetch(CTY_URL, { headers: { 'User-Agent': 'ZuluLog' } });
+      if (!r.ok) throw new Error(`o site respondeu ${r.status}`);
+      const text = await r.text();
+      const db = CtyDb.parse(text);
+      if (db.size < 300) throw new Error('o arquivo baixado não parece a base de países');
+      const today = new Date().toISOString().slice(0, 10);
+      saveCtyText(text, today);
+      this.cty = db;
+      this.ctyDate = today;
+      this.notify(`Base de países atualizada: ${db.size} entidades`);
+    } catch (e) {
+      this.notify('Não consegui atualizar a base: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+    } finally {
+      this.ctyUpdating = false;
+    }
   }
 }
 

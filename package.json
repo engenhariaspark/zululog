@@ -1,8 +1,9 @@
 {
   "name": "zululog",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ZuluLog — lightweight ham radio logger",
+  "author": "Edimilson Pereira de Lucena PR8EP",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -26,6 +27,7 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-sql": "^2.7.0"
   }
 }

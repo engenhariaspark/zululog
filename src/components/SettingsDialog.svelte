@@ -36,19 +36,21 @@
 
   <h3>Base de países</h3>
   <div class="cty">
-    {#if app.cty.size}
-      <span><b>{app.cty.size}</b> entidades carregadas{app.cty.version ? ` · versão ${app.cty.version}` : ''}</span>
-    {:else}
-      <span class="warn">Nenhuma base carregada.</span>
-    {/if}
-    <button onclick={() => app.loadCty()}>Carregar cty.csv / cty.dat…</button>
+    <span><b>{app.cty.size}</b> entidades · base de {app.ctyDate.split('-').reverse().join('/')}</span>
+    <div class="btns">
+      <button onclick={() => app.updateCty()} disabled={app.ctyUpdating}>
+        {app.ctyUpdating ? 'Atualizando…' : 'Atualizar pela internet'}
+      </button>
+      <button class="ghost" onclick={() => app.loadCty()}>Abrir arquivo…</button>
+    </div>
   </div>
   <p class="note">
-    Use o <span class="mono">cty.csv</span> de country-files.com (AD1C): é grátis e traz o número DXCC. Atualize quando sair
-    versão nova.
+    Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona:
+    atualize de vez em quando.
   </p>
 
   <h3>Sobre</h3>
+  <p class="author">By <b>Edimilson Pereira de Lucena</b> <span class="mono">PR8EP</span></p>
   <p class="note">
     ZuluLog {VERSION} · software livre (GPL-3.0) · log guardado {app.storeKind === 'sqlite'
       ? 'no arquivo zululog.db, na pasta de dados do programa'
@@ -81,8 +83,17 @@
     justify-content: space-between;
     gap: 10px;
   }
-  .warn {
-    color: var(--warn);
+  .btns {
+    display: flex;
+    gap: 6px;
+  }
+  .author {
+    margin: 0;
+    font-size: 14px;
+  }
+  .author .mono {
+    color: var(--accent);
+    font-weight: 700;
   }
   .note {
     margin: 0;

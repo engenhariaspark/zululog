@@ -68,13 +68,7 @@
         <p class="empty">Nenhum QSO ainda. Digite um indicativo ao lado ou importe o log do Log4OM em <b>Importar ADIF</b>.</p>
       {/if}
 
-      {#if !app.cty.size}
-        <div class="callout">
-          <b>Falta a base de países.</b> Baixe o <span class="mono">cty.csv</span> em country-files.com (é grátis) e carregue
-          aqui para o ZuluLog mostrar país, zonas e o quadro de já trabalhado.
-          <button onclick={() => app.loadCty()}>Carregar base de países…</button>
-        </div>
-      {/if}
+
     </div>
   {:else}
     <div class="panel-title">

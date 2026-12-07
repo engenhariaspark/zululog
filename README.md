@@ -42,6 +42,8 @@ npm test               # testes
 
 ## Credits
 
+- **By Edimilson Pereira de Lucena, PR8EP**
+
 - Country data: Jim Reisert AD1C, <https://www.country-files.com>
 - Built with Tauri, Svelte and SQLite
 
