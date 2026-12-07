@@ -1,0 +1,92 @@
+/** Bandas de radioamador (limites em MHz, faixa larga de todas as regiões). */
+export const BANDS: { band: string; lo: number; hi: number; dial: number }[] = [
+  { band: '2190m', lo: 0.1357, hi: 0.1378, dial: 0.1365 },
+  { band: '630m', lo: 0.472, hi: 0.479, dial: 0.4742 },
+  { band: '160m', lo: 1.8, hi: 2.0, dial: 1.84 },
+  { band: '80m', lo: 3.5, hi: 4.0, dial: 3.573 },
+  { band: '60m', lo: 5.06, hi: 5.45, dial: 5.357 },
+  { band: '40m', lo: 7.0, hi: 7.3, dial: 7.074 },
+  { band: '30m', lo: 10.1, hi: 10.15, dial: 10.136 },
+  { band: '20m', lo: 14.0, hi: 14.35, dial: 14.074 },
+  { band: '17m', lo: 18.068, hi: 18.168, dial: 18.1 },
+  { band: '15m', lo: 21.0, hi: 21.45, dial: 21.074 },
+  { band: '12m', lo: 24.89, hi: 24.99, dial: 24.915 },
+  { band: '10m', lo: 28.0, hi: 29.7, dial: 28.074 },
+  { band: '6m', lo: 50.0, hi: 54.0, dial: 50.313 },
+  { band: '4m', lo: 70.0, hi: 71.0, dial: 70.154 },
+  { band: '2m', lo: 144.0, hi: 148.0, dial: 144.174 },
+  { band: '1.25m', lo: 222.0, hi: 225.0, dial: 222.065 },
+  { band: '70cm', lo: 420.0, hi: 450.0, dial: 432.174 },
+  { band: '23cm', lo: 1240.0, hi: 1300.0, dial: 1296.174 },
+];
+
+/** Bandas que aparecem no quadro de "já trabalhado" (HF + 6 m + 2 m). */
+export const MATRIX_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '2m'];
+
+export function bandOf(mhz: number | undefined): string | undefined {
+  if (mhz === undefined || !isFinite(mhz)) return undefined;
+  return BANDS.find((b) => mhz >= b.lo && mhz <= b.hi)?.band;
+}
+
+export interface ModeDef {
+  mode: string;
+  /** Modo e submodo como vão para o ADIF. */
+  adifMode: string;
+  adifSubmode?: string;
+  /** Grupo para o quadro e para as estatísticas. */
+  group: 'PHONE' | 'CW' | 'DIGI';
+  rst: string;
+}
+
+export const MODES: ModeDef[] = [
+  { mode: 'SSB', adifMode: 'SSB', group: 'PHONE', rst: '59' },
+  { mode: 'CW', adifMode: 'CW', group: 'CW', rst: '599' },
+  { mode: 'FT8', adifMode: 'FT8', group: 'DIGI', rst: '-10' },
+  { mode: 'FT4', adifMode: 'MFSK', adifSubmode: 'FT4', group: 'DIGI', rst: '-10' },
+  { mode: 'RTTY', adifMode: 'RTTY', group: 'DIGI', rst: '599' },
+  { mode: 'PSK31', adifMode: 'PSK', adifSubmode: 'PSK31', group: 'DIGI', rst: '599' },
+  { mode: 'JS8', adifMode: 'MFSK', adifSubmode: 'JS8', group: 'DIGI', rst: '-10' },
+  { mode: 'Q65', adifMode: 'MFSK', adifSubmode: 'Q65', group: 'DIGI', rst: '-10' },
+  { mode: 'JT65', adifMode: 'JT65', group: 'DIGI', rst: '-10' },
+  { mode: 'MSK144', adifMode: 'MSK144', group: 'DIGI', rst: '+00' },
+  { mode: 'AM', adifMode: 'AM', group: 'PHONE', rst: '59' },
+  { mode: 'FM', adifMode: 'FM', group: 'PHONE', rst: '59' },
+  { mode: 'DIGITALVOICE', adifMode: 'DIGITALVOICE', group: 'PHONE', rst: '59' },
+];
+
+export function modeDef(mode: string): ModeDef | undefined {
+  return MODES.find((m) => m.mode === mode.toUpperCase());
+}
+
+/** Grupo do modo (PHONE, CW ou DIGI); modo desconhecido conta como digital. */
+export function modeGroup(mode: string): 'PHONE' | 'CW' | 'DIGI' {
+  const up = mode.toUpperCase();
+  const def = modeDef(up);
+  if (def) return def.group;
+  if (['USB', 'LSB'].includes(up)) return 'PHONE';
+  return 'DIGI';
+}
+
+/** Converte modo/submodo do ADIF para o modo que mostramos. */
+export function fromAdifMode(mode: string, submode?: string): { mode: string; submode?: string } {
+  const m = mode.toUpperCase();
+  const s = submode?.toUpperCase();
+  if (s) {
+    const bySub = MODES.find((d) => d.adifMode === m && d.adifSubmode === s);
+    if (bySub) return { mode: bySub.mode };
+    // MFSK e PSK sem tabela: usa o submodo como nome do modo
+    if (m === 'MFSK' || m === 'PSK') return { mode: s };
+  }
+  return { mode: m, submode: s };
+}
+
+/** Converte o modo mostrado para o par modo/submodo do ADIF. */
+export function toAdifMode(mode: string, submode?: string): { mode: string; submode?: string } {
+  const def = modeDef(mode);
+  if (def) return { mode: def.adifMode, submode: def.adifSubmode ?? submode };
+  return { mode: mode.toUpperCase(), submode };
+}
+
+export function defaultRst(mode: string): string {
+  return modeDef(mode)?.rst ?? '59';
+}

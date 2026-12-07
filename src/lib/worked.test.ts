@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import type { Qso } from './types';
+import { alertFor, entityMatrix, totals } from './worked';
+
+const q = (p: Partial<Qso>): Qso => ({ call: 'X', start: '2026-01-01T00:00:00Z', band: '20m', mode: 'SSB', extra: {}, ...p });
+const log = [
+  q({ dxcc: 291, band: '20m', mode: 'SSB', lotwRcvd: 'Y' }),
+  q({ dxcc: 291, band: '40m', mode: 'FT8' }),
+  q({ dxcc: 108, band: '20m', mode: 'CW' }),
+];
+
+describe('quadro de trabalhado', () => {
+  const m = entityMatrix(log, { dxcc: 291, name: 'United States' });
+  it('marca trabalhado e confirmado', () => {
+    expect(m.cells['20m'].PHONE).toBe('confirmed');
+    expect(m.cells['40m'].DIGI).toBe('worked');
+    expect(m.cells['20m'].CW).toBe('none');
+    expect(m.entity).toBe('confirmed');
+  });
+  it('alertas', () => {
+    expect(alertFor(entityMatrix(log, { dxcc: 1, name: 'Canada' }), '20m', 'SSB')).toBe('NEW_ONE');
+    expect(alertFor(m, '15m', 'SSB')).toBe('NEW_BAND');
+    expect(alertFor(m, '20m', 'CW')).toBe('NEW_MODE');
+    expect(alertFor(m, '40m', 'SSB')).toBe('NEW_SLOT');
+    expect(alertFor(m, '20m', 'SSB')).toBe('CONFIRMED');
+    expect(alertFor(m, '40m', 'FT4')).toBe('WORKED');
+  });
+  it('totais', () => {
+    expect(totals(log)).toEqual({ qsos: 3, dxccWorked: 2, dxccConfirmed: 1 });
+  });
+});
