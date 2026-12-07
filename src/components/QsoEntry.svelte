@@ -4,6 +4,7 @@
   import { BANDS, MODES, bandOf, defaultRst } from '../lib/bands';
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
+  import { logModeFromRig, rig } from '../lib/rig.svelte';
 
   const d = app.draft;
   let callEl: HTMLInputElement;
@@ -12,6 +13,32 @@
   let error = $state('');
 
   onMount(() => callEl?.focus());
+
+  // Com o rádio ligado, frequência, banda e modo seguem o rádio.
+  let lastHz = 0;
+  let lastRigMode = '';
+  $effect(() => {
+    const { connected, freqHz, mode } = rig.live;
+    if (!connected || !freqHz) return;
+    if (freqHz !== lastHz) {
+      lastHz = freqHz;
+      const mhz = freqHz / 1e6;
+      app.draft.freq = mhz.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+      const b = bandOf(mhz);
+      if (b) app.draft.band = b;
+    }
+    // modo do WSJT-X vale mais que o do rádio (o rádio só diz "DATA")
+    const wmode = rig.wsjtx && Date.now() - rig.wsjtxSeen < 30_000 ? rig.wsjtx.mode : '';
+    const key = mode + '|' + wmode;
+    if (key !== lastRigMode) {
+      lastRigMode = key;
+      const m = wmode && ['DATA-U', 'DATA-L', 'DATA-FM', ''].includes(mode) ? wmode.toUpperCase() : logModeFromRig(mode, app.draft.mode);
+      if (m && m !== app.draft.mode) {
+        app.draft.mode = m;
+        onMode();
+      }
+    }
+  });
 
   function onCall(e: Event) {
     const el = e.currentTarget as HTMLInputElement;

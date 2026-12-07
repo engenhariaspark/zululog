@@ -1,10 +1,14 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
+  import { fmtHz, rig } from '../lib/rig.svelte';
 
   let now = $state(new Date());
   const t = setInterval(() => (now = new Date()), 1000);
   onDestroy(() => clearInterval(t));
+
+  const wsjtxOn = $derived(now.getTime() - rig.wsjtxSeen < 30_000);
+  const rigName = $derived(rig.active?.name ?? '');
 
   const utcTime = $derived(now.toISOString().slice(11, 19));
   const utcDate = $derived(
@@ -19,7 +23,7 @@
   </div>
 
   {#if app.station.call}
-    <button class="station ghost" onclick={() => (app.settingsOpen = true)} title="Configurar a estação">
+    <button class="station ghost" onclick={() => app.openSettings()} title="Configurar a estação">
       <span class="mono call">{app.station.call}</span>
       {#if app.station.grid}<span class="mono grid">{app.station.grid}</span>{/if}
     </button>
@@ -30,15 +34,35 @@
     <span class="date">{utcDate}</span>
   </div>
 
-  <div class="rig" title="Controle do rádio chega na próxima fase">
+  <button
+    class="rig ghost"
+    class:on={rig.live.connected}
+    class:err={!rig.live.connected && !!rig.live.error}
+    onclick={() => app.openSettings('radio')}
+    title={rig.live.error ?? (rig.live.connected ? `${rigName} conectado` : 'Configurar o rádio')}
+  >
     <span class="dot"></span>
-    Rádio desligado
-  </div>
+    {#if rig.live.connected}
+      <span class="mono freq">{fmtHz(rig.live.freqHz)}</span>
+      <span class="mode">{rig.live.mode || '—'}</span>
+      <span class="rname">{rigName}</span>
+    {:else if rig.active}
+      {rigName}: {rig.live.error ? 'sem resposta' : 'conectando…'}
+    {:else}
+      Rádio desligado
+    {/if}
+  </button>
+
+  {#if rig.wsjtxCfg.enabled}
+    <div class="wsjtx" class:on={wsjtxOn} title={rig.wsjtxError ?? (wsjtxOn ? `${rig.wsjtx?.id ?? 'WSJT-X'} conectado` : 'Esperando o WSJT-X/JTDX na porta ' + rig.wsjtxCfg.port)}>
+      <span class="dot"></span>{rig.wsjtx?.id ?? 'WSJT-X'}{#if wsjtxOn && rig.wsjtx?.transmitting}<b class="tx">TX</b>{/if}
+    </div>
+  {/if}
 
   <nav>
     <button onclick={() => app.importAdif()}>Importar ADIF</button>
     <button onclick={() => app.exportAdif()} disabled={!app.log.length}>Exportar ADIF</button>
-    <button class="ghost" onclick={() => (app.settingsOpen = true)} title="Configurações" aria-label="Configurações">
+    <button class="ghost" onclick={() => app.openSettings()} title="Configurações" aria-label="Configurações">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         ><circle cx="12" cy="12" r="3" /><path
           d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
@@ -123,6 +147,57 @@
     height: 8px;
     border-radius: 50%;
     background: var(--dim);
+    flex: none;
+  }
+  .rig.on {
+    border-style: solid;
+    border-color: #15803d;
+    color: var(--text);
+  }
+  .rig.on .dot,
+  .wsjtx.on .dot {
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+  }
+  .rig.err {
+    border-color: #b91c1c;
+  }
+  .rig.err .dot {
+    background: var(--new);
+  }
+  .freq {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .mode {
+    font-weight: 600;
+  }
+  .rname {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .wsjtx {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 6px 10px;
+    border: 1px dashed var(--line-2);
+    border-radius: 8px;
+  }
+  .wsjtx.on {
+    border-style: solid;
+    border-color: #15803d;
+    color: var(--text);
+  }
+  .tx {
+    background: var(--new);
+    color: #fff;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
   }
   nav {
     display: flex;

@@ -1,0 +1,237 @@
+/**
+ * Rádio (CAT) e WSJT-X/JTDX do lado da tela.
+ * O trabalho pesado (porta COM, UDP) fica no núcleo em Rust; aqui ficam a
+ * configuração, o estado ao vivo e a gravação automática dos QSOs de FT8.
+ */
+import { isTauri } from './store';
+
+export type RigKind = 'yaesu' | 'yaesu-old' | 'kenwood' | 'icom' | 'rigctld' | 'wsjtx';
+
+export interface RigProfile {
+  id: string;
+  name: string;
+  kind: RigKind;
+  port: string;
+  baud: number;
+  civAddr: number;
+  host: string;
+  tcpPort: number;
+  dtr: boolean;
+  rts: boolean;
+  pollMs: number;
+}
+
+export interface WsjtxSettings {
+  enabled: boolean;
+  port: number;
+  multicast: string;
+  autoLog: boolean;
+}
+
+export interface RigLive {
+  connected: boolean;
+  freqHz: number;
+  mode: string;
+  error: string | null;
+}
+
+export interface WsjtxStatus {
+  id: string;
+  dialHz: number;
+  mode: string;
+  dxCall: string;
+  dxGrid: string;
+  deCall: string;
+  transmitting: boolean;
+}
+
+export interface Preset {
+  label: string;
+  kind: RigKind;
+  baud: number;
+  civAddr?: number;
+  hint: string;
+}
+
+/** Modelos prontos: escolher um preenche protocolo e velocidade. */
+export const PRESETS: Preset[] = [
+  { label: 'Yaesu FT-710', kind: 'yaesu', baud: 38400, hint: 'Use a porta "Enhanced COM" do cabo USB. Menu CAT RATE = 38400.' },
+  { label: 'Yaesu FT-991 / FT-991A', kind: 'yaesu', baud: 38400, hint: 'Porta "Enhanced COM". Menu 031 CAT RATE.' },
+  { label: 'Yaesu FTDX10 / FTDX101', kind: 'yaesu', baud: 38400, hint: 'Porta "Enhanced COM".' },
+  { label: 'Yaesu FT-891', kind: 'yaesu', baud: 38400, hint: 'Porta "Enhanced COM". Menu 05-06 CAT RATE.' },
+  { label: 'Yaesu FT-897 / FT-897D', kind: 'yaesu-old', baud: 4800, hint: 'Cabo CAT na tomada CAT/LINEAR. Menu 019 CAT RATE (padrão 4800).' },
+  { label: 'Yaesu FT-857 / FT-857D', kind: 'yaesu-old', baud: 4800, hint: 'Menu 020 CAT RATE (padrão 4800).' },
+  { label: 'Yaesu FT-817 / FT-818', kind: 'yaesu-old', baud: 4800, hint: 'Menu 14 CAT RATE (padrão 4800).' },
+  { label: 'Icom IC-7300', kind: 'icom', baud: 115200, civAddr: 0x94, hint: 'Menu CI-V: endereço 94h, USB CI-V Baud Rate.' },
+  { label: 'Icom IC-705', kind: 'icom', baud: 115200, civAddr: 0xa4, hint: 'Endereço CI-V A4h.' },
+  { label: 'Icom IC-7610', kind: 'icom', baud: 115200, civAddr: 0x98, hint: 'Endereço CI-V 98h.' },
+  { label: 'Icom IC-9700', kind: 'icom', baud: 115200, civAddr: 0xa2, hint: 'Endereço CI-V A2h.' },
+  { label: 'Icom IC-7100', kind: 'icom', baud: 19200, civAddr: 0x88, hint: 'Endereço CI-V 88h.' },
+  { label: 'Kenwood TS-590 / TS-890', kind: 'kenwood', baud: 115200, hint: 'Confira a velocidade no menu do rádio.' },
+  { label: 'Elecraft K3 / K4 / KX3', kind: 'kenwood', baud: 38400, hint: 'Protocolo Kenwood.' },
+  { label: 'Hamlib (rigctld)', kind: 'rigctld', baud: 0, hint: 'Qualquer rádio do Hamlib: rode o rigctld e informe endereço e porta (padrão 4532).' },
+  { label: 'Pela frequência do WSJT-X / JTDX', kind: 'wsjtx', baud: 0, hint: 'Quando o WSJT-X controla o rádio: o ZuluLog lê a frequência dele, sem usar a porta COM.' },
+];
+
+export const KIND_LABEL: Record<RigKind, string> = {
+  yaesu: 'Yaesu CAT (novo)',
+  'yaesu-old': 'Yaesu CAT antigo (817/857/897)',
+  kenwood: 'Kenwood / Elecraft',
+  icom: 'Icom CI-V',
+  rigctld: 'Hamlib rigctld',
+  wsjtx: 'WSJT-X / JTDX',
+};
+
+const RIGS_KEY = 'zululog.rigs';
+const WSJTX_KEY = 'zululog.wsjtx';
+
+export function newProfile(p: Preset): RigProfile {
+  return {
+    id: Math.random().toString(36).slice(2, 10),
+    name: p.label.replace(/ \/.*$/, ''),
+    kind: p.kind,
+    port: '',
+    baud: p.baud,
+    civAddr: p.civAddr ?? 0x94,
+    host: '127.0.0.1',
+    tcpPort: 4532,
+    dtr: false,
+    rts: false,
+    pollMs: 500,
+  };
+}
+
+function load<T>(key: string, def: T): T {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? { ...def, ...JSON.parse(v) } : def;
+  } catch {
+    return def;
+  }
+}
+
+/** Modo do rádio → modo do log. DATA fica com o modo digital em uso. */
+export function logModeFromRig(rigMode: string, current: string): string | undefined {
+  switch (rigMode) {
+    case 'LSB':
+    case 'USB':
+      return 'SSB';
+    case 'CW':
+    case 'CW-R':
+      return 'CW';
+    case 'AM':
+      return 'AM';
+    case 'FM':
+      return 'FM';
+    case 'RTTY':
+    case 'RTTY-R':
+      return 'RTTY';
+    case 'DV':
+      return 'DIGITALVOICE';
+    case 'DATA-U':
+    case 'DATA-L':
+    case 'DATA-FM':
+      return ['SSB', 'CW', 'AM', 'FM'].includes(current) ? 'FT8' : undefined;
+    default:
+      return undefined;
+  }
+}
+
+class RigStore {
+  rigs = $state<{ profiles: RigProfile[]; active: string }>(load(RIGS_KEY, { profiles: [], active: '' }));
+  wsjtxCfg = $state<WsjtxSettings>(load(WSJTX_KEY, { enabled: true, port: 2237, multicast: '', autoLog: true }));
+  live = $state<RigLive>({ connected: false, freqHz: 0, mode: '', error: null });
+  wsjtx = $state<WsjtxStatus | null>(null);
+  wsjtxError = $state<string | null>(null);
+  /** Hora do último pacote do WSJT-X (para mostrar se está ligado). */
+  wsjtxSeen = $state(0);
+
+  /** Chamado com cada QSO que o WSJT-X/JTDX mandar gravar. */
+  onLogged: ((adif: string | null, qso: Record<string, unknown> | null) => void) | null = null;
+
+  get active(): RigProfile | undefined {
+    return this.rigs.profiles.find((p) => p.id === this.rigs.active);
+  }
+
+  async init() {
+    if (!isTauri()) return;
+    const { listen } = await import('@tauri-apps/api/event');
+    await listen<RigLive>('rig-state', (e) => {
+      if (this.active?.kind !== 'wsjtx') this.live = e.payload;
+    });
+    await listen<WsjtxStatus>('wsjtx-status', (e) => {
+      this.wsjtx = e.payload;
+      this.wsjtxSeen = Date.now();
+      if (this.active?.kind === 'wsjtx') {
+        this.live = { connected: true, freqHz: e.payload.dialHz, mode: 'DATA-U', error: null };
+      }
+    });
+    await listen<{ adif: string }>('wsjtx-adif', (e) => {
+      this.wsjtxSeen = Date.now();
+      if (this.wsjtxCfg.autoLog) this.onLogged?.(e.payload.adif, null);
+    });
+    await listen<Record<string, unknown>>('wsjtx-qso', (e) => {
+      this.wsjtxSeen = Date.now();
+      if (this.wsjtxCfg.autoLog) this.onLogged?.(null, e.payload);
+    });
+    await this.applyRig();
+    await this.applyWsjtx();
+  }
+
+  saveRigs() {
+    localStorage.setItem(RIGS_KEY, JSON.stringify(this.rigs));
+  }
+
+  saveWsjtx() {
+    localStorage.setItem(WSJTX_KEY, JSON.stringify(this.wsjtxCfg));
+  }
+
+  /** Liga o rádio ativo (ou desliga, se nenhum). */
+  async applyRig() {
+    if (!isTauri()) return;
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('rig_disconnect');
+    this.live = { connected: false, freqHz: 0, mode: '', error: null };
+    const p = this.active;
+    if (!p || p.kind === 'wsjtx') return;
+    try {
+      await invoke('rig_connect', { config: { ...$state.snapshot(p) } });
+    } catch (e) {
+      this.live = { ...this.live, error: String(e) };
+    }
+  }
+
+  async applyWsjtx() {
+    if (!isTauri()) return;
+    const { invoke } = await import('@tauri-apps/api/core');
+    this.wsjtxError = null;
+    await invoke('wsjtx_stop');
+    if (!this.wsjtxCfg.enabled) return;
+    try {
+      await invoke('wsjtx_start', { config: { port: this.wsjtxCfg.port, multicast: this.wsjtxCfg.multicast } });
+    } catch (e) {
+      this.wsjtxError = String(e);
+    }
+  }
+
+  async setFreq(hz: number) {
+    if (!isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return;
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('rig_set_freq', { hz: Math.round(hz) }).catch(() => undefined);
+  }
+
+  async listPorts(): Promise<string[]> {
+    if (!isTauri()) return [];
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<string[]>('list_serial_ports');
+  }
+}
+
+export const rig = new RigStore();
+
+/** 14074000 → "14.074.000" */
+export function fmtHz(hz: number): string {
+  const khz = Math.floor(hz / 1000);
+  const mhz = Math.floor(khz / 1000);
+  return `${mhz}.${String(khz % 1000).padStart(3, '0')}.${String(hz % 1000).padStart(3, '0')}`;
+}

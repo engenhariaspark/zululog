@@ -9,8 +9,10 @@ import { isTauri } from './store';
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { dupKey, parseAdif, recordToQso, writeAdif } from './adif';
 import { pickTextFile, saveTextFile } from './fileio';
+import { rig } from './rig.svelte';
+import { bandOf } from './bands';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -62,6 +64,12 @@ class AppState {
   /** QSO aberto para editar. */
   editing = $state<Qso | null>(null);
   settingsOpen = $state(false);
+  settingsTab = $state<'estacao' | 'radio' | 'wsjtx' | 'sobre'>('estacao');
+
+  openSettings(tab: 'estacao' | 'radio' | 'wsjtx' | 'sobre' = 'estacao') {
+    this.settingsTab = tab;
+    this.settingsOpen = true;
+  }
 
   private store!: LogStore;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -81,6 +89,62 @@ class AppState {
     }
     this.ready = true;
     if (!this.station.call) this.settingsOpen = true;
+    rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
+    await rig.init();
+  }
+
+  private wsjtxChain: Promise<void> = Promise.resolve();
+
+  /** Grava em fila: o WSJT-X manda o mesmo QSO duas vezes (campos e ADIF). */
+  private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null) {
+    this.wsjtxChain = this.wsjtxChain
+      .then(() => this.logFromWsjtx(adif, qso))
+      .catch((e) => this.notify('Não consegui gravar o QSO do WSJT-X: ' + String(e), 'erro'));
+  }
+
+  private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null) {
+    const list: Qso[] = [];
+    if (adif) {
+      for (const r of parseAdif(adif).records) {
+        const q = recordToQso(r);
+        if (q) list.push(q);
+      }
+    } else if (raw) {
+      const str = (k: string) => (typeof raw[k] === 'string' ? (raw[k] as string).trim() : '');
+      const start = str('timeOn') || str('timeOff');
+      const hz = Number(raw.txFreqHz) || 0;
+      const freq = hz ? hz / 1e6 : undefined;
+      if (str('dxCall') && start) {
+        list.push({
+          call: str('dxCall').toUpperCase(),
+          start,
+          end: str('timeOff') || undefined,
+          band: bandOf(freq) ?? '',
+          mode: str('mode').toUpperCase() || 'FT8',
+          freq,
+          rstSent: str('reportSent') || undefined,
+          rstRcvd: str('reportRcvd') || undefined,
+          grid: str('dxGrid') || undefined,
+          name: str('name') || undefined,
+          comment: str('comments') || undefined,
+          txPwr: Number(str('txPower')) || undefined,
+          stationCall: str('myCall') || undefined,
+          myGrid: str('myGrid') || undefined,
+          extra: {},
+        });
+      }
+    }
+    const seen = new Set(this.log.map(dupKey));
+    for (const q of list) {
+      if (!q.band || seen.has(dupKey(q))) continue;
+      q.stationCall ||= this.station.call || undefined;
+      q.myGrid ||= this.station.grid || undefined;
+      q.txPwr ??= this.station.txPwr || undefined;
+      seen.add(dupKey(q));
+      const saved = await this.store.add(this.fillEntity(q));
+      this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
+      this.notify(`${q.mode}: QSO com ${q.call} gravado pelo WSJT-X`);
+    }
   }
 
   notify(text: string, kind: 'ok' | 'erro' = 'ok') {

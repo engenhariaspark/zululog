@@ -1,0 +1,671 @@
+//! Controle do rádio (CAT).
+//!
+//! Protocolos:
+//! - `kenwood`: Kenwood e Elecraft (texto, "FA;" / "MD;")
+//! - `yaesu`:   Yaesu CAT novo (FT-991, FT-710, FTDX10, FT-891...; texto, "FA;" / "MD0;")
+//! - `yaesu-old`: Yaesu CAT antigo de 5 bytes (FT-817, FT-818, FT-857, FT-897; binário, 8N2)
+//! - `icom`:    Icom CI-V (binário)
+//! - `rigctld`: Hamlib rigctld pela rede (qualquer rádio que o Hamlib conheça)
+//!
+//! Um laço em segundo plano lê frequência e modo e manda o evento `rig-state`
+//! para a tela. Se o rádio cai, tenta de novo sozinho.
+
+use serde::{Deserialize, Serialize};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, State};
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RigConfig {
+    pub kind: String,
+    #[serde(default)]
+    pub port: String,
+    #[serde(default = "default_baud")]
+    pub baud: u32,
+    /// Endereço CI-V do rádio (Icom), ex. 0x94 para IC-7300.
+    #[serde(default = "default_civ")]
+    pub civ_addr: u8,
+    #[serde(default = "default_host")]
+    pub host: String,
+    #[serde(default = "default_tcp")]
+    pub tcp_port: u16,
+    #[serde(default)]
+    pub dtr: bool,
+    #[serde(default)]
+    pub rts: bool,
+    #[serde(default = "default_poll")]
+    pub poll_ms: u64,
+}
+
+fn default_baud() -> u32 {
+    38400
+}
+fn default_civ() -> u8 {
+    0x94
+}
+fn default_host() -> String {
+    "127.0.0.1".into()
+}
+fn default_tcp() -> u16 {
+    4532
+}
+fn default_poll() -> u64 {
+    500
+}
+
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RigState {
+    pub connected: bool,
+    pub freq_hz: u64,
+    /// LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-U, DATA-L, DATA-FM, DV ou vazio.
+    pub mode: String,
+    pub error: Option<String>,
+}
+
+trait Rig: Send {
+    fn read(&mut self) -> Result<(u64, String), String>;
+    fn set_freq(&mut self, hz: u64) -> Result<(), String>;
+}
+
+// ---------------------------------------------------------------- texto (Kenwood / Yaesu)
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Ascii {
+    Kenwood,
+    Yaesu,
+}
+
+/// Número no meio da resposta ("FA00014074000;" → 14074000).
+pub(crate) fn parse_fa(resp: &str) -> Option<u64> {
+    let d: String = resp.trim_start_matches("FA").trim_end_matches(';').chars().filter(|c| c.is_ascii_digit()).collect();
+    if d.is_empty() {
+        None
+    } else {
+        d.parse().ok()
+    }
+}
+
+pub(crate) fn kenwood_mode(code: &str) -> String {
+    match code {
+        "1" => "LSB",
+        "2" => "USB",
+        "3" => "CW",
+        "4" => "FM",
+        "5" => "AM",
+        "6" => "RTTY",
+        "7" => "CW-R",
+        "9" => "RTTY-R",
+        _ => "",
+    }
+    .into()
+}
+
+pub(crate) fn yaesu_mode(code: &str) -> String {
+    match code {
+        "1" => "LSB",
+        "2" => "USB",
+        "3" => "CW",
+        "4" | "B" => "FM",
+        "5" | "D" => "AM",
+        "6" => "RTTY",
+        "7" => "CW-R",
+        "8" => "DATA-L",
+        "9" => "RTTY-R",
+        "A" | "F" => "DATA-FM",
+        "C" => "DATA-U",
+        "E" => "DATA-U",
+        _ => "",
+    }
+    .into()
+}
+
+struct AsciiRig {
+    port: Box<dyn serialport::SerialPort>,
+    kind: Ascii,
+    buf: Vec<u8>,
+}
+
+impl AsciiRig {
+    /// Manda o comando e espera a resposta que começa com o mesmo prefixo
+    /// (ignora mensagens automáticas do rádio no meio).
+    fn ask(&mut self, cmd: &str, prefix: &str) -> Result<String, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.buf.clear();
+        self.port.write_all(cmd.as_bytes()).map_err(|e| format!("erro ao escrever na porta: {e}"))?;
+        let deadline = Instant::now() + Duration::from_millis(700);
+        let mut byte = [0u8; 64];
+        while Instant::now() < deadline {
+            match self.port.read(&mut byte) {
+                Ok(n) if n > 0 => {
+                    self.buf.extend_from_slice(&byte[..n]);
+                    while let Some(pos) = self.buf.iter().position(|&b| b == b';') {
+                        let msg: Vec<u8> = self.buf.drain(..=pos).collect();
+                        let s = String::from_utf8_lossy(&msg).trim().to_string();
+                        if s.starts_with(prefix) {
+                            return Ok(s);
+                        }
+                        if s == "?;" {
+                            return Err(format!("o rádio não aceitou o comando {cmd}"));
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(e) => return Err(format!("erro ao ler a porta: {e}")),
+            }
+        }
+        Err("o rádio não respondeu (confira porta, velocidade e o menu CAT do rádio)".into())
+    }
+}
+
+impl Rig for AsciiRig {
+    fn read(&mut self) -> Result<(u64, String), String> {
+        let fa = self.ask("FA;", "FA")?;
+        let hz = parse_fa(&fa).ok_or("resposta de frequência inválida")?;
+        let mode = match self.kind {
+            Ascii::Kenwood => {
+                let md = self.ask("MD;", "MD")?;
+                kenwood_mode(md.trim_start_matches("MD").trim_end_matches(';'))
+            }
+            Ascii::Yaesu => {
+                let md = self.ask("MD0;", "MD0")?;
+                yaesu_mode(md.trim_start_matches("MD0").trim_end_matches(';'))
+            }
+        };
+        Ok((hz, mode))
+    }
+
+    fn set_freq(&mut self, hz: u64) -> Result<(), String> {
+        let cmd = match self.kind {
+            Ascii::Kenwood => format!("FA{hz:011};"),
+            Ascii::Yaesu => format!("FA{hz:09};"),
+        };
+        self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
+    }
+}
+
+// ---------------------------------------------------------------- Yaesu CAT antigo (FT-817/857/897)
+
+/// Frequência em BCD de 4 bytes, mais significativo primeiro, em unidades de 10 Hz.
+pub(crate) fn yaesu_old_bcd_to_hz(b: &[u8]) -> u64 {
+    let mut v = 0u64;
+    for byte in b.iter().take(4) {
+        v = v * 100 + ((byte >> 4) as u64) * 10 + (byte & 0x0F) as u64;
+    }
+    v * 10
+}
+
+pub(crate) fn yaesu_old_hz_to_bcd(hz: u64) -> [u8; 4] {
+    let mut v = hz / 10;
+    let mut out = [0u8; 4];
+    for b in out.iter_mut().rev() {
+        let lo = (v % 10) as u8;
+        v /= 10;
+        let hi = (v % 10) as u8;
+        v /= 10;
+        *b = (hi << 4) | lo;
+    }
+    out
+}
+
+pub(crate) fn yaesu_old_mode(code: u8) -> String {
+    match code {
+        0x00 => "LSB",
+        0x01 => "USB",
+        0x02 | 0x82 => "CW",
+        0x03 | 0x83 => "CW-R",
+        0x04 | 0x84 => "AM",
+        0x06 | 0x08 | 0x88 => "FM",
+        0x0A | 0x8A => "DATA-U",
+        0x0C | 0x8C => "DATA-FM",
+        _ => "",
+    }
+    .into()
+}
+
+struct YaesuOld {
+    port: Box<dyn serialport::SerialPort>,
+}
+
+impl YaesuOld {
+    fn cmd(&mut self, frame: [u8; 5], want: usize) -> Result<Vec<u8>, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.port.write_all(&frame).map_err(|e| format!("erro ao escrever na porta: {e}"))?;
+        let deadline = Instant::now() + Duration::from_millis(700);
+        let mut acc = Vec::new();
+        let mut tmp = [0u8; 16];
+        while Instant::now() < deadline && acc.len() < want {
+            match self.port.read(&mut tmp) {
+                Ok(n) => acc.extend_from_slice(&tmp[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(e) => return Err(format!("erro ao ler a porta: {e}")),
+            }
+        }
+        if acc.len() < want {
+            return Err("o rádio não respondeu (confira porta, velocidade 4800/9600/38400 e o menu CAT RATE)".into());
+        }
+        Ok(acc)
+    }
+}
+
+impl Rig for YaesuOld {
+    fn read(&mut self) -> Result<(u64, String), String> {
+        let r = self.cmd([0, 0, 0, 0, 0x03], 5)?;
+        let hz = yaesu_old_bcd_to_hz(&r[..4]);
+        if hz == 0 {
+            return Err("resposta de frequência inválida".into());
+        }
+        Ok((hz, yaesu_old_mode(r[4])))
+    }
+
+    fn set_freq(&mut self, hz: u64) -> Result<(), String> {
+        let b = yaesu_old_hz_to_bcd(hz);
+        self.cmd([b[0], b[1], b[2], b[3], 0x01], 1).map(|_| ())
+    }
+}
+
+// ---------------------------------------------------------------- Icom CI-V
+
+const CIV_PC: u8 = 0xE0;
+
+/// 5 bytes BCD, do menos para o mais significativo.
+pub(crate) fn bcd_to_hz(b: &[u8]) -> u64 {
+    let mut hz = 0u64;
+    for (i, byte) in b.iter().enumerate() {
+        let lo = (byte & 0x0F) as u64;
+        let hi = (byte >> 4) as u64;
+        hz += lo * 10u64.pow((i * 2) as u32) + hi * 10u64.pow((i * 2 + 1) as u32);
+    }
+    hz
+}
+
+pub(crate) fn hz_to_bcd(mut hz: u64) -> [u8; 5] {
+    let mut out = [0u8; 5];
+    for b in out.iter_mut() {
+        let lo = (hz % 10) as u8;
+        hz /= 10;
+        let hi = (hz % 10) as u8;
+        hz /= 10;
+        *b = (hi << 4) | lo;
+    }
+    out
+}
+
+pub(crate) fn icom_mode(code: u8) -> String {
+    match code {
+        0x00 => "LSB",
+        0x01 => "USB",
+        0x02 => "AM",
+        0x03 => "CW",
+        0x04 => "RTTY",
+        0x05 => "FM",
+        0x07 => "CW-R",
+        0x08 => "RTTY-R",
+        0x17 => "DV",
+        _ => "",
+    }
+    .into()
+}
+
+/// Separa os quadros CI-V (FE FE ... FD) de um bloco de bytes.
+pub(crate) fn civ_frames(buf: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 1 < buf.len() {
+        if buf[i] == 0xFE && buf[i + 1] == 0xFE {
+            let mut j = i + 2;
+            while j < buf.len() && buf[j] == 0xFE {
+                j += 1;
+            }
+            if let Some(end) = buf[j..].iter().position(|&b| b == 0xFD) {
+                out.push(buf[j..j + end].to_vec());
+                i = j + end + 1;
+                continue;
+            } else {
+                break;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+struct IcomRig {
+    port: Box<dyn serialport::SerialPort>,
+    addr: u8,
+}
+
+impl IcomRig {
+    /// Manda um comando e devolve os dados da resposta do rádio para o mesmo comando.
+    fn ask(&mut self, cmd: u8, data: &[u8]) -> Result<Vec<u8>, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        let mut frame = vec![0xFE, 0xFE, self.addr, CIV_PC, cmd];
+        frame.extend_from_slice(data);
+        frame.push(0xFD);
+        self.port.write_all(&frame).map_err(|e| format!("erro ao escrever na porta: {e}"))?;
+        let deadline = Instant::now() + Duration::from_millis(700);
+        let mut acc = Vec::new();
+        let mut tmp = [0u8; 64];
+        while Instant::now() < deadline {
+            match self.port.read(&mut tmp) {
+                Ok(n) if n > 0 => {
+                    acc.extend_from_slice(&tmp[..n]);
+                    for f in civ_frames(&acc) {
+                        // f = [para, de, comando, dados...]; o eco do nosso comando vem "de" E0
+                        if f.len() >= 3 && f[0] == CIV_PC && f[1] == self.addr {
+                            if f[2] == 0xFA {
+                                return Err("o rádio recusou o comando (NG)".into());
+                            }
+                            if f[2] == cmd || f[2] == 0xFB {
+                                return Ok(f[3..].to_vec());
+                            }
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(e) => return Err(format!("erro ao ler a porta: {e}")),
+            }
+        }
+        Err("o rádio não respondeu (confira porta, velocidade e o endereço CI-V)".into())
+    }
+}
+
+impl Rig for IcomRig {
+    fn read(&mut self) -> Result<(u64, String), String> {
+        let f = self.ask(0x03, &[])?;
+        if f.len() < 5 {
+            return Err("resposta de frequência curta".into());
+        }
+        let hz = bcd_to_hz(&f[..5]);
+        let m = self.ask(0x04, &[])?;
+        let mode = m.first().map(|&c| icom_mode(c)).unwrap_or_default();
+        Ok((hz, mode))
+    }
+
+    fn set_freq(&mut self, hz: u64) -> Result<(), String> {
+        self.ask(0x05, &hz_to_bcd(hz)).map(|_| ())
+    }
+}
+
+// ---------------------------------------------------------------- Hamlib rigctld
+
+pub(crate) fn hamlib_mode(m: &str) -> String {
+    match m.trim() {
+        "LSB" => "LSB",
+        "USB" => "USB",
+        "CW" => "CW",
+        "CWR" => "CW-R",
+        "AM" | "SAM" => "AM",
+        "FM" | "WFM" => "FM",
+        "RTTY" => "RTTY",
+        "RTTYR" => "RTTY-R",
+        "PKTUSB" => "DATA-U",
+        "PKTLSB" => "DATA-L",
+        "PKTFM" => "DATA-FM",
+        _ => "",
+    }
+    .into()
+}
+
+struct Rigctld {
+    reader: BufReader<TcpStream>,
+    writer: TcpStream,
+}
+
+impl Rigctld {
+    fn line(&mut self) -> Result<String, String> {
+        let mut s = String::new();
+        let n = self.reader.read_line(&mut s).map_err(|e| format!("rigctld: {e}"))?;
+        if n == 0 {
+            return Err("rigctld fechou a conexão".into());
+        }
+        let s = s.trim().to_string();
+        if let Some(code) = s.strip_prefix("RPRT ") {
+            if code != "0" {
+                return Err(format!("rigctld respondeu erro {code}"));
+            }
+        }
+        Ok(s)
+    }
+}
+
+impl Rig for Rigctld {
+    fn read(&mut self) -> Result<(u64, String), String> {
+        self.writer.write_all(b"f\n").map_err(|e| e.to_string())?;
+        let f = self.line()?;
+        let hz: u64 = f.trim().parse::<f64>().map_err(|_| format!("frequência inválida: {f}"))? as u64;
+        self.writer.write_all(b"m\n").map_err(|e| e.to_string())?;
+        let m = self.line()?;
+        let _passband = self.line()?;
+        Ok((hz, hamlib_mode(&m)))
+    }
+
+    fn set_freq(&mut self, hz: u64) -> Result<(), String> {
+        self.writer.write_all(format!("F {hz}\n").as_bytes()).map_err(|e| e.to_string())?;
+        self.line().map(|_| ())
+    }
+}
+
+// ---------------------------------------------------------------- abrir
+
+fn open_serial(cfg: &RigConfig, two_stop_bits: bool) -> Result<Box<dyn serialport::SerialPort>, String> {
+    if cfg.port.is_empty() {
+        return Err("escolha a porta COM do rádio".into());
+    }
+    let mut p = serialport::new(&cfg.port, cfg.baud)
+        .data_bits(serialport::DataBits::Eight)
+        .stop_bits(if two_stop_bits { serialport::StopBits::Two } else { serialport::StopBits::One })
+        .parity(serialport::Parity::None)
+        .flow_control(serialport::FlowControl::None)
+        .timeout(Duration::from_millis(100))
+        .open()
+        .map_err(|e| format!("não consegui abrir {}: {e} (outro programa está usando a porta?)", cfg.port))?;
+    // RTS/DTR desligados por padrão: em vários rádios eles fazem PTT ou CW.
+    let _ = p.write_data_terminal_ready(cfg.dtr);
+    let _ = p.write_request_to_send(cfg.rts);
+    Ok(p)
+}
+
+fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
+    match cfg.kind.as_str() {
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg, false)?, kind: Ascii::Kenwood, buf: Vec::new() })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg, false)?, kind: Ascii::Yaesu, buf: Vec::new() })),
+        "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg, true)? })),
+        "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg, false)?, addr: cfg.civ_addr })),
+        "rigctld" => {
+            let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
+            let sock = addr.parse().map_err(|_| format!("endereço inválido: {addr}"))?;
+            let s = TcpStream::connect_timeout(&sock, Duration::from_secs(2))
+                .map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
+            s.set_read_timeout(Some(Duration::from_secs(2))).ok();
+            s.set_nodelay(true).ok();
+            let writer = s.try_clone().map_err(|e| e.to_string())?;
+            Ok(Box::new(Rigctld { reader: BufReader::new(s), writer }))
+        }
+        other => Err(format!("tipo de rádio desconhecido: {other}")),
+    }
+}
+
+// ---------------------------------------------------------------- laço e comandos
+
+enum Cmd {
+    SetFreq(u64),
+}
+
+struct Running {
+    stop: Arc<AtomicBool>,
+    tx: Sender<Cmd>,
+    join: Option<JoinHandle<()>>,
+}
+
+#[derive(Default)]
+pub struct RigManager(Mutex<Option<Running>>);
+
+fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
+    let mut last = RigState::default();
+    let mut last_emit = Instant::now() - Duration::from_secs(10);
+    let mut emit = |st: RigState, force: bool| {
+        if force || st != last || last_emit.elapsed() > Duration::from_secs(5) {
+            let _ = app.emit("rig-state", &st);
+            last = st;
+            last_emit = Instant::now();
+        }
+    };
+    while !stop.load(Ordering::Relaxed) {
+        let mut rig = match open_rig(&cfg) {
+            Ok(r) => r,
+            Err(e) => {
+                emit(RigState { error: Some(e), ..Default::default() }, false);
+                sleep_until_stop(&stop, Duration::from_secs(3));
+                continue;
+            }
+        };
+        let mut fails = 0;
+        while !stop.load(Ordering::Relaxed) {
+            while let Ok(cmd) = rx.try_recv() {
+                match cmd {
+                    Cmd::SetFreq(hz) => {
+                        if let Err(e) = rig.set_freq(hz) {
+                            emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
+                        }
+                    }
+                }
+            }
+            match rig.read() {
+                Ok((hz, mode)) => {
+                    fails = 0;
+                    emit(RigState { connected: true, freq_hz: hz, mode, error: None }, false);
+                }
+                Err(e) => {
+                    fails += 1;
+                    if fails >= 3 {
+                        emit(RigState { error: Some(e), ..Default::default() }, false);
+                        break; // reabre a porta
+                    }
+                }
+            }
+            sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
+        }
+        drop(rig);
+        sleep_until_stop(&stop, Duration::from_secs(2));
+    }
+    let _ = app.emit("rig-state", RigState::default());
+}
+
+fn sleep_until_stop(stop: &AtomicBool, d: Duration) {
+    let end = Instant::now() + d;
+    while Instant::now() < end && !stop.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn stop_running(mgr: &RigManager) {
+    let old = mgr.0.lock().unwrap().take();
+    if let Some(mut r) = old {
+        r.stop.store(true, Ordering::Relaxed);
+        if let Some(j) = r.join.take() {
+            let _ = j.join();
+        }
+    }
+}
+
+#[tauri::command]
+pub fn list_serial_ports() -> Vec<String> {
+    let mut v: Vec<String> = serialport::available_ports().unwrap_or_default().into_iter().map(|p| p.port_name).collect();
+    v.sort();
+    v
+}
+
+#[tauri::command]
+pub fn rig_connect(app: AppHandle, mgr: State<'_, RigManager>, config: RigConfig) -> Result<(), String> {
+    stop_running(&mgr);
+    let stop = Arc::new(AtomicBool::new(false));
+    let (tx, rx) = mpsc::channel();
+    let s2 = stop.clone();
+    let join = std::thread::Builder::new()
+        .name("rig".into())
+        .spawn(move || run_loop(app, config, s2, rx))
+        .map_err(|e| e.to_string())?;
+    *mgr.0.lock().unwrap() = Some(Running { stop, tx, join: Some(join) });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn rig_disconnect(mgr: State<'_, RigManager>) {
+    stop_running(&mgr);
+}
+
+#[tauri::command]
+pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::SetFreq(hz)).map_err(|e| e.to_string()),
+        None => Err("rádio não conectado".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frequencia_kenwood_e_yaesu() {
+        assert_eq!(parse_fa("FA00014074000;"), Some(14_074_000));
+        assert_eq!(parse_fa("FA014074000;"), Some(14_074_000));
+        assert_eq!(parse_fa("FA;"), None);
+    }
+
+    #[test]
+    fn modos_texto() {
+        assert_eq!(kenwood_mode("2"), "USB");
+        assert_eq!(kenwood_mode("3"), "CW");
+        assert_eq!(yaesu_mode("C"), "DATA-U");
+        assert_eq!(yaesu_mode("1"), "LSB");
+    }
+
+    #[test]
+    fn bcd_icom() {
+        // 14.074.000 Hz = 00 40 07 14 00
+        assert_eq!(bcd_to_hz(&[0x00, 0x40, 0x07, 0x14, 0x00]), 14_074_000);
+        assert_eq!(hz_to_bcd(14_074_000), [0x00, 0x40, 0x07, 0x14, 0x00]);
+        assert_eq!(bcd_to_hz(&hz_to_bcd(432_174_500)), 432_174_500);
+    }
+
+    #[test]
+    fn quadros_civ_com_eco() {
+        // eco do nosso pedido + resposta do IC-7300 (0x94)
+        let buf = [
+            0xFE, 0xFE, 0x94, 0xE0, 0x03, 0xFD, // eco
+            0xFE, 0xFE, 0xE0, 0x94, 0x03, 0x00, 0x40, 0x07, 0x14, 0x00, 0xFD,
+        ];
+        let f = civ_frames(&buf);
+        assert_eq!(f.len(), 2);
+        assert_eq!(f[1][0..3], [0xE0, 0x94, 0x03]);
+        assert_eq!(bcd_to_hz(&f[1][3..8]), 14_074_000);
+    }
+
+    #[test]
+    fn yaesu_antigo_ft897() {
+        // 14.074,00 MHz → 01 40 74 00 (unidades de 10 Hz)
+        assert_eq!(yaesu_old_bcd_to_hz(&[0x01, 0x40, 0x74, 0x00]), 14_074_000);
+        assert_eq!(yaesu_old_hz_to_bcd(14_074_000), [0x01, 0x40, 0x74, 0x00]);
+        assert_eq!(yaesu_old_hz_to_bcd(432_174_500), [0x43, 0x21, 0x74, 0x50]);
+        assert_eq!(yaesu_old_bcd_to_hz(&yaesu_old_hz_to_bcd(7_074_000)), 7_074_000);
+        assert_eq!(yaesu_old_mode(0x01), "USB");
+        assert_eq!(yaesu_old_mode(0x0A), "DATA-U");
+        assert_eq!(yaesu_old_mode(0x82), "CW");
+    }
+
+    #[test]
+    fn modos_hamlib() {
+        assert_eq!(hamlib_mode("PKTUSB"), "DATA-U");
+        assert_eq!(hamlib_mode("CW"), "CW");
+    }
+}
