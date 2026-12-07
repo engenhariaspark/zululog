@@ -4,6 +4,7 @@
   import { MATRIX_BANDS } from '../lib/bands';
   import { bearing, distanceKm, gridToLatLon, isGrid } from '../lib/geo';
   import { alertFor, entityMatrix, GROUPS, totals, type Alert } from '../lib/worked';
+  import { lookup } from '../lib/net.svelte';
 
   let now = $state(Date.now());
   const t = setInterval(() => (now = Date.now()), 30000);
@@ -40,6 +41,26 @@
     const max = Math.max(1, ...m.values());
     return MATRIX_BANDS.filter((b) => m.has(b)).map((b) => ({ band: b, n: m.get(b)!, pct: (m.get(b)! / max) * 100 }));
   });
+
+  // Consulta QRZ.com/HamQTH quando o indicativo para de mudar
+  let qTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const c = call;
+    clearTimeout(qTimer);
+    if (!lookup.active || c.length < 3) {
+      lookup.data = undefined;
+      lookup.error = '';
+      return;
+    }
+    qTimer = setTimeout(async () => {
+      const d = await lookup.lookup(c);
+      if (!d || !lookup.cfg.fill || app.draft.call !== c) return;
+      if (!app.draft.name && d.name) app.draft.name = d.name.split(' ')[0];
+      if (!app.draft.qth && d.qth) app.draft.qth = d.qth;
+      if (!app.draft.grid && d.grid) app.draft.grid = d.grid;
+    }, 600);
+  });
+  const qd = $derived(lookup.data && lookup.data.call === call ? lookup.data : undefined);
 
   const fmtDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`;
 </script>
@@ -129,6 +150,32 @@
         <p class="empty">Carregue a base de países para ver país, zonas e o quadro.</p>
       {/if}
 
+      {#if lookup.active}
+        <div class="qrz">
+          <div class="sub">{lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}</div>
+          {#if qd}
+            <div class="qrow">
+              {#if qd.image}<img src={qd.image} alt={qd.call} referrerpolicy="no-referrer" />{/if}
+              <div class="qinfo">
+                {#if qd.name}<b>{qd.name}</b>{/if}
+                <span>{[qd.qth, qd.state, qd.country].filter(Boolean).join(' · ')}</span>
+                {#if qd.grid}<span class="mono">Grid {qd.grid}</span>{/if}
+                <span class="tags">
+                  {#if qd.lotw}<em>LoTW</em>{/if}
+                  {#if qd.eqsl}<em>eQSL</em>{/if}
+                  {#if qd.qslVia}<em title="QSL via">QSL: {qd.qslVia}</em>{/if}
+                </span>
+                {#if qd.email}<span class="mono small">{qd.email}</span>{/if}
+              </div>
+            </div>
+          {:else if lookup.loading}
+            <p class="empty small">Consultando…</p>
+          {:else if lookup.error}
+            <p class="empty small">{lookup.error === 'não encontrado' ? 'Não encontrado.' : '⚠ ' + lookup.error}</p>
+          {/if}
+        </div>
+      {/if}
+
       <div class="prev">
         <div class="sub">QSOs anteriores com {call}</div>
         {#if previous.length}
@@ -154,6 +201,43 @@
 </section>
 
 <style>
+  .qrow {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .qrow img {
+    width: 84px;
+    max-height: 96px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--line-2);
+  }
+  .qinfo {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .qinfo b {
+    color: var(--text);
+    font-size: 14px;
+  }
+  .tags {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .tags em {
+    font-style: normal;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--line-2);
+    color: var(--text);
+  }
   .callpanel {
     display: flex;
     flex-direction: column;

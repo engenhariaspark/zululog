@@ -8,6 +8,8 @@
   import LogTable from './components/LogTable.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import EditDialog from './components/EditDialog.svelte';
+  import SetupWizard from './components/SetupWizard.svelte';
+  import ClusterPanel from './components/ClusterPanel.svelte';
 
   onMount(() => app.init());
   const tot = $derived(totals(app.log));
@@ -20,18 +22,7 @@
     <main>
       <QsoEntry />
       <CallPanel />
-      <section class="panel cluster">
-        <div class="panel-title">DX Cluster</div>
-        <div class="soon">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-            ><path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0" /><circle cx="12" cy="12" r="1.2" /><path
-              d="M12 13v8M9 21h6"
-            /></svg
-          >
-          <b>Chega na fase 3</b>
-          <span>Spots ao vivo com cores para país novo, banda nova e já confirmado.</span>
-        </div>
-      </section>
+      <ClusterPanel />
       <div class="log"><LogTable /></div>
     </main>
   {/if}
@@ -45,6 +36,7 @@
 </div>
 
 {#if app.settingsOpen}<SettingsDialog />{/if}
+{#if app.wizardOpen}<SetupWizard />{/if}
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
 
 {#if app.toast}
@@ -73,29 +65,6 @@
   }
   .log :global(.logtable) {
     flex: 1;
-  }
-  .cluster {
-    display: flex;
-    flex-direction: column;
-    contain: size;
-  }
-  .soon {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-align: center;
-    color: var(--muted);
-    padding: 20px;
-    font-size: 13px;
-  }
-  .soon svg {
-    color: var(--dim);
-  }
-  .soon b {
-    color: var(--text);
   }
   footer {
     display: flex;

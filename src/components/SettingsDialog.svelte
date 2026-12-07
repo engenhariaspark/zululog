@@ -1,15 +1,23 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { app, VERSION } from '../lib/app.svelte';
+  import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
+  import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
+  import type { LookupSettings } from '../lib/qrz';
+  import ClusterForm from './ClusterForm.svelte';
+  import LookupForm from './LookupForm.svelte';
+  import DbTab from './DbTab.svelte';
   import { isGrid } from '../lib/geo';
   import { KIND_LABEL, PRESETS, newProfile, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
   import Modal from './Modal.svelte';
+  import RigForm from './RigForm.svelte';
 
-  type Tab = 'estacao' | 'radio' | 'wsjtx' | 'sobre';
+  type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
     ['estacao', 'Estação'],
     ['radio', 'Rádio'],
-    ['wsjtx', 'WSJT-X / JTDX'],
+    ['wsjtx', 'WSJT-X'],
+    ['cluster', 'DX Cluster'],
+    ['qrz', 'QRZ / HamQTH'],
+    ['banco', 'Banco de dados'],
     ['sobre', 'Base e sobre'],
   ];
 
@@ -19,21 +27,25 @@
   let active = $state(rig.rigs.active);
   let editId = $state(rig.rigs.active || rig.rigs.profiles[0]?.id || '');
   let w = $state<WsjtxSettings>({ ...rig.wsjtxCfg });
-  let ports = $state<string[]>([]);
   let presetIdx = $state(0);
+  let c = $state<ClusterSettings>({ ...cluster.cfg });
+  let l = $state<LookupSettings>({ ...lookup.cfg });
   let error = $state('');
 
   const editing = $derived(profiles.find((p) => p.id === editId));
-  const hint = $derived(editing ? PRESETS.find((p) => p.kind === editing.kind && editing.name && p.label.startsWith(editing.name))?.hint : '');
 
-  onMount(refreshPorts);
-  async function refreshPorts() {
-    ports = await rig.listPorts();
+  async function close() {
+    app.settingsOpen = false;
+    await rig.afterTest();
+  }
+
+  function openWizard() {
+    app.settingsOpen = false;
+    app.openWizard(1);
   }
 
   function addRig() {
     const p = newProfile(PRESETS[presetIdx]);
-    if (ports.length === 1) p.port = ports[0];
     profiles.push(p);
     editId = p.id;
     if (!active) active = p.id;
@@ -48,6 +60,7 @@
   const isSerial = (p: RigProfile) => ['yaesu', 'yaesu-old', 'kenwood', 'icom'].includes(p.kind);
 
   async function save() {
+    const oldCall = app.station.call;
     s.call = s.call.trim().toUpperCase();
     s.grid = s.grid.trim();
     if (!/^[A-Z0-9/]{3,}$/.test(s.call)) {
@@ -74,6 +87,7 @@
     const rigChanged = JSON.stringify(rig.rigs) !== JSON.stringify({ profiles, active });
     rig.rigs = { profiles: $state.snapshot(profiles) as RigProfile[], active };
     rig.saveRigs();
+    await rig.afterTest();
     if (rigChanged) await rig.applyRig();
 
     const wChanged = JSON.stringify(rig.wsjtxCfg) !== JSON.stringify(w);
@@ -81,11 +95,20 @@
     rig.saveWsjtx();
     if (wChanged) await rig.applyWsjtx();
 
+    lookup.save($state.snapshot(l) as LookupSettings);
+
+    // o cluster entra com o indicativo: se ele mudou, reconecta
+    const callChanged = oldCall !== s.call;
+    const cChanged = JSON.stringify(cluster.cfg) !== JSON.stringify(c) || callChanged;
+    cluster.cfg = { ...c, port: Number(c.port) || 23 };
+    cluster.save();
+    if (cChanged) await cluster.apply();
+
     app.settingsOpen = false;
   }
 </script>
 
-<Modal title="Configurações" onclose={() => (app.settingsOpen = false)}>
+<Modal title="Configurações" onclose={close}>
   <div class="tabs" role="tablist">
     {#each TABS as [id, label] (id)}
       <button class="tab" class:sel={tab === id} role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
@@ -129,62 +152,7 @@
 
     {#if editing}
       <div class="edit">
-        <div class="grid">
-          <label>Nome <input bind:value={editing.name} /></label>
-          <label
-            >Protocolo
-            <select bind:value={editing.kind}>
-              {#each Object.entries(KIND_LABEL) as [k, l] (k)}<option value={k}>{l}</option>{/each}
-            </select>
-          </label>
-          {#if isSerial(editing)}
-            <label
-              >Porta COM
-              <span class="inline">
-                <select bind:value={editing.port}>
-                  <option value="">— escolha —</option>
-                  {#each ports as port (port)}<option value={port}>{port}</option>{/each}
-                  {#if editing.port && !ports.includes(editing.port)}<option value={editing.port}>{editing.port} (não achada)</option>{/if}
-                </select>
-                <button class="ghost small" onclick={refreshPorts} title="Procurar portas de novo">↻</button>
-              </span>
-            </label>
-            <label
-              >Velocidade
-              <select bind:value={editing.baud}>
-                {#each [4800, 9600, 19200, 38400, 57600, 115200] as b (b)}<option value={b}>{b}</option>{/each}
-              </select>
-            </label>
-            {#if editing.kind === 'icom'}
-              <label
-                >Endereço CI-V (hex)
-                <input
-                  class="mono"
-                  value={editing.civAddr.toString(16).toUpperCase()}
-                  onchange={(e) => editing && (editing.civAddr = parseInt(e.currentTarget.value, 16) || 0x94)}
-                />
-              </label>
-            {/if}
-            <label
-              >Leitura a cada (ms)
-              <input class="mono" type="number" min="200" max="5000" step="100" bind:value={editing.pollMs} />
-            </label>
-            <div class="checks">
-              <label class="ck"><input type="checkbox" bind:checked={editing.dtr} /> DTR ligado</label>
-              <label class="ck"><input type="checkbox" bind:checked={editing.rts} /> RTS ligado</label>
-            </div>
-          {:else if editing.kind === 'rigctld'}
-            <label>Endereço <input class="mono" bind:value={editing.host} /></label>
-            <label>Porta TCP <input class="mono" type="number" bind:value={editing.tcpPort} /></label>
-          {/if}
-        </div>
-        {#if hint}<p class="note">💡 {hint}</p>{/if}
-        {#if isSerial(editing)}
-          <p class="note">
-            DTR e RTS ficam desligados: em vários rádios eles acionam PTT ou CW. Só ligue se a sua interface precisar.
-            {#if !ports.length}<br /><b class="warn">Nenhuma porta COM encontrada. O cabo está ligado e o driver instalado?</b>{/if}
-          </p>
-        {/if}
+        {#key editing.id}<RigForm profile={editing} />{/key}
       </div>
     {/if}
 
@@ -208,6 +176,12 @@
       a porta COM só abre em um programa por vez.
     </p>
     {#if rig.wsjtxError}<p class="error">{rig.wsjtxError}</p>{/if}
+  {:else if tab === 'cluster'}
+    <ClusterForm {c} />
+  {:else if tab === 'qrz'}
+    <LookupForm {l} />
+  {:else if tab === 'banco'}
+    <DbTab />
   {:else}
     <h3>Base de países</h3>
     <div class="cty">
@@ -236,12 +210,17 @@
   {#if error}<div class="error">{error}</div>{/if}
 
   {#snippet footer()}
-    <button class="ghost" onclick={() => (app.settingsOpen = false)}>Cancelar</button>
+    <button class="ghost" onclick={openWizard}>Assistente…</button>
+    <span class="sp"></span>
+    <button class="ghost" onclick={close}>Cancelar</button>
     <button class="primary" onclick={save}>Salvar</button>
   {/snippet}
 </Modal>
 
 <style>
+  .sp {
+    flex: 1;
+  }
   .tabs {
     display: flex;
     gap: 4px;
@@ -254,7 +233,9 @@
     border-bottom: 2px solid transparent;
     border-radius: 0;
     color: var(--muted);
-    padding: 6px 12px;
+    padding: 6px 9px;
+    font-size: 13px;
+    white-space: nowrap;
   }
   .tab.sel {
     color: var(--text);
@@ -326,15 +307,6 @@
     flex-direction: column;
     gap: 10px;
   }
-  .inline {
-    display: flex;
-    gap: 4px;
-  }
-  .checks {
-    display: flex;
-    gap: 16px;
-    align-items: flex-end;
-  }
   .ck {
     flex-direction: row;
     align-items: center;
@@ -354,9 +326,6 @@
   .muted {
     color: var(--muted);
     font-size: 13px;
-  }
-  .warn {
-    color: var(--warn);
   }
   .cty {
     display: flex;

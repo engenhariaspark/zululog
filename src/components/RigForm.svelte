@@ -1,0 +1,197 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { fmtHz, KIND_LABEL, PRESETS, rig, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
+
+  /** Formulário completo de um rádio: protocolo CAT, porta COM, velocidade, bits, handshake, DTR/RTS e teste. */
+  let { profile }: { profile: RigProfile } = $props();
+
+  let ports = $state<PortInfo[]>([]);
+  let testing = $state(false);
+  let result = $state<TestResult | null>(null);
+
+  const serial = $derived(['yaesu', 'yaesu-old', 'kenwood', 'icom'].includes(profile.kind));
+  const hint = $derived(PRESETS.find((p) => p.kind === profile.kind && p.label.startsWith(profile.name))?.hint ?? '');
+  const portDesc = $derived(ports.find((p) => p.name === profile.port)?.desc ?? '');
+
+  onMount(refreshPorts);
+  async function refreshPorts() {
+    ports = await rig.listPorts();
+    if (serial && !profile.port) profile.port = rig.guessPort(ports, profile.kind);
+  }
+
+  async function test() {
+    testing = true;
+    result = null;
+    result = await rig.test(profile);
+    testing = false;
+  }
+
+  const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
+</script>
+
+<div class="form">
+  <div class="grid g2">
+    <label>Nome do rádio <input bind:value={profile.name} /></label>
+    <label
+      >Protocolo CAT
+      <select bind:value={profile.kind} onchange={() => (result = null)}>
+        {#each Object.entries(KIND_LABEL) as [k, l] (k)}<option value={k}>{l}</option>{/each}
+      </select>
+    </label>
+  </div>
+
+  {#if serial}
+    <div class="grid g2">
+      <label
+        >Porta COM
+        <span class="inline">
+          <select bind:value={profile.port}>
+            <option value="">— escolha —</option>
+            {#each ports as p (p.name)}<option value={p.name}>{p.name}{p.desc ? ` — ${p.desc}` : ''}</option>{/each}
+            {#if profile.port && !ports.some((p) => p.name === profile.port)}
+              <option value={profile.port}>{profile.port} (não encontrada agora)</option>
+            {/if}
+          </select>
+          <button class="ghost small" onclick={refreshPorts} title="Procurar portas de novo">↻</button>
+        </span>
+      </label>
+      <label
+        >Velocidade (baud rate)
+        <select bind:value={profile.baud}>
+          {#each BAUDS as b (b)}<option value={b}>{b}</option>{/each}
+        </select>
+      </label>
+    </div>
+    {#if portDesc}<p class="note mono">{profile.port}: {portDesc}</p>{/if}
+
+    <div class="grid g4">
+      <label
+        >Bits de dados
+        <select bind:value={profile.dataBits}><option value={8}>8</option><option value={7}>7</option></select>
+      </label>
+      <label
+        >Bits de parada
+        <select bind:value={profile.stopBits}><option value={1}>1</option><option value={2}>2</option></select>
+      </label>
+      <label
+        >Paridade
+        <select bind:value={profile.parity}>
+          <option value="none">Nenhuma</option><option value="even">Par</option><option value="odd">Ímpar</option>
+        </select>
+      </label>
+      <label
+        >Handshake
+        <select bind:value={profile.flow}>
+          <option value="none">Nenhum</option><option value="hardware">Hardware (RTS/CTS)</option><option value="software"
+            >Software (XON/XOFF)</option
+          >
+        </select>
+      </label>
+    </div>
+
+    <div class="grid g4">
+      {#if profile.kind === 'icom'}
+        <label
+          >Endereço CI-V (hex)
+          <input
+            class="mono"
+            value={profile.civAddr.toString(16).toUpperCase()}
+            onchange={(e) => (profile.civAddr = parseInt(e.currentTarget.value, 16) || 0x94)}
+          />
+        </label>
+      {/if}
+      <label
+        >Ler a cada (ms)
+        <input class="mono" type="number" min="200" max="5000" step="100" bind:value={profile.pollMs} />
+      </label>
+      <label class="ck"><input type="checkbox" bind:checked={profile.dtr} /> DTR ligado</label>
+      <label class="ck" title={profile.flow === 'hardware' ? 'Com handshake por hardware o RTS é controlado pelo sistema' : ''}>
+        <input type="checkbox" bind:checked={profile.rts} disabled={profile.flow === 'hardware'} /> RTS ligado
+      </label>
+    </div>
+  {:else if profile.kind === 'rigctld'}
+    <div class="grid g2">
+      <label>Endereço do rigctld <input class="mono" bind:value={profile.host} /></label>
+      <label>Porta TCP <input class="mono" type="number" bind:value={profile.tcpPort} /></label>
+    </div>
+  {:else}
+    <p class="note">
+      O ZuluLog lê a frequência que o WSJT-X/JTDX manda pela rede. Ligue o UDP no WSJT-X (aba WSJT-X/JTDX) e deixe-o aberto.
+    </p>
+  {/if}
+
+  {#if hint}<p class="note">💡 {hint}</p>{/if}
+  {#if serial && !profile.dtr && !profile.rts}
+    <p class="note">DTR e RTS desligados: em vários rádios eles acionam PTT ou CW. Ligue só se o rádio ou a interface pedir.</p>
+  {/if}
+
+  <div class="test">
+    <button onclick={test} disabled={testing || (serial && !profile.port)}>{testing ? 'Testando…' : 'Testar conexão'}</button>
+    {#if result?.ok}
+      <span class="ok">✔ Respondeu: <b class="mono">{fmtHz(result.freqHz ?? 0)}</b> {result.mode || ''}</span>
+    {:else if result}
+      <span class="bad">✖ {result.error}</span>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .grid {
+    display: grid;
+    gap: 10px;
+    align-items: end;
+  }
+  .g2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .g4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .inline {
+    display: flex;
+    gap: 4px;
+  }
+  .small {
+    padding: 3px 8px;
+  }
+  .ck {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+    padding-bottom: 7px;
+  }
+  .ck input {
+    width: auto;
+  }
+  .note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .test {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+  }
+  .ok {
+    color: #86efac;
+  }
+  .ok b {
+    color: var(--accent);
+  }
+  .bad {
+    color: #fca5a5;
+    font-size: 13px;
+  }
+</style>

@@ -7,7 +7,7 @@ with Tauri.
 **ZuluLog** é um log de radioamador grátis, de código aberto e leve, inspirado nos logs clássicos
 para DX, com interface moderna.
 
-## Status — 0.2.0 (fases 1 e 2)
+## Status — 0.3.0 (fases 1 a 3: log, rádio/WSJT-X, DX Cluster, QRZ/HamQTH, backup)
 
 - QSO entry with UTC clock, band from frequency, default RST per mode (Enter saves, Esc clears)
 - Country, zones, local time, distance and bearing from the callsign (cty.csv / cty.dat by AD1C)

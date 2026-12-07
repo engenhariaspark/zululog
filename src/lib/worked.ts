@@ -79,3 +79,41 @@ export function totals(log: Qso[]): Totals {
   }
   return { qsos: log.length, dxccWorked: worked.size, dxccConfirmed: conf.size };
 }
+
+const EMPTY: Matrix = (() => {
+  const cells: Record<string, Record<Group, Cell>> = {};
+  for (const b of MATRIX_BANDS) cells[b] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
+  return { cells, entity: 'none', qsos: 0 };
+})();
+
+/**
+ * Quadro de todas as entidades de uma vez (para colorir os spots sem varrer o log a cada um).
+ * Chave: "#<dxcc>" e também o nome do país.
+ */
+export function matrixIndex(log: Qso[]): (info: Pick<CallInfo, 'dxcc' | 'name'>) => Matrix {
+  const byKey = new Map<string, Matrix>();
+  const get = (k: string) => {
+    let m = byKey.get(k);
+    if (!m) {
+      const cells: Record<string, Record<Group, Cell>> = {};
+      for (const b of MATRIX_BANDS) cells[b] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
+      m = { cells, entity: 'none', qsos: 0 };
+      byKey.set(k, m);
+    }
+    return m;
+  };
+  for (const q of log) {
+    const keys = [q.dxcc ? `#${q.dxcc}` : '', norm(q.country)].filter(Boolean);
+    const st: Cell = isConfirmed(q) ? 'confirmed' : 'worked';
+    for (const k of keys) {
+      const m = get(k);
+      m.qsos++;
+      if (m.entity !== 'confirmed') m.entity = st === 'confirmed' ? 'confirmed' : 'worked';
+      const row = m.cells[q.band];
+      if (!row) continue;
+      const g = modeGroup(q.mode);
+      if (row[g] !== 'confirmed') row[g] = st;
+    }
+  }
+  return (info) => (info.dxcc ? byKey.get(`#${info.dxcc}`) : undefined) ?? byKey.get(norm(info.name)) ?? EMPTY;
+}

@@ -29,3 +29,19 @@ describe('quadro de trabalhado', () => {
     expect(totals(log)).toEqual({ qsos: 3, dxccWorked: 2, dxccConfirmed: 1 });
   });
 });
+
+import { matrixIndex } from './worked';
+describe('matrixIndex', () => {
+  it('dá o mesmo quadro que entityMatrix', () => {
+    const log = [
+      { call: 'JA1A', start: '2026-01-01T00:00:00Z', band: '20m', mode: 'CW', dxcc: 339, country: 'Japan', extra: {} },
+      { call: 'JA2B', start: '2026-01-02T00:00:00Z', band: '40m', mode: 'FT8', dxcc: 339, country: 'Japan', lotwRcvd: 'Y', extra: {} },
+    ] as never[];
+    const idx = matrixIndex(log);
+    const m = idx({ dxcc: 339, name: 'Japan' });
+    expect(m.cells['20m'].CW).toBe('worked');
+    expect(m.cells['40m'].DIGI).toBe('confirmed');
+    expect(alertFor(m, '15m', 'SSB')).toBe('NEW_BAND');
+    expect(idx({ dxcc: 1, name: 'Canada' }).entity).toBe('none');
+  });
+});

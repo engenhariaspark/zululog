@@ -1,0 +1,322 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { app } from '../lib/app.svelte';
+  import { cluster, clusterAddress } from '../lib/net.svelte';
+  import { CLUSTERS, type SpotItem } from '../lib/spots';
+  import { alertFor, matrixIndex, type Alert } from '../lib/worked';
+
+  /** Spots ao vivo, coloridos pelo que valem para o seu log. */
+  let band = $state('');
+  let onlyNeeded = $state(false);
+  let showConsole = $state(false);
+  let cmd = $state('');
+  let now = $state(Date.now());
+  const t = setInterval(() => (now = Date.now()), 30_000);
+  onDestroy(() => clearInterval(t));
+
+  const index = $derived(matrixIndex(app.log));
+  const node = $derived(CLUSTERS.find((c) => c.id === cluster.cfg.nodeId));
+  const addr = $derived(clusterAddress(cluster.cfg));
+
+  interface Row extends SpotItem {
+    country: string;
+    alert?: Alert;
+  }
+
+  const rows = $derived.by(() => {
+    const out: Row[] = [];
+    for (const s of cluster.spots) {
+      if (band && s.band !== band) continue;
+      const info = app.lookup(s.call);
+      const alert = info ? alertFor(index(info), s.band, s.mode) : undefined;
+      if (onlyNeeded && (!alert || alert === 'WORKED' || alert === 'CONFIRMED')) continue;
+      out.push({ ...s, country: info?.name ?? '', alert });
+      if (out.length >= 150) break;
+    }
+    return out;
+  });
+
+  const bands = $derived([...new Set(cluster.spots.map((s) => s.band))].sort((a, b) => parseFloat(b) - parseFloat(a)));
+
+  const TIP: Record<Alert, string> = {
+    NEW_ONE: 'País novo',
+    NEW_BAND: 'Banda nova para esse país',
+    NEW_MODE: 'Modo novo para esse país',
+    NEW_SLOT: 'Banda/modo novo',
+    WORKED: 'Já trabalhado, sem confirmação',
+    CONFIRMED: 'Já confirmado',
+  };
+
+  const age = (at: number) => Math.round((now - at) / 60000);
+
+  async function sendCmd(e: Event) {
+    e.preventDefault();
+    await cluster.send(cmd);
+    cmd = '';
+  }
+
+  let consoleEl = $state<HTMLDivElement>();
+  $effect(() => {
+    void cluster.lines.length;
+    if (consoleEl) consoleEl.scrollTop = consoleEl.scrollHeight;
+  });
+</script>
+
+<section class="panel cluster">
+  <div class="panel-title head">
+    <span class="dot" class:on={cluster.state.connected} class:err={!!cluster.state.error}></span>
+    <span class="name" title="{addr.host}:{addr.port}">DX Cluster · {node?.label.split(' — ')[0].split(' (')[0] ?? addr.host ?? '—'}</span>
+    <span class="sp"></span>
+    {#if cluster.cfg.enabled}
+      <button class="ghost small" onclick={() => (showConsole = !showConsole)} title="Console do cluster (comandos)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></button>
+      <button class="ghost small" onclick={() => cluster.disconnect()} title="Desconectar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
+    {:else}
+      <button class="small" onclick={() => cluster.connect()} disabled={!app.station.call}>Conectar</button>
+    {/if}
+    <button class="ghost small" onclick={() => app.openSettings('cluster')} title="Escolher cluster"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+
+  {#if cluster.cfg.enabled || cluster.spots.length}
+    <div class="filters">
+      <select bind:value={band} title="Banda">
+        <option value="">Todas</option>
+        {#each bands as b (b)}<option value={b}>{b}</option>{/each}
+      </select>
+      <label class="ck"><input type="checkbox" bind:checked={onlyNeeded} /> Só os que preciso</label>
+    </div>
+
+    {#if showConsole}
+      <div class="console mono" bind:this={consoleEl}>
+        {#each cluster.lines as l, i (i)}<div>{l}</div>{/each}
+      </div>
+      <form class="cmd" onsubmit={sendCmd}>
+        <input class="mono" bind:value={cmd} placeholder="comando (ex.: sh/dx 20, sh/wwv)" />
+        <button class="small" type="submit">Enviar</button>
+      </form>
+    {/if}
+
+    <div class="list">
+      {#each rows as s (s.call + s.band + s.freqKhz)}
+        <button class="spot {s.alert ?? ''}" onclick={() => app.takeSpot(s)} title="{s.alert ? TIP[s.alert] + ' · ' : ''}{s.country} · por {s.spotter}{s.comment ? ' · ' + s.comment : ''}">
+          <span class="mono f">{s.freqKhz.toFixed(1)}</span>
+          <span class="mono c">{s.call}</span>
+          <span class="m">{s.mode}</span>
+          <span class="co">{s.country || s.comment}</span>
+          <span class="mono a">{age(s.at) < 1 ? 'agora' : `${age(s.at)}m`}</span>
+        </button>
+      {:else}
+        <div class="empty">
+          {#if cluster.state.error}⚠ {cluster.state.error}
+          {:else if cluster.state.connected}Conectado. Esperando spots…
+          {:else if cluster.cfg.enabled}Conectando…
+          {:else}Nenhum spot.{/if}
+        </div>
+      {/each}
+    </div>
+    <div class="legend">
+      <span class="k NEW_ONE">País novo</span><span class="k NEW_BAND">Banda/modo</span><span class="k WORKED">Trab.</span><span
+        class="k CONFIRMED">Conf.</span
+      >
+    </div>
+  {:else}
+    <div class="soon">
+      <b>Spots ao vivo</b>
+      <span>Conecte a um cluster: país novo, banda nova e já confirmado aparecem em cores. Clique no spot e o rádio vai para a frequência.</span>
+      {#if !app.station.call}<span>Configure primeiro o seu indicativo.</span>{/if}
+    </div>
+  {/if}
+</section>
+
+<style>
+  .cluster {
+    display: flex;
+    flex-direction: column;
+    contain: size;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sp {
+    flex: 1;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+    flex: none;
+  }
+  .dot.on {
+    background: #22c55e;
+    box-shadow: 0 0 6px #22c55e;
+  }
+  .dot.err {
+    background: #ef4444;
+  }
+  .small {
+    padding: 2px 8px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .filters {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .filters select {
+    width: auto;
+    padding: 2px 6px;
+  }
+  .ck {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+  .ck input {
+    width: auto;
+  }
+  .list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .spot {
+    display: grid;
+    grid-template-columns: 62px 84px 40px 1fr 34px;
+    gap: 6px;
+    width: 100%;
+    text-align: left;
+    padding: 3px 10px;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 0;
+    background: none;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .spot:hover {
+    background: var(--panel-2);
+  }
+  .spot .c {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .spot .f {
+    color: var(--accent);
+  }
+  .co {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .a {
+    text-align: right;
+    color: var(--dim);
+  }
+  .spot.NEW_ONE {
+    border-left-color: #ef4444;
+    background: #ef444418;
+  }
+  .spot.NEW_ONE .c {
+    color: #fca5a5;
+  }
+  .spot.NEW_BAND,
+  .spot.NEW_MODE,
+  .spot.NEW_SLOT {
+    border-left-color: #f59e0b;
+  }
+  .spot.NEW_BAND .c,
+  .spot.NEW_MODE .c,
+  .spot.NEW_SLOT .c {
+    color: #fcd34d;
+  }
+  .spot.WORKED {
+    border-left-color: #3b82f6;
+  }
+  .spot.CONFIRMED {
+    opacity: 0.6;
+    border-left-color: #22c55e;
+  }
+  .legend {
+    display: flex;
+    white-space: nowrap;
+    gap: 10px;
+    padding: 5px 10px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .k::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+  }
+  .k.NEW_ONE::before {
+    background: #ef4444;
+  }
+  .k.NEW_BAND::before {
+    background: #f59e0b;
+  }
+  .k.WORKED::before {
+    background: #3b82f6;
+  }
+  .k.CONFIRMED::before {
+    background: #22c55e;
+  }
+  .console {
+    height: 110px;
+    overflow-y: auto;
+    font-size: 11px;
+    padding: 4px 10px;
+    background: #020617;
+    color: #94a3b8;
+    border-bottom: 1px solid var(--line);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .cmd {
+    display: flex;
+    gap: 6px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cmd input {
+    flex: 1;
+    padding: 3px 6px;
+  }
+  .empty,
+  .soon {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .soon {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  .soon b {
+    color: var(--text);
+  }
+</style>

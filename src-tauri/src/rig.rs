@@ -35,6 +35,16 @@ pub struct RigConfig {
     pub host: String,
     #[serde(default = "default_tcp")]
     pub tcp_port: u16,
+    #[serde(default = "default_data_bits")]
+    pub data_bits: u8,
+    #[serde(default = "default_stop_bits")]
+    pub stop_bits: u8,
+    /// none, even ou odd.
+    #[serde(default = "default_none")]
+    pub parity: String,
+    /// none, hardware (RTS/CTS) ou software (XON/XOFF).
+    #[serde(default = "default_none")]
+    pub flow: String,
     #[serde(default)]
     pub dtr: bool,
     #[serde(default)]
@@ -48,6 +58,15 @@ fn default_baud() -> u32 {
 }
 fn default_civ() -> u8 {
     0x94
+}
+fn default_data_bits() -> u8 {
+    8
+}
+fn default_stop_bits() -> u8 {
+    1
+}
+fn default_none() -> String {
+    "none".into()
 }
 fn default_host() -> String {
     "127.0.0.1".into()
@@ -456,30 +475,44 @@ impl Rig for Rigctld {
 
 // ---------------------------------------------------------------- abrir
 
-fn open_serial(cfg: &RigConfig, two_stop_bits: bool) -> Result<Box<dyn serialport::SerialPort>, String> {
+fn open_serial(cfg: &RigConfig) -> Result<Box<dyn serialport::SerialPort>, String> {
     if cfg.port.is_empty() {
         return Err("escolha a porta COM do rádio".into());
     }
     let mut p = serialport::new(&cfg.port, cfg.baud)
-        .data_bits(serialport::DataBits::Eight)
-        .stop_bits(if two_stop_bits { serialport::StopBits::Two } else { serialport::StopBits::One })
-        .parity(serialport::Parity::None)
-        .flow_control(serialport::FlowControl::None)
+        .data_bits(match cfg.data_bits {
+            7 => serialport::DataBits::Seven,
+            _ => serialport::DataBits::Eight,
+        })
+        .stop_bits(if cfg.stop_bits == 2 { serialport::StopBits::Two } else { serialport::StopBits::One })
+        .parity(match cfg.parity.as_str() {
+            "even" => serialport::Parity::Even,
+            "odd" => serialport::Parity::Odd,
+            _ => serialport::Parity::None,
+        })
+        .flow_control(match cfg.flow.as_str() {
+            "hardware" => serialport::FlowControl::Hardware,
+            "software" => serialport::FlowControl::Software,
+            _ => serialport::FlowControl::None,
+        })
         .timeout(Duration::from_millis(100))
         .open()
         .map_err(|e| format!("não consegui abrir {}: {e} (outro programa está usando a porta?)", cfg.port))?;
     // RTS/DTR desligados por padrão: em vários rádios eles fazem PTT ou CW.
+    // Com controle de fluxo por hardware, o RTS é do sistema.
     let _ = p.write_data_terminal_ready(cfg.dtr);
-    let _ = p.write_request_to_send(cfg.rts);
+    if cfg.flow != "hardware" {
+        let _ = p.write_request_to_send(cfg.rts);
+    }
     Ok(p)
 }
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg, false)?, kind: Ascii::Kenwood, buf: Vec::new() })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg, false)?, kind: Ascii::Yaesu, buf: Vec::new() })),
-        "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg, true)? })),
-        "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg, false)?, addr: cfg.civ_addr })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new() })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new() })),
+        "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
+        "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr })),
         "rigctld" => {
             let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
             let sock = addr.parse().map_err(|_| format!("endereço inválido: {addr}"))?;
@@ -577,11 +610,63 @@ fn stop_running(mgr: &RigManager) {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortInfo {
+    pub name: String,
+    /// Nome do cabo/adaptador, ex. "Silicon Labs CP210x ... Enhanced COM Port".
+    pub desc: String,
+}
+
 #[tauri::command]
-pub fn list_serial_ports() -> Vec<String> {
-    let mut v: Vec<String> = serialport::available_ports().unwrap_or_default().into_iter().map(|p| p.port_name).collect();
-    v.sort();
+pub fn list_serial_ports() -> Vec<PortInfo> {
+    let mut v: Vec<PortInfo> = serialport::available_ports()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| {
+            let desc = match p.port_type {
+                serialport::SerialPortType::UsbPort(u) => {
+                    let mut d = u.product.unwrap_or_default();
+                    if let Some(m) = u.manufacturer {
+                        if !d.contains(&m) {
+                            d = format!("{m} {d}");
+                        }
+                    }
+                    d.trim().to_string()
+                }
+                serialport::SerialPortType::BluetoothPort => "Bluetooth".into(),
+                serialport::SerialPortType::PciPort => "Porta da placa".into(),
+                serialport::SerialPortType::Unknown => String::new(),
+            };
+            PortInfo { name: p.port_name, desc }
+        })
+        .collect();
+    v.sort_by(|a, b| {
+        let n = |s: &str| s.trim_start_matches("COM").parse::<u32>().unwrap_or(u32::MAX);
+        n(&a.name).cmp(&n(&b.name)).then(a.name.cmp(&b.name))
+    });
     v
+}
+
+/// Abre o rádio, lê frequência e modo uma vez e fecha. Para o botão "Testar conexão".
+/// Desliga antes o rádio em uso, porque a porta COM só abre uma vez.
+#[tauri::command]
+pub async fn rig_test(mgr: State<'_, RigManager>, config: RigConfig) -> Result<RigState, String> {
+    stop_running(&mgr);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut rig = open_rig(&config)?;
+        let mut last = String::new();
+        for _ in 0..3 {
+            match rig.read() {
+                Ok((hz, mode)) => return Ok(RigState { connected: true, freq_hz: hz, mode, error: None }),
+                Err(e) => last = e,
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        Err(last)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

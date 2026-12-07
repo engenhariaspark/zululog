@@ -1,5 +1,7 @@
-//! Núcleo do ZuluLog: janela, SQLite, arquivos, rádio (CAT) e WSJT-X/JTDX.
+//! Núcleo do ZuluLog: janela, SQLite, arquivos, rádio (CAT), WSJT-X/JTDX, DX Cluster e backup.
 
+mod backup;
+mod cluster;
 mod rig;
 mod wsjtx;
 
@@ -12,13 +14,22 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .manage(rig::RigManager::default())
         .manage(wsjtx::WsjtxManager::default())
+        .manage(cluster::ClusterManager::default())
         .invoke_handler(tauri::generate_handler![
             rig::list_serial_ports,
             rig::rig_connect,
             rig::rig_disconnect,
             rig::rig_set_freq,
+            rig::rig_test,
             wsjtx::wsjtx_start,
             wsjtx::wsjtx_stop,
+            cluster::cluster_connect,
+            cluster::cluster_disconnect,
+            cluster::cluster_send,
+            backup::db_info,
+            backup::backup_default_dir,
+            backup::backup_prune,
+            backup::open_folder,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o ZuluLog");

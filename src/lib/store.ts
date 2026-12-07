@@ -13,6 +13,8 @@ export interface LogStore {
   update(q: Qso): Promise<void>;
   remove(id: number): Promise<void>;
   addMany(qs: Qso[]): Promise<Qso[]>;
+  /** Copia o banco inteiro para um arquivo novo (só no SQLite). */
+  backupTo?(path: string): Promise<void>;
 }
 
 export const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -64,6 +66,11 @@ class SqliteStore implements LogStore {
 
   async remove(id: number): Promise<void> {
     await this.db.execute('DELETE FROM qso WHERE id = $1', [id]);
+  }
+
+  async backupTo(path: string): Promise<void> {
+    // VACUUM INTO grava uma cópia consistente mesmo com o log aberto
+    await this.db.execute(`VACUUM INTO '${path.replace(/'/g, "''")}'`);
   }
 
   async addMany(qs: Qso[]): Promise<Qso[]> {

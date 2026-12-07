@@ -1,0 +1,268 @@
+/** DX Cluster, consulta QRZ/HamQTH e backup do banco: estado e configurações. */
+import { isTauri } from './store';
+import { addSpot, CLUSTERS, toSpotItem, type SpotItem } from './spots';
+import { CallLookup, type CallData, type LookupSettings } from './qrz';
+
+function load<T>(key: string, def: T): T {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? { ...def, ...(JSON.parse(v) as Partial<T>) } : def;
+  } catch {
+    return def;
+  }
+}
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd, args);
+}
+
+// ---------------------------------------------------------------- DX Cluster
+
+export interface ClusterSettings {
+  enabled: boolean;
+  /** id de CLUSTERS ou "custom" */
+  nodeId: string;
+  host: string;
+  port: number;
+  /** comandos mandados depois do login, um por linha */
+  init: string;
+}
+
+const CLUSTER_KEY = 'zululog.cluster';
+
+export function clusterAddress(c: ClusterSettings): { host: string; port: number } {
+  const n = CLUSTERS.find((x) => x.id === c.nodeId);
+  return n ? { host: n.host, port: n.port } : { host: c.host.trim(), port: Number(c.port) || 23 };
+}
+
+class ClusterStore {
+  cfg = $state<ClusterSettings>(load(CLUSTER_KEY, { enabled: false, nodeId: 've7cc', host: '', port: 23, init: '' }));
+  spots = $state<SpotItem[]>([]);
+  lines = $state<string[]>([]);
+  state = $state<{ connected: boolean; host: string; error: string | null }>({ connected: false, host: '', error: null });
+  private started = false;
+
+  async init(myCall: () => string) {
+    if (!isTauri() || this.started) return;
+    this.started = true;
+    this.myCall = myCall;
+    const { listen } = await import('@tauri-apps/api/event');
+    await listen<{ spotter: string; freqKhz: number; call: string; comment: string; time: string }>('cluster-spot', (e) => {
+      const s = toSpotItem(e.payload);
+      if (s) this.spots = addSpot(this.spots, s);
+    });
+    await listen<string>('cluster-line', (e) => this.addLine(e.payload));
+    await listen<{ connected: boolean; host: string; error: string | null }>('cluster-state', (e) => {
+      this.state = e.payload;
+      if (e.payload.error) this.addLine('⚠ ' + e.payload.error);
+    });
+    if (this.cfg.enabled) await this.apply();
+  }
+
+  private myCall: () => string = () => '';
+
+  private addLine(l: string) {
+    this.lines = [...this.lines.slice(-199), l];
+  }
+
+  save() {
+    localStorage.setItem(CLUSTER_KEY, JSON.stringify(this.cfg));
+  }
+
+  async apply() {
+    if (!isTauri()) return;
+    await invoke('cluster_disconnect');
+    this.state = { connected: false, host: '', error: null };
+    if (!this.cfg.enabled) return;
+    const a = clusterAddress(this.cfg);
+    if (!a.host) return;
+    this.addLine(`Conectando em ${a.host}:${a.port}…`);
+    try {
+      await invoke('cluster_connect', { config: { host: a.host, port: a.port, call: this.myCall(), init: this.cfg.init } });
+    } catch (e) {
+      this.state = { connected: false, host: '', error: String(e) };
+      this.addLine('⚠ ' + String(e));
+    }
+  }
+
+  async connect() {
+    this.cfg.enabled = true;
+    this.save();
+    await this.apply();
+  }
+
+  async disconnect() {
+    this.cfg.enabled = false;
+    this.save();
+    await this.apply();
+    this.addLine('Desconectado.');
+  }
+
+  async send(text: string) {
+    if (!text.trim()) return;
+    this.addLine('> ' + text);
+    await invoke('cluster_send', { text }).catch((e) => this.addLine('⚠ ' + String(e)));
+  }
+}
+
+export const cluster = new ClusterStore();
+
+// ---------------------------------------------------------------- QRZ / HamQTH
+
+const LOOKUP_KEY = 'zululog.lookup';
+
+async function httpGet(url: string): Promise<string> {
+  const { fetch } = await import('@tauri-apps/plugin-http');
+  const r = await fetch(url, { headers: { 'User-Agent': 'ZuluLog' } });
+  if (!r.ok) throw new Error(`o site respondeu ${r.status}`);
+  return r.text();
+}
+
+class LookupStore {
+  cfg = $state<LookupSettings>(load(LOOKUP_KEY, { service: 'off', user: '', password: '', fill: true }));
+  data = $state<CallData | undefined>(undefined);
+  loading = $state(false);
+  error = $state('');
+  private client = new CallLookup(this.cfg, httpGet);
+  private seq = 0;
+
+  get active() {
+    return this.cfg.service !== 'off' && !!this.cfg.user && isTauri();
+  }
+
+  save(cfg: LookupSettings) {
+    this.cfg = { ...cfg, user: cfg.user.trim() };
+    localStorage.setItem(LOOKUP_KEY, JSON.stringify(this.cfg));
+    this.client = new CallLookup($state.snapshot(this.cfg) as LookupSettings, httpGet);
+    this.data = undefined;
+    this.error = '';
+  }
+
+  async test(cfg: LookupSettings): Promise<{ ok: boolean; text: string }> {
+    if (!isTauri()) return { ok: false, text: 'Só funciona no programa instalado' };
+    try {
+      return { ok: true, text: await new CallLookup(cfg, httpGet).test() };
+    } catch (e) {
+      return { ok: false, text: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /** Consulta o indicativo; devolve os dados se ainda for o indicativo pedido por último. */
+  async lookup(call: string): Promise<CallData | undefined> {
+    const my = ++this.seq;
+    if (!this.active || call.length < 3) {
+      this.data = undefined;
+      this.error = '';
+      return undefined;
+    }
+    this.loading = true;
+    try {
+      const d = await this.client.lookup(call);
+      if (my !== this.seq) return undefined;
+      this.data = d;
+      this.error = d ? '' : 'não encontrado';
+      return d;
+    } catch (e) {
+      if (my === this.seq) {
+        this.data = undefined;
+        this.error = e instanceof Error ? e.message : String(e);
+      }
+      return undefined;
+    } finally {
+      if (my === this.seq) this.loading = false;
+    }
+  }
+}
+
+export const lookup = new LookupStore();
+
+// ---------------------------------------------------------------- Banco de dados / backup
+
+export interface BackupSettings {
+  /** backup automático uma vez por dia, ao abrir o programa */
+  auto: boolean;
+  /** pasta; vazio = Documentos\ZuluLog\backup */
+  dir: string;
+  keep: number;
+  /** data (AAAA-MM-DD) do último backup automático */
+  last: string;
+}
+
+export interface BackupFile {
+  name: string;
+  path: string;
+  size: number;
+  modified: number;
+}
+
+const BACKUP_KEY = 'zululog.backup';
+
+class DbStore {
+  cfg = $state<BackupSettings>(load(BACKUP_KEY, { auto: true, dir: '', keep: 10, last: '' }));
+  info = $state<{ path: string; dir: string; size: number } | null>(null);
+  files = $state<BackupFile[]>([]);
+  defaultDir = $state('');
+  busy = $state(false);
+
+  save() {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(this.cfg));
+  }
+
+  async refresh() {
+    if (!isTauri()) return;
+    this.info = await invoke('db_info');
+    this.defaultDir = await invoke<string>('backup_default_dir');
+    this.files = await invoke<BackupFile[]>('backup_prune', { dir: this.dir(), keep: 10_000 });
+  }
+
+  dir() {
+    return this.cfg.dir.trim() || this.defaultDir;
+  }
+
+  /** Faz a cópia e apaga as mais antigas. Devolve o caminho do arquivo. */
+  async backupNow(backupTo: ((p: string) => Promise<void>) | undefined): Promise<string> {
+    if (!backupTo) throw new Error('backup só no programa instalado');
+    if (!this.defaultDir) this.defaultDir = await invoke<string>('backup_default_dir');
+    this.busy = true;
+    try {
+      const d = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const dir = this.dir().replace(/[\\/]+$/, '');
+      const path = `${dir}\\zululog-${stamp}.db`;
+      await backupTo(path);
+      this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep: Math.max(1, Number(this.cfg.keep) || 10) });
+      this.info = await invoke('db_info');
+      return path;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Backup do dia, se ainda não foi feito. */
+  async autoBackup(backupTo: ((p: string) => Promise<void>) | undefined): Promise<string | undefined> {
+    if (!isTauri() || !this.cfg.auto || !backupTo) return undefined;
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.cfg.last === today) return undefined;
+    const p = await this.backupNow(backupTo);
+    this.cfg.last = today;
+    this.save();
+    return p;
+  }
+
+  async openFolder(path: string) {
+    await invoke('open_folder', { path });
+  }
+}
+
+export const db = new DbStore();
+
+// ---------------------------------------------------------------- utilidades
+
+export function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+

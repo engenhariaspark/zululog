@@ -38,7 +38,7 @@
     class="rig ghost"
     class:on={rig.live.connected}
     class:err={!rig.live.connected && !!rig.live.error}
-    onclick={() => app.openSettings('radio')}
+    onclick={() => (rig.active ? app.openSettings('radio') : app.openWizard(1))}
     title={rig.live.error ?? (rig.live.connected ? `${rigName} conectado` : 'Configurar o rádio')}
   >
     <span class="dot"></span>
@@ -49,7 +49,7 @@
     {:else if rig.active}
       {rigName}: {rig.live.error ? 'sem resposta' : 'conectando…'}
     {:else}
-      Rádio desligado
+      Configurar rádio
     {/if}
   </button>
 

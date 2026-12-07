@@ -18,8 +18,15 @@
       "allow": [
         {
           "url": "https://www.country-files.com/*"
+        },
+        {
+          "url": "https://xmldata.qrz.com/*"
+        },
+        {
+          "url": "https://www.hamqth.com/*"
         }
       ]
-    }
+    },
+    "dialog:allow-open"
   ]
 }

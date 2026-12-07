@@ -10,9 +10,11 @@ const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { dupKey, parseAdif, recordToQso, writeAdif } from './adif';
 import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
-import { bandOf } from './bands';
+import { bandOf, defaultRst } from './bands';
+import { cluster, db } from './net.svelte';
+import type { SpotItem } from './spots';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -50,6 +52,8 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
   };
 }
 
+export type SettingsTab = 'estacao' | 'radio' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
+
 class AppState {
   draft = $state<Draft>(emptyDraft());
   log = $state<Qso[]>([]);
@@ -64,9 +68,17 @@ class AppState {
   /** QSO aberto para editar. */
   editing = $state<Qso | null>(null);
   settingsOpen = $state(false);
-  settingsTab = $state<'estacao' | 'radio' | 'wsjtx' | 'sobre'>('estacao');
+  settingsTab = $state<SettingsTab>('estacao');
 
-  openSettings(tab: 'estacao' | 'radio' | 'wsjtx' | 'sobre' = 'estacao') {
+  wizardOpen = $state(false);
+  wizardStep = $state(0);
+
+  openWizard(step = 0) {
+    this.wizardStep = step;
+    this.wizardOpen = true;
+  }
+
+  openSettings(tab: SettingsTab = 'estacao') {
     this.settingsTab = tab;
     this.settingsOpen = true;
   }
@@ -88,9 +100,40 @@ class AppState {
       this.notify('Não consegui abrir o log: ' + String(e), 'erro');
     }
     this.ready = true;
-    if (!this.station.call) this.settingsOpen = true;
+    if (!this.station.call) this.openWizard(0);
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
     await rig.init();
+    await cluster.init(() => this.station.call);
+    try {
+      const p = await db.autoBackup(this.store?.backupTo?.bind(this.store));
+      if (p) console.info('backup automático:', p);
+    } catch (e) {
+      this.notify('Backup automático falhou: ' + String(e), 'erro');
+    }
+  }
+
+  /** Cópia do banco agora (aba Banco de dados). */
+  async backupNow() {
+    try {
+      const p = await db.backupNow(this.store?.backupTo?.bind(this.store));
+      this.notify('Backup gravado em ' + p);
+    } catch (e) {
+      this.notify('Não consegui fazer o backup: ' + String(e), 'erro');
+    }
+  }
+
+  /** Clique num spot: indicativo, banda, modo e o rádio vai para a frequência. */
+  takeSpot(s: SpotItem) {
+    const oldMode = this.draft.mode;
+    this.draft.call = s.call;
+    this.draft.band = s.band;
+    this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+    if (s.mode !== oldMode) {
+      if (this.draft.rstSent === defaultRst(oldMode)) this.draft.rstSent = defaultRst(s.mode);
+      if (this.draft.rstRcvd === defaultRst(oldMode)) this.draft.rstRcvd = defaultRst(s.mode);
+      this.draft.mode = s.mode;
+    }
+    void rig.setFreq(s.freqKhz * 1000);
   }
 
   private wsjtxChain: Promise<void> = Promise.resolve();
