@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LOCALE, t } from '../lib/i18n';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { app, type BottomTab, type TopTab } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
   import { callMatrix, GROUPS, alertFor, matrixIndex, type Alert } from '../lib/worked';
@@ -21,6 +21,8 @@
   import Awards from './Awards.svelte';
   import QslSync from './QslSync.svelte';
   import PaperQsl from './PaperQsl.svelte';
+  import DecodePanel from './DecodePanel.svelte';
+  import { decodes } from '../lib/decodes.svelte';
 
   autoLookup();
   onMount(() => prop.start());
@@ -32,13 +34,14 @@
     ['prop', t('Propagação (F9)')],
     ['before', t('Já trabalhado (F10)')],
     ['tempo', t('Tempo (F11)')],
+    ['ft8', t('Alertas FT8 (F12)')],
     ['diplomas', t('Diplomas')],
     ['qsl', t('Confirmações')],
     ['papel', t('QSL de papel')],
   ];
   const FKEYS: Record<string, TopTab | BottomTab> = {
     F1: 'stats', F2: 'info', F3: 'awards', F4: 'my', F5: 'ext',
-    F6: 'main', F7: 'recent', F8: 'cluster', F9: 'prop', F10: 'before', F11: 'tempo',
+    F6: 'main', F7: 'recent', F8: 'cluster', F9: 'prop', F10: 'before', F11: 'tempo', F12: 'ft8',
   };
 
   /** F1–F5 trocam as abas de cima, F6–F11 as de baixo (e o F5 não recarrega a tela). */
@@ -49,6 +52,12 @@
     if (['stats', 'info', 'awards', 'my', 'ext'].includes(tab)) app.setTop(tab as TopTab);
     else app.setBottom(tab as BottomTab);
   }
+
+  // com o WSJT-X decodificando, a coluna da direita da Principal mostra os alertas no lugar da banda-mapa
+  let nowMs = $state(Date.now());
+  const tk = setInterval(() => (nowMs = Date.now()), 10_000);
+  onDestroy(() => clearInterval(tk));
+  const ft8Live = $derived(nowMs - decodes.lastAt < 120_000);
 
   const call = $derived(app.draft.call.length >= 2 ? app.draft.call : '');
   const cm = $derived(call ? callMatrix(app.log, call) : {});
@@ -92,7 +101,7 @@
 
   <div class="area">
     {#if app.bottomTab === 'main'}
-      <div class="main">
+      <div class="main" class:ft8={ft8Live}>
         <div class="side">
           <div class="sidehead mono">{call || '—'}{#if callQsos}<small>{t('{0} QSOs', callQsos)}</small>{/if}</div>
           <table>
@@ -112,10 +121,14 @@
         </div>
         <div class="cell wm"><WorldMap /></div>
         <div class="cell azm"><AzimuthMap /></div>
+        {#if ft8Live}
+        <div class="cell"><DecodePanel compact /></div>
+        {:else}
         <div class="cell bm">
           <div class="bmhead">{t('Banda {0}', app.draft.band)} · {t('{0} spots', cluster.spots.filter((s) => s.band === app.draft.band).length)}</div>
           <BandMap spots={cluster.spots} {alertOf} />
         </div>
+        {/if}
       </div>
     {:else if app.bottomTab === 'recent'}
       <div class="cell"><LogTable /></div>
@@ -175,6 +188,8 @@
           <div class="note">{t('Buscando o tempo…')}</div>
         {/if}
       </div>
+    {:else if app.bottomTab === 'ft8'}
+      <div class="cell"><DecodePanel /></div>
     {:else if app.bottomTab === 'diplomas'}
       <div class="cell"><Awards /></div>
     {:else if app.bottomTab === 'qsl'}
@@ -252,6 +267,9 @@
     display: grid;
     grid-template-columns: 170px minmax(0, 1.15fr) minmax(0, 1fr) 200px;
     gap: 6px;
+  }
+  .main.ft8 {
+    grid-template-columns: 170px minmax(0, 1fr) minmax(0, 0.9fr) 290px;
   }
   .side {
     background: var(--panel);

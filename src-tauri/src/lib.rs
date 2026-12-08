@@ -31,6 +31,8 @@ pub fn run() {
             rotor::rotor_stop,
             wsjtx::wsjtx_start,
             wsjtx::wsjtx_stop,
+            wsjtx::wsjtx_reply,
+            wsjtx::wsjtx_highlight,
             cluster::cluster_connect,
             cluster::cluster_disconnect,
             cluster::cluster_send,

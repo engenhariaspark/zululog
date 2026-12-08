@@ -18,7 +18,7 @@ import type { SpotItem } from './spots';
 import { t } from './i18n';
 import { stationExtra } from './station';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.9.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -56,11 +56,11 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
   };
 }
 
-export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel';
+export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel' | 'ft8';
 export type Layout = 'classica' | 'moderna';
 /** Abas de cima da tela clássica (F1–F5) e de baixo (F6–F11 e as do programa). */
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
-export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'diplomas' | 'qsl' | 'papel';
+export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'diplomas' | 'qsl' | 'papel';
 
 export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
 

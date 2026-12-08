@@ -21,6 +21,9 @@ sempre (GPL).
   (país/banda/modo/grid novo, QSL/eQSL/LoTW/QRZ por país, banda e modo), mapa da linha cinza, mapa azimutal
   centrado na estação, banda-mapa, propagação (hamqsl.com) e tempo no lugar do DX (open-meteo.com);
   abas nas teclas F1–F11. A tela moderna continua a um clique
+- **Alertas FT8 (como o JTAlert)**: cada linha decodificada pelo WSJT-X/JTDX colorida pelo que vale para o seu log
+  (chamando você, país/banda/modo/grid/indicativo novo, já trabalhado), som e janela piscando, indicativos pintados
+  na janela Band Activity do WSJT-X e dois cliques para o WSJT-X chamar a estação (F12)
 - **Entrada de QSO** com relógio UTC, banda pela frequência e RST padrão por modo (Enter grava, Esc limpa)
 - **País, zonas, hora local, distância e rumo** pelo indicativo (Big CTY do AD1C embutida e atualizável)
 - **Quadro de trabalhado/confirmado** por banda e modo, com aviso de *país novo*, *banda nova* e *modo novo*
@@ -75,6 +78,9 @@ in under a second, the installer is a few MB, and it is free forever (GPL).
 - **Classic screen** (default since 0.8.0): LED frequency display, QSO and stats panels (new one/band/mode/grid,
   QSL/eQSL/LoTW/QRZ by country, band and mode), grey-line map, azimuthal map centred on your station, band map,
   propagation (hamqsl.com) and weather at the DX (open-meteo.com); tabs on F1–F11. The modern screen is one click away
+- **FT8 alerts (JTAlert-style)**: every WSJT-X/JTDX decode coloured by what it is worth to your log (calling you,
+  new country/band/mode/grid/call, worked before), sound and taskbar flash, callsigns highlighted in the WSJT-X
+  Band Activity window and double-click to make WSJT-X call the station (F12)
 - QSO entry with UTC clock, band from frequency, default RST per mode (Enter saves, Esc clears)
 - Country, zones, local time, distance and bearing from the callsign (AD1C Big CTY, bundled and updatable)
 - Worked/confirmed matrix per band and mode with *new one*, *new band* and *new mode* alerts

@@ -18,6 +18,8 @@
   import RotorCompass from './components/RotorCompass.svelte';
   import ClassicTop from './components/ClassicTop.svelte';
   import ClassicMain from './components/ClassicMain.svelte';
+  import DecodePanel from './components/DecodePanel.svelte';
+  import { decodes } from './lib/decodes.svelte';
   import { rig } from './lib/rig.svelte';
   import { cluster } from './lib/net.svelte';
   import { rotor } from './lib/rotor.svelte';
@@ -32,10 +34,12 @@
     ['diplomas', t('Diplomas')],
     ['qsl', t('Confirmações')],
     ['papel', t('QSL de papel')],
+    ['ft8', t('Alertas FT8')],
   ];
 
   onMount(() => {
     app.init();
+    void decodes.init();
     setTimeout(() => updater.check(), 8000);
   });
   const tot = $derived(totals(app.log));
@@ -72,6 +76,7 @@
           {#if app.view === 'diplomas'}<div class="cell"><Awards /></div>{/if}
           {#if app.view === 'qsl'}<div class="cell"><QslSync /></div>{/if}
           {#if app.view === 'papel'}<div class="cell"><PaperQsl /></div>{/if}
+          {#if app.view === 'ft8'}<div class="cell"><DecodePanel /></div>{/if}
         </div>
       </div>
     </main>

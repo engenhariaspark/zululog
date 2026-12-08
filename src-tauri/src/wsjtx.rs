@@ -4,13 +4,20 @@
 //! - 1  Status: frequência do dial, modo, indicativo do DX → evento `wsjtx-status`
 //! - 5  QSO Logged: campos do QSO → evento `wsjtx-qso`
 //! - 12 Logged ADIF: o QSO em ADIF → evento `wsjtx-adif`
+//! - 2  Decode: cada estação decodificada → evento `wsjtx-decode` (alertas, como o JTAlert)
+//! - 3  Clear: o operador limpou a janela → evento `wsjtx-clear`
+//!
+//! E manda de volta para o WSJT-X (para o endereço de onde ele falou):
+//! - 4  Reply: responder a um CQ (como dar dois cliques na linha do WSJT-X)
+//! - 13 Highlight Callsign: pintar o indicativo na janela Band Activity
 //!
 //! O socket é aberto com reutilização de endereço, para funcionar junto com
 //! JTAlert, GridTracker e outros que escutam a mesma porta (melhor ainda com multicast).
 
 use serde::{Deserialize, Serialize};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
-use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
+use std::collections::HashMap;
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -70,9 +77,28 @@ pub struct LoggedAdif {
     pub adif: String,
 }
 
+/// Uma linha decodificada (mensagem 2). Os campos voltam iguais no Reply.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Decode {
+    pub id: String,
+    pub is_new: bool,
+    /// Hora do período em ms desde 0h UTC.
+    pub time_ms: u32,
+    pub snr: i32,
+    pub dt: f64,
+    pub df: u32,
+    pub mode: String,
+    pub message: String,
+    pub low_confidence: bool,
+    pub off_air: bool,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Message {
     Status(Status),
+    Decode(Decode),
+    Clear(String),
     Qso(LoggedQso),
     Adif(LoggedAdif),
     Other(u32),
@@ -107,6 +133,9 @@ impl<'a> Rd<'a> {
     }
     fn u64(&mut self) -> Option<u64> {
         self.take(8).map(|s| u64::from_be_bytes(s.try_into().unwrap()))
+    }
+    fn f64(&mut self) -> Option<f64> {
+        self.take(8).map(|s| f64::from_be_bytes(s.try_into().unwrap()))
     }
     fn i64(&mut self) -> Option<i64> {
         self.take(8).map(|s| i64::from_be_bytes(s.try_into().unwrap()))
@@ -220,9 +249,103 @@ pub fn parse(buf: &[u8]) -> Option<Message> {
                 my_grid,
             })
         }
+        2 => {
+            let is_new = r.bool()?;
+            let time_ms = r.u32()?;
+            let snr = r.i32()?;
+            let dt = r.f64()?;
+            let df = r.u32()?;
+            let mode = r.utf8()?;
+            let message = r.utf8()?;
+            let low_confidence = r.bool().unwrap_or(false);
+            let off_air = r.bool().unwrap_or(false);
+            Message::Decode(Decode { id, is_new, time_ms, snr, dt, df, mode, message, low_confidence, off_air })
+        }
+        3 => Message::Clear(id),
         12 => Message::Adif(LoggedAdif { id, adif: r.utf8()? }),
         other => Message::Other(other),
     })
+}
+
+// ---------------------------------------------------------------- envio para o WSJT-X
+
+/// Escritor de QDataStream (big-endian).
+struct Wr(Vec<u8>);
+
+impl Wr {
+    fn head(kind: u32, id: &str) -> Wr {
+        let mut w = Wr(Vec::new());
+        w.u32(MAGIC);
+        w.u32(2); // esquema 2: aceito por WSJT-X 2.x e JTDX
+        w.u32(kind);
+        w.utf8(id);
+        w
+    }
+    fn u8(&mut self, v: u8) {
+        self.0.push(v);
+    }
+    fn bool(&mut self, v: bool) {
+        self.0.push(v as u8);
+    }
+    fn u16(&mut self, v: u16) {
+        self.0.extend_from_slice(&v.to_be_bytes());
+    }
+    fn u32(&mut self, v: u32) {
+        self.0.extend_from_slice(&v.to_be_bytes());
+    }
+    fn i32(&mut self, v: i32) {
+        self.0.extend_from_slice(&v.to_be_bytes());
+    }
+    fn f64(&mut self, v: f64) {
+        self.0.extend_from_slice(&v.to_be_bytes());
+    }
+    fn utf8(&mut self, v: &str) {
+        self.u32(v.len() as u32);
+        self.0.extend_from_slice(v.as_bytes());
+    }
+    /// QColor: spec (1 = RGB), alfa, R, G, B (16 bits cada) e preenchimento; None = cor inválida (limpa).
+    fn color(&mut self, c: Option<[u8; 3]>) {
+        match c {
+            Some([r, g, b]) => {
+                self.u8(1);
+                self.u16(0xFFFF);
+                self.u16(r as u16 * 257);
+                self.u16(g as u16 * 257);
+                self.u16(b as u16 * 257);
+                self.u16(0);
+            }
+            None => {
+                self.u8(0);
+                for _ in 0..5 {
+                    self.u16(0);
+                }
+            }
+        }
+    }
+}
+
+/// Mensagem 4 (Reply): o WSJT-X age como se o operador desse dois cliques na linha.
+pub fn encode_reply(d: &Decode, modifiers: u8) -> Vec<u8> {
+    let mut w = Wr::head(4, &d.id);
+    w.u32(d.time_ms);
+    w.i32(d.snr);
+    w.f64(d.dt);
+    w.u32(d.df);
+    w.utf8(&d.mode);
+    w.utf8(&d.message);
+    w.bool(d.low_confidence);
+    w.u8(modifiers);
+    w.0
+}
+
+/// Mensagem 13 (Highlight Callsign): fundo e letra; as duas None tiram o destaque.
+pub fn encode_highlight(id: &str, call: &str, bg: Option<[u8; 3]>, fg: Option<[u8; 3]>, last_only: bool) -> Vec<u8> {
+    let mut w = Wr::head(13, id);
+    w.utf8(call);
+    w.color(bg);
+    w.color(fg);
+    w.bool(last_only);
+    w.0
 }
 
 fn open_socket(cfg: &WsjtxConfig) -> Result<UdpSocket, String> {
@@ -242,6 +365,9 @@ fn open_socket(cfg: &WsjtxConfig) -> Result<UdpSocket, String> {
 struct Running {
     stop: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
+    /// Socket para responder e o endereço de cada programa (pelo Id: "WSJT-X", "JTDX"...).
+    sock: UdpSocket,
+    peers: Arc<Mutex<HashMap<String, SocketAddr>>>,
 }
 
 #[derive(Default)]
@@ -261,6 +387,9 @@ fn stop_running(mgr: &WsjtxManager) {
 pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxConfig) -> Result<(), String> {
     stop_running(&mgr);
     let sock = open_socket(&config)?;
+    let send_sock = sock.try_clone().map_err(|e| e.to_string())?;
+    let peers: Arc<Mutex<HashMap<String, SocketAddr>>> = Arc::default();
+    let p2 = peers.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let s2 = stop.clone();
     let join = std::thread::Builder::new()
@@ -269,11 +398,25 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
             let mut buf = vec![0u8; 65536];
             let mut last_status: Option<Status> = None;
             while !s2.load(Ordering::Relaxed) {
-                let n = match sock.recv_from(&mut buf) {
-                    Ok((n, _)) => n,
+                let (n, from) = match sock.recv_from(&mut buf) {
+                    Ok(x) => x,
                     Err(_) => continue, // tempo esgotado: confere o stop
                 };
-                match parse(&buf[..n]) {
+                let msg = parse(&buf[..n]);
+                if let Some(id) = match &msg {
+                    Some(Message::Status(st)) => Some(&st.id),
+                    Some(Message::Decode(d)) => Some(&d.id),
+                    _ => None,
+                } {
+                    p2.lock().unwrap().insert(id.clone(), from);
+                }
+                match msg {
+                    Some(Message::Decode(d)) => {
+                        let _ = app.emit("wsjtx-decode", &d);
+                    }
+                    Some(Message::Clear(id)) => {
+                        let _ = app.emit("wsjtx-clear", &id);
+                    }
                     Some(Message::Status(st)) => {
                         if last_status.as_ref() != Some(&st) {
                             let _ = app.emit("wsjtx-status", &st);
@@ -291,8 +434,33 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
             }
         })
         .map_err(|e| e.to_string())?;
-    *mgr.0.lock().unwrap() = Some(Running { stop, join: Some(join) });
+    *mgr.0.lock().unwrap() = Some(Running { stop, join: Some(join), sock: send_sock, peers });
     Ok(())
+}
+
+fn send_to_peer(mgr: &WsjtxManager, id: &str, bytes: &[u8]) -> Result<(), String> {
+    let g = mgr.0.lock().unwrap();
+    let r = g.as_ref().ok_or("o WSJT-X não está ligado no ZuluLog")?;
+    let peers = r.peers.lock().unwrap();
+    let addr = peers.get(id).or_else(|| peers.values().next()).ok_or("ainda não ouvi o WSJT-X")?;
+    r.sock.send_to(bytes, addr).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn wsjtx_reply(mgr: State<'_, WsjtxManager>, decode: Decode, modifiers: Option<u8>) -> Result<(), String> {
+    send_to_peer(&mgr, &decode.id, &encode_reply(&decode, modifiers.unwrap_or(0)))
+}
+
+#[tauri::command]
+pub fn wsjtx_highlight(
+    mgr: State<'_, WsjtxManager>,
+    id: String,
+    call: String,
+    bg: Option<[u8; 3]>,
+    fg: Option<[u8; 3]>,
+) -> Result<(), String> {
+    send_to_peer(&mgr, &id, &encode_highlight(&id, &call, bg, fg, true))
 }
 
 #[tauri::command]
@@ -387,6 +555,92 @@ mod tests {
         let mut b = head(12);
         s(&mut b, "<call:6>JA1XYZ <eor>");
         assert_eq!(parse(&b), Some(Message::Adif(LoggedAdif { id: "WSJT-X".into(), adif: "<call:6>JA1XYZ <eor>".into() })));
+    }
+
+    #[test]
+    fn decode_e_reply() {
+        let mut b = head(2);
+        b.push(1);
+        b.extend_from_slice(&((12 * 3600 + 15) * 1000u32).to_be_bytes());
+        b.extend_from_slice(&(-12i32).to_be_bytes());
+        b.extend_from_slice(&0.3f64.to_be_bytes());
+        b.extend_from_slice(&1234u32.to_be_bytes());
+        s(&mut b, "~");
+        s(&mut b, "CQ JA1XYZ PM95");
+        b.extend_from_slice(&[0, 0]);
+        let d = match parse(&b) {
+            Some(Message::Decode(d)) => d,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(d.message, "CQ JA1XYZ PM95");
+        assert_eq!(d.snr, -12);
+        assert_eq!(d.df, 1234);
+        assert!((d.dt - 0.3).abs() < 1e-9);
+        // o Reply leva os mesmos campos, na mesma ordem, e o modificador no fim
+        let r = encode_reply(&d, 0);
+        assert_eq!(&r[8..12], &4u32.to_be_bytes());
+        let tail = &b[b.len() - 2 - (4 + 14) - (4 + 1) - 4 - 8 - 4 - 4..b.len() - 1];
+        assert_eq!(&r[r.len() - tail.len() - 1..r.len() - 1], tail);
+        assert_eq!(*r.last().unwrap(), 0);
+    }
+
+    #[test]
+    fn highlight() {
+        let h = encode_highlight("WSJT-X", "JA1XYZ", Some([255, 0, 0]), None, true);
+        assert_eq!(&h[8..12], &13u32.to_be_bytes());
+        // id (4+6) + call (4+6) + cor (11) + cor (11) + bool
+        assert_eq!(h.len(), 12 + 10 + 10 + 11 + 11 + 1);
+        let c = &h[12 + 10 + 10..12 + 10 + 10 + 11];
+        assert_eq!(c, &[1, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(&h[h.len() - 12..h.len() - 1], &[0u8; 11]);
+    }
+
+    /// Ida e volta pela rede de verdade (porta livre): decode chega, o endereço do WSJT-X é guardado
+    /// e o destaque volta para ele — o mesmo caminho do wsjtx_start/send_to_peer.
+    #[test]
+    fn rede_ida_e_volta() {
+        let zulu = open_socket(&WsjtxConfig { port: 0, multicast: String::new() }).unwrap();
+        let port = zulu.local_addr().unwrap().port();
+        let wsjtx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        wsjtx.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+
+        let mut b = head(2);
+        b.push(1);
+        b.extend_from_slice(&1000u32.to_be_bytes());
+        b.extend_from_slice(&(-5i32).to_be_bytes());
+        b.extend_from_slice(&0.1f64.to_be_bytes());
+        b.extend_from_slice(&800u32.to_be_bytes());
+        s(&mut b, "~");
+        s(&mut b, "CQ ZL2XX RF70");
+        b.extend_from_slice(&[0, 0]);
+        wsjtx.send_to(&b, ("127.0.0.1", port)).unwrap();
+
+        let mut buf = [0u8; 2048];
+        let (n, from) = zulu.recv_from(&mut buf).unwrap();
+        let d = match parse(&buf[..n]) {
+            Some(Message::Decode(d)) => d,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(from.port(), wsjtx.local_addr().unwrap().port());
+
+        let mgr = WsjtxManager::default();
+        let peers: Arc<Mutex<HashMap<String, SocketAddr>>> = Arc::default();
+        peers.lock().unwrap().insert(d.id.clone(), from);
+        *mgr.0.lock().unwrap() = Some(Running { stop: Arc::new(AtomicBool::new(true)), join: None, sock: zulu.try_clone().unwrap(), peers });
+        send_to_peer(&mgr, &d.id, &encode_highlight(&d.id, "ZL2XX", Some([255, 64, 129]), Some([255, 255, 255]), true)).unwrap();
+        send_to_peer(&mgr, &d.id, &encode_reply(&d, 0)).unwrap();
+
+        let (n, _) = wsjtx.recv_from(&mut buf).unwrap();
+        assert_eq!(&buf[8..12], &13u32.to_be_bytes());
+        assert!(String::from_utf8_lossy(&buf[..n]).contains("ZL2XX"));
+        let (n, _) = wsjtx.recv_from(&mut buf).unwrap();
+        assert_eq!(&buf[8..12], &4u32.to_be_bytes());
+        assert!(String::from_utf8_lossy(&buf[..n]).contains("CQ ZL2XX RF70"));
+    }
+
+    #[test]
+    fn clear() {
+        assert_eq!(parse(&head(3)), Some(Message::Clear("WSJT-X".into())));
     }
 
     #[test]
