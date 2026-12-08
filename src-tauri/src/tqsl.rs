@@ -40,6 +40,111 @@ pub fn parse_locations(xml: &str) -> Vec<String> {
     out
 }
 
+/// Troca letras acentuadas pelas sem acento; o que sobrar fora do ASCII vira "_".
+pub fn ascii_name(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => 'A',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'É' | 'È' | 'Ê' | 'Ë' => 'E',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'Í' | 'Ì' | 'Î' | 'Ï' => 'I',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => 'O',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'Ú' | 'Ù' | 'Û' | 'Ü' => 'U',
+            'ç' => 'c',
+            'Ç' => 'C',
+            'ñ' => 'n',
+            'Ñ' => 'N',
+            c if c.is_ascii() => c,
+            _ => '_',
+        })
+        .collect()
+}
+
+fn xml_attr(s: &str) -> String {
+    s.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn unescape(s: &str) -> String {
+    s.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// Trechos (início, fim, nome) de cada <StationData ...>...</StationData> do arquivo.
+fn station_blocks(xml: &str) -> Vec<(usize, usize, String)> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while let Some(i) = xml[pos..].find("<StationData") {
+        let start = pos + i;
+        let after = start + 12;
+        // não confundir com <StationDataFile>
+        if !xml[after..].starts_with(|c: char| c.is_whitespace() || c == '>' || c == '/') {
+            pos = after;
+            continue;
+        }
+        let tag_end = match xml[start..].find('>') {
+            Some(t) => start + t,
+            None => break,
+        };
+        let tag = &xml[start..tag_end];
+        let name = tag
+            .find("name=\"")
+            .and_then(|n| tag[n + 6..].find('"').map(|q| unescape(&tag[n + 6..n + 6 + q])))
+            .unwrap_or_default();
+        let end = if tag.ends_with('/') {
+            tag_end + 1
+        } else {
+            match xml[tag_end..].find("</StationData>") {
+                Some(e) => tag_end + e + 14,
+                None => break,
+            }
+        };
+        out.push((start, end, name));
+        pos = end;
+    }
+    out
+}
+
+/// O TQSL estraga nomes com acento recebidos pela linha de comando (converte o texto
+/// duas vezes: "São" chega como "SÃ£o" e o local "não é encontrado"). Para contornar,
+/// grava no station_data uma cópia do local com o nome sem acento e devolve esse nome.
+/// A cópia é refeita a cada envio, para seguir o local original se ele for alterado.
+pub fn alias_in_xml(xml: &str, location: &str) -> Option<(String, String)> {
+    let alias = ascii_name(location);
+    let blocks = station_blocks(xml);
+    let (s, e, _) = blocks.iter().find(|b| b.2 == location)?.clone();
+    let original = &xml[s..e];
+    // troca só o atributo name da cópia
+    let n = original.find("name=\"")? + 6;
+    let q = original[n..].find('"')? + n;
+    let copy = format!("{}{}{}", &original[..n], xml_attr(&alias), &original[q..]);
+    let mut out = xml.to_string();
+    if let Some(old) = blocks.iter().find(|b| b.2 == alias) {
+        out.replace_range(old.0..old.1, &copy);
+    } else {
+        let at = out.rfind("</StationDataFile>")?;
+        out.insert_str(at, &format!("{copy}\n"));
+    }
+    Some((alias, out))
+}
+
+fn ensure_ascii_location(location: &str) -> Result<String, String> {
+    let path = station_data().ok_or("não achei a pasta do TQSL (APPDATA)")?;
+    let xml = std::fs::read_to_string(&path).map_err(|e| format!("não consegui ler o station_data do TQSL: {e}"))?;
+    let (alias, new_xml) = alias_in_xml(&xml, location)
+        .ok_or_else(|| format!("o Station Location \"{location}\" não está no station_data do TQSL"))?;
+    if new_xml != xml {
+        let bak = path.with_file_name("station_data.zululog.bak");
+        if !bak.exists() {
+            let _ = std::fs::copy(&path, &bak);
+        }
+        std::fs::write(&path, new_xml).map_err(|e| format!("não consegui gravar o station_data do TQSL: {e}"))?;
+    }
+    Ok(alias)
+}
+
 #[tauri::command]
 pub fn tqsl_info(path: Option<String>) -> TqslInfo {
     let path = path
@@ -88,8 +193,10 @@ pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result
         std::fs::write(&file, adif).map_err(|e| e.to_string())?;
         let mut cmd = std::process::Command::new(&tqsl);
         cmd.args(["-q", "-d", "-u", "-a", "compliant", "-x"]);
-        if !location.trim().is_empty() {
-            cmd.arg("-l").arg(&location);
+        let location = location.trim();
+        if !location.is_empty() {
+            let name = if location.is_ascii() { location.to_string() } else { ensure_ascii_location(location)? };
+            cmd.arg("-l").arg(name);
         }
         cmd.arg(&file);
         #[cfg(windows)]
@@ -120,5 +227,22 @@ mod tests {
 <StationData name="Portatil &amp; QRP"><CALL>PR8EP</CALL></StationData>
 </StationDataFile>"#;
         assert_eq!(parse_locations(x), ["Bacabal", "Portatil & QRP"]);
+    }
+
+    #[test]
+    fn local_com_acento_ganha_copia_sem_acento() {
+        let loc = "Rua São Sebastião 01 - Centro - Bacabal-MA CEP: 65700-000";
+        let x = format!(
+            "<StationDataFile>\n<StationData name=\"{loc}\">\n  <CALL>PR8EP</CALL><GRIDSQUARE>GI75su</GRIDSQUARE>\n</StationData>\n<StationData name=\"Outro\"><CALL>PR8EP</CALL></StationData>\n</StationDataFile>\n"
+        );
+        let (alias, novo) = alias_in_xml(&x, loc).unwrap();
+        assert_eq!(alias, "Rua Sao Sebastiao 01 - Centro - Bacabal-MA CEP: 65700-000");
+        assert_eq!(parse_locations(&novo), [loc, "Outro", alias.as_str()]);
+        assert!(novo.contains(&format!("<StationData name=\"{alias}\">\n  <CALL>PR8EP</CALL><GRIDSQUARE>GI75su</GRIDSQUARE>\n</StationData>")));
+        assert!(novo.trim_end().ends_with("</StationDataFile>"));
+        // segunda vez: troca a cópia, não duplica
+        let (_, de_novo) = alias_in_xml(&novo, loc).unwrap();
+        assert_eq!(parse_locations(&de_novo).len(), 3);
+        assert!(alias_in_xml(&x, "Não existe").is_none());
     }
 }
