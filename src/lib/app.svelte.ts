@@ -12,11 +12,12 @@ import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
 import { bandOf, defaultRst } from './bands';
-import { cluster, db } from './net.svelte';
+import { cluster, db, lookup } from './net.svelte';
+import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
 import { t } from './i18n';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -112,6 +113,7 @@ class AppState {
     this.ready = true;
     if (!this.station.call) this.openWizard(0);
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
+    rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
     await rig.init();
     await rotor.init();
     await cluster.init(() => this.station.call);
@@ -145,6 +147,18 @@ class AppState {
       this.draft.mode = s.mode;
     }
     void rig.setFreq(s.freqKhz * 1000);
+  }
+
+  /** Indicativo que o WSJT-X pôs no campo (para não atropelar o que o operador digitou). */
+  private wsjtxDraft = '';
+
+  /** O WSJT-X está chamando/respondendo outra estação: mostra a ficha e busca no QRZ. */
+  private wsjtxDx(call: string, grid: string) {
+    const d = this.draft;
+    const mine = !d.call || d.call === this.wsjtxDraft;
+    if (!mine || !call || call === d.call) return;
+    Object.assign(d, { call, name: '', qth: '', grid: grid.length >= 4 ? grid : '', comment: '' });
+    this.wsjtxDraft = call;
   }
 
   private wsjtxChain: Promise<void> = Promise.resolve();
@@ -189,8 +203,18 @@ class AppState {
       }
     }
     const seen = new Set(this.log.map(dupKey));
-    for (const q of list) {
+    for (let q of list) {
       if (!q.band || seen.has(dupKey(q))) continue;
+      // o que o operador escreveu no campo vale; o resto vem do QRZ/HamQTH
+      if (this.draft.call === q.call) {
+        q.name ||= this.draft.name || undefined;
+        q.qth ||= this.draft.qth || undefined;
+        q.grid ||= this.draft.grid || undefined;
+      }
+      if ((!q.name || !q.qth || !q.grid) && lookup.active && lookup.cfg.fill) {
+        const d = lookup.data?.call.toUpperCase() === q.call ? lookup.data : await lookup.lookup(q.call).catch(() => undefined);
+        q = fillQsoFromLookup(q, d);
+      }
       q.stationCall ||= this.station.call || undefined;
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;
@@ -198,6 +222,10 @@ class AppState {
       const saved = await this.store.add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
       this.notify(t('{0}: QSO com {1} gravado pelo WSJT-X', q.mode, q.call));
+      if (this.draft.call === q.call && this.wsjtxDraft === q.call) {
+        Object.assign(this.draft, emptyDraft(this.draft));
+        this.wsjtxDraft = '';
+      }
     }
   }
 

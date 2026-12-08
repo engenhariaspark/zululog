@@ -171,6 +171,8 @@ class RigStore {
 
   /** Chamado com cada QSO que o WSJT-X/JTDX mandar gravar. */
   onLogged: ((adif: string | null, qso: Record<string, unknown> | null) => void) | null = null;
+  /** Chamado quando o WSJT-X/JTDX passa a trabalhar outro indicativo (DX Call). */
+  onDxCall: ((call: string, grid: string) => void) | null = null;
 
   get active(): RigProfile | undefined {
     return this.rigs.profiles.find((p) => p.id === this.rigs.active);
@@ -193,7 +195,10 @@ class RigStore {
       if (this.active?.kind !== 'wsjtx') this.live = e.payload;
     });
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
+      const before = this.wsjtx?.dxCall ?? '';
       this.wsjtx = e.payload;
+      const dx = (e.payload.dxCall ?? '').trim().toUpperCase();
+      if (dx !== before.trim().toUpperCase()) this.onDxCall?.(dx, (e.payload.dxGrid ?? '').trim());
       this.wsjtxSeen = Date.now();
       if (this.active?.kind === 'wsjtx') {
         this.live = { connected: true, freqHz: e.payload.dialHz, mode: 'DATA-U', error: null };

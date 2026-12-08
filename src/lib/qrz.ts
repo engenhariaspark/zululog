@@ -222,3 +222,15 @@ export class CallLookup {
     return undefined;
   }
 }
+
+/** Completa nome (só o primeiro), QTH e grid do QSO com a ficha do QRZ/HamQTH, sem apagar o que já veio. */
+export function fillQsoFromLookup<T extends { call: string; name?: string; qth?: string; grid?: string }>(q: T, d: CallData | undefined): T {
+  if (!d || d.call.toUpperCase() !== q.call.toUpperCase()) return q;
+  const first = (d.name || '').trim().split(/\s+/)[0];
+  return {
+    ...q,
+    name: q.name || first || undefined,
+    qth: q.qth || d.qth || undefined,
+    grid: q.grid || d.grid || undefined,
+  };
+}

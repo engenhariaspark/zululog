@@ -80,3 +80,17 @@ describe('CallLookup', () => {
     expect(await l.lookup('XX9XX')).toBeUndefined();
   });
 });
+
+import { fillQsoFromLookup, type CallData } from './qrz';
+
+describe('QSO do FT8 completado pelo QRZ', () => {
+  const d = { call: 'K1ABC', name: 'John Smith', qth: 'Boston', grid: 'FN42', source: 'qrz' } as CallData;
+  it('preenche o que falta, com o primeiro nome', () => {
+    expect(fillQsoFromLookup({ call: 'K1ABC', grid: 'FN42aa' }, d)).toEqual({ call: 'K1ABC', name: 'John', qth: 'Boston', grid: 'FN42aa' });
+  });
+  it('não troca o que já veio nem usa ficha de outro indicativo', () => {
+    expect(fillQsoFromLookup({ call: 'K1ABC', name: 'Joe' }, d).name).toBe('Joe');
+    expect(fillQsoFromLookup({ call: 'W1XYZ' }, d)).toEqual({ call: 'W1XYZ' });
+    expect(fillQsoFromLookup({ call: 'K1ABC' }, undefined)).toEqual({ call: 'K1ABC' });
+  });
+});
