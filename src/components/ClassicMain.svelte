@@ -19,8 +19,7 @@
   import LogTable from './LogTable.svelte';
   import ClusterPanel from './ClusterPanel.svelte';
   import Awards from './Awards.svelte';
-  import QslSync from './QslSync.svelte';
-  import PaperQsl from './PaperQsl.svelte';
+  import QslManager from './QslManager.svelte';
   import DecodePanel from './DecodePanel.svelte';
   import { decodes } from '../lib/decodes.svelte';
 
@@ -36,8 +35,7 @@
     ['tempo', t('Tempo (F11)')],
     ['ft8', t('Alertas FT8 (F12)')],
     ['diplomas', t('Diplomas')],
-    ['qsl', t('Confirmações')],
-    ['papel', t('QSL de papel')],
+    ['qsl', 'QSL Manager'],
   ];
   const FKEYS: Record<string, TopTab | BottomTab> = {
     F1: 'stats', F2: 'info', F3: 'awards', F4: 'my', F5: 'ext',
@@ -192,10 +190,8 @@
       <div class="cell"><DecodePanel /></div>
     {:else if app.bottomTab === 'diplomas'}
       <div class="cell"><Awards /></div>
-    {:else if app.bottomTab === 'qsl'}
-      <div class="cell"><QslSync /></div>
     {:else}
-      <div class="cell"><PaperQsl /></div>
+      <div class="cell"><QslManager /></div>
     {/if}
   </div>
 </div>

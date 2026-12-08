@@ -3,6 +3,7 @@
  * medidas em milímetros. A impressão (ou "Salvar como PDF") é a do próprio Windows.
  */
 import { t } from './i18n';
+import { isTauri } from './store';
 import { addressLines } from './station';
 import type { Qso, Station } from './types';
 
@@ -268,27 +269,74 @@ function page(css: string, body: string): string {
     ${css}</style></head><body>${body}</body></html>`;
 }
 
-/** Abre a janela de impressão do Windows com o HTML (dá para escolher "Salvar como PDF"). */
-export function printHtml(html: string): Promise<void> {
+/** Chave onde a página a imprimir espera a janela de impressão abrir. */
+export const PRINT_KEY = 'zululog.print';
+
+/**
+ * Abre a impressão do Windows (dá para escolher "Microsoft Print to PDF").
+ * No programa instalado abre uma janela própria com a prévia e o botão Imprimir — o print() do
+ * WebView2 é assíncrono e não funciona num quadro escondido. No navegador usa um quadro na página.
+ */
+export async function printHtml(html: string, title = 'ZuluLog — Imprimir'): Promise<void> {
+  if (isTauri()) {
+    localStorage.setItem(PRINT_KEY, html);
+    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+    const old = await WebviewWindow.getByLabel('imprimir');
+    if (old) await old.close().catch(() => undefined);
+    const w = new WebviewWindow('imprimir', { url: 'index.html#imprimir', title, width: 980, height: 820, center: true });
+    await new Promise<void>((resolve, reject) => {
+      void w.once('tauri://created', () => resolve());
+      void w.once('tauri://error', (e) => reject(new Error(String(e.payload))));
+    });
+    return;
+  }
   return new Promise((resolve) => {
     const f = document.createElement('iframe');
-    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0';
     document.body.appendChild(f);
     f.onload = () => {
       const w = f.contentWindow!;
-      // espera as imagens carregarem antes de imprimir
       const imgs = [...w.document.images];
       Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => (i.onload = i.onerror = r))))).then(() => {
         w.focus();
         w.print();
-        setTimeout(() => {
-          f.remove();
-          resolve();
-        }, 1000);
+        // a janela de impressão pode ser assíncrona: só tira o quadro bem depois
+        setTimeout(() => f.remove(), 120_000);
+        resolve();
       });
     };
     f.srcdoc = html;
   });
+}
+
+/** Página da janela "imprimir": mostra o que vai sair no papel, com Imprimir e Fechar (sem aparecer na impressão). */
+export function showPrintPage(): void {
+  const html = localStorage.getItem(PRINT_KEY) ?? '<p>Nada para imprimir.</p>';
+  document.open();
+  document.write(html);
+  document.close();
+  const css = document.createElement('style');
+  css.textContent = `
+    @media screen{html{background:#5b6472}body{margin:72px auto 24px!important;background:#fff;box-shadow:0 4px 24px #0006;width:fit-content;min-width:140mm}}
+    @media print{.zl-bar{display:none!important}}
+    .zl-bar{position:fixed;top:0;left:0;right:0;z-index:99;display:flex;gap:10px;align-items:center;padding:8px 14px;background:#0f2138;color:#e6eef9;font:14px 'Segoe UI',sans-serif;box-shadow:0 2px 8px #0008}
+    .zl-bar button{font:inherit;padding:6px 16px;border-radius:6px;border:1px solid #2a4b78;background:#142a48;color:#e6eef9;cursor:pointer}
+    .zl-bar button.p{background:#2563eb;border-color:#2563eb;font-weight:600}
+    .zl-bar span{margin-left:auto;color:#8fa6c6;font-size:12px}`;
+  document.head.appendChild(css);
+  const bar = document.createElement('div');
+  bar.className = 'zl-bar';
+  bar.innerHTML = `<button class="p" id="zl-print">${t('Imprimir / PDF')}</button><button id="zl-close">${t('Fechar')}</button><span>${t('Para PDF, escolha "Microsoft Print to PDF" como impressora. Margens: Nenhuma; escala 100%.')}</span>`;
+  document.body.appendChild(bar);
+  const doPrint = () => window.print();
+  document.getElementById('zl-print')!.addEventListener('click', doPrint);
+  document.getElementById('zl-close')!.addEventListener('click', async () => {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().close();
+  });
+  // abre a impressão sozinho quando as imagens carregarem
+  const imgs = [...document.images];
+  void Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => (i.onload = i.onerror = r))))).then(() => setTimeout(doPrint, 400));
 }
 
 /** Lê uma imagem e reduz para no máximo 1654 × 1063 px (140 × 90 mm a 300 dpi), em JPEG. */

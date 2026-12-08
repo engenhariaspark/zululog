@@ -49,6 +49,8 @@
       ]
     },
     "dialog:allow-open",
-    "core:window:allow-request-user-attention"
+    "core:window:allow-request-user-attention",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-close"
   ]
 }

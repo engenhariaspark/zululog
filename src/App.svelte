@@ -13,8 +13,7 @@
   import ClusterPanel from './components/ClusterPanel.svelte';
   import WorldMap from './components/WorldMap.svelte';
   import Awards from './components/Awards.svelte';
-  import QslSync from './components/QslSync.svelte';
-  import PaperQsl from './components/PaperQsl.svelte';
+  import QslManager from './components/QslManager.svelte';
   import RotorCompass from './components/RotorCompass.svelte';
   import ClassicTop from './components/ClassicTop.svelte';
   import ClassicMain from './components/ClassicMain.svelte';
@@ -32,8 +31,7 @@
     ['log', t('Log')],
     ['mapa', t('Mapa')],
     ['diplomas', t('Diplomas')],
-    ['qsl', t('Confirmações')],
-    ['papel', t('QSL de papel')],
+    ['qsl', 'QSL Manager'],
     ['ft8', t('Alertas FT8')],
   ];
 
@@ -74,8 +72,7 @@
           {#if app.view === 'log' || app.view === 'lado'}<div class="cell" class:half={app.view === 'lado'}><LogTable /></div>{/if}
           {#if app.view === 'mapa' || app.view === 'lado'}<div class="cell"><WorldMap /></div>{/if}
           {#if app.view === 'diplomas'}<div class="cell"><Awards /></div>{/if}
-          {#if app.view === 'qsl'}<div class="cell"><QslSync /></div>{/if}
-          {#if app.view === 'papel'}<div class="cell"><PaperQsl /></div>{/if}
+          {#if app.view === 'qsl' || app.view === 'papel'}<div class="cell"><QslManager /></div>{/if}
           {#if app.view === 'ft8'}<div class="cell"><DecodePanel /></div>{/if}
         </div>
       </div>

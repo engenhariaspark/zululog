@@ -18,7 +18,7 @@ import type { SpotItem } from './spots';
 import { t } from './i18n';
 import { stationExtra } from './station';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.9.1';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -81,7 +81,7 @@ class AppState {
   settingsTab = $state<SettingsTab>('estacao');
 
   /** O que aparece embaixo: log, mapa, os dois, diplomas ou confirmações. */
-  view = $state<View>((localStorage.getItem('zululog.view') as View) || 'lado');
+  view = $state<View>(((localStorage.getItem('zululog.view') as View) || 'lado').replace('papel', 'qsl') as View);
   setView(v: View) {
     this.view = v;
     localStorage.setItem('zululog.view', v);
@@ -94,7 +94,8 @@ class AppState {
     localStorage.setItem('zululog.layout', l);
   }
   topTab = $state<TopTab>((localStorage.getItem('zululog.toptab') as TopTab) || 'stats');
-  bottomTab = $state<BottomTab>((localStorage.getItem('zululog.bottomtab') as BottomTab) || 'main');
+  // 'papel' era a aba "QSL de papel", que virou parte do QSL Manager ('qsl')
+  bottomTab = $state<BottomTab>(((localStorage.getItem('zululog.bottomtab') as BottomTab) || 'main').replace('papel', 'qsl') as BottomTab);
   setTop(t: TopTab) {
     this.topTab = t;
     localStorage.setItem('zululog.toptab', t);
