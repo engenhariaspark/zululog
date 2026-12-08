@@ -14,6 +14,14 @@ export interface QslSettings {
   eqslPassword: string;
   eqslNick: string;
   eqslSince: string;
+  clublogEmail: string;
+  clublogPassword: string;
+  /** indicativo do log no ClubLog (vazio = o da estação) */
+  clublogCall: string;
+  clublogApiKey: string;
+  /** chave de API do logbook do QRZ.com (não é a senha) */
+  qrzlogKey: string;
+  qrzlogSince: string;
 }
 
 export const emptyQsl: QslSettings = {
@@ -26,7 +34,15 @@ export const emptyQsl: QslSettings = {
   eqslPassword: '',
   eqslNick: '',
   eqslSince: '',
+  clublogEmail: '',
+  clublogPassword: '',
+  clublogCall: '',
+  clublogApiKey: '',
+  qrzlogKey: '',
+  qrzlogSince: '',
 };
+
+export type QslService = 'lotw' | 'eqsl' | 'qrz';
 
 export interface Confirmation {
   call: string;
@@ -40,7 +56,7 @@ export interface Confirmation {
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
-export function parseConfirmations(adif: string, which: 'lotw' | 'eqsl'): Confirmation[] {
+export function parseConfirmations(adif: string, which: QslService): Confirmation[] {
   const out: Confirmation[] = [];
   for (const r of parseAdif(adif).records) {
     if (which === 'lotw' && r.QSL_RCVD && r.QSL_RCVD.toUpperCase() !== 'Y') continue;
@@ -97,7 +113,7 @@ export function indexByCall(log: Qso[]): Map<string, Qso[]> {
 }
 
 /** Aplica as confirmações; devolve só os QSOs que mudaram (cópias novas). */
-export function applyConfirmations(log: Qso[], confs: Confirmation[], which: 'lotw' | 'eqsl'): { changed: Qso[]; unmatched: number } {
+export function applyConfirmations(log: Qso[], confs: Confirmation[], which: QslService): { changed: Qso[]; unmatched: number } {
   const idx = indexByCall(log);
   const changed = new Map<Qso, Qso>();
   let unmatched = 0;
@@ -112,6 +128,10 @@ export function applyConfirmations(log: Qso[], confs: Confirmation[], which: 'lo
       cur.lotwRcvd = 'Y';
       cur.lotwSent = 'Y';
       if (c.date) cur.extra.LOTW_QSLRDATE = c.date;
+    } else if (which === 'qrz') {
+      cur.extra.QRZCOM_QSO_UPLOAD_STATUS = 'Y';
+      cur.extra.QRZCOM_QSO_DOWNLOAD_STATUS = 'Y';
+      if (c.date) cur.extra.QRZCOM_QSO_DOWNLOAD_DATE = c.date;
     } else {
       cur.eqslRcvd = 'Y';
       cur.eqslSent = 'Y';

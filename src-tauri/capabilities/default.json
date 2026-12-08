@@ -30,6 +30,12 @@
         },
         {
           "url": "https://www.eqsl.cc/*"
+        },
+        {
+          "url": "https://clublog.org/*"
+        },
+        {
+          "url": "https://logbook.qrz.com/*"
         }
       ]
     },

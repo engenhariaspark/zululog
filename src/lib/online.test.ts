@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { parseAdif } from './adif';
+import { applyConfirmations, parseConfirmations } from './qsl';
+import { adifLine, clublogReply, clublogSent, qrzlogConfirmedAdif, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
+import type { Qso } from './types';
+
+const qso = (over: Partial<Qso> = {}): Qso => ({
+  id: 1,
+  call: 'EA8TL',
+  start: '2026-12-01T21:15:00Z',
+  band: '20m',
+  mode: 'SSB',
+  submode: 'USB',
+  freq: 14.2,
+  rstSent: '59',
+  rstRcvd: '57',
+  extra: {},
+  ...over,
+});
+
+describe('ADIF de um QSO para o QRZ', () => {
+  it('leva o indicativo da estação e tira campos de outros serviços', () => {
+    const l = adifLine(qso({ extra: { CLUBLOG_QSO_UPLOAD_STATUS: 'Y', APP_LOG4OM_X: '1', STATE: 'GC' } }), 'pr8ep');
+    expect(l).toContain('<CALL:5>EA8TL');
+    expect(l).toContain('<STATION_CALLSIGN:5>PR8EP');
+    expect(l).toContain('<STATE:2>GC');
+    expect(l).not.toContain('CLUBLOG');
+    expect(l).not.toContain('APP_');
+    expect(l.endsWith('<EOR>')).toBe(true);
+    const r = parseAdif(l).records[0];
+    expect(r.QSO_DATE).toBe('20261201');
+    expect(r.TIME_ON).toBe('211500');
+  });
+  it('não troca o indicativo que o QSO já tem', () => {
+    expect(adifLine(qso({ stationCall: 'PR8EP/P' }), 'PR8EP')).toContain('<STATION_CALLSIGN:7>PR8EP/P');
+  });
+});
+
+describe('respostas do QRZ Logbook', () => {
+  it('INSERT aceito', () => {
+    const r = qrzlogReply('RESULT=OK&LOGID=130877825&COUNT=1');
+    expect(r).toMatchObject({ RESULT: 'OK', LOGID: '130877825', COUNT: '1' });
+    expect(qrzlogInsertOk(r)).toBe('ok');
+  });
+  it('duplicado conta como enviado', () => {
+    const r = qrzlogReply('RESULT=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED=');
+    expect(qrzlogInsertOk(r)).toBe('dup');
+  });
+  it('chave errada vira mensagem em português', () => {
+    const r = qrzlogReply('RESULT=AUTH&REASON=invalid api key XXXX&EXTENDED=');
+    expect(qrzlogInsertOk(r)).toBe('erro');
+    expect(qrzlogReason(r)).toMatch(/chave de API/);
+  });
+  it('FETCH com ADIF em &lt;&gt; e só os confirmados', () => {
+    const adif =
+      '&lt;call:5&gt;EA8TL&lt;qso_date:8&gt;20261201&lt;time_on:4&gt;2116&lt;band:3&gt;20m&lt;mode:3&gt;SSB' +
+      '&lt;app_qrzlog_logid:3&gt;101&lt;app_qrzlog_status:1&gt;C&lt;app_qrzlog_qsldate:8&gt;20261203&lt;eor&gt;\n' +
+      '&lt;call:4&gt;K1AA&lt;qso_date:8&gt;20261202&lt;time_on:4&gt;1000&lt;band:3&gt;40m&lt;mode:2&gt;CW' +
+      '&lt;app_qrzlog_logid:3&gt;102&lt;app_qrzlog_status:1&gt;N&lt;eor&gt;';
+    const r = qrzlogReply(`RESULT=OK&COUNT=2&LOGIDS=101,102&ADIF=${adif}`);
+    expect(r.COUNT).toBe('2');
+    const page = qrzlogConfirmedAdif(r.ADIF);
+    expect(page.total).toBe(2);
+    expect(page.maxLogId).toBe(102);
+    const confs = parseConfirmations(page.adif, 'qrz');
+    expect(confs).toHaveLength(1);
+    expect(confs[0].call).toBe('EA8TL');
+    expect(confs[0].date).toBe('20261203');
+
+    const log = [qso(), qso({ id: 2, call: 'K1AA', start: '2026-12-02T10:00:00Z', band: '40m', mode: 'CW' })];
+    const { changed, unmatched } = applyConfirmations(log, confs, 'qrz');
+    expect(unmatched).toBe(0);
+    expect(changed).toHaveLength(1);
+    expect(changed[0].extra.QRZCOM_QSO_DOWNLOAD_STATUS).toBe('Y');
+    expect(changed[0].extra.QRZCOM_QSO_DOWNLOAD_DATE).toBe('20261203');
+    expect(qrzlogSent(changed[0])).toBe(true);
+  });
+  it('ADIF do FETCH codificado como URL também é lido', () => {
+    const r = qrzlogReply('RESULT=OK&COUNT=1&ADIF=%3Ccall%3A4%3EK1AA%3Ceor%3E');
+    expect(r.ADIF).toBe('<call:4>K1AA<eor>');
+  });
+});
+
+describe('ClubLog', () => {
+  it('lê o que já foi enviado pelo Log4OM', () => {
+    expect(clublogSent(qso({ extra: { CLUBLOG_QSO_UPLOAD_STATUS: 'Y' } }))).toBe(true);
+    expect(clublogSent(qso({ extra: { CLUBLOG_QSO_UPLOAD_STATUS: 'M' } }))).toBe(false);
+    expect(clublogSent(qso())).toBe(false);
+  });
+  it('traduz as respostas do putlogs', () => {
+    expect(clublogReply(200, 'OK').ok).toBe(true);
+    expect(clublogReply(403, 'Login rejected').message).toMatch(/senha/);
+    expect(clublogReply(403, 'Invalid API key').message).toMatch(/API/);
+    expect(clublogReply(400, 'Callsign not found in your account').message).toMatch(/Callsign not found.*400/);
+  });
+});

@@ -12,6 +12,16 @@ import {
   parseConfirmations,
   type QslSettings,
 } from './qsl';
+import {
+  adifLine,
+  clublogReply,
+  clublogSent,
+  qrzlogConfirmedAdif,
+  qrzlogInsertOk,
+  qrzlogReason,
+  qrzlogReply,
+  qrzlogSent,
+} from './online';
 
 const KEY = 'zululog.qsl';
 
@@ -35,13 +45,23 @@ async function http(url: string, init?: { method?: string; body?: string; header
   return r.text();
 }
 
+/** Como `http`, mas devolve o código e o texto mesmo quando o site responde erro. */
+async function httpRaw(url: string, init: { method: string; body: string | FormData; headers?: Record<string, string> }) {
+  const { fetch } = await import('@tauri-apps/plugin-http');
+  const r = await fetch(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init.headers ?? {}) } });
+  return { status: r.status, text: await r.text() };
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 const ymd = () => today().replace(/-/g, '');
 
 class QslSync {
   cfg = $state<QslSettings>(load());
   tqsl = $state<{ path: string | null; locations: string[] }>({ path: null, locations: [] });
-  busy = $state<'' | 'lotw-up' | 'lotw-down' | 'eqsl-up' | 'eqsl-down'>('');
+  busy = $state<'' | 'lotw-up' | 'lotw-down' | 'eqsl-up' | 'eqsl-down' | 'clublog-up' | 'qrz-up' | 'qrz-down'>('');
+  /** progresso do envio ao QRZ (um QSO por vez) */
+  progress = $state('');
+  private stop = false;
   log = $state<{ t: string; text: string; kind: 'ok' | 'erro' | 'info' }[]>([]);
 
   save() {
@@ -69,14 +89,154 @@ class QslSync {
     return app.log.filter((q) => q.eqslSent !== 'Y' && q.eqslRcvd !== 'Y');
   }
 
-  private async markSent(qs: Qso[], which: 'lotw' | 'eqsl') {
+  pendingClublog(): Qso[] {
+    return app.log.filter((q) => !clublogSent(q));
+  }
+  pendingQrz(): Qso[] {
+    return app.log.filter((q) => !qrzlogSent(q));
+  }
+
+  private async markSent(qs: Qso[], which: 'lotw' | 'eqsl' | 'clublog' | 'qrz') {
     const d = ymd();
     const upd = qs.map((q) =>
       which === 'lotw'
         ? { ...q, lotwSent: 'Y', extra: { ...q.extra, LOTW_QSLSDATE: d } }
-        : { ...q, eqslSent: 'Y', extra: { ...q.extra, EQSL_QSLSDATE: d } },
+        : which === 'eqsl'
+          ? { ...q, eqslSent: 'Y', extra: { ...q.extra, EQSL_QSLSDATE: d } }
+          : which === 'clublog'
+            ? { ...q, extra: { ...q.extra, CLUBLOG_QSO_UPLOAD_STATUS: 'Y', CLUBLOG_QSO_UPLOAD_DATE: d } }
+            : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } },
     );
     await app.updateMany(upd);
+  }
+
+  /** Para o envio ao QRZ no meio. */
+  cancel() {
+    this.stop = true;
+  }
+
+  async uploadClublog() {
+    const qs = this.pendingClublog();
+    if (!qs.length) return this.say('ClubLog: nenhum QSO pendente de envio.', 'ok');
+    const c = this.cfg;
+    const call = (c.clublogCall.trim() || app.station.call).toUpperCase();
+    if (!c.clublogEmail || !c.clublogPassword) return this.say('ClubLog: informe e-mail e senha do ClubLog.', 'erro');
+    if (!c.clublogApiKey.trim()) return this.say('ClubLog: falta a chave de API do ClubLog.', 'erro');
+    if (!call) return this.say('ClubLog: informe o indicativo do log.', 'erro');
+    this.busy = 'clublog-up';
+    try {
+      // o ClubLog recebe arquivos de até alguns MB; mandamos em partes de 2000 QSOs
+      for (let i = 0; i < qs.length; i += 2000) {
+        const part = qs.slice(i, i + 2000);
+        const form = new FormData();
+        form.set('email', c.clublogEmail.trim());
+        form.set('password', c.clublogPassword);
+        form.set('callsign', call);
+        form.set('api', c.clublogApiKey.trim());
+        form.set('clear', '0');
+        form.set('file', new Blob([writeAdif(part, VERSION)], { type: 'text/plain' }), 'zululog.adi');
+        this.say(`ClubLog: enviando ${part.length} QSOs para o log ${call}…`);
+        const r = await httpRaw('https://clublog.org/putlogs.php', { method: 'POST', body: form });
+        const res = clublogReply(r.status, r.text);
+        if (!res.ok) throw new Error(res.message);
+        await this.markSent(part, 'clublog');
+      }
+      this.say(`ClubLog: ${qs.length} QSOs enviados. O ClubLog processa o arquivo em alguns minutos.`, 'ok');
+    } catch (e) {
+      this.say('ClubLog: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  private async qrzApi(params: Record<string, string>) {
+    const body = new URLSearchParams({ KEY: this.cfg.qrzlogKey.trim(), ...params }).toString();
+    const r = await httpRaw('https://logbook.qrz.com/api', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    if (r.status !== 200) throw new Error(`o QRZ respondeu ${r.status}`);
+    return qrzlogReply(r.text);
+  }
+
+  async uploadQrz() {
+    const qs = this.pendingQrz();
+    if (!qs.length) return this.say('QRZ: nenhum QSO pendente de envio.', 'ok');
+    if (!this.cfg.qrzlogKey.trim()) return this.say('QRZ: informe a chave de API do logbook do QRZ.com.', 'erro');
+    this.busy = 'qrz-up';
+    this.stop = false;
+    let ok = 0;
+    let dup = 0;
+    let fail = 0;
+    let lastErr = '';
+    try {
+      this.say(`QRZ: enviando ${qs.length} QSOs, um por vez…`);
+      const done: Qso[] = [];
+      for (let i = 0; i < qs.length && !this.stop; i++) {
+        const r = await this.qrzApi({ ACTION: 'INSERT', ADIF: adifLine(qs[i], app.station.call) });
+        const res = qrzlogInsertOk(r);
+        if (res === 'erro') {
+          fail++;
+          lastErr = qrzlogReason(r);
+          // chave errada: não adianta continuar
+          if (/chave|assinatura/.test(lastErr)) break;
+        } else {
+          res === 'ok' ? ok++ : dup++;
+          done.push(qs[i]);
+        }
+        if (done.length >= 25) await this.markSent(done.splice(0), 'qrz');
+        this.progress = `${i + 1}/${qs.length}`;
+      }
+      if (done.length) await this.markSent(done, 'qrz');
+      const msg = `QRZ: ${ok} QSOs enviados${dup ? `, ${dup} já estavam lá` : ''}${fail ? `, ${fail} recusados (${lastErr})` : ''}${this.stop ? ' — parado por você' : ''}.`;
+      this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
+    } catch (e) {
+      this.say('QRZ: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+    } finally {
+      this.busy = '';
+      this.progress = '';
+    }
+  }
+
+  async downloadQrz(all = false) {
+    if (!this.cfg.qrzlogKey.trim()) return this.say('QRZ: informe a chave de API do logbook do QRZ.com.', 'erro');
+    this.busy = 'qrz-down';
+    try {
+      const since = all ? '' : this.cfg.qrzlogSince;
+      this.say(since ? `QRZ: buscando QSOs alterados desde ${since.split('-').reverse().join('/')}…` : 'QRZ: buscando o logbook inteiro…');
+      let after = 0;
+      let total = 0;
+      const confs = [];
+      for (;;) {
+        const opt = [`TYPE:ADIF`, `MAX:250`, `AFTERLOGID:${after}`];
+        if (since) opt.push(`MODSINCE:${since}`);
+        const r = await this.qrzApi({ ACTION: 'FETCH', OPTION: opt.join(',') });
+        if (r.RESULT !== 'OK') {
+          // sem nada novo o QRZ responde FAIL com COUNT=0
+          if (r.COUNT === '0' || /no log entries/i.test(r.REASON ?? '')) break;
+          throw new Error(qrzlogReason(r));
+        }
+        const page = qrzlogConfirmedAdif(r.ADIF ?? '');
+        confs.push(...parseConfirmations(page.adif, 'qrz'));
+        total += page.total;
+        if (page.total < 250 || !page.maxLogId || page.maxLogId <= after) break;
+        after = page.maxLogId;
+        this.say(`QRZ: lidos ${total} QSOs…`);
+      }
+      const { changed, unmatched } = applyConfirmations(app.log, confs, 'qrz');
+      if (changed.length) await app.updateMany(changed);
+      this.cfg.qrzlogSince = today();
+      this.save();
+      this.say(
+        `QRZ: ${total} QSOs lidos, ${confs.length} confirmados, ${changed.length} atualizados no log${unmatched ? `, ${unmatched} sem QSO correspondente` : ''}.`,
+        'ok',
+      );
+    } catch (e) {
+      this.say('QRZ: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+    } finally {
+      this.busy = '';
+    }
   }
 
   async uploadLotw() {

@@ -30,7 +30,8 @@ sempre (GPL).
   para o *seu* log; clique e o rádio vai para a frequência; **banda-mapa** com a régua da banda
 - **Mapa-múndi** com linha cinza ao vivo, sua estação, caminho até o indicativo, QSOs e spots
 - **Diplomas**: DXCC, WAZ, WAS, WAC, WPX e IOTA por banda e modo, com o que falta
-- **LoTW** (envio pelo TQSL e download das confirmações) e **eQSL** (envio e cartões recebidos)
+- **LoTW** (envio pelo TQSL e download das confirmações), **eQSL** (envio e cartões recebidos),
+  **ClubLog** (envio) e **logbook do QRZ.com** (envio e confirmações)
 - **Importa e exporta ADIF** (traz o log do Log4OM e de outros com todos os campos)
 - **Banco SQLite** com backup automático diário e botão *Fazer backup agora*
 - **Assistente de configuração** na primeira vez

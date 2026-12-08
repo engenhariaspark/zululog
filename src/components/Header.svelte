@@ -44,8 +44,10 @@
     <span class="dot"></span>
     {#if rig.live.connected}
       <span class="mono freq">{fmtHz(rig.live.freqHz)}</span>
-      <span class="mode">{rig.live.mode || '—'}</span>
-      <span class="rname">{rigName}</span>
+      <span class="side">
+        <span class="mode">{rig.live.mode || '—'}</span>
+        <span class="rname">{rigName}</span>
+      </span>
     {:else if rig.active}
       {rigName}: {rig.live.error ? 'sem resposta' : 'conectando…'}
     {:else}
@@ -166,12 +168,21 @@
     background: var(--new);
   }
   .freq {
-    font-size: 17px;
+    font-size: 30px;
+    line-height: 1;
     font-weight: 700;
     color: var(--accent);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
   }
   .mode {
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 15px;
   }
   .rname {
     color: var(--muted);

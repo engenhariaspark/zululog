@@ -20,7 +20,7 @@
     ['log', 'Log'],
     ['mapa', 'Mapa'],
     ['diplomas', 'Diplomas'],
-    ['qsl', 'LoTW / eQSL'],
+    ['qsl', 'Confirmações'],
   ];
 
   onMount(() => app.init());
@@ -28,6 +28,7 @@
 </script>
 
 <div class="shell">
+  <div class="marca" aria-hidden="true"></div>
   <Header />
 
   {#if app.ready}
@@ -134,6 +135,18 @@
   }
   .r {
     margin-left: auto;
+  }
+  /* torre com antenas bem clarinha por cima de tudo, sem pegar clique */
+  .marca {
+    position: fixed;
+    right: 3vw;
+    bottom: 34px;
+    width: 46vh;
+    height: 72vh;
+    background: url('/torre.svg') no-repeat center bottom / contain;
+    opacity: 0.09;
+    pointer-events: none;
+    z-index: 20;
   }
   .toast {
     position: fixed;

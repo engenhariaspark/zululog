@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
+  import { clublogSent, qrzlogConfirmed, qrzlogSent } from '../lib/online';
 
-  /** LoTW e eQSL: dados de acesso, pendências e botões de enviar/baixar. */
+  /** LoTW, eQSL, ClubLog e QRZ: dados de acesso, pendências e botões de enviar/baixar. */
   onMount(() => qsl.findTqsl().catch(() => undefined));
 
   const lotw = $derived({
@@ -15,6 +16,16 @@
     pend: app.log.filter((q) => q.eqslSent !== 'Y' && q.eqslRcvd !== 'Y').length,
     sent: app.log.filter((q) => q.eqslSent === 'Y').length,
     conf: app.log.filter((q) => q.eqslRcvd === 'Y').length,
+  });
+
+  const club = $derived({
+    pend: app.log.filter((q) => !clublogSent(q)).length,
+    sent: app.log.filter(clublogSent).length,
+  });
+  const qrz = $derived({
+    pend: app.log.filter((q) => !qrzlogSent(q)).length,
+    sent: app.log.filter(qrzlogSent).length,
+    conf: app.log.filter(qrzlogConfirmed).length,
   });
 
   async function pickTqsl() {
@@ -96,6 +107,61 @@
       <p class="note">Última busca: {fmt(qsl.cfg.eqslSince)}. eQSL vale para WAZ, WAC e WPX; para DXCC e WAS só LoTW ou cartão de papel.</p>
     </div>
 
+    <div class="col">
+      <div class="h"><b>ClubLog</b> <span>clublog.org</span></div>
+      <div class="nums">
+        <span><b class="mono warn">{club.pend}</b>a enviar</span>
+        <span><b class="mono">{club.sent}</b>enviados</span>
+      </div>
+      <div class="grid">
+        <label>E-mail <input bind:value={qsl.cfg.clublogEmail} onchange={() => qsl.save()} autocomplete="off" /></label>
+        <label>Senha de aplicativo <input type="password" bind:value={qsl.cfg.clublogPassword} onchange={() => qsl.save()} autocomplete="off" /></label>
+      </div>
+      <div class="grid">
+        <label
+          >Indicativo do log
+          <input class="mono" bind:value={qsl.cfg.clublogCall} onchange={() => qsl.save()} placeholder={app.station.call} autocomplete="off" />
+        </label>
+        <label>Chave de API <input type="password" bind:value={qsl.cfg.clublogApiKey} onchange={() => qsl.save()} autocomplete="off" /></label>
+      </div>
+      <div class="btns">
+        <button class="primary" onclick={() => qsl.uploadClublog()} disabled={!!qsl.busy || !club.pend}>
+          {qsl.busy === 'clublog-up' ? 'Enviando…' : `Enviar ${club.pend} QSOs`}
+        </button>
+      </div>
+      <p class="note">
+        Use a <b>senha de aplicativo</b> criada no ClubLog (Settings → App Passwords), não a senha de entrar no site. O ClubLog
+        serve para OQRS de expedições e para as listas Most Wanted; ele não confirma QSO para diploma.
+      </p>
+    </div>
+
+    <div class="col">
+      <div class="h"><b>QRZ.com</b> <span>Logbook</span></div>
+      <div class="nums">
+        <span><b class="mono warn">{qrz.pend}</b>a enviar</span>
+        <span><b class="mono">{qrz.sent}</b>enviados</span>
+        <span><b class="mono ok">{qrz.conf}</b>confirmados</span>
+      </div>
+      <label
+        >Chave de API do logbook
+        <input class="mono" type="password" bind:value={qsl.cfg.qrzlogKey} onchange={() => qsl.save()} placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
+      </label>
+      <div class="btns">
+        {#if qsl.busy === 'qrz-up'}
+          <button class="primary" disabled>Enviando {qsl.progress}…</button>
+          <button onclick={() => qsl.cancel()}>Parar</button>
+        {:else}
+          <button class="primary" onclick={() => qsl.uploadQrz()} disabled={!!qsl.busy || !qrz.pend}>Enviar {qrz.pend} QSOs</button>
+        {/if}
+        <button onclick={() => qsl.downloadQrz()} disabled={!!qsl.busy}>{qsl.busy === 'qrz-down' ? 'Baixando…' : 'Baixar confirmações'}</button>
+        <button class="ghost small" onclick={() => qsl.downloadQrz(true)} disabled={!!qsl.busy} title="Lê o logbook inteiro do QRZ">Tudo</button>
+      </div>
+      <p class="note">
+        Última busca: {fmt(qsl.cfg.qrzlogSince)}. A chave fica em qrz.com → <b>Logbook</b> → Settings (é diferente da senha e da
+        consulta XML). O QRZ recebe um QSO por vez: um log grande demora alguns minutos.
+      </p>
+    </div>
+
     <div class="col act">
       <div class="h"><b>Atividade</b></div>
       <div class="acts">
@@ -117,7 +183,7 @@
   }
   .cols {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
     gap: 14px;
     padding: 12px;
   }
