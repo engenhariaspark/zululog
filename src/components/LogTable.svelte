@@ -3,6 +3,8 @@
   import { app } from '../lib/app.svelte';
   import type { Qso } from '../lib/types';
 
+  /** Só os QSOs deste indicativo (aba "Já trabalhado" da tela clássica). */
+  let { only = '' }: { only?: string } = $props();
   let search = $state('');
   /** Linhas mostradas: o log pode ter dezenas de milhares de QSOs. */
   let limit = $state(300);
@@ -12,6 +14,7 @@
     const out: Qso[] = [];
     for (let i = app.log.length - 1; i >= 0; i--) {
       const q = app.log[i];
+      if (only && q.call !== only) continue;
       if (
         !s ||
         q.call.includes(s) ||

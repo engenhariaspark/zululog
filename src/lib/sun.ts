@@ -46,3 +46,35 @@ export function greatCircle(a: { lat: number; lon: number }, b: { lat: number; l
   }
   return out;
 }
+
+/**
+ * Nascer e pôr do Sol (UTC, minutos desde 0h do dia) num ponto, no dia de `date`.
+ * null quando o Sol não nasce ou não se põe (regiões polares).
+ */
+export function sunTimes(lat: number, lon: number, date: Date): { rise: number; set: number } | null {
+  const noon = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 12);
+  const d = noon / 86_400_000 - 10957.5;
+  const g = (357.529 + 0.98560028 * d) * RAD;
+  const q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;
+  const e = (23.439 - 0.00000036 * d) * RAD;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / RAD;
+  const decl = Math.asin(Math.sin(e) * Math.sin(L));
+  // equação do tempo em minutos
+  let eot = (q - ra) % 360;
+  if (eot > 180) eot -= 360;
+  if (eot < -180) eot += 360;
+  eot *= 4;
+  const φ = lat * RAD;
+  const cosH = (Math.sin(-0.833 * RAD) - Math.sin(φ) * Math.sin(decl)) / (Math.cos(φ) * Math.cos(decl));
+  if (cosH > 1 || cosH < -1) return null;
+  const h = (Math.acos(cosH) / RAD) * 4; // minutos
+  const solarNoon = 720 - lon * 4 - eot;
+  const wrap = (m: number) => ((Math.round(m) % 1440) + 1440) % 1440;
+  return { rise: wrap(solarNoon - h), set: wrap(solarNoon + h) };
+}
+
+/** Minutos desde 0h UTC → "HH:MM". */
+export function fmtMinutes(m: number): string {
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}

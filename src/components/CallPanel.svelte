@@ -8,6 +8,7 @@
   import { alertFor, entityMatrix, GROUPS, totals, type Alert } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
   import StationCard from './StationCard.svelte';
+  import { autoLookup } from '../lib/autolookup.svelte';
 
   let now = $state(Date.now());
   const tick = setInterval(() => (now = Date.now()), 30000);
@@ -42,24 +43,8 @@
     return MATRIX_BANDS.filter((b) => m.has(b)).map((b) => ({ band: b, n: m.get(b)!, pct: (m.get(b)! / max) * 100 }));
   });
 
-  // Consulta QRZ.com/HamQTH quando o indicativo para de mudar
-  let qTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => {
-    const c = call;
-    clearTimeout(qTimer);
-    if (!lookup.active || c.length < 3) {
-      lookup.data = undefined;
-      lookup.error = '';
-      return;
-    }
-    qTimer = setTimeout(async () => {
-      const d = await lookup.lookup(c);
-      if (!d || !lookup.cfg.fill || app.draft.call !== c) return;
-      if (!app.draft.name && d.name) app.draft.name = d.name.split(' ')[0];
-      if (!app.draft.qth && d.qth) app.draft.qth = d.qth;
-      if (!app.draft.grid && d.grid) app.draft.grid = d.grid;
-    }, 600);
-  });
+  // a tela clássica consulta o QRZ sozinha (este painel só aparece na aba F2)
+  if (app.layout === 'moderna') autoLookup();
 
   const fmtDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`;
 </script>

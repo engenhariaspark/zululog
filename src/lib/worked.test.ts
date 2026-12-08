@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Qso } from './types';
-import { alertFor, entityMatrix, totals } from './worked';
+import { alertFor, callMatrix, entityMatrix, isNewGrid, qslCells, totals } from './worked';
 
 const q = (p: Partial<Qso>): Qso => ({ call: 'X', start: '2026-01-01T00:00:00Z', band: '20m', mode: 'SSB', extra: {}, ...p });
 const log = [
@@ -43,5 +43,34 @@ describe('matrixIndex', () => {
     expect(m.cells['40m'].DIGI).toBe('confirmed');
     expect(alertFor(m, '15m', 'SSB')).toBe('NEW_BAND');
     expect(idx({ dxcc: 1, name: 'Canada' }).entity).toBe('none');
+  });
+});
+
+
+describe('tela clássica', () => {
+  const q = (call: string, band: string, mode: string, x: Partial<Qso> = {}): Qso => ({
+    call, band, mode, start: '2026-01-01T00:00:00Z', dxcc: 108, country: 'Brazil', extra: {}, ...x,
+  });
+  const log: Qso[] = [
+    q('PY2AA', '20m', 'SSB', { lotwRcvd: 'Y', grid: 'GG66' }),
+    q('PY8BB', '40m', 'FT8', { extra: { QRZCOM_QSO_DOWNLOAD_STATUS: 'Y' } }),
+    q('PY8BB', '20m', 'CW'),
+  ];
+  it('confirmações por país, banda e modo', () => {
+    const c = qslCells(log, { dxcc: 108, name: 'Brazil' }, 'PY8BB', '20m', 'SSB');
+    expect(c.country.LOTW).toEqual({ entity: 'confirmed', call: 'worked' });
+    expect(c.country.QRZCOM).toEqual({ entity: 'confirmed', call: 'confirmed' });
+    expect(c.band.QRZCOM).toEqual({ entity: 'worked', call: 'worked' });
+    expect(c.mode.LOTW).toEqual({ entity: 'confirmed', call: 'none' });
+  });
+  it('quadro do indicativo e grid novo', () => {
+    const m = callMatrix(log, 'PY8BB');
+    expect(m['40m'].DIGI).toBe('worked');
+    expect(m['20m'].CW).toBe('worked');
+    expect(m['20m'].PHONE).toBe('none');
+    expect(isNewGrid(log, 'GG66xx')).toBe(false);
+    expect(isNewGrid(log, 'GG66', '40m')).toBe(true);
+    expect(isNewGrid(log, 'GI85')).toBe(true);
+    expect(isNewGrid(log, 'GI')).toBe(false);
   });
 });

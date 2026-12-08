@@ -16,6 +16,10 @@
   import QslSync from './components/QslSync.svelte';
   import PaperQsl from './components/PaperQsl.svelte';
   import RotorCompass from './components/RotorCompass.svelte';
+  import ClassicTop from './components/ClassicTop.svelte';
+  import ClassicMain from './components/ClassicMain.svelte';
+  import { rig } from './lib/rig.svelte';
+  import { cluster } from './lib/net.svelte';
   import { rotor } from './lib/rotor.svelte';
   import { dx } from './lib/dxpath.svelte';
   import { updater } from './lib/update.svelte';
@@ -47,9 +51,11 @@
 
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
-  <Header />
+  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header />{/if}
 
-  {#if app.ready}
+  {#if app.ready && app.layout === 'classica'}
+    <ClassicMain />
+  {:else if app.ready}
     <main>
       <QsoEntry />
       <CallPanel />
@@ -73,6 +79,12 @@
 
   <footer>
     <span>{t('{0} QSOs', tot.qsos.toLocaleString(LOCALE))}</span>
+    {#if app.layout === 'classica'}
+      <button class="st" class:on={cluster.state.connected} class:err={!!cluster.state.error} onclick={() => app.setBottom('cluster')} title={cluster.state.error ?? cluster.state.host}>Cluster</button>
+      <button class="st" class:on={rig.live.connected} class:err={!!rig.active && !rig.live.connected} onclick={() => app.openSettings('radio')} title={rig.live.error ?? rig.active?.name ?? ''}>CAT</button>
+      {#if rig.wsjtxCfg.enabled}<button class="st" class:on={!!rig.wsjtx} onclick={() => app.openSettings('wsjtx')}>WSJT-X</button>{/if}
+      {#if rotor.cfg.enabled}<button class="st" class:on={rotor.live.connected} class:err={!rotor.live.connected} onclick={() => app.openSettings('rotor')}>{t('Rotor')}</button>{/if}
+    {/if}
     <span>{t('DXCC {0} trabalhados · {1} confirmados', tot.dxccWorked, tot.dxccConfirmed)}</span>
     <span>{t('Base de países: {0}', app.cty.size ? t('{0} entidades', app.cty.size) : t('não carregada'))}</span>
     {#if updater.available}
@@ -190,6 +202,34 @@
     opacity: 0.09;
     pointer-events: none;
     z-index: 20;
+  }
+  .st {
+    padding: 0 8px 0 18px;
+    font-size: 12px;
+    background: transparent;
+    border: none;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--muted);
+    position: relative;
+  }
+  .st::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: var(--dim);
+  }
+  .st.on::before {
+    background: var(--ok);
+    box-shadow: 0 0 5px var(--ok);
+  }
+  .st.err::before {
+    background: var(--new);
   }
   .toast {
     position: fixed;

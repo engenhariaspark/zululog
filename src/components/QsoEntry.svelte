@@ -21,8 +21,17 @@
     return x;
   }
 
+  let { variant = 'moderna' }: { variant?: 'moderna' | 'classica' } = $props();
   const d = app.draft;
-  let callEl: HTMLInputElement;
+  const info = $derived(app.draft.call.length >= 2 ? app.lookup(app.draft.call) : undefined);
+  /** Já trabalhou esse indicativo nesta banda e modo hoje? (aviso de duplicado) */
+  const dupe = $derived.by(() => {
+    const c = app.draft.call;
+    if (c.length < 3) return false;
+    const day = new Date().toISOString().slice(0, 10);
+    return app.log.some((q) => q.call === c && q.band === app.draft.band && q.mode === app.draft.mode && q.start.startsWith(day));
+  });
+  let callEl = $state<HTMLInputElement>();
   /** Hora em que o indicativo começou a ser digitado (início do QSO). */
   let startedAt: Date | null = null;
   let error = $state('');
@@ -118,7 +127,7 @@
     const dr = app.draft;
     if (!isCall(dr.call)) {
       error = t('Indicativo inválido');
-      callEl.focus();
+      callEl?.focus();
       return;
     }
     const start = startIso();
@@ -160,7 +169,7 @@
     app.draft.rstRcvd = defaultRst(app.draft.mode);
     startedAt = null;
     error = '';
-    callEl.focus();
+    callEl?.focus();
   }
 
   function onKey(e: KeyboardEvent) {
@@ -176,6 +185,59 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+{#if variant === 'classica'}
+<section class="cl-entry" onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
+  <div class="cl-row top">
+    <input
+      bind:this={callEl}
+      class="mono cl-call"
+      value={app.draft.call}
+      oninput={onCall}
+      onblur={fillFromLog}
+      spellcheck="false"
+      autocomplete="off"
+      placeholder={t('INDICATIVO')}
+      aria-label={t('Indicativo')}
+    />
+    <label class="in">S<input class="mono" bind:value={app.draft.rstSent} title={t('RST enviado')} /></label>
+    <label class="in">R<input class="mono" bind:value={app.draft.rstRcvd} title={t('RST recebido')} /></label>
+  </div>
+  <div class="cl-grid">
+    <span class="k">{t('Nome')}</span><input bind:value={app.draft.name} placeholder={t('Nome do operador')} />
+    <span class="k">{t('Grid')}</span><input class="mono grid" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" />
+
+    <span class="k">QTH</span><input bind:value={app.draft.qth} />
+    <span class="k">{t('Início')}</span>
+    <span class="pair"><input class="mono" bind:value={app.draft.date} placeholder={t('data agora')} title={t('Data UTC (AAAA-MM-DD)')} /><input class="mono" bind:value={app.draft.time} placeholder={t('hora agora')} title={t('Hora UTC (HHMM)')} /></span>
+
+    <span class="k">{t('Banda')}</span>
+    <select bind:value={app.draft.band} onchange={onBand}>
+      {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
+    </select>
+    <span class="k">{t('Potência')}</span><input class="mono" bind:value={app.draft.txPwr} placeholder={String(app.station.txPwr || '')} title={t('Potência (W)')} />
+
+    <span class="k">{t('Modo')}</span>
+    <select bind:value={app.draft.mode} onchange={onMode}>
+      {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
+    </select>
+    <span class="k">{t('Comentário')}</span><input bind:value={app.draft.comment} />
+
+    <span class="k">{t('País')}</span><input readonly tabindex="-1" class="ro" value={info?.name ?? ''} />
+    <span class="k">ITU / CQ</span>
+    <span class="pair"><input readonly tabindex="-1" class="ro mono" value={info?.ituz ?? ''} /><input readonly tabindex="-1" class="ro mono" value={info?.cqz ?? ''} /></span>
+
+    <span class="k">{t('Freq')}</span>
+    <input class="mono" bind:value={app.draft.freq} onchange={onFreq} placeholder="14.074" inputmode="decimal" title={t('Frequência (MHz)')} />
+    <span class="k"></span>
+    <span class="acts">
+      {#if dupe}<span class="dupe" title={t('Já tem QSO com ele hoje nesta banda e modo')}>!</span>{/if}
+      <button class="ghost" onclick={clear} title="Esc">{t('Limpar')}</button>
+      <button class="primary" onclick={save} title="Enter">{t('Gravar')}</button>
+    </span>
+  </div>
+  {#if error}<div class="error">{error}</div>{/if}
+</section>
+{:else}
 <section class="panel entry" onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
   <div class="panel-title">
     {t('Novo QSO')}
@@ -266,8 +328,93 @@
     </div>
   </div>
 </section>
+{/if}
 
 <style>
+  .cl-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    overflow: auto;
+  }
+  .cl-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .cl-call {
+    flex: 1;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    background: #f8fafc;
+    color: #0b1a2f;
+    border-radius: 3px;
+  }
+  .cl-call::placeholder {
+    color: #94a3b8;
+  }
+  .in {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    width: 72px;
+  }
+  .cl-grid {
+    display: grid;
+    grid-template-columns: auto 1fr auto 1fr;
+    gap: 5px 8px;
+    align-items: center;
+  }
+  .cl-grid input,
+  .cl-grid select {
+    padding: 3px 6px;
+    border-radius: 3px;
+    font-size: 13px;
+  }
+  .k {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .grid {
+    text-transform: uppercase;
+  }
+  .ro {
+    background: #0f1d33;
+    color: var(--accent);
+    border-style: dashed;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .acts {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .acts button {
+    padding: 3px 12px;
+  }
+  .dupe {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--new);
+    color: #fff;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0 8px var(--new);
+  }
   .entry {
     display: flex;
     flex-direction: column;

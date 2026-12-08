@@ -39,6 +39,12 @@
         },
         {
           "url": "https://api.github.com/repos/engenhariaspark/zululog/*"
+        },
+        {
+          "url": "https://www.hamqsl.com/*"
+        },
+        {
+          "url": "https://api.open-meteo.com/*"
         }
       ]
     },

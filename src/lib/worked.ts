@@ -118,3 +118,68 @@ export function matrixIndex(log: Qso[]): (info: Pick<CallInfo, 'dxcc' | 'name'>)
   }
   return (info) => (info.dxcc ? byKey.get(`#${info.dxcc}`) : undefined) ?? byKey.get(norm(info.name)) ?? EMPTY;
 }
+
+// ---------------------------------------------------------------- tela clássica
+
+export type QslService = 'QSL' | 'EQSL' | 'LOTW' | 'QRZCOM';
+export const QSL_SERVICES: QslService[] = ['QSL', 'EQSL', 'LOTW', 'QRZCOM'];
+
+function confirmedBy(q: Qso, s: QslService): boolean {
+  if (s === 'QSL') return q.qslRcvd === 'Y';
+  if (s === 'EQSL') return q.eqslRcvd === 'Y';
+  if (s === 'LOTW') return q.lotwRcvd === 'Y';
+  return (q.extra.QRZCOM_QSO_DOWNLOAD_STATUS ?? '').toUpperCase() === 'Y';
+}
+
+/** Situação de uma confirmação: do país (ou da banda/modo) e do próprio indicativo. */
+export type QslCells = Record<'country' | 'band' | 'mode', Record<QslService, { entity: Cell; call: Cell }>>;
+
+/**
+ * Quadro de confirmações do painel de estatísticas: para o país, para o país nesta banda e
+ * para o país neste modo, se já foi confirmado por QSL de papel, eQSL, LoTW ou QRZ.com —
+ * e o mesmo só com o indicativo digitado.
+ */
+export function qslCells(log: Qso[], info: Pick<CallInfo, 'dxcc' | 'name'>, call: string, band: string, mode: string): QslCells {
+  const g = modeGroup(mode);
+  const scopes = {
+    country: (_q: Qso) => true,
+    band: (q: Qso) => q.band === band,
+    mode: (q: Qso) => modeGroup(q.mode) === g,
+  };
+  const out = {} as QslCells;
+  for (const [name, fits] of Object.entries(scopes) as [keyof QslCells, (q: Qso) => boolean][]) {
+    const row = {} as Record<QslService, { entity: Cell; call: Cell }>;
+    for (const s of QSL_SERVICES) row[s] = { entity: 'none', call: 'none' };
+    for (const q of log) {
+      if (!sameEntity(q, info) || !fits(q)) continue;
+      const mine = q.call === call;
+      for (const s of QSL_SERVICES) {
+        const st: Cell = confirmedBy(q, s) ? 'confirmed' : 'worked';
+        const c = row[s];
+        if (c.entity !== 'confirmed') c.entity = st;
+        if (mine && c.call !== 'confirmed') c.call = st;
+      }
+    }
+    out[name] = row;
+  }
+  return out;
+}
+
+/** Bandas × PH/CW/DIG só do indicativo (não do país). */
+export function callMatrix(log: Qso[], call: string): Record<string, Record<Group, Cell>> {
+  const cells: Record<string, Record<Group, Cell>> = {};
+  for (const q of log) {
+    if (q.call !== call) continue;
+    const row = (cells[q.band] ??= { PHONE: 'none', CW: 'none', DIGI: 'none' });
+    const g = modeGroup(q.mode);
+    if (row[g] !== 'confirmed') row[g] = isConfirmed(q) ? 'confirmed' : 'worked';
+  }
+  return cells;
+}
+
+/** Quadrado de 4 letras (GI85) que nunca apareceu no log; na mesma banda, quando `band` vem. */
+export function isNewGrid(log: Qso[], grid: string, band?: string): boolean {
+  const g = grid.trim().slice(0, 4).toUpperCase();
+  if (g.length < 4) return false;
+  return !log.some((q) => (q.grid ?? '').slice(0, 4).toUpperCase() === g && (!band || q.band === band));
+}

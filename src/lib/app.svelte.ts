@@ -17,7 +17,7 @@ import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
 import { t } from './i18n';
 
-export const VERSION = '0.7.1';
+export const VERSION = '0.8.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -56,6 +56,11 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
 }
 
 export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel';
+export type Layout = 'classica' | 'moderna';
+/** Abas de cima da tela clássica (F1–F5) e de baixo (F6–F11 e as do programa). */
+export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
+export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'diplomas' | 'qsl' | 'papel';
+
 export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
@@ -79,6 +84,23 @@ class AppState {
   setView(v: View) {
     this.view = v;
     localStorage.setItem('zululog.view', v);
+  }
+
+  /** Tela clássica (painéis do Log4OM) ou a moderna das versões anteriores. */
+  layout = $state<Layout>((localStorage.getItem('zululog.layout') as Layout) || 'classica');
+  setLayout(l: Layout) {
+    this.layout = l;
+    localStorage.setItem('zululog.layout', l);
+  }
+  topTab = $state<TopTab>((localStorage.getItem('zululog.toptab') as TopTab) || 'stats');
+  bottomTab = $state<BottomTab>((localStorage.getItem('zululog.bottomtab') as BottomTab) || 'main');
+  setTop(t: TopTab) {
+    this.topTab = t;
+    localStorage.setItem('zululog.toptab', t);
+  }
+  setBottom(t: BottomTab) {
+    this.bottomTab = t;
+    localStorage.setItem('zululog.bottomtab', t);
   }
 
   wizardOpen = $state(false);

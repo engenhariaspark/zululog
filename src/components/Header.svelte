@@ -93,6 +93,7 @@
   {/if}
 
   <nav>
+    <button class="ghost" onclick={() => app.setLayout('classica')} title={t('Trocar para a tela clássica (painéis e F1–F11)')}>{t('Tela clássica')}</button>
     <button onclick={() => app.importAdif()}>{t('Importar ADIF')}</button>
     <button onclick={() => app.exportAdif()} disabled={!app.log.length}>{t('Exportar ADIF')}</button>
     <button class="ghost" onclick={() => app.openSettings()} title={t('Configurações')} aria-label={t('Configurações')}>
