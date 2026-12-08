@@ -5,7 +5,7 @@
 <b>Log de radioamador grátis, de código aberto e leve para Windows</b>
 </p>
 
-<p align="center"><a href="../../releases/latest"><b>⬇ Download / Baixar</b></a></p>
+<p align="center"><a href="https://github.com/engenhariaspark/zululog/raw/main/download/ZuluLog-setup.exe"><b>⬇ Download / Baixar ZuluLog-setup.exe</b></a> · <a href="download/">pasta download</a></p>
 
 ---
 
@@ -44,7 +44,7 @@ sempre (GPL).
 
 ### Instalar
 
-1. Baixe o `ZuluLog_x.y.z_x64-setup.exe` em **[Releases](../../releases/latest)** e instale.
+1. Baixe o **[ZuluLog-setup.exe](download/ZuluLog-setup.exe)** da pasta [download](download/) (ou em [Releases](../../releases/latest)) e instale.
 2. O assistente abre sozinho: indicativo, grid, rádio, WSJT-X e internet (cluster e QRZ).
 3. Para trazer o log antigo: no Log4OM (ou outro), exporte em ADIF e use **Importar ADIF**.
 
