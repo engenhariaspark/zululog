@@ -16,7 +16,7 @@ import { cluster, db } from './net.svelte';
 import type { SpotItem } from './spots';
 import { t } from './i18n';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -54,7 +54,7 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
   };
 }
 
-export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl';
+export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel';
 export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {

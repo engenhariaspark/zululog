@@ -14,6 +14,7 @@
   import WorldMap from './components/WorldMap.svelte';
   import Awards from './components/Awards.svelte';
   import QslSync from './components/QslSync.svelte';
+  import PaperQsl from './components/PaperQsl.svelte';
   import RotorCompass from './components/RotorCompass.svelte';
   import { rotor } from './lib/rotor.svelte';
   import { dx } from './lib/dxpath.svelte';
@@ -26,6 +27,7 @@
     ['mapa', t('Mapa')],
     ['diplomas', t('Diplomas')],
     ['qsl', t('Confirmações')],
+    ['papel', t('QSL de papel')],
   ];
 
   onMount(() => {
@@ -63,6 +65,7 @@
           {#if app.view === 'mapa' || app.view === 'lado'}<div class="cell"><WorldMap /></div>{/if}
           {#if app.view === 'diplomas'}<div class="cell"><Awards /></div>{/if}
           {#if app.view === 'qsl'}<div class="cell"><QslSync /></div>{/if}
+          {#if app.view === 'papel'}<div class="cell"><PaperQsl /></div>{/if}
         </div>
       </div>
     </main>

@@ -1,0 +1,325 @@
+/**
+ * QSL de papel: etiquetas para colar no cartão e cartão QSL pronto, montados em HTML com
+ * medidas em milímetros. A impressão (ou "Salvar como PDF") é a do próprio Windows.
+ */
+import { t } from './i18n';
+import type { Qso, Station } from './types';
+
+// ---------- folhas de etiquetas ----------
+
+export interface LabelLayout {
+  id: string;
+  name: string;
+  page: 'A4' | 'Letter';
+  cols: number;
+  rows: number;
+  /** largura e altura da etiqueta (mm) */
+  w: number;
+  h: number;
+  /** margem de cima e da esquerda até a primeira etiqueta (mm) */
+  top: number;
+  left: number;
+  /** distância de uma etiqueta à próxima, contando a etiqueta (mm) */
+  hPitch: number;
+  vPitch: number;
+}
+
+export const LABEL_LAYOUTS: LabelLayout[] = [
+  { id: 'pimaco-a4356', name: 'Pimaco A4356 · A4 · 33 (63,5 × 25,4)', page: 'A4', cols: 3, rows: 11, w: 63.5, h: 25.4, top: 8.8, left: 7.2, hPitch: 66.0, vPitch: 25.4 },
+  { id: 'pimaco-a4351', name: 'Pimaco A4351 · A4 · 21 (63,5 × 38,1)', page: 'A4', cols: 3, rows: 7, w: 63.5, h: 38.1, top: 15.15, left: 7.2, hPitch: 66.0, vPitch: 38.1 },
+  { id: 'pimaco-a4363', name: 'Pimaco A4363 · A4 · 14 (99,0 × 38,1)', page: 'A4', cols: 2, rows: 7, w: 99.0, h: 38.1, top: 15.15, left: 4.7, hPitch: 101.6, vPitch: 38.1 },
+  { id: 'avery-l7160', name: 'Avery L7160 · A4 · 21 (63,5 × 38,1)', page: 'A4', cols: 3, rows: 7, w: 63.5, h: 38.1, top: 15.15, left: 7.25, hPitch: 66.04, vPitch: 38.1 },
+  { id: 'avery-l7163', name: 'Avery L7163 · A4 · 14 (99,1 × 38,1)', page: 'A4', cols: 2, rows: 7, w: 99.1, h: 38.1, top: 15.15, left: 4.65, hPitch: 101.6, vPitch: 38.1 },
+  { id: 'pimaco-6180', name: 'Pimaco 6180 / Avery 5160 · Carta · 30 (66,7 × 25,4)', page: 'Letter', cols: 3, rows: 10, w: 66.7, h: 25.4, top: 12.7, left: 4.8, hPitch: 69.85, vPitch: 25.4 },
+  { id: 'pimaco-6181', name: 'Pimaco 6181 / Avery 5161 · Carta · 20 (101,6 × 25,4)', page: 'Letter', cols: 2, rows: 10, w: 101.6, h: 25.4, top: 12.7, left: 4.0, hPitch: 104.8, vPitch: 25.4 },
+];
+
+export interface LabelOptions {
+  layout: string;
+  /** quantas etiquetas já foram usadas na primeira folha */
+  skip: number;
+  /** quantos QSOs, no máximo, do mesmo indicativo numa etiqueta */
+  perLabel: number;
+  /** ajuste fino da impressora (mm, positivo = direita/baixo) */
+  dx: number;
+  dy: number;
+  /** linha de baixo: vazio escolhe "PSE QSL TNX" ou "TNX QSL" sozinho */
+  footer: string;
+  /** desenha a borda de cada etiqueta (para conferir o alinhamento numa folha comum) */
+  border: boolean;
+}
+
+export const defaultLabelOptions: LabelOptions = {
+  layout: 'pimaco-a4356',
+  skip: 0,
+  perLabel: 3,
+  dx: 0,
+  dy: 0,
+  footer: '',
+  border: false,
+};
+
+/** Quantos QSOs cabem na altura da etiqueta (cabeçalho, títulos e rodapé ocupam ~13 mm). */
+export function maxRowsFor(l: LabelLayout): number {
+  return Math.max(1, Math.floor((l.h - 13) / 3.6));
+}
+
+/** Junta os QSOs do mesmo indicativo (e do mesmo QSL via) em grupos de até `per`. */
+export function groupForLabels(qsos: Qso[], per: number): Qso[][] {
+  const by = new Map<string, Qso[]>();
+  for (const q of [...qsos].sort((a, b) => a.call.localeCompare(b.call) || a.start.localeCompare(b.start))) {
+    const k = `${q.call}|${qslVia(q)}`;
+    (by.get(k) ?? by.set(k, []).get(k)!).push(q);
+  }
+  const out: Qso[][] = [];
+  for (const list of by.values()) for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per));
+  return out;
+}
+
+export const qslVia = (q: Qso) => (q.extra?.QSL_VIA ?? '').trim().toUpperCase();
+
+/** "2026-12-08T13:05:00Z" → "08 DEC 2026" (o jeito de cartão QSL, que todo mundo lê). */
+export function qslDate(iso: string): string {
+  const m = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  return `${iso.slice(8, 10)} ${m[Number(iso.slice(5, 7)) - 1] ?? '???'} ${iso.slice(0, 4)}`;
+}
+
+export const qslTime = (iso: string) => iso.slice(11, 13) + iso.slice(14, 16);
+
+export const qslMode = (q: Qso) => (q.mode === 'SSB' || q.mode === 'CW' ? q.mode : q.submode || q.mode);
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** Frase do rodapé: pede cartão se ainda não recebeu, agradece se já recebeu. */
+export function footerFor(group: Qso[], custom: string): string {
+  if (custom.trim()) return custom.trim();
+  return group.every((q) => q.qslRcvd === 'Y') ? 'TNX QSL · 73' : 'PSE QSL TNX · 73';
+}
+
+function rstOf(q: Qso) {
+  return q.rstSent || (/^(SSB|AM|FM)$/.test(q.mode) ? '59' : /^(FT8|FT4|JT65|JT9|MSK144|Q65)$/.test(q.mode) ? '' : '599');
+}
+
+export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions): string {
+  const l = LABEL_LAYOUTS.find((x) => x.id === o.layout) ?? LABEL_LAYOUTS[0];
+  const per = Math.max(1, Math.min(o.perLabel, maxRowsFor(l)));
+  const groups = groupForLabels(qsos, per);
+  const perPage = l.cols * l.rows;
+  const skip = Math.max(0, Math.min(perPage - 1, Math.floor(o.skip)));
+  const slots = groups.length + skip;
+  const pages = Math.max(1, Math.ceil(slots / perPage));
+  const small = l.h < 30;
+  const out: string[] = [];
+  for (let p = 0; p < pages; p++) {
+    const cells: string[] = [];
+    for (let i = 0; i < perPage; i++) {
+      const g = groups[p * perPage + i - skip];
+      if (!g) continue;
+      const c = i % l.cols;
+      const r = Math.floor(i / l.cols);
+      const via = qslVia(g[0]);
+      const rows = g
+        .map(
+          (q) =>
+            `<tr><td>${qslDate(q.start)}</td><td>${qslTime(q.start)}</td><td>${esc(q.band.toUpperCase())}</td><td>${esc(qslMode(q))}</td><td>${esc(rstOf(q))}</td></tr>`,
+        )
+        .join('');
+      cells.push(
+        `<div class="lb" style="left:${(l.left + c * l.hPitch + o.dx).toFixed(2)}mm;top:${(l.top + r * l.vPitch + o.dy).toFixed(2)}mm;width:${l.w}mm;height:${l.h}mm">` +
+          `<div class="to"><span>To: <b>${esc(g[0].call)}</b></span>${via ? `<span class="via">via ${esc(via)}</span>` : ''}</div>` +
+          `<table><tr><th>DATE</th><th>UTC</th><th>BAND</th><th>MODE</th><th>RST</th></tr>${rows}</table>` +
+          `<div class="ft"><span>${esc(footerFor(g, o.footer))}</span><span>de ${esc(station.call)}</span></div></div>`,
+      );
+    }
+    out.push(`<section class="pg">${cells.join('')}</section>`);
+  }
+  const size = l.page === 'A4' ? '210mm 297mm' : '215.9mm 279.4mm';
+  return page(
+    `@page{size:${size};margin:0}
+    .pg{position:relative;width:${l.page === 'A4' ? '210mm;height:297mm' : '215.9mm;height:279.4mm'};page-break-after:always;overflow:hidden}
+    .pg:last-child{page-break-after:auto}
+    .lb{position:absolute;box-sizing:border-box;padding:${small ? '1.2mm 2.2mm' : '2.5mm 3mm'};display:flex;flex-direction:column;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#000;${o.border ? 'outline:0.2mm dashed #999;' : ''}}
+    .to{display:flex;justify-content:space-between;align-items:baseline;font-size:${small ? '8.5pt' : '10pt'}}
+    .to b{font-size:${small ? '11pt' : '13pt'};letter-spacing:.3mm}
+    .via{font-size:7.5pt;font-weight:bold}
+    table{border-collapse:collapse;width:100%;margin-top:${small ? '0.4mm' : '1.2mm'};font-size:${small ? '6.6pt' : '7.6pt'};font-family:'Courier New',monospace}
+    th{font-family:Arial,sans-serif;font-size:${small ? '5.4pt' : '6pt'};text-align:left;border-bottom:0.2mm solid #000}
+    td,th{padding:0 0.6mm;white-space:nowrap}
+    .ft{margin-top:auto;display:flex;justify-content:space-between;font-size:${small ? '6.4pt' : '7.2pt'};font-weight:bold}`,
+    out.join(''),
+  );
+}
+
+// ---------- cartão QSL ----------
+
+export interface CardDesign {
+  /** imagem de fundo (data URL); vazio usa o fundo padrão */
+  bg: string;
+  callColor: string;
+  textColor: string;
+  /** linhas do lado esquerdo de cima (nome, QTH, grid...) */
+  lines: string;
+  /** canto do quadro com os dados do QSO */
+  box: 'br' | 'bl' | 'tr' | 'tl';
+  /** escurecer o fundo atrás do quadro (0–100) */
+  boxShade: number;
+  message: string;
+  /** 'a4' = 3 cartões numa folha A4 (com marcas de corte); 'card' = um por página 140 × 90 mm */
+  paper: 'a4' | 'card';
+}
+
+export function defaultCard(st: Station): CardDesign {
+  return {
+    bg: '',
+    callColor: '#ffae00',
+    textColor: '#ffffff',
+    lines: [st.name, st.qth, st.grid ? `Grid ${st.grid}` : ''].filter(Boolean).join('\n'),
+    box: 'br',
+    boxShade: 70,
+    message: 'Thanks for the QSO · 73!',
+    paper: 'a4',
+  };
+}
+
+/** Cartão padrão: 140 × 90 mm (o tamanho comum de QSL). */
+export const CARD_W = 140;
+export const CARD_H = 90;
+
+function cardHtml(g: Qso[], st: Station, d: CardDesign): string {
+  const pos = { br: 'right:4mm;bottom:4mm', bl: 'left:4mm;bottom:4mm', tr: 'right:4mm;top:4mm', tl: 'left:4mm;top:4mm' }[d.box];
+  const callPos = d.box[0] === 't' ? 'bottom:5mm' : 'top:4mm';
+  const linesPos = d.box[0] === 't' ? 'bottom:22mm' : 'top:21mm';
+  const side = d.box[1] === 'r' ? 'left:5mm' : 'right:5mm;text-align:right';
+  const via = qslVia(g[0]);
+  const rows = g
+    .map(
+      (q) =>
+        `<tr><td>${qslDate(q.start)}</td><td>${qslTime(q.start)}</td><td>${esc(q.freq ? q.freq.toFixed(3) : q.band.toUpperCase())}</td><td>${esc(qslMode(q))}</td><td>${esc(rstOf(q))}</td><td>${q.qslRcvd === 'Y' ? 'TNX' : 'PSE'}</td></tr>`,
+    )
+    .join('');
+  const shade = Math.max(0, Math.min(100, d.boxShade)) / 100;
+  const bg = d.bg
+    ? `<img class="bg" src="${d.bg}" alt="" />`
+    : `<div class="bg def"></div>`;
+  return (
+    `<div class="card">${bg}` +
+    `<div class="call" style="${callPos};${side};color:${esc(d.callColor)}">${esc(st.call)}</div>` +
+    `<div class="lines" style="${linesPos};${side};color:${esc(d.textColor)}">${d.lines
+      .split('\n')
+      .filter((x) => x.trim())
+      .map((x) => `<div>${esc(x)}</div>`)
+      .join('')}</div>` +
+    `<div class="box" style="${pos};background:rgba(0,0,0,${shade})">` +
+    `<div class="to">To Radio <b>${esc(g[0].call)}</b>${via ? ` <span>via ${esc(via)}</span>` : ''}</div>` +
+    `<table><tr><th>DATE</th><th>UTC</th><th>${g.some((q) => q.freq) ? 'MHz' : 'BAND'}</th><th>MODE</th><th>RST</th><th>QSL</th></tr>${rows}</table>` +
+    `<div class="msg">${esc(d.message)}</div></div></div>`
+  );
+}
+
+export function cardsHtml(qsos: Qso[], st: Station, d: CardDesign): string {
+  const groups = groupForLabels(qsos, 4);
+  const cards = groups.map((g) => cardHtml(g, st, d));
+  let body: string;
+  let pageCss: string;
+  if (d.paper === 'card') {
+    pageCss = `@page{size:${CARD_W}mm ${CARD_H}mm;margin:0} .sheet{page-break-after:always} .sheet:last-child{page-break-after:auto}`;
+    body = cards.map((c) => `<section class="sheet one">${c}</section>`).join('');
+  } else {
+    // 3 cartões em pé numa A4, centralizados, com marcas de corte
+    pageCss = `@page{size:210mm 297mm;margin:0}
+      .sheet{width:210mm;height:297mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6mm;page-break-after:always}
+      .sheet:last-child{page-break-after:auto}
+      .sheet .card{outline:0.2mm dashed #bbb;outline-offset:1mm}`;
+    const pages: string[] = [];
+    for (let i = 0; i < cards.length; i += 3) pages.push(`<section class="sheet">${cards.slice(i, i + 3).join('')}</section>`);
+    body = pages.join('');
+  }
+  return page(
+    `${pageCss}
+    .card{position:relative;width:${CARD_W}mm;height:${CARD_H}mm;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;background:#0b1a30}
+    .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .bg.def{background:radial-gradient(ellipse at 25% 20%,#1e3a5f 0%,#0b1a30 55%,#050b16 100%)}
+    .call{position:absolute;font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:34pt;letter-spacing:1mm;line-height:1;text-shadow:0 0.6mm 2mm rgba(0,0,0,.7)}
+    .lines{position:absolute;font-size:9pt;line-height:1.35;text-shadow:0 0.3mm 1.2mm rgba(0,0,0,.8)}
+    .box{position:absolute;color:#fff;padding:2mm 2.6mm;border-radius:1.6mm;min-width:70mm}
+    .box .to{font-size:8.5pt}
+    .box .to b{font-size:12pt;letter-spacing:.4mm}
+    .box .to span{font-size:7.5pt}
+    .box table{border-collapse:collapse;margin-top:1mm;font-size:7.4pt;font-family:'Courier New',monospace;width:100%}
+    .box th{font-family:Arial,sans-serif;font-size:6pt;text-align:left;border-bottom:0.2mm solid rgba(255,255,255,.7)}
+    .box td,.box th{padding:0.2mm 1mm;white-space:nowrap}
+    .box .msg{margin-top:1mm;font-size:7.4pt;font-style:italic}`,
+    body,
+  );
+}
+
+function page(css: string, body: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ZuluLog QSL</title><style>
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{margin:0;padding:0;background:#fff}
+    ${css}</style></head><body>${body}</body></html>`;
+}
+
+/** Abre a janela de impressão do Windows com o HTML (dá para escolher "Salvar como PDF"). */
+export function printHtml(html: string): Promise<void> {
+  return new Promise((resolve) => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(f);
+    f.onload = () => {
+      const w = f.contentWindow!;
+      // espera as imagens carregarem antes de imprimir
+      const imgs = [...w.document.images];
+      Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => (i.onload = i.onerror = r))))).then(() => {
+        w.focus();
+        w.print();
+        setTimeout(() => {
+          f.remove();
+          resolve();
+        }, 1000);
+      });
+    };
+    f.srcdoc = html;
+  });
+}
+
+/** Lê uma imagem e reduz para no máximo 1654 × 1063 px (140 × 90 mm a 300 dpi), em JPEG. */
+export async function loadCardImage(file: Blob): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error(t('Não consegui abrir a imagem.')));
+      i.src = url;
+    });
+    const s = Math.min(1, 1654 / img.width, 1063 / img.height);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * s);
+    c.height = Math.round(img.height * s);
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.86);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// ---------- quais QSOs ----------
+
+export type PaperFilter = 'pedidos' | 'recebidos' | 'pendentes' | 'todos';
+
+/** pedidos: QSL_SENT R/Q · recebidos: cartão chegou e não respondi · pendentes: nada enviado ainda */
+export function paperFilter(q: Qso, f: PaperFilter): boolean {
+  const s = (q.qslSent ?? '').toUpperCase();
+  if (f === 'pedidos') return s === 'R' || s === 'Q';
+  if (f === 'recebidos') return q.qslRcvd === 'Y' && s !== 'Y';
+  if (f === 'pendentes') return s !== 'Y' && s !== 'I';
+  return true;
+}
+
+/** Marca como cartão enviado hoje (QSL_SENT=Y e QSL_SDATE). */
+export function markSent(q: Qso, today = new Date()): Qso {
+  const d = today.toISOString().slice(0, 10).replace(/-/g, '');
+  return { ...q, qslSent: 'Y', extra: { ...q.extra, QSL_SDATE: d } };
+}

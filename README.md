@@ -34,6 +34,8 @@ sempre (GPL).
   **ClubLog** (envio) e **logbook do QRZ.com** (envio e confirmações)
 - **Controle do rotor**: Yaesu GS-232 (e compatíveis: ERC, K3NG...), SPID Rot2Prog/MD-01/02, Hamlib rotctld e
   PstRotator; rosa dos ventos, botões *Curto*/*Longo* no rumo do indicativo e atalho Ctrl+R
+- **QSL de papel**: etiquetas para colar no cartão (folhas Pimaco e Avery, A4 e Carta, com ajuste fino) e
+  cartão QSL pronto com a sua foto de fundo; imprime ou salva em PDF e marca os QSOs como cartão enviado
 - **Português, English e Español** (Configurações → Estação → Idioma)
 - **Aviso de versão nova** pelo GitHub
 - **Importa e exporta ADIF** (traz o log do Log4OM e de outros com todos os campos)
