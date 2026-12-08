@@ -1,3 +1,4 @@
+import { LOCALE, t } from './i18n';
 /** Diplomas: DXCC, WAZ, WAS, WAC, WPX e IOTA, por banda, com trabalhado e confirmado. */
 import { MATRIX_BANDS, modeGroup } from './bands';
 import type { Entity, Qso } from './types';
@@ -23,28 +24,28 @@ export interface AwardDef {
 }
 
 export const AWARDS: AwardDef[] = [
-  { id: 'dxcc', name: 'DXCC', total: 340, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100, hint: 'ARRL: 100 entidades confirmadas (LoTW ou QSL de papel)' },
-  { id: 'waz', name: 'WAZ', total: 40, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 40, hint: 'CQ: as 40 zonas CQ' },
-  { id: 'was', name: 'WAS', total: 50, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 50, hint: 'ARRL: os 50 estados dos EUA' },
-  { id: 'wac', name: 'WAC', total: 6, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 6, hint: 'IARU: os 6 continentes' },
-  { id: 'wpx', name: 'WPX', total: 0, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 300, hint: 'CQ: 300 prefixos confirmados' },
-  { id: 'iota', name: 'IOTA', total: 0, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100, hint: 'RSGB: 100 grupos de ilhas (campo IOTA do QSO)' },
+  { id: 'dxcc', name: 'DXCC', total: 340, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100, hint: t('ARRL: 100 entidades confirmadas (LoTW ou QSL de papel)') },
+  { id: 'waz', name: 'WAZ', total: 40, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 40, hint: t('CQ: as 40 zonas CQ') },
+  { id: 'was', name: 'WAS', total: 50, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 50, hint: t('ARRL: os 50 estados dos EUA') },
+  { id: 'wac', name: 'WAC', total: 6, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 6, hint: t('IARU: os 6 continentes') },
+  { id: 'wpx', name: 'WPX', total: 0, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 300, hint: t('CQ: 300 prefixos confirmados') },
+  { id: 'iota', name: 'IOTA', total: 0, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100, hint: t('RSGB: 100 grupos de ilhas (campo IOTA do QSO)') },
 ];
 
 export const US_STATES: [string, string][] = [
-  ['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'],
-  ['CT', 'Connecticut'], ['DE', 'Delaware'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'],
-  ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'],
-  ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'],
-  ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'],
-  ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'],
-  ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'],
-  ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'],
-  ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'],
+  ['AL', t('Alabama')], ['AK', t('Alaska')], ['AZ', t('Arizona')], ['AR', t('Arkansas')], ['CA', t('California')], ['CO', t('Colorado')],
+  ['CT', t('Connecticut')], ['DE', t('Delaware')], ['FL', t('Florida')], ['GA', t('Georgia')], ['HI', t('Hawaii')], ['ID', t('Idaho')],
+  ['IL', t('Illinois')], ['IN', t('Indiana')], ['IA', t('Iowa')], ['KS', t('Kansas')], ['KY', t('Kentucky')], ['LA', t('Louisiana')],
+  ['ME', t('Maine')], ['MD', t('Maryland')], ['MA', t('Massachusetts')], ['MI', t('Michigan')], ['MN', t('Minnesota')], ['MS', t('Mississippi')],
+  ['MO', t('Missouri')], ['MT', t('Montana')], ['NE', t('Nebraska')], ['NV', t('Nevada')], ['NH', t('New Hampshire')], ['NJ', t('New Jersey')],
+  ['NM', t('New Mexico')], ['NY', t('New York')], ['NC', t('North Carolina')], ['ND', t('North Dakota')], ['OH', t('Ohio')], ['OK', t('Oklahoma')],
+  ['OR', t('Oregon')], ['PA', t('Pennsylvania')], ['RI', t('Rhode Island')], ['SC', t('South Carolina')], ['SD', t('South Dakota')],
+  ['TN', t('Tennessee')], ['TX', t('Texas')], ['UT', t('Utah')], ['VT', t('Vermont')], ['VA', t('Virginia')], ['WA', t('Washington')],
+  ['WV', t('West Virginia')], ['WI', t('Wisconsin')], ['WY', t('Wyoming')],
 ];
 
 export const CONTINENTS: [string, string][] = [
-  ['AF', 'África'], ['AS', 'Ásia'], ['EU', 'Europa'], ['NA', 'América do Norte'], ['OC', 'Oceania'], ['SA', 'América do Sul'],
+  ['AF', t('África')], ['AS', t('Ásia')], ['EU', t('Europa')], ['NA', t('América do Norte')], ['OC', t('Oceania')], ['SA', t('América do Sul')],
 ];
 
 /** DXCC dos EUA continental, Alasca e Havaí (contam para o WAS). */
@@ -103,7 +104,7 @@ export function itemOf(id: AwardId, q: Qso): { key: string; label: string } | un
       if (q.dxcc) return { key: String(q.dxcc), label: q.country ?? `DXCC ${q.dxcc}` };
       return q.country ? { key: q.country.toUpperCase(), label: q.country } : undefined;
     case 'waz':
-      return q.cqz ? { key: String(q.cqz), label: `Zona ${q.cqz}` } : undefined;
+      return q.cqz ? { key: String(q.cqz), label: t('Zona {0}', q.cqz) } : undefined;
     case 'was': {
       const st = (q.extra?.STATE ?? '').toUpperCase().trim();
       if (!st || (q.dxcc && !US_DXCC.has(q.dxcc))) return undefined;
@@ -137,7 +138,7 @@ export function computeAward(id: AwardId, log: Qso[], by: ConfirmBy, entities: E
     qsos: 0,
   });
   if (id === 'dxcc') for (const e of entities) if (e.dxcc && !e.waeOnly) items.set(String(e.dxcc), blank(String(e.dxcc), e.name));
-  if (id === 'waz') for (let z = 1; z <= 40; z++) items.set(String(z), blank(String(z), `Zona ${z}`));
+  if (id === 'waz') for (let z = 1; z <= 40; z++) items.set(String(z), blank(String(z), t('Zona {0}', z)));
   if (id === 'was') for (const [k, n] of US_STATES) items.set(k, blank(k, n));
   if (id === 'wac') for (const [k, n] of CONTINENTS) items.set(k, blank(k, n));
 
@@ -154,7 +155,7 @@ export function computeAward(id: AwardId, log: Qso[], by: ConfirmBy, entities: E
     if (a.modes[g] !== 'C') a.modes[g] = st;
   }
   return [...items.values()].sort((x, y) =>
-    id === 'waz' ? Number(x.key) - Number(y.key) : x.label.localeCompare(y.label, 'pt-BR'),
+    id === 'waz' ? Number(x.key) - Number(y.key) : x.label.localeCompare(y.label, LOCALE),
   );
 }
 

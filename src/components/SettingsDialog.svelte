@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, lang, LANGS, setLang } from '../lib/i18n';
   import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
   import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
   import type { LookupSettings } from '../lib/qrz';
@@ -9,16 +10,20 @@
   import { KIND_LABEL, PRESETS, newProfile, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
   import Modal from './Modal.svelte';
   import RigForm from './RigForm.svelte';
+  import RotorForm from './RotorForm.svelte';
+  import { updater } from '../lib/update.svelte';
+  import { rotor, isSerialRotor, type RotorSettings } from '../lib/rotor.svelte';
 
   type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
-    ['estacao', 'Estação'],
-    ['radio', 'Rádio'],
+    ['estacao', t('Estação')],
+    ['radio', t('Rádio')],
+    ['rotor', t('Rotor')],
     ['wsjtx', 'WSJT-X'],
-    ['cluster', 'DX Cluster'],
-    ['qrz', 'QRZ / HamQTH'],
-    ['banco', 'Banco de dados'],
-    ['sobre', 'Base e sobre'],
+    ['cluster', t('DX Cluster')],
+    ['qrz', t('QRZ / HamQTH')],
+    ['banco', t('Banco de dados')],
+    ['sobre', t('Base e sobre')],
   ];
 
   let tab = $state<Tab>(app.settingsTab);
@@ -30,6 +35,7 @@
   let presetIdx = $state(0);
   let c = $state<ClusterSettings>({ ...cluster.cfg });
   let l = $state<LookupSettings>({ ...lookup.cfg });
+  let ro = $state<RotorSettings>({ ...rotor.cfg });
   let error = $state('');
 
   const editing = $derived(profiles.find((p) => p.id === editId));
@@ -37,6 +43,7 @@
   async function close() {
     app.settingsOpen = false;
     await rig.afterTest();
+    await rotor.afterTest();
   }
 
   function openWizard() {
@@ -65,19 +72,29 @@
     s.grid = s.grid.trim();
     if (!/^[A-Z0-9/]{3,}$/.test(s.call)) {
       tab = 'estacao';
-      error = 'Informe o seu indicativo.';
+      error = t('Informe o seu indicativo.');
       return;
     }
     if (s.grid && !isGrid(s.grid)) {
       tab = 'estacao';
-      error = 'Grid inválido (ex.: GI85 ou GI85ma).';
+      error = t('Grid inválido (ex.: GI85 ou GI85ma).');
       return;
     }
     const act = profiles.find((p) => p.id === active);
     if (act && isSerial(act) && !act.port) {
       tab = 'radio';
       editId = act.id;
-      error = `Escolha a porta COM do ${act.name}.`;
+      error = t('Escolha a porta COM do {0}.', act.name);
+      return;
+    }
+    if (ro.enabled && isSerialRotor(ro.kind) && !ro.port) {
+      tab = 'rotor';
+      error = t('Escolha a porta COM do rotor.');
+      return;
+    }
+    if (ro.enabled && isSerialRotor(ro.kind) && act && isSerial(act) && act.port === ro.port) {
+      tab = 'rotor';
+      error = `A ${ro.port} já é do rádio; o rotor precisa de outra porta.`;
       return;
     }
     if (s.grid.length >= 6) s.grid = s.grid.slice(0, 4).toUpperCase() + s.grid.slice(4).toLowerCase();
@@ -89,6 +106,11 @@
     rig.saveRigs();
     await rig.afterTest();
     if (rigChanged) await rig.applyRig();
+
+    const roChanged = JSON.stringify(rotor.cfg) !== JSON.stringify(ro);
+    rotor.save({ ...ro, baud: Number(ro.baud) || 9600, tcpPort: Number(ro.tcpPort) || 4533 });
+    await rotor.afterTest();
+    if (roChanged) await rotor.apply();
 
     const wChanged = JSON.stringify(rig.wsjtxCfg) !== JSON.stringify(w);
     rig.wsjtxCfg = { ...w, port: Number(w.port) || 2237 };
@@ -108,7 +130,7 @@
   }
 </script>
 
-<Modal title="Configurações" onclose={close}>
+<Modal title={t('Configurações')} onclose={close}>
   <div class="tabs" role="tablist">
     {#each TABS as [id, label] (id)}
       <button class="tab" class:sel={tab === id} role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
@@ -117,29 +139,35 @@
 
   {#if tab === 'estacao'}
     <div class="grid">
-      <label>Indicativo <input class="mono" bind:value={s.call} placeholder="PR8EP" /></label>
-      <label>Grid locator <input class="mono" bind:value={s.grid} placeholder="GI85ma" /></label>
-      <label>Nome <input bind:value={s.name} /></label>
+      <label>{t('Indicativo')} <input class="mono" bind:value={s.call} placeholder={t('PR8EP')} /></label>
+      <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder={t('GI85ma')} /></label>
+      <label>{t('Nome')} <input bind:value={s.name} /></label>
       <label>QTH <input bind:value={s.qth} /></label>
-      <label>Potência padrão (W) <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
+      <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
+      <label
+        >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
+        <select value={lang} onchange={(e) => setLang(e.currentTarget.value as typeof lang)}>
+          {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
+        </select>
+      </label>
     </div>
   {:else if tab === 'radio'}
     <div class="riglist">
       {#each profiles as p (p.id)}
         <div class="rigrow" class:sel={editId === p.id}>
-          <label class="use" title="Rádio em uso">
+          <label class="use" title={t('Rádio em uso')}>
             <input type="radio" name="active" value={p.id} bind:group={active} />
           </label>
           <button class="ghost rigname" onclick={() => (editId = p.id)}>
             <b>{p.name}</b>
-            <small>{KIND_LABEL[p.kind]}{isSerial(p) ? ` · ${p.port || 'sem porta'} · ${p.baud}` : ''}</small>
+            <small>{KIND_LABEL[p.kind]}{isSerial(p) ? ` · ${p.port || t('sem porta')} · ${p.baud}` : ''}</small>
           </button>
-          <button class="ghost danger small" onclick={() => removeRig(p.id)}>Remover</button>
+          <button class="ghost danger small" onclick={() => removeRig(p.id)}>{t('Remover')}</button>
         </div>
       {/each}
       <div class="rigrow none">
         <label class="use"><input type="radio" name="active" value="" bind:group={active} /></label>
-        <span class="muted">Nenhum rádio (digito a frequência)</span>
+        <span class="muted">{t('Nenhum rádio (digito a frequência)')}</span>
       </div>
     </div>
 
@@ -147,7 +175,7 @@
       <select bind:value={presetIdx}>
         {#each PRESETS as p, i (p.label)}<option value={i}>{p.label}</option>{/each}
       </select>
-      <button onclick={addRig}>Adicionar rádio</button>
+      <button onclick={addRig}>{t('Adicionar rádio')}</button>
     </div>
 
     {#if editing}
@@ -159,21 +187,22 @@
     {#if rig.live.error && rig.active}
       <p class="error">{rig.active.name}: {rig.live.error}</p>
     {/if}
+  {:else if tab === 'rotor'}
+    <RotorForm r={ro} />
+    {#if rotor.live.error && rotor.cfg.enabled}<p class="error">{t('Rotor: {0}', rotor.live.error)}</p>{/if}
   {:else if tab === 'wsjtx'}
-    <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> Receber dados do WSJT-X / JTDX</label>
+    <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> {t('Receber dados do WSJT-X / JTDX')}</label>
     <div class="grid">
-      <label>Porta UDP <input class="mono" type="number" bind:value={w.port} /></label>
-      <label>Multicast (opcional) <input class="mono" bind:value={w.multicast} placeholder="224.0.0.1" /></label>
+      <label>{t('Porta UDP')} <input class="mono" type="number" bind:value={w.port} /></label>
+      <label>{t('Multicast (opcional)')} <input class="mono" bind:value={w.multicast} placeholder="224.0.0.1" /></label>
     </div>
-    <label class="ck"><input type="checkbox" bind:checked={w.autoLog} /> Gravar sozinho cada QSO que o WSJT-X/JTDX logar</label>
+    <label class="ck"><input type="checkbox" bind:checked={w.autoLog} /> {t('Gravar sozinho cada QSO que o WSJT-X/JTDX logar')}</label>
     <p class="note">
-      No WSJT-X: <b>File → Settings → Reporting</b>, marque <b>Accept UDP requests</b> e deixe o servidor UDP em
-      <span class="mono">127.0.0.1</span> porta <span class="mono">2237</span>. No JTDX é a mesma tela. Se usa JTAlert ou
-      GridTracker junto, coloque <span class="mono">224.0.0.1</span> nos dois lados (multicast) para todos receberem.
+      {t('No WSJT-X:')} <b>{t('File → Settings → Reporting')}</b>{t(', marque')} <b>{t('Accept UDP requests')}</b> {t('e deixe o servidor UDP em')}
+      <span class="mono">127.0.0.1</span> {t('porta')} <span class="mono">2237</span>{t('. No JTDX é a mesma tela. Se usa JTAlert ou GridTracker junto, coloque')} <span class="mono">224.0.0.1</span> {t('nos dois lados (multicast) para todos receberem.')}
     </p>
     <p class="note">
-      Se o WSJT-X já controla o rádio pela porta COM, escolha o rádio <b>"Pela frequência do WSJT-X / JTDX"</b> na aba Rádio:
-      a porta COM só abre em um programa por vez.
+      {t('Se o WSJT-X já controla o rádio pela porta COM, escolha o rádio')} <b>{t('"Pela frequência do WSJT-X / JTDX"')}</b> {t('na aba Rádio: a porta COM só abre em um programa por vez.')}
     </p>
     {#if rig.wsjtxError}<p class="error">{rig.wsjtxError}</p>{/if}
   {:else if tab === 'cluster'}
@@ -183,37 +212,45 @@
   {:else if tab === 'banco'}
     <DbTab />
   {:else}
-    <h3>Base de países</h3>
+    <h3>{t('Base de países')}</h3>
     <div class="cty">
-      <span><b>{app.cty.size}</b> entidades · base de {app.ctyDate.split('-').reverse().join('/')}</span>
+      <span><b>{app.cty.size}</b> {t('entidades · base de {0}', app.ctyDate.split('-').reverse().join('/'))}</span>
       <div class="btns">
         <button onclick={() => app.updateCty()} disabled={app.ctyUpdating}>
-          {app.ctyUpdating ? 'Atualizando…' : 'Atualizar pela internet'}
+          {app.ctyUpdating ? t('Atualizando…') : t('Atualizar pela internet')}
         </button>
-        <button class="ghost" onclick={() => app.loadCty()}>Abrir arquivo…</button>
+        <button class="ghost" onclick={() => app.loadCty()}>{t('Abrir arquivo…')}</button>
       </div>
     </div>
     <p class="note">
-      Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona:
-      atualize de vez em quando.
+      {t('Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona: atualize de vez em quando.')}
     </p>
 
-    <h3>Sobre</h3>
-    <p class="author">By <b>Edimilson Pereira de Lucena</b> <span class="mono">PR8EP</span></p>
+    <h3>{t('Sobre')}</h3>
+    <p class="author">By <b>{t('Edimilson Pereira de Lucena')}</b> <span class="mono">{t('PR8EP')}</span></p>
     <p class="note">
-      ZuluLog {VERSION} · software livre (GPL-3.0) · log guardado {app.storeKind === 'sqlite'
-        ? 'no arquivo zululog.db, na pasta de dados do programa'
-        : 'no navegador (modo de teste)'}.<br />Base de países: Jim Reisert, AD1C — country-files.com.
+      {t('ZuluLog {0} · software livre (GPL-3.0) · log guardado {1}.', VERSION, app.storeKind === 'sqlite'
+        ? t('no arquivo zululog.db, na pasta de dados do programa')
+        : t('no navegador (modo de teste)'))}<br />{t('Base de países: Jim Reisert, AD1C — country-files.com.')}
     </p>
+    <div class="cty">
+      <span>
+        {#if updater.checking}{t('Procurando…')}{:else if updater.error}{t('Não consegui ver: {0}', updater.error)}{:else if updater.latest}{t('Última versão publicada:')} <b>{updater.latest.version}</b>{updater.available ? t(' — tem versão nova!') : t(' — você está em dia.')}{:else}{t('Atualizações vêm do GitHub (github.com/engenhariaspark/zululog).')}{/if}
+      </span>
+      <div class="btns">
+        <button onclick={() => updater.check(true)} disabled={updater.checking}>{t('Procurar atualização')}</button>
+        {#if updater.available}<button class="primary" onclick={() => updater.download()}>{t('Baixar')}</button>{/if}
+      </div>
+    </div>
   {/if}
 
   {#if error}<div class="error">{error}</div>{/if}
 
   {#snippet footer()}
-    <button class="ghost" onclick={openWizard}>Assistente…</button>
+    <button class="ghost" onclick={openWizard}>{t('Assistente…')}</button>
     <span class="sp"></span>
-    <button class="ghost" onclick={close}>Cancelar</button>
-    <button class="primary" onclick={save}>Salvar</button>
+    <button class="ghost" onclick={close}>{t('Cancelar')}</button>
+    <button class="primary" onclick={save}>{t('Salvar')}</button>
   {/snippet}
 </Modal>
 
@@ -226,6 +263,7 @@
     gap: 4px;
     border-bottom: 1px solid var(--line);
     margin: -4px 0 4px;
+    flex-wrap: wrap;
   }
   .tab {
     background: transparent;
@@ -233,7 +271,7 @@
     border-bottom: 2px solid transparent;
     border-radius: 0;
     color: var(--muted);
-    padding: 6px 9px;
+    padding: 6px 7px;
     font-size: 13px;
     white-space: nowrap;
   }

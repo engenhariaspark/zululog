@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
   import { AWARDS, awardTotals, computeAward, type AwardId, type ConfirmBy } from '../lib/awards';
@@ -29,8 +30,8 @@
   const allTotals = $derived(
     AWARDS.map((a) => {
       const its = computeAward(a.id, app.log, a.confirm, app.cty.entities);
-      const t = awardTotals(its);
-      return { id: a.id, w: t.worked, c: t.confirmed };
+      const tt = awardTotals(its);
+      return { id: a.id, w: tt.worked, c: tt.confirmed };
     }),
   );
 </script>
@@ -39,10 +40,10 @@
   <div class="panel-title head">
     <div class="tabs">
       {#each AWARDS as a (a.id)}
-        {@const t = allTotals.find((x) => x.id === a.id)}
+        {@const tt = allTotals.find((x) => x.id === a.id)}
         <button class:sel={id === a.id} onclick={() => pick(a.id)}>
           <b>{a.name}</b>
-          <small class="mono">{t?.c ?? 0}/{t?.w ?? 0}</small>
+          <small class="mono">{tt?.c ?? 0}/{tt?.w ?? 0}</small>
         </button>
       {/each}
     </div>
@@ -50,8 +51,8 @@
 
   <div class="bar">
     <div class="sum">
-      <span class="big mono ok">{tot.confirmed}</span><span>confirmados</span>
-      <span class="big mono">{tot.worked}</span><span>trabalhados{def.total ? ` de ${total}` : ''}</span>
+      <span class="big mono ok">{tot.confirmed}</span><span>{t('confirmados')}</span>
+      <span class="big mono">{tot.worked}</span><span>{t('trabalhados{0}', def.total ? t(' de {0}', total) : '')}</span>
       <span class="goal" title={def.hint}>
         <span class="track"><span class="fill" style:width="{Math.min(100, (tot.confirmed / def.goal) * 100)}%"></span></span>
         <small>{def.hint}</small>
@@ -59,16 +60,16 @@
     </div>
     <div class="filters">
       <select bind:value={show}>
-        <option value="todos">Todos</option>
-        <option value="faltam">Faltam</option>
-        <option value="semconf">Trabalhados sem confirmação</option>
-        <option value="tenho">Trabalhados</option>
+        <option value="todos">{t('Todos')}</option>
+        <option value="faltam">{t('Faltam')}</option>
+        <option value="semconf">{t('Trabalhados sem confirmação')}</option>
+        <option value="tenho">{t('Trabalhados')}</option>
       </select>
-      <input class="search" placeholder="Buscar…" bind:value={search} />
-      <span class="by">Vale:</span>
-      <label><input type="checkbox" bind:checked={by.lotw} /> LoTW</label>
+      <input class="search" placeholder={t('Buscar…')} bind:value={search} />
+      <span class="by">{t('Vale:')}</span>
+      <label><input type="checkbox" bind:checked={by.lotw} /> {t('LoTW')}</label>
       <label><input type="checkbox" bind:checked={by.qsl} /> QSL</label>
-      <label><input type="checkbox" bind:checked={by.eqsl} /> eQSL</label>
+      <label><input type="checkbox" bind:checked={by.eqsl} /> {t('eQSL')}</label>
     </div>
   </div>
 
@@ -76,12 +77,12 @@
     <table>
       <thead>
         <tr>
-          <th class="l">{id === 'dxcc' ? 'Entidade' : id === 'waz' ? 'Zona' : id === 'was' ? 'Estado' : id === 'wac' ? 'Continente' : id === 'wpx' ? 'Prefixo' : 'Grupo'}</th>
+          <th class="l">{id === 'dxcc' ? t('Entidade') : id === 'waz' ? t('Zona') : id === 'was' ? t('Estado') : id === 'wac' ? t('Continente') : id === 'wpx' ? t('Prefixo') : t('Grupo')}</th>
           {#each MATRIX_BANDS as b (b)}<th>{b.replace('m', '')}<br /><small class="mono">{tot.perBand[b].c}/{tot.perBand[b].w}</small></th>{/each}
-          <th>Fonia</th>
+          <th>{t('Fonia')}</th>
           <th>CW</th>
-          <th>Dig</th>
-          <th>QSOs</th>
+          <th>{t('Dig')}</th>
+          <th>{t('QSOs')}</th>
         </tr>
       </thead>
       <tbody>
@@ -96,7 +97,7 @@
           </tr>
         {:else}
           <tr><td class="empty" colspan={MATRIX_BANDS.length + 5}>
-            {id === 'was' ? 'Nenhum QSO com estado dos EUA. O estado vem do ADIF (campo STATE) ou do QRZ.com ao gravar.' : id === 'iota' ? 'Nenhum QSO com o campo IOTA.' : 'Nada para mostrar.'}
+            {id === 'was' ? t('Nenhum QSO com estado dos EUA. O estado vem do ADIF (campo STATE) ou do QRZ.com ao gravar.') : id === 'iota' ? t('Nenhum QSO com o campo IOTA.') : t('Nada para mostrar.')}
           </td></tr>
         {/each}
       </tbody>

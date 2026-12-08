@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { cluster, clusterAddress } from '../lib/net.svelte';
@@ -18,8 +19,8 @@
   }
   let cmd = $state('');
   let now = $state(Date.now());
-  const t = setInterval(() => (now = Date.now()), 30_000);
-  onDestroy(() => clearInterval(t));
+  const tick = setInterval(() => (now = Date.now()), 30_000);
+  onDestroy(() => clearInterval(tick));
 
   const index = $derived(matrixIndex(app.log));
   const node = $derived(CLUSTERS.find((c) => c.id === cluster.cfg.nodeId));
@@ -46,12 +47,12 @@
   const bands = $derived([...new Set(cluster.spots.map((s) => s.band))].sort((a, b) => parseFloat(b) - parseFloat(a)));
 
   const TIP: Record<Alert, string> = {
-    NEW_ONE: 'País novo',
-    NEW_BAND: 'Banda nova para esse país',
-    NEW_MODE: 'Modo novo para esse país',
-    NEW_SLOT: 'Banda/modo novo',
-    WORKED: 'Já trabalhado, sem confirmação',
-    CONFIRMED: 'Já confirmado',
+    NEW_ONE: t('País novo'),
+    NEW_BAND: t('Banda nova para esse país'),
+    NEW_MODE: t('Modo novo para esse país'),
+    NEW_SLOT: t('Banda/modo novo'),
+    WORKED: t('Já trabalhado, sem confirmação'),
+    CONFIRMED: t('Já confirmado'),
   };
 
   const age = (at: number) => Math.round((now - at) / 60000);
@@ -72,30 +73,30 @@
 <section class="panel cluster">
   <div class="panel-title head">
     <span class="dot" class:on={cluster.state.connected} class:err={!!cluster.state.error}></span>
-    <span class="name" title="{addr.host}:{addr.port}">DX Cluster · {node?.label.split(' — ')[0].split(' (')[0] ?? addr.host ?? '—'}</span>
+    <span class="name" title="{addr.host}:{addr.port}">{t('DX Cluster · {0}', node?.label.split(' — ')[0].split(' (')[0] ?? addr.host ?? '—')}</span>
     <span class="sp"></span>
     {#if cluster.cfg.enabled}
-      <button class="ghost small" onclick={() => (showConsole = !showConsole)} title="Console do cluster (comandos)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></button>
-      <button class="ghost small" onclick={() => cluster.disconnect()} title="Desconectar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
+      <button class="ghost small" onclick={() => (showConsole = !showConsole)} title={t('Console do cluster (comandos)')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></button>
+      <button class="ghost small" onclick={() => cluster.disconnect()} title={t('Desconectar')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
     {:else}
-      <button class="small" onclick={() => cluster.connect()} disabled={!app.station.call}>Conectar</button>
+      <button class="small" onclick={() => cluster.connect()} disabled={!app.station.call}>{t('Conectar')}</button>
     {/if}
-    <button class="ghost small" onclick={() => app.openSettings('cluster')} title="Escolher cluster"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button class="ghost small" onclick={() => app.openSettings('cluster')} title={t('Escolher cluster')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 
   {#if cluster.cfg.enabled || cluster.spots.length}
     <div class="filters">
       <span class="seg">
-        <button class:sel={mode === 'lista'} onclick={() => (mode = 'lista')}>Lista</button>
-        <button class:sel={mode === 'banda'} onclick={() => (mode = 'banda')} title="Régua da banda do QSO/rádio">Banda {app.draft.band}</button>
+        <button class:sel={mode === 'lista'} onclick={() => (mode = 'lista')}>{t('Lista')}</button>
+        <button class:sel={mode === 'banda'} onclick={() => (mode = 'banda')} title={t('Régua da banda do QSO/rádio')}>{t('Banda {0}', app.draft.band)}</button>
       </span>
       {#if mode === 'lista'}
-      <select bind:value={band} title="Banda">
-        <option value="">Todas</option>
+      <select bind:value={band} title={t('Banda')}>
+        <option value="">{t('Todas')}</option>
         {#each bands as b (b)}<option value={b}>{b}</option>{/each}
       </select>
       {/if}
-      <label class="ck"><input type="checkbox" bind:checked={onlyNeeded} /> Só os que preciso</label>
+      <label class="ck"><input type="checkbox" bind:checked={onlyNeeded} /> {t('Só os que preciso')}</label>
     </div>
 
     {#if showConsole}
@@ -103,8 +104,8 @@
         {#each cluster.lines as l, i (i)}<div>{l}</div>{/each}
       </div>
       <form class="cmd" onsubmit={sendCmd}>
-        <input class="mono" bind:value={cmd} placeholder="comando (ex.: sh/dx 20, sh/wwv)" />
-        <button class="small" type="submit">Enviar</button>
+        <input class="mono" bind:value={cmd} placeholder={t('comando (ex.: sh/dx 20, sh/wwv)')} />
+        <button class="small" type="submit">{t('Enviar')}</button>
       </form>
     {/if}
 
@@ -116,33 +117,33 @@
     {:else}
     <div class="list">
       {#each rows as s (s.call + s.band + s.freqKhz)}
-        <button class="spot {s.alert ?? ''}" onclick={() => app.takeSpot(s)} title="{s.alert ? TIP[s.alert] + ' · ' : ''}{s.country} · por {s.spotter}{s.comment ? ' · ' + s.comment : ''}">
+        <button class="spot {s.alert ?? ''}" onclick={() => app.takeSpot(s)} title={t('{0}{1} · por {2}{3}', s.alert ? TIP[s.alert] + ' · ' : '', s.country, s.spotter, s.comment ? ' · ' + s.comment : '')}>
           <span class="mono f">{s.freqKhz.toFixed(1)}</span>
           <span class="mono c">{s.call}</span>
           <span class="m">{s.mode}</span>
           <span class="co">{s.country || s.comment}</span>
-          <span class="mono a">{age(s.at) < 1 ? 'agora' : `${age(s.at)}m`}</span>
+          <span class="mono a">{age(s.at) < 1 ? t('agora') : `${age(s.at)}m`}</span>
         </button>
       {:else}
         <div class="empty">
           {#if cluster.state.error}⚠ {cluster.state.error}
-          {:else if cluster.state.connected}Conectado. Esperando spots…
-          {:else if cluster.cfg.enabled}Conectando…
-          {:else}Nenhum spot.{/if}
+          {:else if cluster.state.connected}{t('Conectado. Esperando spots…')}
+          {:else if cluster.cfg.enabled}{t('Conectando…')}
+          {:else}{t('Nenhum spot.')}{/if}
         </div>
       {/each}
     </div>
     {/if}
     <div class="legend">
-      <span class="k NEW_ONE">País novo</span><span class="k NEW_BAND">Banda/modo</span><span class="k WORKED">Trab.</span><span
-        class="k CONFIRMED">Conf.</span
+      <span class="k NEW_ONE">{t('País novo')}</span><span class="k NEW_BAND">{t('Banda/modo')}</span><span class="k WORKED">{t('Trab.')}</span><span
+        class="k CONFIRMED">{t('Conf.')}</span
       >
     </div>
   {:else}
     <div class="soon">
-      <b>Spots ao vivo</b>
-      <span>Conecte a um cluster: país novo, banda nova e já confirmado aparecem em cores. Clique no spot e o rádio vai para a frequência.</span>
-      {#if !app.station.call}<span>Configure primeiro o seu indicativo.</span>{/if}
+      <b>{t('Spots ao vivo')}</b>
+      <span>{t('Conecte a um cluster: país novo, banda nova e já confirmado aparecem em cores. Clique no spot e o rádio vai para a frequência.')}</span>
+      {#if !app.station.call}<span>{t('Configure primeiro o seu indicativo.')}</span>{/if}
     </div>
   {/if}
 </section>

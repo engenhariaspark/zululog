@@ -77,7 +77,7 @@ class ClusterStore {
     if (!this.cfg.enabled) return;
     const a = clusterAddress(this.cfg);
     if (!a.host) return;
-    this.addLine(`Conectando em ${a.host}:${a.port}…`);
+    this.addLine(t('Conectando em {0}:{1}…', a.host, a.port));
     try {
       await invoke('cluster_connect', { config: { host: a.host, port: a.port, call: this.myCall(), init: this.cfg.init } });
     } catch (e) {
@@ -115,7 +115,7 @@ const LOOKUP_KEY = 'zululog.lookup';
 async function httpGet(url: string): Promise<string> {
   const { fetch } = await import('@tauri-apps/plugin-http');
   const r = await fetch(url, { headers: { 'User-Agent': 'ZuluLog' } });
-  if (!r.ok) throw new Error(`o site respondeu ${r.status}`);
+  if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
   return r.text();
 }
 
@@ -140,7 +140,7 @@ class LookupStore {
   }
 
   async test(cfg: LookupSettings): Promise<{ ok: boolean; text: string }> {
-    if (!isTauri()) return { ok: false, text: 'Só funciona no programa instalado' };
+    if (!isTauri()) return { ok: false, text: t('Só funciona no programa instalado') };
     try {
       return { ok: true, text: await new CallLookup(cfg, httpGet).test() };
     } catch (e) {
@@ -161,7 +161,7 @@ class LookupStore {
       const d = await this.client.lookup(call);
       if (my !== this.seq) return undefined;
       this.data = d;
-      this.error = d ? '' : 'não encontrado';
+      this.error = d ? '' : t('não encontrado');
       return d;
     } catch (e) {
       if (my === this.seq) {
@@ -222,7 +222,7 @@ class DbStore {
 
   /** Faz a cópia e apaga as mais antigas. Devolve o caminho do arquivo. */
   async backupNow(backupTo: ((p: string) => Promise<void>) | undefined): Promise<string> {
-    if (!backupTo) throw new Error('backup só no programa instalado');
+    if (!backupTo) throw new Error(t('backup só no programa instalado'));
     if (!this.defaultDir) this.defaultDir = await invoke<string>('backup_default_dir');
     this.busy = true;
     try {
@@ -269,3 +269,4 @@ export function fmtBytes(n: number): string {
 
 // só no modo de desenvolvimento: acesso pelo console para testar telas
 if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__zulu = { cluster, lookup };
+import { t } from './i18n';

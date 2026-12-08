@@ -32,6 +32,10 @@ sempre (GPL).
 - **Diplomas**: DXCC, WAZ, WAS, WAC, WPX e IOTA por banda e modo, com o que falta
 - **LoTW** (envio pelo TQSL e download das confirmações), **eQSL** (envio e cartões recebidos),
   **ClubLog** (envio) e **logbook do QRZ.com** (envio e confirmações)
+- **Controle do rotor**: Yaesu GS-232 (e compatíveis: ERC, K3NG...), SPID Rot2Prog/MD-01/02, Hamlib rotctld e
+  PstRotator; rosa dos ventos, botões *Curto*/*Longo* no rumo do indicativo e atalho Ctrl+R
+- **Português, English e Español** (Configurações → Estação → Idioma)
+- **Aviso de versão nova** pelo GitHub
 - **Importa e exporta ADIF** (traz o log do Log4OM e de outros com todos os campos)
 - **Banco SQLite** com backup automático diário e botão *Fazer backup agora*
 - **Assistente de configuração** na primeira vez
@@ -74,11 +78,14 @@ in under a second, the installer is a few MB, and it is free forever (GPL).
   mean for *your* log; click to QSY; **band map**
 - **World map** with live grey line, your station, path to the call, QSOs and spots
 - **Awards**: DXCC, WAZ, WAS, WAC, WPX and IOTA by band and mode
-- **LoTW** (upload through TQSL, download confirmations) and **eQSL** (upload and inbox)
+- **LoTW** (upload through TQSL, download confirmations), **eQSL** (upload and inbox), **Club Log** (upload)
+  and **QRZ.com logbook** (upload and confirmations)
+- **Rotator control**: Yaesu GS-232 and compatibles, SPID Rot2Prog/MD-01/02, Hamlib rotctld and PstRotator;
+  compass, *Short*/*Long* path buttons and Ctrl+R
 - ADIF import/export, SQLite log with daily automatic backup, first-run setup wizard
 
-Download the installer from **[Releases](../../releases/latest)**. Interface currently in Portuguese;
-translations are welcome.
+Download the installer from **[Releases](../../releases/latest)**. Interface in **English, Português and Español**
+(Settings → Station → Language); new translations are welcome in `src/i18n/`.
 
 ---
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { lookup } from '../lib/net.svelte';
   import type { LookupSettings } from '../lib/qrz';
 
@@ -16,31 +17,30 @@
 </script>
 
 <label
-  >Consultar indicativos em
+  >{t('Consultar indicativos em')}
   <select bind:value={l.service} onchange={() => (result = null)}>
-    <option value="off">Não consultar</option>
-    <option value="qrz">QRZ.com (XML)</option>
-    <option value="hamqth">HamQTH (grátis)</option>
+    <option value="off">{t('Não consultar')}</option>
+    <option value="qrz">{t('QRZ.com (XML)')}</option>
+    <option value="hamqth">{t('HamQTH (grátis)')}</option>
   </select>
 </label>
 
 {#if l.service !== 'off'}
   <div class="grid">
-    <label>Usuário <input class="mono" bind:value={l.user} placeholder={l.service === 'qrz' ? 'seu indicativo' : 'usuário do hamqth.com'} autocomplete="off" /></label>
-    <label>Senha <input type="password" bind:value={l.password} autocomplete="off" /></label>
+    <label>{t('Usuário')} <input class="mono" bind:value={l.user} placeholder={l.service === 'qrz' ? t('seu indicativo') : t('usuário do hamqth.com')} autocomplete="off" /></label>
+    <label>{t('Senha')} <input type="password" bind:value={l.password} autocomplete="off" /></label>
   </div>
-  <label class="ck"><input type="checkbox" bind:checked={l.fill} /> Preencher nome, QTH e grid vazios no QSO</label>
+  <label class="ck"><input type="checkbox" bind:checked={l.fill} /> {t('Preencher nome, QTH e grid vazios no QSO')}</label>
   <div class="test">
-    <button onclick={test} disabled={testing || !l.user || !l.password}>{testing ? 'Testando…' : 'Testar login'}</button>
+    <button onclick={test} disabled={testing || !l.user || !l.password}>{testing ? t('Testando…') : t('Testar login')}</button>
     {#if result}<span class:ok={result.ok} class:bad={!result.ok}>{result.ok ? '✔' : '✖'} {result.text}</span>{/if}
   </div>
   {#if l.service === 'qrz'}
     <p class="note">
-      O QRZ.com só entrega endereço, grid e foto completos para quem tem a assinatura <b>XML Logbook Data</b>; sem ela vem
-      só o nome. O <b>HamQTH</b> é grátis: crie a conta em hamqth.com e use aqui.
+      {t('O QRZ.com só entrega endereço, grid e foto completos para quem tem a assinatura')} <b>{t('XML Logbook Data')}</b>{t('; sem ela vem só o nome. O')} <b>{t('HamQTH')}</b> {t('é grátis: crie a conta em hamqth.com e use aqui.')}
     </p>
   {/if}
-  <p class="note">A senha fica guardada só neste computador, junto das configurações do ZuluLog.</p>
+  <p class="note">{t('A senha fica guardada só neste computador, junto das configurações do ZuluLog.')}</p>
 {/if}
 
 <style>

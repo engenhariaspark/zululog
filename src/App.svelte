@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, t } from './lib/i18n';
   import { onMount } from 'svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
@@ -13,18 +14,33 @@
   import WorldMap from './components/WorldMap.svelte';
   import Awards from './components/Awards.svelte';
   import QslSync from './components/QslSync.svelte';
+  import RotorCompass from './components/RotorCompass.svelte';
+  import { rotor } from './lib/rotor.svelte';
+  import { dx } from './lib/dxpath.svelte';
+  import { updater } from './lib/update.svelte';
   import type { View } from './lib/app.svelte';
 
   const VIEWS: [View, string][] = [
-    ['lado', 'Log + Mapa'],
-    ['log', 'Log'],
-    ['mapa', 'Mapa'],
-    ['diplomas', 'Diplomas'],
-    ['qsl', 'Confirmações'],
+    ['lado', t('Log + Mapa')],
+    ['log', t('Log')],
+    ['mapa', t('Mapa')],
+    ['diplomas', t('Diplomas')],
+    ['qsl', t('Confirmações')],
   ];
 
-  onMount(() => app.init());
+  onMount(() => {
+    app.init();
+    setTimeout(() => updater.check(), 8000);
+  });
   const tot = $derived(totals(app.log));
+
+  /** Ctrl+R vira o rotor para o rumo curto do indicativo; Ctrl+Shift+R para o longo. */
+  function keys(e: KeyboardEvent) {
+    if (!e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'r' || !rotor.cfg.enabled) return;
+    e.preventDefault();
+    const az = dx.path?.az;
+    if (az !== undefined) rotor.goto(e.shiftKey ? az + 180 : az);
+  }
 </script>
 
 <div class="shell">
@@ -53,13 +69,23 @@
   {/if}
 
   <footer>
-    <span>{tot.qsos.toLocaleString('pt-BR')} QSOs</span>
-    <span>DXCC {tot.dxccWorked} trabalhados · {tot.dxccConfirmed} confirmados</span>
-    <span>Base de países: {app.cty.size ? `${app.cty.size} entidades` : 'não carregada'}</span>
-    <span class="r">By Edimilson Pereira de Lucena PR8EP · {app.storeKind === 'sqlite' ? 'zululog.db' : 'modo navegador'} · v{VERSION}</span>
+    <span>{t('{0} QSOs', tot.qsos.toLocaleString(LOCALE))}</span>
+    <span>{t('DXCC {0} trabalhados · {1} confirmados', tot.dxccWorked, tot.dxccConfirmed)}</span>
+    <span>{t('Base de países: {0}', app.cty.size ? t('{0} entidades', app.cty.size) : t('não carregada'))}</span>
+    {#if updater.available}
+      <span class="upd">
+        {t('Versão {0} disponível', updater.latest?.version)}
+        <button class="small" onclick={() => updater.download()}>{t('Baixar')}</button>
+        <button class="ghost small" onclick={() => updater.skip()} title={t('Não avisar desta versão')}>{t('Agora não')}</button>
+      </span>
+    {/if}
+    <span class="r">{t('By Edimilson Pereira de Lucena PR8EP · {0} · v{1}', app.storeKind === 'sqlite' ? 'zululog.db' : t('modo navegador'), VERSION)}</span>
   </footer>
 </div>
 
+<svelte:window onkeydown={keys} />
+
+{#if rotor.open && rotor.cfg.enabled}<RotorCompass />{/if}
 {#if app.settingsOpen}<SettingsDialog />{/if}
 {#if app.wizardOpen}<SetupWizard />{/if}
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
@@ -135,6 +161,20 @@
   }
   .r {
     margin-left: auto;
+  }
+  footer {
+    align-items: center;
+  }
+  .upd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #fbbf24;
+    font-weight: 600;
+  }
+  .upd .small {
+    padding: 1px 8px;
+    font-size: 11px;
   }
   /* torre com antenas bem clarinha por cima de tudo, sem pegar clique */
   .marca {

@@ -1,6 +1,7 @@
 /** ClubLog e logbook do QRZ.com: montar o que se envia e ler o que eles respondem. */
 import { parseAdif, qsoToRecord } from './adif';
 import type { Qso } from './types';
+import { t } from './i18n';
 
 /** Já foi para o ClubLog? (o Log4OM e outros gravam CLUBLOG_QSO_UPLOAD_STATUS). */
 export const clublogSent = (q: Qso) => (q.extra.CLUBLOG_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
@@ -68,10 +69,10 @@ export function qrzlogInsertOk(r: Record<string, string>): 'ok' | 'dup' | 'erro'
 
 /** Traduz os motivos mais comuns do QRZ. */
 export function qrzlogReason(r: Record<string, string>): string {
-  const why = r.REASON ?? r.RESULT ?? 'resposta inesperada';
-  if (/invalid api key|not authorized|auth/i.test(why)) return 'chave de API do logbook não aceita (veja em qrz.com → Logbook → Settings)';
-  if (/station_callsign|wrong station/i.test(why)) return 'o indicativo da estação no QSO não é o do logbook dessa chave';
-  if (/subscription|xml/i.test(why)) return 'o logbook do QRZ pede assinatura para usar a API';
+  const why = r.REASON ?? r.RESULT ?? t('resposta inesperada');
+  if (/invalid api key|not authorized|auth/i.test(why)) return t('chave de API do logbook não aceita (veja em qrz.com → Logbook → Settings)');
+  if (/station_callsign|wrong station/i.test(why)) return t('o indicativo da estação no QSO não é o do logbook dessa chave');
+  if (/subscription|xml/i.test(why)) return t('o logbook do QRZ pede assinatura para usar a API');
   return why;
 }
 
@@ -94,11 +95,11 @@ export function qrzlogConfirmedAdif(adif: string): { adif: string; total: number
 
 /** Resposta do putlogs.php do ClubLog. */
 export function clublogReply(status: number, text: string): { ok: boolean; message: string } {
-  const t = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (status === 200) return { ok: true, message: t || 'arquivo recebido' };
+  const txt = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (status === 200) return { ok: true, message: txt || t('arquivo recebido') };
   if (status === 403) {
-    if (/api/i.test(t)) return { ok: false, message: 'chave de API do ClubLog não aceita' };
-    return { ok: false, message: 'e-mail ou senha do ClubLog não aceitos (use a senha de aplicativo do ClubLog)' };
+    if (/api/i.test(txt)) return { ok: false, message: t('chave de API do ClubLog não aceita') };
+    return { ok: false, message: t('e-mail ou senha do ClubLog não aceitos (use a senha de aplicativo do ClubLog)') };
   }
-  return { ok: false, message: `${t || 'erro'} (código ${status})` };
+  return { ok: false, message: t('{0} (código {1})', txt || 'erro', status) };
 }

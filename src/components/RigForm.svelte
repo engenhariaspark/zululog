@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { onMount } from 'svelte';
   import { fmtHz, KIND_LABEL, PRESETS, rig, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
 
@@ -31,9 +32,9 @@
 
 <div class="form">
   <div class="grid g2">
-    <label>Nome do rádio <input bind:value={profile.name} /></label>
+    <label>{t('Nome do rádio')} <input bind:value={profile.name} /></label>
     <label
-      >Protocolo CAT
+      >{t('Protocolo CAT')}
       <select bind:value={profile.kind} onchange={() => (result = null)}>
         {#each Object.entries(KIND_LABEL) as [k, l] (k)}<option value={k}>{l}</option>{/each}
       </select>
@@ -43,20 +44,20 @@
   {#if serial}
     <div class="grid g2">
       <label
-        >Porta COM
+        >{t('Porta COM')}
         <span class="inline">
           <select bind:value={profile.port}>
-            <option value="">— escolha —</option>
+            <option value="">{t('— escolha —')}</option>
             {#each ports as p (p.name)}<option value={p.name}>{p.name}{p.desc ? ` — ${p.desc}` : ''}</option>{/each}
             {#if profile.port && !ports.some((p) => p.name === profile.port)}
-              <option value={profile.port}>{profile.port} (não encontrada agora)</option>
+              <option value={profile.port}>{t('{0} (não encontrada agora)', profile.port)}</option>
             {/if}
           </select>
-          <button class="ghost small" onclick={refreshPorts} title="Procurar portas de novo">↻</button>
+          <button class="ghost small" onclick={refreshPorts} title={t('Procurar portas de novo')}>↻</button>
         </span>
       </label>
       <label
-        >Velocidade (baud rate)
+        >{t('Velocidade (baud rate)')}
         <select bind:value={profile.baud}>
           {#each BAUDS as b (b)}<option value={b}>{b}</option>{/each}
         </select>
@@ -66,24 +67,24 @@
 
     <div class="grid g4">
       <label
-        >Bits de dados
+        >{t('Bits de dados')}
         <select bind:value={profile.dataBits}><option value={8}>8</option><option value={7}>7</option></select>
       </label>
       <label
-        >Bits de parada
+        >{t('Bits de parada')}
         <select bind:value={profile.stopBits}><option value={1}>1</option><option value={2}>2</option></select>
       </label>
       <label
-        >Paridade
+        >{t('Paridade')}
         <select bind:value={profile.parity}>
-          <option value="none">Nenhuma</option><option value="even">Par</option><option value="odd">Ímpar</option>
+          <option value="none">{t('Nenhuma')}</option><option value="even">Par</option><option value="odd">{t('Ímpar')}</option>
         </select>
       </label>
       <label
-        >Handshake
+        >{t('Handshake')}
         <select bind:value={profile.flow}>
-          <option value="none">Nenhum</option><option value="hardware">Hardware (RTS/CTS)</option><option value="software"
-            >Software (XON/XOFF)</option
+          <option value="none">{t('Nenhum')}</option><option value="hardware">{t('Hardware (RTS/CTS)')}</option><option value="software"
+            >{t('Software (XON/XOFF)')}</option
           >
         </select>
       </label>
@@ -92,7 +93,7 @@
     <div class="grid g4">
       {#if profile.kind === 'icom'}
         <label
-          >Endereço CI-V (hex)
+          >{t('Endereço CI-V (hex)')}
           <input
             class="mono"
             value={profile.civAddr.toString(16).toUpperCase()}
@@ -101,34 +102,34 @@
         </label>
       {/if}
       <label
-        >Ler a cada (ms)
+        >{t('Ler a cada (ms)')}
         <input class="mono" type="number" min="200" max="5000" step="100" bind:value={profile.pollMs} />
       </label>
-      <label class="ck"><input type="checkbox" bind:checked={profile.dtr} /> DTR ligado</label>
-      <label class="ck" title={profile.flow === 'hardware' ? 'Com handshake por hardware o RTS é controlado pelo sistema' : ''}>
-        <input type="checkbox" bind:checked={profile.rts} disabled={profile.flow === 'hardware'} /> RTS ligado
+      <label class="ck"><input type="checkbox" bind:checked={profile.dtr} /> {t('DTR ligado')}</label>
+      <label class="ck" title={profile.flow === 'hardware' ? t('Com handshake por hardware o RTS é controlado pelo sistema') : ''}>
+        <input type="checkbox" bind:checked={profile.rts} disabled={profile.flow === 'hardware'} /> {t('RTS ligado')}
       </label>
     </div>
   {:else if profile.kind === 'rigctld'}
     <div class="grid g2">
-      <label>Endereço do rigctld <input class="mono" bind:value={profile.host} /></label>
-      <label>Porta TCP <input class="mono" type="number" bind:value={profile.tcpPort} /></label>
+      <label>{t('Endereço do rigctld')} <input class="mono" bind:value={profile.host} /></label>
+      <label>{t('Porta TCP')} <input class="mono" type="number" bind:value={profile.tcpPort} /></label>
     </div>
   {:else}
     <p class="note">
-      O ZuluLog lê a frequência que o WSJT-X/JTDX manda pela rede. Ligue o UDP no WSJT-X (aba WSJT-X/JTDX) e deixe-o aberto.
+      {t('O ZuluLog lê a frequência que o WSJT-X/JTDX manda pela rede. Ligue o UDP no WSJT-X (aba WSJT-X/JTDX) e deixe-o aberto.')}
     </p>
   {/if}
 
   {#if hint}<p class="note">💡 {hint}</p>{/if}
   {#if serial && !profile.dtr && !profile.rts}
-    <p class="note">DTR e RTS desligados: em vários rádios eles acionam PTT ou CW. Ligue só se o rádio ou a interface pedir.</p>
+    <p class="note">{t('DTR e RTS desligados: em vários rádios eles acionam PTT ou CW. Ligue só se o rádio ou a interface pedir.')}</p>
   {/if}
 
   <div class="test">
-    <button onclick={test} disabled={testing || (serial && !profile.port)}>{testing ? 'Testando…' : 'Testar conexão'}</button>
+    <button onclick={test} disabled={testing || (serial && !profile.port)}>{testing ? t('Testando…') : t('Testar conexão')}</button>
     {#if result?.ok}
-      <span class="ok">✔ Respondeu: <b class="mono">{fmtHz(result.freqHz ?? 0)}</b> {result.mode || ''}</span>
+      <span class="ok">{t('✔ Respondeu:')} <b class="mono">{fmtHz(result.freqHz ?? 0)}</b> {result.mode || ''}</span>
     {:else if result}
       <span class="bad">✖ {result.error}</span>
     {/if}

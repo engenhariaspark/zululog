@@ -36,6 +36,9 @@
         },
         {
           "url": "https://logbook.qrz.com/*"
+        },
+        {
+          "url": "https://api.github.com/repos/engenhariaspark/zululog/*"
         }
       ]
     },

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { onMount } from 'svelte';
   import { app, emptyDraft } from '../lib/app.svelte';
   import { BANDS, MODES, bandOf, defaultRst } from '../lib/bands';
@@ -105,9 +106,9 @@
     const dr = app.draft;
     if (dr.date || dr.time) {
       const date = dr.date || new Date().toISOString().slice(0, 10);
-      const t = dr.time.replace(/\D/g, '').padEnd(4, '0').slice(0, 6).padEnd(6, '0');
+      const hhmm = dr.time.replace(/\D/g, '').padEnd(4, '0').slice(0, 6).padEnd(6, '0');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-      const iso = `${date}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}Z`;
+      const iso = `${date}T${hhmm.slice(0, 2)}:${hhmm.slice(2, 4)}:${hhmm.slice(4, 6)}Z`;
       return isNaN(Date.parse(iso)) ? null : iso;
     }
     return (startedAt ?? new Date()).toISOString().slice(0, 19) + 'Z';
@@ -116,17 +117,17 @@
   async function save() {
     const dr = app.draft;
     if (!isCall(dr.call)) {
-      error = 'Indicativo inválido';
+      error = t('Indicativo inválido');
       callEl.focus();
       return;
     }
     const start = startIso();
     if (!start) {
-      error = 'Data ou hora inválida (use AAAA-MM-DD e HHMM)';
+      error = t('Data ou hora inválida (use AAAA-MM-DD e HHMM)');
       return;
     }
     if (dr.grid && !isGrid(dr.grid)) {
-      error = 'Grid inválido (ex.: GI85 ou GI85ma)';
+      error = t('Grid inválido (ex.: GI85 ou GI85ma)');
       return;
     }
     const freq = dr.freq ? Number(dr.freq.replace(',', '.')) : undefined;
@@ -175,15 +176,15 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="panel entry" onkeydown={onKey} role="form" aria-label="Novo QSO">
+<section class="panel entry" onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
   <div class="panel-title">
-    Novo QSO
-    <span class="hint">Enter grava · Esc limpa</span>
+    {t('Novo QSO')}
+    <span class="hint">{t('Enter grava · Esc limpa')}</span>
   </div>
 
   <div class="body">
     <label class="call">
-      Indicativo
+      {t('Indicativo')}
       <input
         bind:this={callEl}
         class="mono"
@@ -192,23 +193,23 @@
         onblur={fillFromLog}
         spellcheck="false"
         autocomplete="off"
-        placeholder="PY…"
+        placeholder={t('PY…')}
       />
     </label>
 
     <div class="row r3">
       <label>
-        Frequência (MHz)
+        {t('Frequência (MHz)')}
         <input class="mono" bind:value={app.draft.freq} onchange={onFreq} placeholder="14.074" inputmode="decimal" />
       </label>
       <label>
-        Banda
+        {t('Banda')}
         <select bind:value={app.draft.band} onchange={onBand}>
           {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
         </select>
       </label>
       <label>
-        Modo
+        {t('Modo')}
         <select bind:value={app.draft.mode} onchange={onMode}>
           {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
         </select>
@@ -217,18 +218,18 @@
 
     <div class="row r2">
       <label>
-        RST enviado
+        {t('RST enviado')}
         <input class="mono" bind:value={app.draft.rstSent} />
       </label>
       <label>
-        RST recebido
+        {t('RST recebido')}
         <input class="mono" bind:value={app.draft.rstRcvd} />
       </label>
     </div>
 
     <div class="row r2">
       <label>
-        Nome
+        {t('Nome')}
         <input bind:value={app.draft.name} />
       </label>
       <label>
@@ -239,29 +240,29 @@
 
     <div class="row r3">
       <label>
-        Grid
-        <input class="mono" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" />
+        {t('Grid')}
+        <input class="mono" bind:value={app.draft.grid} placeholder={t('GI85')} maxlength="8" />
       </label>
       <label>
-        Data UTC
-        <input class="mono" bind:value={app.draft.date} placeholder="agora" />
+        {t('Data UTC')}
+        <input class="mono" bind:value={app.draft.date} placeholder={t('agora')} />
       </label>
       <label>
-        Hora UTC
-        <input class="mono" bind:value={app.draft.time} placeholder="agora" />
+        {t('Hora UTC')}
+        <input class="mono" bind:value={app.draft.time} placeholder={t('agora')} />
       </label>
     </div>
 
     <label>
-      Comentário
+      {t('Comentário')}
       <input bind:value={app.draft.comment} />
     </label>
 
     {#if error}<div class="error">{error}</div>{/if}
 
     <div class="actions">
-      <button class="ghost" onclick={clear}>Limpar</button>
-      <button class="primary" onclick={save}>Gravar QSO</button>
+      <button class="ghost" onclick={clear}>{t('Limpar')}</button>
+      <button class="primary" onclick={save}>{t('Gravar QSO')}</button>
     </div>
   </div>
 </section>

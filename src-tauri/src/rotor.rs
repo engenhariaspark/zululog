@@ -1,0 +1,534 @@
+//! Controle do rotor de antena.
+//!
+//! Protocolos:
+//! - `gs232`:   Yaesu GS-232A/B e os muitos controladores que imitam ele (ERC, ARS-USB, K3NG...);
+//!              texto: "C" lê ("+0180" ou "AZ=180"), "M180" vira, "S" para.
+//! - `spid`:    SPID Rot2Prog / MD-01 / MD-02 (binário de 13 bytes, 600 ou 460800 baud).
+//! - `rotctld`: Hamlib rotctld pela rede (qualquer rotor que o Hamlib conheça).
+//! - `pst`:     PstRotator pela rede (UDP 12000; ele responde na porta 12001).
+//!
+//! Um laço em segundo plano lê o azimute e manda o evento `rotor-state` para a tela.
+
+use serde::{Deserialize, Serialize};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, State};
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RotorConfig {
+    pub kind: String,
+    #[serde(default)]
+    pub port: String,
+    #[serde(default = "default_baud")]
+    pub baud: u32,
+    #[serde(default = "default_host")]
+    pub host: String,
+    #[serde(default = "default_tcp")]
+    pub tcp_port: u16,
+    #[serde(default)]
+    pub dtr: bool,
+    #[serde(default)]
+    pub rts: bool,
+}
+
+fn default_baud() -> u32 {
+    9600
+}
+fn default_host() -> String {
+    "127.0.0.1".into()
+}
+fn default_tcp() -> u16 {
+    4533
+}
+
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RotorState {
+    pub connected: bool,
+    /// Azimute atual em graus (0–360; alguns rotores vão até 450).
+    pub az: f64,
+    /// Para onde mandamos virar (enquanto não chega).
+    pub target: Option<f64>,
+    pub error: Option<String>,
+}
+
+trait Rotor: Send {
+    fn read(&mut self) -> Result<f64, String>;
+    fn goto(&mut self, az: f64) -> Result<(), String>;
+    fn stop(&mut self) -> Result<(), String>;
+}
+
+// ---------------------------------------------------------------- GS-232
+
+/// "+0180", "AZ=180", "AZ=180  EL=000", "+0180+0045" → 180.
+pub(crate) fn parse_gs232(resp: &str) -> Option<f64> {
+    let s = resp.trim();
+    let s = s.strip_prefix("AZ=").or_else(|| s.strip_prefix("+")).unwrap_or(s);
+    let d: String = s.chars().skip_while(|c| *c == ' ').take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    d.parse().ok()
+}
+
+struct Gs232 {
+    port: Box<dyn serialport::SerialPort>,
+}
+
+impl Gs232 {
+    fn send(&mut self, cmd: &str) -> Result<(), String> {
+        self.port.write_all(format!("{cmd}\r").as_bytes()).map_err(|e| e.to_string())
+    }
+}
+
+impl Rotor for Gs232 {
+    fn read(&mut self) -> Result<f64, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.send("C")?;
+        let end = Instant::now() + Duration::from_millis(800);
+        let mut buf = Vec::new();
+        let mut b = [0u8; 64];
+        while Instant::now() < end {
+            match self.port.read(&mut b) {
+                Ok(n) if n > 0 => {
+                    buf.extend_from_slice(&b[..n]);
+                    let text = String::from_utf8_lossy(&buf);
+                    // espera a linha inteira (\r ou \n) com número
+                    if let Some(line) = text.split(['\r', '\n']).rev().find(|l| parse_gs232(l).is_some()) {
+                        if text.ends_with('\r') || text.ends_with('\n') {
+                            return parse_gs232(line).ok_or_else(|| "resposta estranha".into());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if buf.is_empty() {
+            Err("o rotor não respondeu (porta e velocidade certas?)".into())
+        } else {
+            parse_gs232(&String::from_utf8_lossy(&buf)).ok_or_else(|| "resposta estranha do rotor".into())
+        }
+    }
+    fn goto(&mut self, az: f64) -> Result<(), String> {
+        self.send(&format!("M{:03}", az.round() as i64))
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.send("S")
+    }
+}
+
+// ---------------------------------------------------------------- SPID Rot2Prog
+
+/// Pacote de 13 bytes do Rot2Prog. `k` = 0x1F lê, 0x0F para, 0x2F vira.
+pub(crate) fn spid_packet(k: u8, az: f64) -> [u8; 13] {
+    let h = ((az + 360.0) * 10.0).round() as u32; // resolução de 0,1°
+    let v = 3600u32; // elevação 0
+    let d = |n: u32, i: u32| b'0' + ((n / 10u32.pow(3 - i)) % 10) as u8;
+    [b'W', d(h, 0), d(h, 1), d(h, 2), d(h, 3), 10, d(v, 0), d(v, 1), d(v, 2), d(v, 3), 10, k, b' ']
+}
+
+/// Resposta de 12 bytes: 'W' H1..H4 PH V1..V4 PV ' ' (dígitos crus, 0–9).
+pub(crate) fn spid_parse(b: &[u8]) -> Option<f64> {
+    let i = b.iter().position(|&x| x == b'W')?;
+    let r = b.get(i..i + 12)?;
+    if r[1..5].iter().any(|&d| d > 9) {
+        return None;
+    }
+    // H1 H2 H3 , H4 (décimos) − 360
+    Some(r[1] as f64 * 100.0 + r[2] as f64 * 10.0 + r[3] as f64 + r[4] as f64 / 10.0 - 360.0)
+}
+
+struct Spid {
+    port: Box<dyn serialport::SerialPort>,
+}
+
+impl Rotor for Spid {
+    fn read(&mut self) -> Result<f64, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.port.write_all(&spid_packet(0x1F, 0.0)).map_err(|e| e.to_string())?;
+        let end = Instant::now() + Duration::from_millis(800);
+        let mut buf = Vec::new();
+        let mut b = [0u8; 32];
+        while Instant::now() < end && buf.len() < 12 {
+            if let Ok(n) = self.port.read(&mut b) {
+                buf.extend_from_slice(&b[..n]);
+            }
+        }
+        spid_parse(&buf).ok_or_else(|| if buf.is_empty() { "o rotor não respondeu".into() } else { "resposta estranha do rotor".into() })
+    }
+    fn goto(&mut self, az: f64) -> Result<(), String> {
+        self.port.write_all(&spid_packet(0x2F, az)).map_err(|e| e.to_string())
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.port.write_all(&spid_packet(0x0F, 0.0)).map_err(|e| e.to_string())?;
+        let mut b = [0u8; 32];
+        let _ = self.port.read(&mut b); // ele responde a posição
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------- rotctld
+
+struct Rotctld {
+    w: TcpStream,
+    r: BufReader<TcpStream>,
+}
+
+impl Rotctld {
+    fn line(&mut self) -> Result<String, String> {
+        let mut s = String::new();
+        self.r.read_line(&mut s).map_err(|e| e.to_string())?;
+        if s.is_empty() {
+            return Err("o rotctld fechou a conexão".into());
+        }
+        Ok(s.trim().to_string())
+    }
+    fn cmd(&mut self, c: &str) -> Result<(), String> {
+        self.w.write_all(format!("{c}\n").as_bytes()).map_err(|e| e.to_string())?;
+        let l = self.line()?;
+        if l.starts_with("RPRT") && l != "RPRT 0" {
+            return Err(format!("rotctld: {l}"));
+        }
+        Ok(())
+    }
+}
+
+impl Rotor for Rotctld {
+    fn read(&mut self) -> Result<f64, String> {
+        self.w.write_all(b"p\n").map_err(|e| e.to_string())?;
+        let az = self.line()?;
+        if az.starts_with("RPRT") {
+            return Err(format!("rotctld: {az}"));
+        }
+        let _el = self.line()?;
+        az.parse().map_err(|_| format!("resposta estranha: {az}"))
+    }
+    fn goto(&mut self, az: f64) -> Result<(), String> {
+        self.cmd(&format!("P {az:.1} 0"))
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.cmd("S")
+    }
+}
+
+// ---------------------------------------------------------------- PstRotator
+
+/// "AZ:180" ou "<PST><AZIMUTH>180</AZIMUTH></PST>" → 180.
+pub(crate) fn parse_pst(s: &str) -> Option<f64> {
+    if let Some(i) = s.find("AZ:") {
+        return s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next()?.parse().ok();
+    }
+    let i = s.find("<AZIMUTH>")? + 9;
+    let j = s[i..].find('<')? + i;
+    s[i..j].trim().parse().ok()
+}
+
+struct Pst {
+    sock: UdpSocket,
+    to: String,
+}
+
+impl Rotor for Pst {
+    fn read(&mut self) -> Result<f64, String> {
+        self.sock.send_to(b"<PST>AZ?</PST>", &self.to).map_err(|e| e.to_string())?;
+        let mut b = [0u8; 256];
+        let (n, _) = self.sock.recv_from(&mut b).map_err(|_| "o PstRotator não respondeu (porta 12001 livre?)".to_string())?;
+        parse_pst(&String::from_utf8_lossy(&b[..n])).ok_or_else(|| "resposta estranha do PstRotator".into())
+    }
+    fn goto(&mut self, az: f64) -> Result<(), String> {
+        let m = format!("<PST><AZIMUTH>{}</AZIMUTH></PST>", az.round() as i64);
+        self.sock.send_to(m.as_bytes(), &self.to).map(|_| ()).map_err(|e| e.to_string())
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.sock.send_to(b"<PST><STOP>1</STOP></PST>", &self.to).map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+// ---------------------------------------------------------------- abrir
+
+fn open_serial(cfg: &RotorConfig, stop_bits: serialport::StopBits) -> Result<Box<dyn serialport::SerialPort>, String> {
+    if cfg.port.is_empty() {
+        return Err("escolha a porta COM do rotor".into());
+    }
+    let mut p = serialport::new(&cfg.port, cfg.baud)
+        .data_bits(serialport::DataBits::Eight)
+        .stop_bits(stop_bits)
+        .parity(serialport::Parity::None)
+        .flow_control(serialport::FlowControl::None)
+        .timeout(Duration::from_millis(150))
+        .open()
+        .map_err(|e| format!("não abriu a {}: {e}", cfg.port))?;
+    let _ = p.write_data_terminal_ready(cfg.dtr);
+    let _ = p.write_request_to_send(cfg.rts);
+    Ok(p)
+}
+
+fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
+    match cfg.kind.as_str() {
+        "gs232" => Ok(Box::new(Gs232 { port: open_serial(cfg, serialport::StopBits::One)? })),
+        "spid" => Ok(Box::new(Spid { port: open_serial(cfg, serialport::StopBits::One)? })),
+        "rotctld" => {
+            let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
+            let sa = std::net::ToSocketAddrs::to_socket_addrs(&addr)
+                .map_err(|e| e.to_string())?
+                .next()
+                .ok_or("endereço inválido")?;
+            let w = TcpStream::connect_timeout(&sa, Duration::from_secs(3)).map_err(|e| format!("rotctld em {addr}: {e}"))?;
+            w.set_read_timeout(Some(Duration::from_secs(2))).ok();
+            let r = BufReader::new(w.try_clone().map_err(|e| e.to_string())?);
+            Ok(Box::new(Rotctld { w, r }))
+        }
+        "pst" => {
+            let sock = UdpSocket::bind("0.0.0.0:12001").map_err(|e| format!("porta UDP 12001: {e}"))?;
+            sock.set_read_timeout(Some(Duration::from_millis(800))).ok();
+            Ok(Box::new(Pst { sock, to: format!("{}:{}", cfg.host, if cfg.tcp_port == 4533 { 12000 } else { cfg.tcp_port }) }))
+        }
+        k => Err(format!("rotor desconhecido: {k}")),
+    }
+}
+
+// ---------------------------------------------------------------- laço
+
+enum Cmd {
+    Goto(f64),
+    Stop,
+}
+
+struct Running {
+    stop: Arc<AtomicBool>,
+    tx: Sender<Cmd>,
+    join: Option<JoinHandle<()>>,
+}
+
+#[derive(Default)]
+pub struct RotorManager(Mutex<Option<Running>>);
+
+fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
+    let mut last = RotorState::default();
+    let mut last_emit = Instant::now() - Duration::from_secs(10);
+    let mut target: Option<f64> = None;
+    let mut emit = |st: RotorState, force: bool| {
+        if force || st != last || last_emit.elapsed() > Duration::from_secs(5) {
+            let _ = app.emit("rotor-state", &st);
+            last = st;
+            last_emit = Instant::now();
+        }
+    };
+    while !stop.load(Ordering::Relaxed) {
+        let mut rot = match open_rotor(&cfg) {
+            Ok(r) => r,
+            Err(e) => {
+                emit(RotorState { error: Some(e), ..Default::default() }, false);
+                sleep_until_stop(&stop, Duration::from_secs(3));
+                continue;
+            }
+        };
+        let mut fails = 0;
+        let mut az_prev = f64::NAN;
+        let mut az_now = 0.0;
+        let mut still = 0;
+        while !stop.load(Ordering::Relaxed) {
+            while let Ok(cmd) = rx.try_recv() {
+                let r = match cmd {
+                    Cmd::Goto(a) => {
+                        target = Some(a);
+                        still = 0;
+                        rot.goto(a)
+                    }
+                    Cmd::Stop => {
+                        target = None;
+                        rot.stop()
+                    }
+                };
+                if let Err(e) = r {
+                    emit(RotorState { connected: true, az: az_now, target, error: Some(e) }, true);
+                }
+            }
+            match rot.read() {
+                Ok(az) => {
+                    fails = 0;
+                    // chegou (ou parou de mexer por ~3 leituras): some o alvo
+                    if let Some(t) = target {
+                        let diff = ((az - t).rem_euclid(360.0)).min((t - az).rem_euclid(360.0));
+                        if (az - az_prev).abs() < 0.5 {
+                            still += 1;
+                        } else {
+                            still = 0;
+                        }
+                        if diff <= 2.0 || still >= 10 {
+                            target = None;
+                        }
+                    }
+                    az_prev = az;
+                    az_now = az;
+                    emit(RotorState { connected: true, az, target, error: None }, false);
+                }
+                Err(e) => {
+                    fails += 1;
+                    if fails >= 3 {
+                        emit(RotorState { error: Some(e), ..Default::default() }, false);
+                        break;
+                    }
+                }
+            }
+            sleep_until_stop(&stop, Duration::from_millis(if target.is_some() { 400 } else { 1000 }));
+        }
+        drop(rot);
+        sleep_until_stop(&stop, Duration::from_secs(2));
+    }
+    let _ = app.emit("rotor-state", RotorState::default());
+}
+
+fn sleep_until_stop(stop: &AtomicBool, d: Duration) {
+    let end = Instant::now() + d;
+    while Instant::now() < end && !stop.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn stop_running(mgr: &RotorManager) {
+    let old = mgr.0.lock().unwrap().take();
+    if let Some(mut r) = old {
+        r.stop.store(true, Ordering::Relaxed);
+        if let Some(j) = r.join.take() {
+            let _ = j.join();
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn rotor_test(mgr: State<'_, RotorManager>, config: RotorConfig) -> Result<f64, String> {
+    stop_running(&mgr);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut r = open_rotor(&config)?;
+        let mut last = String::new();
+        for _ in 0..3 {
+            match r.read() {
+                Ok(az) => return Ok(az),
+                Err(e) => last = e,
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        Err(last)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn rotor_connect(app: AppHandle, mgr: State<'_, RotorManager>, config: RotorConfig) -> Result<(), String> {
+    stop_running(&mgr);
+    let stop = Arc::new(AtomicBool::new(false));
+    let (tx, rx) = mpsc::channel();
+    let s2 = stop.clone();
+    let join = std::thread::Builder::new()
+        .name("rotor".into())
+        .spawn(move || run_loop(app, config, s2, rx))
+        .map_err(|e| e.to_string())?;
+    *mgr.0.lock().unwrap() = Some(Running { stop, tx, join: Some(join) });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn rotor_disconnect(mgr: State<'_, RotorManager>) {
+    stop_running(&mgr);
+}
+
+#[tauri::command]
+pub fn rotor_goto(mgr: State<'_, RotorManager>, az: f64) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::Goto(az.rem_euclid(360.0))).map_err(|e| e.to_string()),
+        None => Err("rotor não conectado".into()),
+    }
+}
+
+#[tauri::command]
+pub fn rotor_stop(mgr: State<'_, RotorManager>) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::Stop).map_err(|e| e.to_string()),
+        None => Err("rotor não conectado".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gs232_respostas() {
+        assert_eq!(parse_gs232("+0180"), Some(180.0));
+        assert_eq!(parse_gs232("AZ=045"), Some(45.0));
+        assert_eq!(parse_gs232("AZ=270  EL=000"), Some(270.0));
+        assert_eq!(parse_gs232("+0359+0045"), Some(359.0));
+        assert_eq!(parse_gs232("?>"), None);
+    }
+
+    #[test]
+    fn spid_pacotes() {
+        // 123,5° → H = (123,5 + 360) × 10 = 4835
+        let p = spid_packet(0x2F, 123.5);
+        assert_eq!(&p[0..5], b"W4835");
+        assert_eq!(p[5], 10);
+        assert_eq!(&p[6..10], b"3600");
+        assert_eq!(p[11], 0x2F);
+        assert_eq!(p[12], b' ');
+        // resposta: 4 8 3 5 (dígitos crus), PH=10 → 483,5 − 360 = 123,5
+        let r = [b'W', 4, 8, 3, 5, 10, 3, 6, 0, 0, 10, b' '];
+        assert_eq!(spid_parse(&r), Some(123.5));
+    }
+
+    /// rotctld de mentira: guarda o azimute pedido e devolve na leitura.
+    #[test]
+    fn rotctld_simulado() {
+        use std::net::TcpListener;
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let mut w = s.try_clone().unwrap();
+            let mut az = 10.0f64;
+            for line in BufReader::new(s).lines() {
+                let line = line.unwrap();
+                let r = if line == "p" {
+                    format!("{az:.6}
+0.000000
+")
+                } else if let Some(rest) = line.strip_prefix("P ") {
+                    az = rest.split(' ').next().unwrap().parse().unwrap();
+                    "RPRT 0
+".into()
+                } else if line == "S" {
+                    "RPRT 0
+".into()
+                } else {
+                    "RPRT -1
+".into()
+                };
+                w.write_all(r.as_bytes()).unwrap();
+            }
+        });
+        let cfg = RotorConfig {
+            kind: "rotctld".into(),
+            port: String::new(),
+            baud: 0,
+            host: "127.0.0.1".into(),
+            tcp_port: port,
+            dtr: false,
+            rts: false,
+        };
+        let mut r = open_rotor(&cfg).unwrap();
+        assert_eq!(r.read().unwrap(), 10.0);
+        r.goto(233.0).unwrap();
+        assert_eq!(r.read().unwrap(), 233.0);
+        r.stop().unwrap();
+    }
+
+    #[test]
+    fn pst_respostas() {
+        assert_eq!(parse_pst("AZ:180"), Some(180.0));
+        assert_eq!(parse_pst("<PST><AZIMUTH>275</AZIMUTH></PST>"), Some(275.0));
+    }
+}

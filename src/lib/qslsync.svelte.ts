@@ -22,6 +22,7 @@ import {
   qrzlogReply,
   qrzlogSent,
 } from './online';
+import { t } from './i18n';
 
 const KEY = 'zululog.qsl';
 
@@ -41,7 +42,7 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 async function http(url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }): Promise<string> {
   const { fetch } = await import('@tauri-apps/plugin-http');
   const r = await fetch(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init?.headers ?? {}) } });
-  if (!r.ok) throw new Error(`o site respondeu ${r.status}`);
+  if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
   return r.text();
 }
 
@@ -117,12 +118,12 @@ class QslSync {
 
   async uploadClublog() {
     const qs = this.pendingClublog();
-    if (!qs.length) return this.say('ClubLog: nenhum QSO pendente de envio.', 'ok');
+    if (!qs.length) return this.say(t('ClubLog: nenhum QSO pendente de envio.'), 'ok');
     const c = this.cfg;
     const call = (c.clublogCall.trim() || app.station.call).toUpperCase();
-    if (!c.clublogEmail || !c.clublogPassword) return this.say('ClubLog: informe e-mail e senha do ClubLog.', 'erro');
-    if (!c.clublogApiKey.trim()) return this.say('ClubLog: falta a chave de API do ClubLog.', 'erro');
-    if (!call) return this.say('ClubLog: informe o indicativo do log.', 'erro');
+    if (!c.clublogEmail || !c.clublogPassword) return this.say(t('ClubLog: informe e-mail e senha do ClubLog.'), 'erro');
+    if (!c.clublogApiKey.trim()) return this.say(t('ClubLog: falta a chave de API do ClubLog.'), 'erro');
+    if (!call) return this.say(t('ClubLog: informe o indicativo do log.'), 'erro');
     this.busy = 'clublog-up';
     try {
       // o ClubLog recebe arquivos de até alguns MB; mandamos em partes de 2000 QSOs
@@ -135,15 +136,15 @@ class QslSync {
         form.set('api', c.clublogApiKey.trim());
         form.set('clear', '0');
         form.set('file', new Blob([writeAdif(part, VERSION)], { type: 'text/plain' }), 'zululog.adi');
-        this.say(`ClubLog: enviando ${part.length} QSOs para o log ${call}…`);
+        this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', part.length, call));
         const r = await httpRaw('https://clublog.org/putlogs.php', { method: 'POST', body: form });
         const res = clublogReply(r.status, r.text);
         if (!res.ok) throw new Error(res.message);
         await this.markSent(part, 'clublog');
       }
-      this.say(`ClubLog: ${qs.length} QSOs enviados. O ClubLog processa o arquivo em alguns minutos.`, 'ok');
+      this.say(t('ClubLog: {0} QSOs enviados. O ClubLog processa o arquivo em alguns minutos.', qs.length), 'ok');
     } catch (e) {
-      this.say('ClubLog: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+      this.say(t('ClubLog: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.busy = '';
     }
@@ -156,14 +157,14 @@ class QslSync {
       body,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });
-    if (r.status !== 200) throw new Error(`o QRZ respondeu ${r.status}`);
+    if (r.status !== 200) throw new Error(t('o QRZ respondeu {0}', r.status));
     return qrzlogReply(r.text);
   }
 
   async uploadQrz() {
     const qs = this.pendingQrz();
-    if (!qs.length) return this.say('QRZ: nenhum QSO pendente de envio.', 'ok');
-    if (!this.cfg.qrzlogKey.trim()) return this.say('QRZ: informe a chave de API do logbook do QRZ.com.', 'erro');
+    if (!qs.length) return this.say(t('QRZ: nenhum QSO pendente de envio.'), 'ok');
+    if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-up';
     this.stop = false;
     let ok = 0;
@@ -171,7 +172,7 @@ class QslSync {
     let fail = 0;
     let lastErr = '';
     try {
-      this.say(`QRZ: enviando ${qs.length} QSOs, um por vez…`);
+      this.say(t('QRZ: enviando {0} QSOs, um por vez…', qs.length));
       const done: Qso[] = [];
       for (let i = 0; i < qs.length && !this.stop; i++) {
         const r = await this.qrzApi({ ACTION: 'INSERT', ADIF: adifLine(qs[i], app.station.call) });
@@ -189,7 +190,7 @@ class QslSync {
         this.progress = `${i + 1}/${qs.length}`;
       }
       if (done.length) await this.markSent(done, 'qrz');
-      const msg = `QRZ: ${ok} QSOs enviados${dup ? `, ${dup} já estavam lá` : ''}${fail ? `, ${fail} recusados (${lastErr})` : ''}${this.stop ? ' — parado por você' : ''}.`;
+      const msg = t('QRZ: {0} QSOs enviados{1}{2}{3}.', ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? t(', {0} recusados ({1})', fail, lastErr) : '', this.stop ? t(' — parado por você') : '');
       this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
     } catch (e) {
       this.say('QRZ: ' + (e instanceof Error ? e.message : String(e)), 'erro');
@@ -200,11 +201,11 @@ class QslSync {
   }
 
   async downloadQrz(all = false) {
-    if (!this.cfg.qrzlogKey.trim()) return this.say('QRZ: informe a chave de API do logbook do QRZ.com.', 'erro');
+    if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-down';
     try {
       const since = all ? '' : this.cfg.qrzlogSince;
-      this.say(since ? `QRZ: buscando QSOs alterados desde ${since.split('-').reverse().join('/')}…` : 'QRZ: buscando o logbook inteiro…');
+      this.say(since ? t('QRZ: buscando QSOs alterados desde {0}…', since.split('-').reverse().join('/')) : t('QRZ: buscando o logbook inteiro…'));
       let after = 0;
       let total = 0;
       const confs = [];
@@ -222,14 +223,14 @@ class QslSync {
         total += page.total;
         if (page.total < 250 || !page.maxLogId || page.maxLogId <= after) break;
         after = page.maxLogId;
-        this.say(`QRZ: lidos ${total} QSOs…`);
+        this.say(t('QRZ: lidos {0} QSOs…', total));
       }
       const { changed, unmatched } = applyConfirmations(app.log, confs, 'qrz');
       if (changed.length) await app.updateMany(changed);
       this.cfg.qrzlogSince = today();
       this.save();
       this.say(
-        `QRZ: ${total} QSOs lidos, ${confs.length} confirmados, ${changed.length} atualizados no log${unmatched ? `, ${unmatched} sem QSO correspondente` : ''}.`,
+        t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
       );
     } catch (e) {
@@ -241,12 +242,12 @@ class QslSync {
 
   async uploadLotw() {
     const qs = this.pendingLotw();
-    if (!qs.length) return this.say('LoTW: nenhum QSO pendente de envio.', 'ok');
+    if (!qs.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
     const path = this.tqsl.path;
-    if (!path) return this.say('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.', 'erro');
+    if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
     this.busy = 'lotw-up';
     try {
-      this.say(`LoTW: assinando e enviando ${qs.length} QSOs pelo TQSL (${this.cfg.location || 'local padrão'})…`);
+      this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, this.cfg.location || t('local padrão')));
       const r = await invoke<{ code: number; ok: boolean; message: string; output: string }>('tqsl_upload', {
         tqsl: path,
         location: this.cfg.location,
@@ -254,41 +255,41 @@ class QslSync {
       });
       if (r.ok) {
         await this.markSent(qs, 'lotw');
-        this.say(`LoTW: ${r.message}.`, 'ok');
+        this.say(t('LoTW: {0}.', r.message), 'ok');
       } else {
         const detail = r.output.trim().split('\n').slice(-2).join(' ');
-        this.say(`LoTW: ${r.message} (código ${r.code})${detail ? ' — ' + detail : ''}`, 'erro');
+        this.say(t('LoTW: {0} (código {1}){2}', r.message, r.code, detail ? ' — ' + detail : ''), 'erro');
       }
     } catch (e) {
-      this.say('LoTW: ' + String(e), 'erro');
+      this.say(t('LoTW: ') + String(e), 'erro');
     } finally {
       this.busy = '';
     }
   }
 
   async downloadLotw(all = false) {
-    if (!this.cfg.lotwUser || !this.cfg.lotwPassword) return this.say('LoTW: informe usuário e senha do site do LoTW.', 'erro');
+    if (!this.cfg.lotwUser || !this.cfg.lotwPassword) return this.say(t('LoTW: informe usuário e senha do site do LoTW.'), 'erro');
     this.busy = 'lotw-down';
     try {
       const since = all || !this.cfg.lotwSince ? '1945-01-01' : this.cfg.lotwSince;
       const u = encodeURIComponent(this.cfg.lotwUser.trim());
       const p = encodeURIComponent(this.cfg.lotwPassword);
-      this.say(`LoTW: baixando confirmações desde ${since.split('-').reverse().join('/')}…`);
+      this.say(t('LoTW: baixando confirmações desde {0}…', since.split('-').reverse().join('/')));
       const text = await http(
         `https://lotw.arrl.org/lotwuser/lotwreport.adi?login=${u}&password=${p}&qso_query=1&qso_qsl=yes&qso_qsldetail=yes&qso_qslsince=${since}`,
       );
-      if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? 'usuário ou senha do LoTW não aceitos' : 'resposta inesperada do LoTW');
+      if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       const confs = parseConfirmations(text, 'lotw');
       const { changed, unmatched } = applyConfirmations(app.log, confs, 'lotw');
       if (changed.length) await app.updateMany(changed);
       this.cfg.lotwSince = today();
       this.save();
       this.say(
-        `LoTW: ${confs.length} confirmações recebidas, ${changed.length} QSOs atualizados${unmatched ? `, ${unmatched} sem QSO correspondente no log` : ''}.`,
+        t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
         'ok',
       );
     } catch (e) {
-      this.say('LoTW: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+      this.say(t('LoTW: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.busy = '';
     }
@@ -296,8 +297,8 @@ class QslSync {
 
   async uploadEqsl() {
     const qs = this.pendingEqsl();
-    if (!qs.length) return this.say('eQSL: nenhum QSO pendente de envio.', 'ok');
-    if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say('eQSL: informe usuário e senha do eQSL.', 'erro');
+    if (!qs.length) return this.say(t('eQSL: nenhum QSO pendente de envio.'), 'ok');
+    if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-up';
     let added = 0;
     let dups = 0;
@@ -319,34 +320,34 @@ class QslSync {
         added += r.added;
         dups += r.dups;
         await this.markSent(part, 'eqsl');
-        this.say(`eQSL: enviados ${Math.min(i + 50, qs.length)} de ${qs.length}…`);
+        this.say(t('eQSL: enviados {0} de {1}…', Math.min(i + 50, qs.length), qs.length));
       }
-      this.say(`eQSL: ${added} QSOs aceitos${dups ? `, ${dups} já estavam lá` : ''}.`, 'ok');
+      this.say(t('eQSL: {0} QSOs aceitos{1}.', added, dups ? t(', {0} já estavam lá', dups) : ''), 'ok');
     } catch (e) {
-      this.say('eQSL: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+      this.say(t('eQSL: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.busy = '';
     }
   }
 
   async downloadEqsl(all = false) {
-    if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say('eQSL: informe usuário e senha do eQSL.', 'erro');
+    if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-down';
     try {
       const since = all || !this.cfg.eqslSince ? '' : this.cfg.eqslSince.replace(/-/g, '') + '0000';
       const q = new URLSearchParams({ UserName: this.cfg.eqslUser.trim(), Password: this.cfg.eqslPassword });
       if (since) q.set('RcvdSince', since);
       if (this.cfg.eqslNick.trim()) q.set('QTHNickname', this.cfg.eqslNick.trim());
-      this.say('eQSL: pedindo a caixa de entrada…');
+      this.say(t('eQSL: pedindo a caixa de entrada…'));
       const page = await http(`https://www.eqsl.cc/qslcard/DownloadInBox.cfm?${q}`);
       const link = eqslDownloadLink(page);
       if (!link) {
         const r = eqslResult(page);
         if (/no records|no QSLs/i.test(page)) {
-          this.say('eQSL: nenhuma confirmação nova.', 'ok');
+          this.say(t('eQSL: nenhuma confirmação nova.'), 'ok');
           return;
         }
-        throw new Error(r.error ?? 'o eQSL não mandou o arquivo');
+        throw new Error(r.error ?? t('o eQSL não mandou o arquivo'));
       }
       const text = await http(link);
       const confs = parseConfirmations(text, 'eqsl');
@@ -355,11 +356,11 @@ class QslSync {
       this.cfg.eqslSince = today();
       this.save();
       this.say(
-        `eQSL: ${confs.length} cartões recebidos, ${changed.length} QSOs atualizados${unmatched ? `, ${unmatched} sem QSO correspondente` : ''}.`,
+        t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
       );
     } catch (e) {
-      this.say('eQSL: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+      this.say(t('eQSL: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.busy = '';
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, t } from '../lib/i18n';
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { db, fmtBytes } from '../lib/net.svelte';
@@ -9,7 +10,7 @@
 
   async function pickDir() {
     const { open } = await import('@tauri-apps/plugin-dialog');
-    const d = await open({ directory: true, title: 'Pasta dos backups', defaultPath: db.dir() || undefined });
+    const d = await open({ directory: true, title: t('Pasta dos backups'), defaultPath: db.dir() || undefined });
     if (typeof d === 'string') {
       db.cfg.dir = d;
       db.save();
@@ -23,42 +24,42 @@
     db.refresh();
   }
 
-  const fmtTime = (s: number) => new Date(s * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const fmtTime = (s: number) => new Date(s * 1000).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
 </script>
 
 {#if !isTauri()}
-  <p class="note">No modo navegador o log fica no próprio navegador. Use Exportar ADIF para guardar uma cópia.</p>
+  <p class="note">{t('No modo navegador o log fica no próprio navegador. Use Exportar ADIF para guardar uma cópia.')}</p>
 {:else}
   <h3>Log</h3>
   <div class="facts">
-    <span><i>Arquivo</i><b class="mono path">{db.info?.path ?? '…'}</b></span>
-    <span><i>Tamanho</i><b class="mono">{db.info ? fmtBytes(db.info.size) : '…'}</b></span>
-    <span><i>QSOs</i><b class="mono">{app.log.length.toLocaleString('pt-BR')}</b></span>
+    <span><i>{t('Arquivo')}</i><b class="mono path">{db.info?.path ?? '…'}</b></span>
+    <span><i>{t('Tamanho')}</i><b class="mono">{db.info ? fmtBytes(db.info.size) : '…'}</b></span>
+    <span><i>{t('QSOs')}</i><b class="mono">{app.log.length.toLocaleString(LOCALE)}</b></span>
   </div>
   <div class="btns">
-    <button class="ghost" onclick={() => db.info && db.openFolder(db.info.dir)}>Abrir pasta do log</button>
-    <button class="ghost" onclick={() => app.exportAdif()}>Exportar ADIF…</button>
+    <button class="ghost" onclick={() => db.info && db.openFolder(db.info.dir)}>{t('Abrir pasta do log')}</button>
+    <button class="ghost" onclick={() => app.exportAdif()}>{t('Exportar ADIF…')}</button>
   </div>
 
-  <h3>Backup</h3>
+  <h3>{t('Backup')}</h3>
   <label class="ck big"
-    ><input type="checkbox" bind:checked={db.cfg.auto} onchange={() => db.save()} /> Backup automático uma vez por dia, ao abrir o programa</label
+    ><input type="checkbox" bind:checked={db.cfg.auto} onchange={() => db.save()} /> {t('Backup automático uma vez por dia, ao abrir o programa')}</label
   >
   <div class="row">
     <label class="grow"
-      >Pasta dos backups
+      >{t('Pasta dos backups')}
       <input class="mono" value={db.dir()} readonly />
     </label>
-    <button class="ghost" onclick={pickDir}>Escolher…</button>
-    {#if db.cfg.dir}<button class="ghost" onclick={resetDir} title="Voltar para Documentos\ZuluLog\backup">Padrão</button>{/if}
+    <button class="ghost" onclick={pickDir}>{t('Escolher…')}</button>
+    {#if db.cfg.dir}<button class="ghost" onclick={resetDir} title={t('Voltar para Documentos\\ZuluLog\\backup')}>{t('Padrão')}</button>{/if}
     <label class="keep"
-      >Guardar os últimos
+      >{t('Guardar os últimos')}
       <input class="mono" type="number" min="1" max="999" bind:value={db.cfg.keep} onchange={() => db.save()} />
     </label>
   </div>
   <div class="btns">
-    <button class="primary" onclick={() => app.backupNow()} disabled={db.busy}>{db.busy ? 'Copiando…' : 'Fazer backup agora'}</button>
-    <button class="ghost" onclick={() => db.openFolder(db.dir())}>Abrir pasta dos backups</button>
+    <button class="primary" onclick={() => app.backupNow()} disabled={db.busy}>{db.busy ? t('Copiando…') : t('Fazer backup agora')}</button>
+    <button class="ghost" onclick={() => db.openFolder(db.dir())}>{t('Abrir pasta dos backups')}</button>
   </div>
 
   {#if db.files.length}
@@ -69,13 +70,12 @@
         {/each}
       </tbody>
     </table>
-    {#if db.files.length > 6}<p class="note">e mais {db.files.length - 6} backups.</p>{/if}
+    {#if db.files.length > 6}<p class="note">{t('e mais {0} backups.', db.files.length - 6)}</p>{/if}
   {:else}
-    <p class="note">Nenhum backup ainda.</p>
+    <p class="note">{t('Nenhum backup ainda.')}</p>
   {/if}
   <p class="note">
-    Para voltar um backup: feche o ZuluLog, copie o arquivo <span class="mono">zululog-….db</span> para a pasta do log e renomeie
-    para <span class="mono">zululog.db</span>. Guarde também uma cópia fora deste computador (pendrive ou nuvem).
+    {t('Para voltar um backup: feche o ZuluLog, copie o arquivo')} <span class="mono">{t('zululog-….db')}</span> {t('para a pasta do log e renomeie para')} <span class="mono">{t('zululog.db')}</span>{t('. Guarde também uma cópia fora deste computador (pendrive ou nuvem).')}
   </p>
 {/if}
 

@@ -1,35 +1,37 @@
 <script lang="ts">
+  import { LOCALE, t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { fmtHz, rig } from '../lib/rig.svelte';
+  import { cardinal, fmtAz, rotor } from '../lib/rotor.svelte';
 
   let now = $state(new Date());
-  const t = setInterval(() => (now = new Date()), 1000);
-  onDestroy(() => clearInterval(t));
+  const tick = setInterval(() => (now = new Date()), 1000);
+  onDestroy(() => clearInterval(tick));
 
   const wsjtxOn = $derived(now.getTime() - rig.wsjtxSeen < 30_000);
   const rigName = $derived(rig.active?.name ?? '');
 
   const utcTime = $derived(now.toISOString().slice(11, 19));
   const utcDate = $derived(
-    now.toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }),
+    now.toLocaleDateString(LOCALE, { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }),
   );
 </script>
 
 <header>
   <div class="brand">
     <img src="/icone.svg" alt="" width="34" height="34" />
-    <span class="name">Zulu<b>Log</b></span>
+    <span class="name">{t('Zulu')}<b>Log</b></span>
   </div>
 
   {#if app.station.call}
-    <button class="station ghost" onclick={() => app.openSettings()} title="Configurar a estação">
+    <button class="station ghost" onclick={() => app.openSettings()} title={t('Configurar a estação')}>
       <span class="mono call">{app.station.call}</span>
       {#if app.station.grid}<span class="mono grid">{app.station.grid}</span>{/if}
     </button>
   {/if}
 
-  <div class="clock" title="Hora UTC (Zulu)">
+  <div class="clock" title={t('Hora UTC (Zulu)')}>
     <span class="mono time">{utcTime}<small>Z</small></span>
     <span class="date">{utcDate}</span>
   </div>
@@ -39,7 +41,7 @@
     class:on={rig.live.connected}
     class:err={!rig.live.connected && !!rig.live.error}
     onclick={() => (rig.active ? app.openSettings('radio') : app.openWizard(1))}
-    title={rig.live.error ?? (rig.live.connected ? `${rigName} conectado` : 'Configurar o rádio')}
+    title={rig.live.error ?? (rig.live.connected ? t('{0} conectado', rigName) : t('Configurar o rádio'))}
   >
     <span class="dot"></span>
     {#if rig.live.connected}
@@ -49,22 +51,51 @@
         <span class="rname">{rigName}</span>
       </span>
     {:else if rig.active}
-      {rigName}: {rig.live.error ? 'sem resposta' : 'conectando…'}
+      {rigName}: {rig.live.error ? t('sem resposta') : t('conectando…')}
     {:else}
-      Configurar rádio
+      {t('Configurar rádio')}
     {/if}
   </button>
 
+  {#if rotor.cfg.enabled}
+    <button
+      class="rot ghost"
+      class:on={rotor.live.connected}
+      class:err={!rotor.live.connected && !!rotor.live.error}
+      onclick={() => (rotor.open = !rotor.open)}
+      title={rotor.live.error ?? t('Rotor: clique para a rosa dos ventos')}
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"
+        ><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5" /><line
+          x1="12"
+          y1="12"
+          x2="12"
+          y2="3.5"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          transform="rotate({rotor.live.az} 12 12)"
+        /></svg
+      >
+      {#if rotor.live.connected}
+        <span class="mono az">{fmtAz(rotor.live.az)}°</span>
+        <span class="card">{rotor.live.target !== null ? `→ ${fmtAz(rotor.live.target)}°` : cardinal(rotor.live.az)}</span>
+      {:else}
+        <span>{t('Rotor: {0}', rotor.live.error ? t('sem resposta') : t('conectando…'))}</span>
+      {/if}
+    </button>
+  {/if}
+
   {#if rig.wsjtxCfg.enabled}
-    <div class="wsjtx" class:on={wsjtxOn} title={rig.wsjtxError ?? (wsjtxOn ? `${rig.wsjtx?.id ?? 'WSJT-X'} conectado` : 'Esperando o WSJT-X/JTDX na porta ' + rig.wsjtxCfg.port)}>
+    <div class="wsjtx" class:on={wsjtxOn} title={rig.wsjtxError ?? (wsjtxOn ? t('{0} conectado', rig.wsjtx?.id ?? 'WSJT-X') : t('Esperando o WSJT-X/JTDX na porta ') + rig.wsjtxCfg.port)}>
       <span class="dot"></span>{rig.wsjtx?.id ?? 'WSJT-X'}{#if wsjtxOn && rig.wsjtx?.transmitting}<b class="tx">TX</b>{/if}
     </div>
   {/if}
 
   <nav>
-    <button onclick={() => app.importAdif()}>Importar ADIF</button>
-    <button onclick={() => app.exportAdif()} disabled={!app.log.length}>Exportar ADIF</button>
-    <button class="ghost" onclick={() => app.openSettings()} title="Configurações" aria-label="Configurações">
+    <button onclick={() => app.importAdif()}>{t('Importar ADIF')}</button>
+    <button onclick={() => app.exportAdif()} disabled={!app.log.length}>{t('Exportar ADIF')}</button>
+    <button class="ghost" onclick={() => app.openSettings()} title={t('Configurações')} aria-label={t('Configurações')}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         ><circle cx="12" cy="12" r="3" /><path
           d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
@@ -187,6 +218,36 @@
   .rname {
     color: var(--muted);
     font-size: 11px;
+  }
+  .rot {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border: 1px dashed var(--line-2);
+    border-radius: 8px;
+  }
+  .rot.on {
+    border-style: solid;
+    border-color: #15803d;
+    color: var(--accent);
+  }
+  .rot.err {
+    border-color: #b91c1c;
+  }
+  .rot svg line {
+    transition: transform 0.4s;
+  }
+  .az {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .card {
+    color: var(--muted);
+    font-weight: 600;
   }
   .wsjtx {
     display: flex;

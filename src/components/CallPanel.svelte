@@ -1,15 +1,17 @@
 <script lang="ts">
+  import { LOCALE, t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
-  import { bearing, distanceKm, gridToLatLon, isGrid } from '../lib/geo';
+  import { dx } from '../lib/dxpath.svelte';
+  import { rotor } from '../lib/rotor.svelte';
   import { alertFor, entityMatrix, GROUPS, totals, type Alert } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
   import StationCard from './StationCard.svelte';
 
   let now = $state(Date.now());
-  const t = setInterval(() => (now = Date.now()), 30000);
-  onDestroy(() => clearInterval(t));
+  const tick = setInterval(() => (now = Date.now()), 30000);
+  onDestroy(() => clearInterval(tick));
 
   const call = $derived(app.draft.call.length >= 2 ? app.draft.call : '');
   const info = $derived(call ? app.lookup(call) : undefined);
@@ -19,30 +21,18 @@
   const previous = $derived(call ? app.log.filter((q) => q.call === call).slice(-8).reverse() : []);
   const tot = $derived(totals(app.log));
 
-  const myPos = $derived(isGrid(app.station.grid) ? gridToLatLon(app.station.grid) : undefined);
-  const dxPos = $derived(
-    isGrid(app.draft.grid)
-      ? gridToLatLon(app.draft.grid)
-      : qd?.lat !== undefined && qd?.lon !== undefined
-        ? { lat: qd.lat, lon: qd.lon }
-        : info
-          ? { lat: info.lat, lon: info.lon }
-          : undefined,
-  );
-  const path = $derived(
-    myPos && dxPos ? { km: distanceKm(myPos, dxPos), az: bearing(myPos, dxPos) } : undefined,
-  );
+  const path = $derived(dx.path);
   const dxLocal = $derived(
     info ? new Date(now + info.tz * 3600_000).toISOString().slice(11, 16) : undefined,
   );
 
   const ALERT_TEXT: Record<Alert, string> = {
-    NEW_ONE: 'País novo!',
-    NEW_BAND: 'Banda nova',
-    NEW_MODE: 'Modo novo',
-    NEW_SLOT: 'Banda/modo novo',
-    WORKED: 'Já trabalhado',
-    CONFIRMED: 'Já confirmado',
+    NEW_ONE: t('País novo!'),
+    NEW_BAND: t('Banda nova'),
+    NEW_MODE: t('Modo novo'),
+    NEW_SLOT: t('Banda/modo novo'),
+    WORKED: t('Já trabalhado'),
+    CONFIRMED: t('Já confirmado'),
   };
 
   const perBand = $derived.by(() => {
@@ -76,12 +66,12 @@
 
 <section class="panel callpanel">
   {#if !call}
-    <div class="panel-title">Resumo do log</div>
+    <div class="panel-title">{t('Resumo do log')}</div>
     <div class="summary">
       <div class="cards">
-        <div class="card"><span class="big mono">{tot.qsos.toLocaleString('pt-BR')}</span><span>QSOs</span></div>
-        <div class="card"><span class="big mono">{tot.dxccWorked}</span><span>DXCC trabalhados</span></div>
-        <div class="card"><span class="big mono ok">{tot.dxccConfirmed}</span><span>DXCC confirmados</span></div>
+        <div class="card"><span class="big mono">{tot.qsos.toLocaleString(LOCALE)}</span><span>{t('QSOs')}</span></div>
+        <div class="card"><span class="big mono">{tot.dxccWorked}</span><span>{t('DXCC trabalhados')}</span></div>
+        <div class="card"><span class="big mono ok">{tot.dxccConfirmed}</span><span>{t('DXCC confirmados')}</span></div>
       </div>
 
       {#if perBand.length}
@@ -95,7 +85,7 @@
           {/each}
         </div>
       {:else}
-        <p class="empty">Nenhum QSO ainda. Digite um indicativo ao lado ou importe o log do Log4OM em <b>Importar ADIF</b>.</p>
+        <p class="empty">{t('Nenhum QSO ainda. Digite um indicativo ao lado ou importe o log do Log4OM em')} <b>{t('Importar ADIF')}</b>.</p>
       {/if}
 
 
@@ -111,26 +101,32 @@
         {#if qd}
           <StationCard d={qd} km={path?.km} az={path?.az} />
         {:else if lookup.loading}
-          <p class="empty small">Consultando {lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}…</p>
+          <p class="empty small">{t('Consultando {0}…', lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH')}</p>
         {:else if lookup.error}
-          <p class="empty small">{lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}: {lookup.error === 'não encontrado' ? 'indicativo não encontrado.' : '⚠ ' + lookup.error}</p>
+          <p class="empty small">{lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH'}: {lookup.error === 'não encontrado' ? t('indicativo não encontrado.') : '⚠ ' + lookup.error}</p>
         {/if}
       {/if}
       {#if info}
         <div class="country">
-          <div class="cname">{info.name}{#if info.waeOnly}<small> (só WAE)</small>{/if}</div>
+          <div class="cname">{info.name}{#if info.waeOnly}<small> {t('(só WAE)')}</small>{/if}</div>
           <div class="facts">
-            <span><i>Prefixo</i><b class="mono">{info.prefix}</b></span>
-            {#if info.dxcc}<span><i>DXCC</i><b class="mono">{info.dxcc}</b></span>{/if}
-            <span><i>Continente</i><b>{info.cont}</b></span>
+            <span><i>{t('Prefixo')}</i><b class="mono">{info.prefix}</b></span>
+            {#if info.dxcc}<span><i>{t('DXCC')}</i><b class="mono">{info.dxcc}</b></span>{/if}
+            <span><i>{t('Continente')}</i><b>{info.cont}</b></span>
             <span><i>CQ</i><b class="mono">{info.cqz}</b></span>
             <span><i>ITU</i><b class="mono">{info.ituz}</b></span>
-            <span><i>Hora local</i><b class="mono">{dxLocal}</b></span>
+            <span><i>{t('Hora local')}</i><b class="mono">{dxLocal}</b></span>
             {#if path}
-              <span><i>Distância</i><b class="mono">{Math.round(path.km).toLocaleString('pt-BR')} km</b></span>
+              <span><i>{t('Distância')}</i><b class="mono">{Math.round(path.km).toLocaleString(LOCALE)} km</b></span>
               <span
-                ><i>Rumo</i><b class="mono">{Math.round(path.az)}° <small>(longo {Math.round((path.az + 180) % 360)}°)</small></b></span
+                ><i>{t('Rumo')}</i><b class="mono">{Math.round(path.az)}° <small>{t('(longo {0}°)', Math.round((path.az + 180) % 360))}</small></b></span
               >
+              {#if rotor.cfg.enabled}
+                <span class="turn">
+                  <button class="small" onclick={() => rotor.goto(path!.az)} disabled={!rotor.live.connected} title={t('Virar a antena para o rumo curto (Ctrl+R)')}>{t('↻ Curto')}</button>
+                  <button class="small ghost" onclick={() => rotor.goto(path!.az + 180)} disabled={!rotor.live.connected} title={t('Virar para o rumo longo (Ctrl+Shift+R)')}>{t('Longo')}</button>
+                </span>
+              {/if}
             {/if}
           </div>
         </div>
@@ -146,7 +142,7 @@
             <tbody>
               {#each GROUPS as g (g)}
                 <tr>
-                  <th>{g === 'PHONE' ? 'Fonia' : g === 'CW' ? 'CW' : 'Digital'}</th>
+                  <th>{g === 'PHONE' ? t('Fonia') : g === 'CW' ? 'CW' : t('Digital')}</th>
                   {#each MATRIX_BANDS as b (b)}
                     <td class={matrix.cells[b][g]} class:cur={b === app.draft.band}>
                       {matrix.cells[b][g] === 'confirmed' ? 'C' : matrix.cells[b][g] === 'worked' ? 'W' : ''}
@@ -157,19 +153,19 @@
             </tbody>
           </table>
           <div class="legend">
-            <span><i class="sw worked"></i>W trabalhado</span>
-            <span><i class="sw confirmed"></i>C confirmado (LoTW ou QSL)</span>
-            <span class="muted">{matrix.qsos} QSOs com este país</span>
+            <span><i class="sw worked"></i>{t('W trabalhado')}</span>
+            <span><i class="sw confirmed"></i>{t('C confirmado (LoTW ou QSL)')}</span>
+            <span class="muted">{t('{0} QSOs com este país', matrix.qsos)}</span>
           </div>
         {/if}
       {:else if app.cty.size}
-        <p class="empty">Indicativo sem país na base.</p>
+        <p class="empty">{t('Indicativo sem país na base.')}</p>
       {:else}
-        <p class="empty">Carregue a base de países para ver país, zonas e o quadro.</p>
+        <p class="empty">{t('Carregue a base de países para ver país, zonas e o quadro.')}</p>
       {/if}
 
       <div class="prev">
-        <div class="sub">QSOs anteriores com {call}</div>
+        <div class="sub">{t('QSOs anteriores com {0}', call)}</div>
         {#if previous.length}
           <table class="list">
             <tbody>
@@ -185,7 +181,7 @@
             </tbody>
           </table>
         {:else}
-          <p class="empty small">Primeiro contato com esta estação.</p>
+          <p class="empty small">{t('Primeiro contato com esta estação.')}</p>
         {/if}
       </div>
     </div>
@@ -430,5 +426,14 @@
   .qsl {
     color: var(--ok);
     text-align: right;
+  }
+  .turn {
+    display: flex;
+    gap: 4px;
+    align-items: flex-end;
+  }
+  .turn .small {
+    padding: 2px 8px;
+    font-size: 12px;
   }
 </style>

@@ -1,6 +1,7 @@
 /** "Já trabalhado / confirmado" por país, banda e modo, como o quadro do Logger32. */
 import type { CallInfo, Qso } from './types';
 import { MATRIX_BANDS, modeGroup } from './bands';
+import { t } from './i18n';
 
 export type Cell = 'none' | 'worked' | 'confirmed';
 export const GROUPS = ['PHONE', 'CW', 'DIGI'] as const;

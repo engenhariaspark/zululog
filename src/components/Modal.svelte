@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import type { Snippet } from 'svelte';
 
   let { title, onclose, children, footer }: { title: string; onclose: () => void; children: Snippet; footer?: Snippet } =
@@ -16,7 +17,7 @@
   <div class="dialog panel" role="dialog" aria-modal="true" aria-label={title}>
     <div class="panel-title">
       {title}
-      <button class="ghost x" onclick={onclose} aria-label="Fechar">✕</button>
+      <button class="ghost x" onclick={onclose} aria-label={t('Fechar')}>✕</button>
     </div>
     <div class="content">{@render children()}</div>
     {#if footer}<div class="footer">{@render footer()}</div>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, lang, LANGS, setLang } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { isGrid } from '../lib/geo';
   import { newProfile, PRESETS, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
@@ -9,7 +10,7 @@
   import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
   import type { LookupSettings } from '../lib/qrz';
 
-  const STEPS = ['Estação', 'Rádio', 'WSJT-X / JTDX', 'Internet'];
+  const STEPS = [t('Estação'), t('Rádio'), 'WSJT-X / JTDX', t('Internet')];
   let step = $state(app.wizardStep);
   let error = $state('');
 
@@ -34,11 +35,11 @@
     s.call = s.call.trim().toUpperCase();
     s.grid = s.grid.trim();
     if (!/^[A-Z0-9/]{3,}$/.test(s.call)) {
-      error = 'Informe o seu indicativo.';
+      error = t('Informe o seu indicativo.');
       return false;
     }
     if (s.grid && !isGrid(s.grid)) {
-      error = 'Grid inválido (ex.: GI75 ou GI75su).';
+      error = t('Grid inválido (ex.: GI75 ou GI75su).');
       return false;
     }
     return true;
@@ -48,7 +49,7 @@
     error = '';
     if (step === 0 && !checkStation()) return;
     if (step === 1 && current && ['yaesu', 'yaesu-old', 'kenwood', 'icom'].includes(current.kind) && !current.port) {
-      error = 'Escolha a porta COM do rádio (ou "Sem rádio por enquanto").';
+      error = t('Escolha a porta COM do rádio (ou "Sem rádio por enquanto").');
       return;
     }
     if (step < STEPS.length - 1) step++;
@@ -74,7 +75,7 @@
     await rig.applyRig();
     await rig.applyWsjtx();
     await cluster.apply();
-    app.notify('Configuração salva');
+    app.notify(t('Configuração salva'));
   }
 
   async function close() {
@@ -83,7 +84,7 @@
   }
 </script>
 
-<Modal title="Assistente de configuração" onclose={close}>
+<Modal title={t('Assistente de configuração')} onclose={close}>
   <ol class="steps">
     {#each STEPS as label, i (label)}
       <li class:done={i < step} class:cur={i === step}>
@@ -93,16 +94,24 @@
   </ol>
 
   {#if step === 0}
-    <p class="lead">Seus dados de estação. Vão em cada QSO e servem para calcular distância e rumo.</p>
+    <p class="lead">{t('Seus dados de estação. Vão em cada QSO e servem para calcular distância e rumo.')}</p>
+    <div class="langrow">
+      <label
+        >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
+        <select value={lang} onchange={(e) => setLang(e.currentTarget.value as typeof lang)}>
+          {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
+        </select>
+      </label>
+    </div>
     <div class="grid">
-      <label>Indicativo <input class="mono" bind:value={s.call} placeholder="PR8EP" /></label>
-      <label>Grid locator <input class="mono" bind:value={s.grid} placeholder="GI75su" /></label>
-      <label>Nome <input bind:value={s.name} /></label>
+      <label>{t('Indicativo')} <input class="mono" bind:value={s.call} placeholder={t('PR8EP')} /></label>
+      <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder={t('GI75su')} /></label>
+      <label>{t('Nome')} <input bind:value={s.name} /></label>
       <label>QTH <input bind:value={s.qth} /></label>
-      <label>Potência padrão (W) <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
+      <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
     </div>
   {:else if step === 1}
-    <p class="lead">Qual rádio o ZuluLog vai ler? Escolha o modelo: protocolo CAT e velocidade vêm prontos. Depois confira a porta e clique em <b>Testar conexão</b>.</p>
+    <p class="lead">{t('Qual rádio o ZuluLog vai ler? Escolha o modelo: protocolo CAT e velocidade vêm prontos. Depois confira a porta e clique em')} <b>{t('Testar conexão')}</b>.</p>
 
     {#if profiles.length}
       <div class="rigs">
@@ -113,7 +122,7 @@
           </label>
         {/each}
         <label class="pick" class:sel={!active}>
-          <input type="radio" name="wrig" value="" bind:group={active} /> Sem rádio por enquanto
+          <input type="radio" name="wrig" value="" bind:group={active} /> {t('Sem rádio por enquanto')}
         </label>
       </div>
     {/if}
@@ -122,42 +131,42 @@
       <select bind:value={presetIdx}>
         {#each PRESETS as p, i (p.label)}<option value={i}>{p.label}</option>{/each}
       </select>
-      <button onclick={addRig}>{profiles.length ? 'Adicionar outro rádio' : 'Usar este rádio'}</button>
+      <button onclick={addRig}>{profiles.length ? t('Adicionar outro rádio') : t('Usar este rádio')}</button>
     </div>
 
     {#if current}
       {#key current.id}<RigForm profile={current} />{/key}
     {:else if !profiles.length}
-      <p class="note">Sem rádio, você digita a frequência à mão. Dá para configurar depois.</p>
+      <p class="note">{t('Sem rádio, você digita a frequência à mão. Dá para configurar depois.')}</p>
     {/if}
   {:else if step === 3}
-    <p class="lead">Spots ao vivo do <b>DX Cluster</b> e consulta de indicativos no <b>QRZ.com</b> ou <b>HamQTH</b>. Os dois são opcionais.</p>
-    <h4>DX Cluster</h4>
+    <p class="lead">{t('Spots ao vivo do')} <b>{t('DX Cluster')}</b> {t('e consulta de indicativos no')} <b>{t('QRZ.com')}</b> ou <b>{t('HamQTH')}</b>{t('. Os dois são opcionais.')}</p>
+    <h4>{t('DX Cluster')}</h4>
     <ClusterForm {c} />
-    <h4>Consulta de indicativos</h4>
+    <h4>{t('Consulta de indicativos')}</h4>
     <LookupForm {l} />
   {:else}
-    <p class="lead">Se você usa FT8/FT4, o ZuluLog recebe os QSOs do WSJT-X ou do JTDX e grava sozinho.</p>
-    <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> Receber dados do WSJT-X / JTDX</label>
+    <p class="lead">{t('Se você usa FT8/FT4, o ZuluLog recebe os QSOs do WSJT-X ou do JTDX e grava sozinho.')}</p>
+    <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> {t('Receber dados do WSJT-X / JTDX')}</label>
     <div class="grid">
-      <label>Porta UDP <input class="mono" type="number" bind:value={w.port} /></label>
-      <label>Multicast (opcional) <input class="mono" bind:value={w.multicast} placeholder="224.0.0.1" /></label>
+      <label>{t('Porta UDP')} <input class="mono" type="number" bind:value={w.port} /></label>
+      <label>{t('Multicast (opcional)')} <input class="mono" bind:value={w.multicast} placeholder="224.0.0.1" /></label>
     </div>
-    <label class="ck"><input type="checkbox" bind:checked={w.autoLog} /> Gravar sozinho cada QSO logado no WSJT-X/JTDX</label>
+    <label class="ck"><input type="checkbox" bind:checked={w.autoLog} /> {t('Gravar sozinho cada QSO logado no WSJT-X/JTDX')}</label>
     <div class="box">
-      <b>No WSJT-X ou JTDX:</b> File → Settings → <b>Reporting</b> → marque <b>Accept UDP requests</b>, servidor
-      <span class="mono">127.0.0.1</span>, porta <span class="mono">{w.port}</span>.
-      <br />Se o WSJT-X controla o rádio pela porta COM, volte ao passo 2 e escolha o modelo
-      <b>"Pela frequência do WSJT-X / JTDX"</b>: a porta COM só abre em um programa por vez.
+      <b>{t('No WSJT-X ou JTDX:')}</b> {t('File → Settings →')} <b>{t('Reporting')}</b> {t('→ marque')} <b>{t('Accept UDP requests')}</b>{t(', servidor')}
+      <span class="mono">127.0.0.1</span>{t(', porta')} <span class="mono">{w.port}</span>.
+      <br />{t('Se o WSJT-X controla o rádio pela porta COM, volte ao passo 2 e escolha o modelo')}
+      <b>{t('"Pela frequência do WSJT-X / JTDX"')}</b>{t(': a porta COM só abre em um programa por vez.')}
     </div>
   {/if}
 
   {#if error}<div class="error">{error}</div>{/if}
 
   {#snippet footer()}
-    {#if step > 0}<button class="ghost" onclick={() => (step -= 1)}>Voltar</button>{/if}
+    {#if step > 0}<button class="ghost" onclick={() => (step -= 1)}>{t('Voltar')}</button>{/if}
     <span class="sp"></span>
-    <button class="primary" onclick={next}>{step < STEPS.length - 1 ? 'Próximo' : 'Concluir'}</button>
+    <button class="primary" onclick={next}>{step < STEPS.length - 1 ? t('Próximo') : t('Concluir')}</button>
   {/snippet}
 </Modal>
 
@@ -297,5 +306,9 @@
   }
   .sp {
     flex: 1;
+  }
+  .langrow {
+    max-width: 260px;
+    margin-bottom: 8px;
   }
 </style>

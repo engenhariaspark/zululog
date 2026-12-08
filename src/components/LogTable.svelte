@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import type { Qso } from '../lib/types';
 
@@ -37,25 +38,25 @@
 <section class="panel logtable">
   <div class="panel-title">
     Log
-    <span class="count">{filtered.length.toLocaleString('pt-BR')} de {app.log.length.toLocaleString('pt-BR')}</span>
-    <input class="search" placeholder="Buscar indicativo, país, nome, banda ou modo…" bind:value={search} oninput={() => (limit = 300)} />
+    <span class="count">{t('{0} de {1}', filtered.length.toLocaleString(LOCALE), app.log.length.toLocaleString(LOCALE))}</span>
+    <input class="search" placeholder={t('Buscar indicativo, país, nome, banda ou modo…')} bind:value={search} oninput={() => (limit = 300)} />
   </div>
   <div class="scroll" onscroll={onScroll}>
     <table>
       <thead>
         <tr>
-          <th>Data</th>
+          <th>{t('Data')}</th>
           <th>UTC</th>
-          <th>Indicativo</th>
-          <th>Banda</th>
-          <th>Modo</th>
-          <th>Freq</th>
-          <th>Env</th>
-          <th>Rec</th>
-          <th>Nome</th>
-          <th>País</th>
-          <th>Grid</th>
-          <th title="LoTW / QSL / eQSL">Confirmação</th>
+          <th>{t('Indicativo')}</th>
+          <th>{t('Banda')}</th>
+          <th>{t('Modo')}</th>
+          <th>{t('Freq')}</th>
+          <th>{t('Env')}</th>
+          <th>{t('Rec')}</th>
+          <th>{t('Nome')}</th>
+          <th>{t('País')}</th>
+          <th>{t('Grid')}</th>
+          <th title={t('LoTW / QSL / eQSL')}>{t('Confirmação')}</th>
           <th></th>
         </tr>
       </thead>
@@ -74,18 +75,18 @@
             <td>{q.country ?? ''}</td>
             <td class="mono dim">{q.grid ?? ''}</td>
             <td class="conf">
-              {#if q.lotwRcvd === 'Y'}<span class="tag lotw">LoTW</span>{/if}
+              {#if q.lotwRcvd === 'Y'}<span class="tag lotw">{t('LoTW')}</span>{/if}
               {#if q.qslRcvd === 'Y'}<span class="tag qsl">QSL</span>{/if}
-              {#if q.eqslRcvd === 'Y'}<span class="tag eqsl">eQSL</span>{/if}
+              {#if q.eqslRcvd === 'Y'}<span class="tag eqsl">{t('eQSL')}</span>{/if}
               {#if !confirmed(q) && q.eqslRcvd !== 'Y'}<span class="dim">—</span>{/if}
             </td>
-            <td><button class="ghost edit" onclick={() => (app.editing = { ...q })} title="Editar">Editar</button></td>
+            <td><button class="ghost edit" onclick={() => (app.editing = { ...q })} title={t('Editar')}>{t('Editar')}</button></td>
           </tr>
         {/each}
       </tbody>
     </table>
     {#if !app.log.length}
-      <p class="empty">O log está vazio.</p>
+      <p class="empty">{t('O log está vazio.')}</p>
     {/if}
   </div>
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { BANDS } from '../lib/bands';
   import { rig } from '../lib/rig.svelte';
@@ -69,7 +70,7 @@
       <svg class="lead" style:top="{Math.min(p.fy, p.ly)}px" height={Math.abs(p.ly - p.fy) + 1} width="22">
         <line x1="0" y1={p.fy <= p.ly ? 0 : Math.abs(p.ly - p.fy)} x2="22" y2={p.fy <= p.ly ? Math.abs(p.ly - p.fy) : 0} />
       </svg>
-      <button class="spot {p.alert ?? ''}" style:top="{p.ly - 8}px" onclick={() => app.takeSpot(p.s)} title="{p.s.freqKhz.toFixed(1)} · {p.s.mode} · por {p.s.spotter}{p.s.comment ? ' · ' + p.s.comment : ''}">
+      <button class="spot {p.alert ?? ''}" style:top="{p.ly - 8}px" onclick={() => app.takeSpot(p.s)} title={t('{0} · {1} · por {2}{3}', p.s.freqKhz.toFixed(1), p.s.mode, p.s.spotter, p.s.comment ? ' · ' + p.s.comment : '')}>
         <span class="mono c">{p.s.call}</span><span class="m">{p.s.mode}</span>
       </button>
     {/each}

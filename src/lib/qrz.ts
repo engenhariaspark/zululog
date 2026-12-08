@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /**
  * Consulta de indicativo na internet: QRZ.com (XML, precisa de login; dados completos
  * só com assinatura XML) ou HamQTH (grátis, precisa de login no hamqth.com).
@@ -168,11 +169,11 @@ export class CallLookup {
     const p = encodeURIComponent(this.cfg.password);
     if (this.cfg.service === 'qrz') {
       const s = qrzSession(await this.get(`https://xmldata.qrz.com/xml/current/?username=${u};password=${p};agent=ZuluLog`));
-      if (!s.key) throw new Error(s.error ?? 'o QRZ.com não aceitou o login');
+      if (!s.key) throw new Error(s.error ?? t('o QRZ.com não aceitou o login'));
       return s.key;
     }
     const s = hamqthSession(await this.get(`https://www.hamqth.com/xml.php?u=${u}&p=${p}`));
-    if (!s.key) throw new Error(s.error ?? 'o HamQTH não aceitou o login');
+    if (!s.key) throw new Error(s.error ?? t('o HamQTH não aceitou o login'));
     return s.key;
   }
 
@@ -190,7 +191,7 @@ export class CallLookup {
   async test(): Promise<string> {
     this.key = undefined;
     this.key = await this.login();
-    return this.cfg.service === 'qrz' ? 'Login aceito no QRZ.com' : 'Login aceito no HamQTH';
+    return this.cfg.service === 'qrz' ? t('Login aceito no QRZ.com') : t('Login aceito no HamQTH');
   }
 
   async lookup(call: string): Promise<CallData | undefined> {

@@ -10,11 +10,13 @@ const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { dupKey, parseAdif, recordToQso, writeAdif } from './adif';
 import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
+import { rotor } from './rotor.svelte';
 import { bandOf, defaultRst } from './bands';
 import { cluster, db } from './net.svelte';
 import type { SpotItem } from './spots';
+import { t } from './i18n';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -53,7 +55,7 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
 }
 
 export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl';
-export type SettingsTab = 'estacao' | 'radio' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
+export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
@@ -105,18 +107,19 @@ class AppState {
       this.storeKind = this.store.kind;
       this.log = await this.store.all();
     } catch (e) {
-      this.notify('Não consegui abrir o log: ' + String(e), 'erro');
+      this.notify(t('Não consegui abrir o log: ') + String(e), 'erro');
     }
     this.ready = true;
     if (!this.station.call) this.openWizard(0);
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
     await rig.init();
+    await rotor.init();
     await cluster.init(() => this.station.call);
     try {
       const p = await db.autoBackup(this.store?.backupTo?.bind(this.store));
       if (p) console.info('backup automático:', p);
     } catch (e) {
-      this.notify('Backup automático falhou: ' + String(e), 'erro');
+      this.notify(t('Backup automático falhou: ') + String(e), 'erro');
     }
   }
 
@@ -124,9 +127,9 @@ class AppState {
   async backupNow() {
     try {
       const p = await db.backupNow(this.store?.backupTo?.bind(this.store));
-      this.notify('Backup gravado em ' + p);
+      this.notify(t('Backup gravado em ') + p);
     } catch (e) {
-      this.notify('Não consegui fazer o backup: ' + String(e), 'erro');
+      this.notify(t('Não consegui fazer o backup: ') + String(e), 'erro');
     }
   }
 
@@ -150,7 +153,7 @@ class AppState {
   private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null) {
     this.wsjtxChain = this.wsjtxChain
       .then(() => this.logFromWsjtx(adif, qso))
-      .catch((e) => this.notify('Não consegui gravar o QSO do WSJT-X: ' + String(e), 'erro'));
+      .catch((e) => this.notify(t('Não consegui gravar o QSO do WSJT-X: ') + String(e), 'erro'));
   }
 
   private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null) {
@@ -194,7 +197,7 @@ class AppState {
       seen.add(dupKey(q));
       const saved = await this.store.add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
-      this.notify(`${q.mode}: QSO com ${q.call} gravado pelo WSJT-X`);
+      this.notify(t('{0}: QSO com {1} gravado pelo WSJT-X', q.mode, q.call));
     }
   }
 
@@ -226,13 +229,13 @@ class AppState {
   async addQso(q: Qso) {
     const saved = await this.store.add(this.fillEntity(q));
     this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
-    this.notify(`QSO com ${q.call} gravado`);
+    this.notify(t('QSO com {0} gravado', q.call));
   }
 
   async updateQso(q: Qso) {
     await this.store.update(q);
     this.log = this.log.map((x) => (x.id === q.id ? q : x)).sort((a, b) => a.start.localeCompare(b.start));
-    this.notify(`QSO com ${q.call} alterado`);
+    this.notify(t('QSO com {0} alterado', q.call));
   }
 
   /** Grava vários QSOs alterados de uma vez (confirmações do LoTW/eQSL). */
@@ -246,7 +249,7 @@ class AppState {
     if (q.id === undefined) return;
     await this.store.remove(q.id);
     this.log = this.log.filter((x) => x.id !== q.id);
-    this.notify(`QSO com ${q.call} excluído`);
+    this.notify(t('QSO com {0} excluído', q.call));
   }
 
   saveStation(s: Station) {
@@ -255,7 +258,7 @@ class AppState {
   }
 
   async importAdif() {
-    const f = await pickTextFile('Importar ADIF', ['adi', 'adif']);
+    const f = await pickTextFile(t('Importar ADIF'), ['adi', 'adif']);
     if (!f) return;
     const { records } = parseAdif(f.text);
     const seen = new Set(this.log.map(dupKey));
@@ -277,55 +280,55 @@ class AppState {
       fresh.push(this.fillEntity(q));
     }
     if (fresh.length) this.log = await this.store.addMany(fresh);
-    const parts = [`${fresh.length} QSOs importados de ${f.name}`];
-    if (dups) parts.push(`${dups} já estavam no log`);
-    if (bad) parts.push(`${bad} sem indicativo, data, banda ou modo`);
+    const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
+    if (dups) parts.push(t('{0} já estavam no log', dups));
+    if (bad) parts.push(t('{0} sem indicativo, data, banda ou modo', bad));
     this.notify(parts.join(' · '), fresh.length || !bad ? 'ok' : 'erro');
   }
 
   async exportAdif() {
     const day = new Date().toISOString().slice(0, 10);
     const name = `${this.station.call || 'zululog'}-${day}.adi`.replace(/[\\/]/g, '-');
-    const path = await saveTextFile('Exportar ADIF', name, 'adi', writeAdif(this.log, VERSION));
-    if (path) this.notify(`${this.log.length} QSOs exportados para ${path}`);
+    const path = await saveTextFile(t('Exportar ADIF'), name, 'adi', writeAdif(this.log, VERSION));
+    if (path) this.notify(t('{0} QSOs exportados para {1}', this.log.length, path));
   }
 
   async loadCty() {
-    const f = await pickTextFile('Base de países (cty.csv ou cty.dat)', ['csv', 'dat']);
+    const f = await pickTextFile(t('Base de países (cty.csv ou cty.dat)'), ['csv', 'dat']);
     if (!f) return;
     const db = CtyDb.parse(f.text);
     if (!db.size) {
-      this.notify(`${f.name} não parece um cty.csv ou cty.dat`, 'erro');
+      this.notify(t('{0} não parece um cty.csv ou cty.dat', f.name), 'erro');
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
     saveCtyText(f.text, today);
     this.cty = db;
     this.ctyDate = today;
-    this.notify(`Base de países carregada: ${db.size} entidades`);
+    this.notify(t('Base de países carregada: {0} entidades', db.size));
   }
 
   /** Baixa a Big CTY mais nova do country-files.com (só no programa instalado). */
   async updateCty() {
     if (!isTauri()) {
-      this.notify('Atualizar pela internet só funciona no programa instalado', 'erro');
+      this.notify(t('Atualizar pela internet só funciona no programa instalado'), 'erro');
       return;
     }
     this.ctyUpdating = true;
     try {
       const { fetch } = await import('@tauri-apps/plugin-http');
       const r = await fetch(CTY_URL, { headers: { 'User-Agent': 'ZuluLog' } });
-      if (!r.ok) throw new Error(`o site respondeu ${r.status}`);
+      if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
       const text = await r.text();
       const db = CtyDb.parse(text);
-      if (db.size < 300) throw new Error('o arquivo baixado não parece a base de países');
+      if (db.size < 300) throw new Error(t('o arquivo baixado não parece a base de países'));
       const today = new Date().toISOString().slice(0, 10);
       saveCtyText(text, today);
       this.cty = db;
       this.ctyDate = today;
-      this.notify(`Base de países atualizada: ${db.size} entidades`);
+      this.notify(t('Base de países atualizada: {0} entidades', db.size));
     } catch (e) {
-      this.notify('Não consegui atualizar a base: ' + (e instanceof Error ? e.message : String(e)), 'erro');
+      this.notify(t('Não consegui atualizar a base: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.ctyUpdating = false;
     }

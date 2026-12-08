@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { feature, mesh } from 'topojson-client';
   import type { Topology, GeometryCollection } from 'topojson-specification';
@@ -124,7 +125,7 @@
       lat: a.lat,
       lon: a.lon,
       kind: 'qso' as const,
-      label: `${a.calls.join(', ')}${a.n > a.calls.length ? '…' : ''} · ${a.n} QSO${a.n > 1 ? 's' : ''}${a.conf ? `, ${a.conf} confirmado${a.conf > 1 ? 's' : ''}` : ''}`,
+      label: t('{0}{1} · {2} QSO{3}{4}', a.calls.join(', '), a.n > a.calls.length ? '…' : '', a.n, a.n > 1 ? 's' : '', a.conf ? t(', {0} confirmado{1}', a.conf, a.conf > 1 ? 's' : '') : ''),
       color: a.conf ? '#22c55e' : '#3b82f6',
       r: Math.min(9, 4.5 + Math.log2(a.n)),
     }));
@@ -166,7 +167,7 @@
     const p =
       isGrid(app.draft.grid) ? gridToLatLon(app.draft.grid) : qd?.lat !== undefined && qd?.lon !== undefined ? { lat: qd.lat, lon: qd.lon } : posOf(c);
     if (!p) return undefined;
-    const extra = home ? ` · ${Math.round(distanceKm(home, p)).toLocaleString('pt-BR')} km · ${Math.round(bearing(home, p))}°` : '';
+    const extra = home ? t(' · {0} km · {1}°', Math.round(distanceKm(home, p)).toLocaleString(LOCALE), Math.round(bearing(home, p))) : '';
     return { ...p, kind: 'target', label: `${c}${extra}`, color: '#22d3ee', r: 7 };
   });
 
@@ -324,7 +325,7 @@
         ctx.strokeStyle = '#fff';
         ctx.stroke();
       }
-      label(home, app.station.call || 'Casa', '#f9a8d4');
+      label(home, app.station.call || t('Casa'), '#f9a8d4');
     }
   }
 
@@ -367,7 +368,7 @@
       return;
     }
     const n = nearest(p.x, p.y);
-    tip = n ? { x: p.x, y: p.y, text: n.label + (n.kind === 'spot' ? ' — clique para ir' : '') } : null;
+    tip = n ? { x: p.x, y: p.y, text: n.label + (n.kind === 'spot' ? t(' — clique para ir') : '') } : null;
   }
   function up(e: MouseEvent) {
     const was = drag;
@@ -435,24 +436,24 @@
   ></canvas>
 
   <div class="ctl">
-    <select bind:value={showQsos} title="QSOs no mapa">
-      <option value="todos">Todos os QSOs</option>
-      <option value="recentes">Últimos 200 QSOs</option>
-      <option value="nenhum">Sem QSOs</option>
+    <select bind:value={showQsos} title={t('QSOs no mapa')}>
+      <option value="todos">{t('Todos os QSOs')}</option>
+      <option value="recentes">{t('Últimos 200 QSOs')}</option>
+      <option value="nenhum">{t('Sem QSOs')}</option>
     </select>
-    <label><input type="checkbox" bind:checked={showSpots} /> Spots</label>
-    <label><input type="checkbox" bind:checked={showGrey} /> Linha cinza</label>
-    <button class="ghost" onclick={centerHome} disabled={!home} title="Aproximar na sua estação">Minha estação</button>
-    <button class="ghost" onclick={reset} title="Mundo inteiro (ou duplo clique)">Mundo</button>
+    <label><input type="checkbox" bind:checked={showSpots} /> {t('Spots')}</label>
+    <label><input type="checkbox" bind:checked={showGrey} /> {t('Linha cinza')}</label>
+    <button class="ghost" onclick={centerHome} disabled={!home} title={t('Aproximar na sua estação')}>{t('Minha estação')}</button>
+    <button class="ghost" onclick={reset} title={t('Mundo inteiro (ou duplo clique)')}>{t('Mundo')}</button>
   </div>
 
   <div class="leg">
-    <span><i style:background="#f472b6"></i>Você</span>
-    <span><i style:background="#22d3ee"></i>Indicativo</span>
-    <span><i style:background="#3b82f6"></i>Trabalhado</span>
-    <span><i style:background="#22c55e"></i>Confirmado</span>
-    <span><i class="tri" style:border-bottom-color="#ef4444"></i>Spot país novo</span>
-    <span><i class="tri" style:border-bottom-color="#f59e0b"></i>Spot banda/modo</span>
+    <span><i style:background="#f472b6"></i>{t('Você')}</span>
+    <span><i style:background="#22d3ee"></i>{t('Indicativo')}</span>
+    <span><i style:background="#3b82f6"></i>{t('Trabalhado')}</span>
+    <span><i style:background="#22c55e"></i>{t('Confirmado')}</span>
+    <span><i class="tri" style:border-bottom-color="#ef4444"></i>{t('Spot país novo')}</span>
+    <span><i class="tri" style:border-bottom-color="#f59e0b"></i>{t('Spot banda/modo')}</span>
     {#if showGrey}<span class="mono">☀ {utc}Z</span>{/if}
   </div>
 

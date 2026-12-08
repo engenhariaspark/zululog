@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, t } from '../lib/i18n';
   import type { CallData } from '../lib/qrz';
   import { isTauri } from '../lib/store';
 
@@ -21,7 +22,7 @@
 
 <div class="card">
   {#if d.image}
-    <button class="photo" onclick={() => (bigPhoto = true)} title="Ver maior">
+    <button class="photo" onclick={() => (bigPhoto = true)} title={t('Ver maior')}>
       <img src={d.image} alt={d.call} referrerpolicy="no-referrer" />
     </button>
   {/if}
@@ -35,35 +36,35 @@
     {#if d.country}<div class="line strong">{d.country}{d.county ? ` · ${d.county}` : ''}</div>{/if}
 
     <div class="facts">
-      {#if d.grid}<span><i>Grid</i><b class="mono">{d.grid}</b></span>{/if}
-      {#if d.lat !== undefined && d.lon !== undefined}<span><i>Lat/Lon</i><b class="mono">{d.lat.toFixed(2)}, {d.lon.toFixed(2)}</b></span>{/if}
-      {#if km !== undefined}<span><i>Distância</i><b class="mono">{Math.round(km).toLocaleString('pt-BR')} km</b></span>{/if}
-      {#if az !== undefined}<span><i>Rumo</i><b class="mono">{Math.round(az)}°</b></span>{/if}
+      {#if d.grid}<span><i>{t('Grid')}</i><b class="mono">{d.grid}</b></span>{/if}
+      {#if d.lat !== undefined && d.lon !== undefined}<span><i>{t('Lat/Lon')}</i><b class="mono">{d.lat.toFixed(2)}, {d.lon.toFixed(2)}</b></span>{/if}
+      {#if km !== undefined}<span><i>{t('Distância')}</i><b class="mono">{Math.round(km).toLocaleString(LOCALE)} km</b></span>{/if}
+      {#if az !== undefined}<span><i>{t('Rumo')}</i><b class="mono">{Math.round(az)}°</b></span>{/if}
       {#if d.cqz}<span><i>CQ</i><b class="mono">{d.cqz}</b></span>{/if}
       {#if d.ituz}<span><i>ITU</i><b class="mono">{d.ituz}</b></span>{/if}
-      {#if d.iota}<span><i>IOTA</i><b class="mono">{d.iota}</b></span>{/if}
-      {#if d.licClass}<span><i>Classe</i><b>{d.licClass}</b></span>{/if}
-      {#if d.expires}<span><i>Licença até</i><b class="mono">{d.expires.split('-').reverse().join('/')}</b></span>{/if}
-      {#if age}<span><i>Idade</i><b class="mono">{age} anos</b></span>{/if}
+      {#if d.iota}<span><i>{t('IOTA')}</i><b class="mono">{d.iota}</b></span>{/if}
+      {#if d.licClass}<span><i>{t('Classe')}</i><b>{d.licClass}</b></span>{/if}
+      {#if d.expires}<span><i>{t('Licença até')}</i><b class="mono">{d.expires.split('-').reverse().join('/')}</b></span>{/if}
+      {#if age}<span><i>{t('Idade')}</i><b class="mono">{t('{0} anos', age)}</b></span>{/if}
     </div>
 
     <div class="tags">
-      {#if d.lotw}<em class="ok">LoTW</em>{/if}
-      {#if d.eqsl}<em class="ok">eQSL</em>{/if}
-      {#if d.qslVia}<em title="QSL via">QSL: {d.qslVia}</em>{/if}
-      {#if d.aliases}<em title="Outros indicativos">Também: {d.aliases}</em>{/if}
+      {#if d.lotw}<em class="ok">{t('LoTW')}</em>{/if}
+      {#if d.eqsl}<em class="ok">{t('eQSL')}</em>{/if}
+      {#if d.qslVia}<em title={t('QSL via')}>{t('QSL: {0}', d.qslVia)}</em>{/if}
+      {#if d.aliases}<em title={t('Outros indicativos')}>{t('Também: {0}', d.aliases)}</em>{/if}
     </div>
 
     <div class="links">
-      {#if d.email}<span class="mono mail" title="E-mail">{d.email}</span>{/if}
-      {#if d.url}<button class="ghost small" onclick={() => open(d.url)}>Site</button>{/if}
-      {#if d.page}<button class="ghost small" onclick={() => open(d.page)}>Abrir no {d.source}</button>{/if}
+      {#if d.email}<span class="mono mail" title={t('E-mail')}>{d.email}</span>{/if}
+      {#if d.url}<button class="ghost small" onclick={() => open(d.url)}>{t('Site')}</button>{/if}
+      {#if d.page}<button class="ghost small" onclick={() => open(d.page)}>{t('Abrir no {0}', d.source)}</button>{/if}
     </div>
   </div>
 </div>
 
 {#if bigPhoto && d.image}
-  <button class="zoom" onclick={() => (bigPhoto = false)} title="Fechar">
+  <button class="zoom" onclick={() => (bigPhoto = false)} title={t('Fechar')}>
     <img src={d.image} alt={d.call} referrerpolicy="no-referrer" />
     <span>{d.call} · {d.name ?? ''}</span>
   </button>

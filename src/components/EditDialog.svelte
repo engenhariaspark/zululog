@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { BANDS, MODES, bandOf } from '../lib/bands';
   import { isGrid } from '../lib/geo';
@@ -24,11 +25,11 @@
   async function save() {
     const start = `${q.date}T${q.time.length === 5 ? q.time + ':00' : q.time}Z`;
     if (isNaN(Date.parse(start))) {
-      error = 'Data ou hora inválida.';
+      error = t('Data ou hora inválida.');
       return;
     }
     if (q.grid && !isGrid(q.grid)) {
-      error = 'Grid inválido.';
+      error = t('Grid inválido.');
       return;
     }
     const freq = q.freqText ? Number(q.freqText.replace(',', '.')) : undefined;
@@ -58,22 +59,22 @@
   }
 </script>
 
-<Modal title="Editar QSO" onclose={close}>
+<Modal title={t('Editar QSO')} onclose={close}>
   <div class="grid g3">
-    <label>Indicativo <input class="mono" bind:value={q.call} /></label>
-    <label>Data UTC <input class="mono" type="date" bind:value={q.date} /></label>
-    <label>Hora UTC <input class="mono" bind:value={q.time} /></label>
+    <label>{t('Indicativo')} <input class="mono" bind:value={q.call} /></label>
+    <label>{t('Data UTC')} <input class="mono" type="date" bind:value={q.date} /></label>
+    <label>{t('Hora UTC')} <input class="mono" bind:value={q.time} /></label>
   </div>
   <div class="grid g3">
-    <label>Frequência (MHz) <input class="mono" bind:value={q.freqText} /></label>
+    <label>{t('Frequência (MHz)')} <input class="mono" bind:value={q.freqText} /></label>
     <label
-      >Banda
+      >{t('Banda')}
       <select bind:value={q.band}>
         {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
       </select>
     </label>
     <label
-      >Modo
+      >{t('Modo')}
       <select bind:value={q.mode}>
         {#if !MODES.some((m) => m.mode === q.mode)}<option value={q.mode}>{q.mode}</option>{/if}
         {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
@@ -81,34 +82,34 @@
     </label>
   </div>
   <div class="grid g4">
-    <label>RST env <input class="mono" bind:value={q.rstSent} /></label>
-    <label>RST rec <input class="mono" bind:value={q.rstRcvd} /></label>
-    <label>Grid <input class="mono" bind:value={q.grid} /></label>
-    <label>Potência <input class="mono" type="number" bind:value={q.txPwr} /></label>
+    <label>{t('RST env')} <input class="mono" bind:value={q.rstSent} /></label>
+    <label>{t('RST rec')} <input class="mono" bind:value={q.rstRcvd} /></label>
+    <label>{t('Grid')} <input class="mono" bind:value={q.grid} /></label>
+    <label>{t('Potência')} <input class="mono" type="number" bind:value={q.txPwr} /></label>
   </div>
   <div class="grid g2">
-    <label>Nome <input bind:value={q.name} /></label>
+    <label>{t('Nome')} <input bind:value={q.name} /></label>
     <label>QTH <input bind:value={q.qth} /></label>
   </div>
-  <label>Comentário <input bind:value={q.comment} /></label>
+  <label>{t('Comentário')} <input bind:value={q.comment} /></label>
 
   <div class="checks">
-    <span class="t">Confirmações</span>
-    <label class="ck"><input type="checkbox" checked={yn(q.lotwRcvd)} onchange={(e) => toggle('lotwRcvd', e.currentTarget.checked)} /> LoTW recebido</label>
-    <label class="ck"><input type="checkbox" checked={yn(q.qslRcvd)} onchange={(e) => toggle('qslRcvd', e.currentTarget.checked)} /> QSL recebido</label>
-    <label class="ck"><input type="checkbox" checked={yn(q.qslSent)} onchange={(e) => toggle('qslSent', e.currentTarget.checked)} /> QSL enviado</label>
-    <label class="ck"><input type="checkbox" checked={yn(q.eqslRcvd)} onchange={(e) => toggle('eqslRcvd', e.currentTarget.checked)} /> eQSL recebido</label>
+    <span class="t">{t('Confirmações')}</span>
+    <label class="ck"><input type="checkbox" checked={yn(q.lotwRcvd)} onchange={(e) => toggle('lotwRcvd', e.currentTarget.checked)} /> {t('LoTW recebido')}</label>
+    <label class="ck"><input type="checkbox" checked={yn(q.qslRcvd)} onchange={(e) => toggle('qslRcvd', e.currentTarget.checked)} /> {t('QSL recebido')}</label>
+    <label class="ck"><input type="checkbox" checked={yn(q.qslSent)} onchange={(e) => toggle('qslSent', e.currentTarget.checked)} /> {t('QSL enviado')}</label>
+    <label class="ck"><input type="checkbox" checked={yn(q.eqslRcvd)} onchange={(e) => toggle('eqslRcvd', e.currentTarget.checked)} /> {t('eQSL recebido')}</label>
   </div>
 
-  <p class="info">{q.country ?? 'País não definido'}{q.dxcc ? ` · DXCC ${q.dxcc}` : ''}{q.cqz ? ` · CQ ${q.cqz}` : ''}{q.ituz ? ` · ITU ${q.ituz}` : ''}</p>
+  <p class="info">{q.country ?? t('País não definido')}{q.dxcc ? t(' · DXCC {0}', q.dxcc) : ''}{q.cqz ? t(' · CQ {0}', q.cqz) : ''}{q.ituz ? t(' · ITU {0}', q.ituz) : ''}</p>
 
   {#if error}<div class="error">{error}</div>{/if}
 
   {#snippet footer()}
-    <button class="danger" onclick={del}>{confirmDelete ? 'Clique de novo para excluir' : 'Excluir'}</button>
+    <button class="danger" onclick={del}>{confirmDelete ? t('Clique de novo para excluir') : t('Excluir')}</button>
     <span class="sp"></span>
-    <button class="ghost" onclick={close}>Cancelar</button>
-    <button class="primary" onclick={save}>Salvar</button>
+    <button class="ghost" onclick={close}>{t('Cancelar')}</button>
+    <button class="primary" onclick={save}>{t('Salvar')}</button>
   {/snippet}
 </Modal>
 
