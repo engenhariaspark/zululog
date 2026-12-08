@@ -4,7 +4,12 @@ import type { Station } from './types';
 const KEY = 'zululog.station';
 const CTY_KEY = 'zululog.cty';
 
-export const emptyStation: Station = { call: '', name: '', qth: '', grid: '', txPwr: 100 };
+export const emptyStation: Station = {
+  call: '', name: '', qth: '', grid: '', txPwr: 100, operator: '',
+  street: '', city: '', state: '', zip: '', county: '',
+  country: '', dxcc: '', cqz: '', ituz: '', cont: '',
+  iota: '', sota: '', pota: '', wwff: '', rig: '', antenna: '', email: '',
+};
 
 export function loadStation(): Station {
   try {

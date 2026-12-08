@@ -16,8 +16,9 @@ import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
 import { t } from './i18n';
+import { stationExtra } from './station';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -237,6 +238,7 @@ class AppState {
         const d = lookup.data?.call.toUpperCase() === q.call ? lookup.data : await lookup.lookup(q.call).catch(() => undefined);
         q = fillQsoFromLookup(q, d);
       }
+      q.extra = { ...stationExtra(this.station), ...q.extra };
       q.stationCall ||= this.station.call || undefined;
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;

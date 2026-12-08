@@ -7,6 +7,7 @@
   import type { Qso } from '../lib/types';
   import { logModeFromRig, rig } from '../lib/rig.svelte';
   import { lookup } from '../lib/net.svelte';
+  import { stationExtra } from '../lib/station';
 
   /** Campos do QRZ.com/HamQTH que vão para o ADIF (estado, condado, IOTA, e-mail, QSL via). */
   function qrzExtra(call: string): Record<string, string> {
@@ -156,7 +157,7 @@
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
       txPwr: Number(dr.txPwr) || app.station.txPwr || undefined,
-      extra: qrzExtra(dr.call),
+      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call) },
     };
     if (q.end! < q.start) q.end = undefined;
     await app.addQso(q);

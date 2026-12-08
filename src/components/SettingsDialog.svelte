@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, lang, LANGS, setLang } from '../lib/i18n';
+  import { fillFromCall } from '../lib/station';
   import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
   import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
   import type { LookupSettings } from '../lib/qrz';
@@ -99,6 +100,7 @@
     }
     if (s.grid.length >= 6) s.grid = s.grid.slice(0, 4).toUpperCase() + s.grid.slice(4).toLowerCase();
     else s.grid = s.grid.toUpperCase();
+    s = fillFromCall(s, app.lookup(s.call));
     app.saveStation({ ...s, txPwr: Number(s.txPwr) || 100 });
 
     const rigChanged = JSON.stringify(rig.rigs) !== JSON.stringify({ profiles, active });
@@ -143,7 +145,9 @@
       <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder={t('GI85ma')} /></label>
       <label>{t('Nome')} <input bind:value={s.name} /></label>
       <label>QTH <input bind:value={s.qth} /></label>
+      <label>{t('Operador')} <input class="mono" bind:value={s.operator} placeholder={t('se não for o dono do indicativo')} /></label>
       <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
+      <label>E-mail <input bind:value={s.email} /></label>
       <label
         >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
         <select value={lang} onchange={(e) => setLang(e.currentTarget.value as typeof lang)}>
@@ -151,6 +155,38 @@
         </select>
       </label>
     </div>
+
+    <h4>{t('Endereço')}</h4>
+    <div class="grid">
+      <label class="wide">{t('Rua e número')} <input bind:value={s.street} /></label>
+      <label>{t('Cidade')} <input bind:value={s.city} placeholder={s.qth} /></label>
+      <label>{t('Estado / UF')} <input bind:value={s.state} placeholder="MA" /></label>
+      <label>{t('CEP')} <input class="mono" bind:value={s.zip} /></label>
+      <label>{t('Município / condado')} <input bind:value={s.county} /></label>
+    </div>
+
+    <h4>
+      {t('País e zonas')}
+      <button class="small" onclick={() => (s = fillFromCall(s, app.lookup(s.call.trim().toUpperCase()), true))} disabled={!s.call.trim()} title={t('Pega país, DXCC, zonas CQ e ITU e continente da base de países')}>{t('Preencher pelo indicativo')}</button>
+    </h4>
+    <div class="grid g3">
+      <label>{t('País')} <input bind:value={s.country} /></label>
+      <label>{t('Nº DXCC')} <input class="mono" bind:value={s.dxcc} inputmode="numeric" /></label>
+      <label>{t('Continente')} <input class="mono" bind:value={s.cont} maxlength="2" /></label>
+      <label>{t('Zona CQ')} <input class="mono" bind:value={s.cqz} inputmode="numeric" /></label>
+      <label>{t('Zona ITU')} <input class="mono" bind:value={s.ituz} inputmode="numeric" /></label>
+      <label>IOTA <input class="mono" bind:value={s.iota} placeholder="SA-xxx" /></label>
+    </div>
+
+    <h4>{t('Equipamento e referências')}</h4>
+    <div class="grid">
+      <label>{t('Rádio')} <input bind:value={s.rig} placeholder="FT-710" /></label>
+      <label>{t('Antena')} <input bind:value={s.antenna} /></label>
+      <label>SOTA <input class="mono" bind:value={s.sota} /></label>
+      <label>POTA <input class="mono" bind:value={s.pota} /></label>
+      <label>WWFF <input class="mono" bind:value={s.wwff} /></label>
+    </div>
+    <p class="muted hint">{t('Esses dados vão em cada QSO novo (campos MY_ do ADIF) e no cartão QSL.')}</p>
   {:else if tab === 'radio'}
     <div class="riglist">
       {#each profiles as p (p.id)}
@@ -289,6 +325,32 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+  .grid.g3 {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .grid .wide {
+    grid-column: 1 / -1;
+  }
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0 8px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+  }
+  h4 .small {
+    padding: 2px 10px;
+    font-size: 11px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .hint {
+    font-size: 12px;
+    margin: 10px 0 0;
   }
   .riglist {
     display: flex;

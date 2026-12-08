@@ -3,6 +3,7 @@
  * medidas em milímetros. A impressão (ou "Salvar como PDF") é a do próprio Windows.
  */
 import { t } from './i18n';
+import { addressLines } from './station';
 import type { Qso, Station } from './types';
 
 // ---------- folhas de etiquetas ----------
@@ -174,7 +175,13 @@ export function defaultCard(st: Station): CardDesign {
     bg: '',
     callColor: '#ffae00',
     textColor: '#ffffff',
-    lines: [st.name, st.qth, st.grid ? `Grid ${st.grid}` : ''].filter(Boolean).join('\n'),
+    lines: [
+      st.name,
+      ...(addressLines(st).length ? addressLines(st) : [st.qth]),
+      [st.grid ? `Grid ${st.grid}` : '', st.cqz ? `CQ ${st.cqz}` : '', st.ituz ? `ITU ${st.ituz}` : ''].filter(Boolean).join(' · '),
+    ]
+      .filter(Boolean)
+      .join('\n'),
     box: 'br',
     boxShade: 70,
     message: 'Thanks for the QSO · 73!',

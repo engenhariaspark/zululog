@@ -11,6 +11,7 @@
   import { gridToLatLon, isGrid } from '../lib/geo';
   import { fmtMinutes, sunTimes } from '../lib/sun';
   import CallPanel from './CallPanel.svelte';
+  import { addressLines } from '../lib/station';
   import StationCard from './StationCard.svelte';
 
   const TABS: [TopTab, string][] = [
@@ -165,6 +166,8 @@
           <dt>{t('Indicativo')}</dt><dd class="mono">{app.station.call || '—'}</dd>
           <dt>{t('Nome')}</dt><dd>{app.station.name || '—'}</dd>
           <dt>QTH</dt><dd>{app.station.qth || '—'}</dd>
+          {#if addressLines(app.station).length}<dt>{t('Endereço')}</dt><dd>{addressLines(app.station).join(' · ')}</dd>{/if}
+          <dt>{t('Zonas')}</dt><dd class="mono">{app.station.cont || '—'} · CQ {app.station.cqz || '—'} · ITU {app.station.ituz || '—'}{app.station.dxcc ? ` · DXCC ${app.station.dxcc}` : ''}</dd>
           <dt>{t('Grid')}</dt><dd class="mono">{app.station.grid || '—'}</dd>
           <dt>{t('Potência')}</dt><dd class="mono">{app.station.txPwr || '—'} W</dd>
           <dt>{t('Rádio')}</dt><dd>{rig.active?.name ?? '—'} {rig.live.connected ? '●' : ''}</dd>

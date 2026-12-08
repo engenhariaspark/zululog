@@ -14,8 +14,9 @@ import {
   qslTime,
 } from './qslprint';
 import type { Qso } from './types';
+import { emptyStation } from './settings';
 
-const st = { call: 'PR8EP', name: 'Luc', qth: 'Bacabal', grid: 'GI75', txPwr: 100 };
+const st = { ...emptyStation, call: 'PR8EP', name: 'Luc', qth: 'Bacabal', grid: 'GI75', txPwr: 100 };
 const q = (call: string, start: string, more: Partial<Qso> = {}): Qso => ({ call, start, band: '20m', mode: 'SSB', extra: {}, ...more });
 
 describe('QSL de papel', () => {

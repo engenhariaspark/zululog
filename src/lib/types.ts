@@ -64,4 +64,27 @@ export interface Station {
   qth: string;
   grid: string;
   txPwr: number;
+  /** Operador, quando não é o dono do indicativo (OPERATOR no ADIF). */
+  operator: string;
+  /** Endereço (MY_STREET, MY_CITY, MY_STATE, MY_POSTAL_CODE, MY_CNTY). */
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  county: string;
+  /** País e zonas da estação (MY_COUNTRY, MY_DXCC, MY_CQ_ZONE, MY_ITU_ZONE); texto para o formulário. */
+  country: string;
+  dxcc: string;
+  cqz: string;
+  ituz: string;
+  cont: string;
+  /** Referências de atividade (MY_IOTA, MY_SOTA_REF, MY_POTA_REF, MY_WWFF_REF). */
+  iota: string;
+  sota: string;
+  pota: string;
+  wwff: string;
+  /** Equipamento (MY_RIG, MY_ANTENNA). */
+  rig: string;
+  antenna: string;
+  email: string;
 }
