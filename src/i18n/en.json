@@ -804,5 +804,9 @@
  "1 confirmação sem QSO no log": "1 confirmation with no QSO in the log",
  "{0} confirmações sem QSO no log": "{0} confirmations with no QSO in the log",
  "O serviço confirmou, mas o ZuluLog não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.": "The service confirmed it, but ZuluLog did not find the QSO (call, band, mode and time within 30 min). Check whether it is in the log with another time or call.",
- "Ver os últimos confirmados ({0})": "See the last confirmed ({0})"
+ "Ver os últimos confirmados ({0})": "See the last confirmed ({0})",
+ "Nenhum QSO escolhido neste filtro. Imprimir uma página de teste com os QSOs de exemplo da prévia? Serve para conferir o alinhamento no papel.": "No QSO chosen in this filter. Print a test page with the sample QSOs from the preview? It helps check the alignment on paper.",
+ "Não consegui abrir a impressão: {0}": "Could not open printing: {0}",
+ "Sem QSO escolhido: imprime uma página de teste": "No QSO chosen: prints a test page",
+ "Imprimir teste": "Print test"
 }

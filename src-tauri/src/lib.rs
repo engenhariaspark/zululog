@@ -61,7 +61,23 @@ pub fn run() {
         .setup(|_app| {
             // só no build de depuração: ZULULOG_ABRIR=imprimir abre essa janela sozinha (teste sem clicar)
             #[cfg(debug_assertions)]
-            if let Ok(label) = std::env::var("ZULULOG_ABRIR") {
+            if std::env::var("ZULULOG_ABRIR").as_deref() == Ok("pela-tela") {
+                // como o botão faz: a tela principal chama abrir_janela pelo invoke
+                let h = _app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    if let Some(m) = tauri::Manager::get_webview_window(&h, "main") {
+                        let _ = m.eval("window.__TAURI_INTERNALS__.invoke('abrir_janela',{label:'imprimir',title:'ZuluLog — Imprimir',width:600,height:400,recriar:true}).then(()=>location.hash='invoke-ok').catch(e=>location.hash='invoke-erro-'+encodeURIComponent(String(e)))");
+                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        eprintln!("autoteste main url: {:?}", m.url().map(|u| u.to_string()));
+                    }
+                    if let Some(w) = tauri::Manager::get_webview_window(&h, "imprimir") {
+                        let _ = w.eval("location.hash = document.getElementById('zl-print') ? 'pagina-de-impressao' : 'programa-inteiro'");
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                        eprintln!("autoteste imprimir url: {:?}", w.url().map(|u| u.to_string()));
+                    }
+                });
+            } else if let Ok(label) = std::env::var("ZULULOG_ABRIR") {
                 let h = _app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     std::thread::sleep(std::time::Duration::from_secs(3));

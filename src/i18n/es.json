@@ -720,5 +720,9 @@
  "1 confirmação sem QSO no log": "1 confirmación sin QSO en el log",
  "{0} confirmações sem QSO no log": "{0} confirmaciones sin QSO en el log",
  "O serviço confirmou, mas o ZuluLog não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.": "El servicio confirmó, pero ZuluLog no encontró el QSO (indicativo, banda, modo y hora hasta 30 min). Verifique si está en el log con otra hora o indicativo.",
- "Ver os últimos confirmados ({0})": "Ver los últimos confirmados ({0})"
+ "Ver os últimos confirmados ({0})": "Ver los últimos confirmados ({0})",
+ "Nenhum QSO escolhido neste filtro. Imprimir uma página de teste com os QSOs de exemplo da prévia? Serve para conferir o alinhamento no papel.": "Ningún QSO elegido en este filtro. ¿Imprimir una página de prueba con los QSOs de ejemplo de la vista previa? Sirve para verificar la alineación en el papel.",
+ "Não consegui abrir a impressão: {0}": "No pude abrir la impresión: {0}",
+ "Sem QSO escolhido: imprime uma página de teste": "Sin QSO elegido: imprime una página de prueba",
+ "Imprimir teste": "Imprimir prueba"
 }

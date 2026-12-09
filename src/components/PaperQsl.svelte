@@ -143,10 +143,23 @@
   const isOn = (q: Qso) => picked === null || picked.has(q.id!);
 
   async function print() {
-    if (!chosen.length) return app.notify(t('Escolha pelo menos um QSO.'), 'erro');
-    const html = tab === 'etiquetas' ? labelsHtml(chosen, app.station, lab) : cardsHtml(chosen, app.station, card);
-    printedIds = chosen.map((q) => q.id!);
-    await printHtml(html);
+    try {
+      if (!chosen.length) {
+        // nada escolhido: em vez de não fazer nada, oferece uma página de teste (acertar etiqueta/papel)
+        const ok = await ask(
+          t('Nenhum QSO escolhido neste filtro. Imprimir uma página de teste com os QSOs de exemplo da prévia? Serve para conferir o alinhamento no papel.'),
+        );
+        if (!ok) return;
+        printedIds = [];
+        await printHtml(tab === 'etiquetas' ? labelsHtml(sample, app.station, lab) : cardsHtml(sample, app.station, card));
+        return;
+      }
+      const html = tab === 'etiquetas' ? labelsHtml(chosen, app.station, lab) : cardsHtml(chosen, app.station, card);
+      printedIds = chosen.map((q) => q.id!);
+      await printHtml(html);
+    } catch (e) {
+      app.notify(t('Não consegui abrir a impressão: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+    }
   }
 
   async function markPrinted() {
@@ -361,7 +374,7 @@
       {#if printedIds.length}
         <button onclick={markPrinted}>{t('Marcar {0} QSOs como cartão enviado', printedIds.length)}</button>
       {/if}
-      <button class="primary" onclick={print} disabled={!chosen.length}>{t('Imprimir / PDF')}</button>
+      <button class="primary" onclick={print} title={chosen.length ? '' : t('Sem QSO escolhido: imprime uma página de teste')}>{chosen.length ? t('Imprimir / PDF') : t('Imprimir teste')}</button>
     </div>
   </div>
 </section>
