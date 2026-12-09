@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <radialGradient id="ceu" cx="0.78" cy="0.35" r="0.9">
+      <stop offset="0" stop-color="#14305C"/>
+      <stop offset="0.55" stop-color="#0A1A33"/>
+      <stop offset="1" stop-color="#050D1C"/>
+    </radialGradient>
+    <linearGradient id="faixa" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#ceu)"/>
+  <!-- globo com grade (propagação) -->
+  <g fill="none" stroke="#22D3EE" stroke-width="0.82" opacity="0.13"><circle cx="985.17" cy="327.6" r="390.6"/><ellipse cx="985.17" cy="327.6" rx="377.3" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="338.3" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="276.2" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="195.3" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="101.1" ry="390.6"/><line x1="985.17" y1="-63" x2="985.17" y2="718.2"/><line x1="884.1" y1="-49.7" x2="1086.3" y2="-49.7"/><line x1="789.9" y1="-10.7" x2="1180.5" y2="-10.7"/><line x1="709.0" y1="51.4" x2="1261.4" y2="51.4"/><line x1="646.9" y1="132.3" x2="1323.4" y2="132.3"/><line x1="607.9" y1="226.5" x2="1362.5" y2="226.5"/><line x1="594.6" y1="327.6" x2="1375.8" y2="327.6"/><line x1="607.9" y1="428.7" x2="1362.5" y2="428.7"/><line x1="646.9" y1="522.9" x2="1323.4" y2="522.9"/><line x1="709.0" y1="603.8" x2="1261.4" y2="603.8"/><line x1="789.9" y1="665.9" x2="1180.5" y2="665.9"/><line x1="884.1" y1="704.9" x2="1086.3" y2="704.9"/></g>
+  <!-- arcos de propagação -->
+  <g fill="none" stroke="#22D3EE" stroke-linecap="round" opacity="0.22" stroke-width="1.75">
+    <path d="M 624 579.6 Q 840 113.39999999999999 1104 390.6"/>
+    <path d="M 672.0000000000001 598.5 Q 936 189 1224 315" stroke-dasharray="3.5 5.833333333333334"/>
+  </g>
+  <!-- torre com antenas -->
+  <g transform="translate(780 75.83333333333337) scale(0.5541666666666667)" opacity="0.28" fill="none" stroke="#7dd3fc" stroke-linecap="round" stroke-linejoin="round">
+
+<line x1="210.0" y1="980.0" x2="280.0" y2="330.0" stroke-width="5"/>
+<line x1="390.0" y1="980.0" x2="320.0" y2="330.0" stroke-width="5"/>
+<line x1="210.0" y1="980.0" x2="390.0" y2="980.0" stroke-width="3"/>
+<line x1="210.0" y1="980.0" x2="383.0" y2="915.0" stroke-width="2"/>
+<line x1="390.0" y1="980.0" x2="217.0" y2="915.0" stroke-width="2"/>
+<line x1="217.0" y1="915.0" x2="383.0" y2="915.0" stroke-width="3"/>
+<line x1="217.0" y1="915.0" x2="376.0" y2="850.0" stroke-width="2"/>
+<line x1="383.0" y1="915.0" x2="224.0" y2="850.0" stroke-width="2"/>
+<line x1="224.0" y1="850.0" x2="376.0" y2="850.0" stroke-width="3"/>
+<line x1="224.0" y1="850.0" x2="369.0" y2="785.0" stroke-width="2"/>
+<line x1="376.0" y1="850.0" x2="231.0" y2="785.0" stroke-width="2"/>
+<line x1="231.0" y1="785.0" x2="369.0" y2="785.0" stroke-width="3"/>
+<line x1="231.0" y1="785.0" x2="362.0" y2="720.0" stroke-width="2"/>
+<line x1="369.0" y1="785.0" x2="238.0" y2="720.0" stroke-width="2"/>
+<line x1="238.0" y1="720.0" x2="362.0" y2="720.0" stroke-width="3"/>
+<line x1="238.0" y1="720.0" x2="355.0" y2="655.0" stroke-width="2"/>
+<line x1="362.0" y1="720.0" x2="245.0" y2="655.0" stroke-width="2"/>
+<line x1="245.0" y1="655.0" x2="355.0" y2="655.0" stroke-width="3"/>
+<line x1="245.0" y1="655.0" x2="348.0" y2="590.0" stroke-width="2"/>
+<line x1="355.0" y1="655.0" x2="252.0" y2="590.0" stroke-width="2"/>
+<line x1="252.0" y1="590.0" x2="348.0" y2="590.0" stroke-width="3"/>
+<line x1="252.0" y1="590.0" x2="341.0" y2="525.0" stroke-width="2"/>
+<line x1="348.0" y1="590.0" x2="259.0" y2="525.0" stroke-width="2"/>
+<line x1="259.0" y1="525.0" x2="341.0" y2="525.0" stroke-width="3"/>
+<line x1="259.0" y1="525.0" x2="334.0" y2="460.0" stroke-width="2"/>
+<line x1="341.0" y1="525.0" x2="266.0" y2="460.0" stroke-width="2"/>
+<line x1="266.0" y1="460.0" x2="334.0" y2="460.0" stroke-width="3"/>
+<line x1="266.0" y1="460.0" x2="327.0" y2="395.0" stroke-width="2"/>
+<line x1="334.0" y1="460.0" x2="273.0" y2="395.0" stroke-width="2"/>
+<line x1="273.0" y1="395.0" x2="327.0" y2="395.0" stroke-width="3"/>
+<line x1="273.0" y1="395.0" x2="320.0" y2="330.0" stroke-width="2"/>
+<line x1="327.0" y1="395.0" x2="280.0" y2="330.0" stroke-width="2"/>
+<line x1="280.0" y1="330.0" x2="320.0" y2="330.0" stroke-width="4"/>
+<rect x="180" y="980" width="240" height="14" rx="3" stroke-width="3"/>
+<line x1="267.1" y1="450.0" x2="20" y2="990" stroke-width="1.5" stroke-dasharray="2 6"/>
+<line x1="332.9" y1="450.0" x2="580" y2="990" stroke-width="1.5" stroke-dasharray="2 6"/>
+<line x1="300.0" y1="330.0" x2="300.0" y2="60.0" stroke-width="5"/>
+<line x1="90.0" y1="250.0" x2="510.0" y2="250.0" stroke-width="4"/>
+<line x1="90.0" y1="175.0" x2="90.0" y2="325.0" stroke-width="2.5"/>
+<line x1="174.0" y1="182.0" x2="174.0" y2="318.0" stroke-width="2.5"/>
+<line x1="258.0" y1="186.0" x2="258.0" y2="314.0" stroke-width="2.5"/>
+<line x1="342.0" y1="189.0" x2="342.0" y2="311.0" stroke-width="2.5"/>
+<line x1="426.0" y1="191.0" x2="426.0" y2="309.0" stroke-width="2.5"/>
+<line x1="510.0" y1="193.0" x2="510.0" y2="307.0" stroke-width="2.5"/>
+<line x1="195.0" y1="250.0" x2="300.0" y2="224.0" stroke-width="1.5"/>
+<line x1="405.0" y1="250.0" x2="300.0" y2="224.0" stroke-width="1.5"/>
+<line x1="150.0" y1="150.0" x2="450.0" y2="150.0" stroke-width="4"/>
+<line x1="150.0" y1="100.0" x2="150.0" y2="200.0" stroke-width="2.5"/>
+<line x1="225.0" y1="104.0" x2="225.0" y2="196.0" stroke-width="2.5"/>
+<line x1="300.0" y1="106.0" x2="300.0" y2="194.0" stroke-width="2.5"/>
+<line x1="375.0" y1="108.0" x2="375.0" y2="192.0" stroke-width="2.5"/>
+<line x1="450.0" y1="110.0" x2="450.0" y2="190.0" stroke-width="2.5"/>
+<line x1="225.0" y1="150.0" x2="300.0" y2="124.0" stroke-width="1.5"/>
+<line x1="375.0" y1="150.0" x2="300.0" y2="124.0" stroke-width="1.5"/>
+<line x1="300.0" y1="60.0" x2="300.0" y2="8.0" stroke-width="2.5"/>
+<circle cx="300" cy="8" r="4" stroke-width="2"/>
+<line x1="300.0" y1="300.0" x2="95.0" y2="470.0" stroke-width="2"/>
+<line x1="300.0" y1="300.0" x2="505.0" y2="470.0" stroke-width="2"/>
+<circle cx="95" cy="470" r="4" stroke-width="2"/><circle cx="505" cy="470" r="4" stroke-width="2"/>
+<path d="M 538 110 A 40 40 0 0 1 538 190" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M 544 80 A 70 70 0 0 1 544 220" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M 550 50 A 100 100 0 0 1 550 250" stroke-width="2.5" stroke-linecap="round"/>
+</g>
+  <!-- ícone -->
+  <g transform="translate(84.00000000000001 169.16666666666666) scale(0.47851562500000006)">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</g>
+  <!-- nome -->
+  <text x="369.83333333333337" y="315" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="116.66666666666667" font-weight="700" fill="#FFFFFF" letter-spacing="-2.916666666666667">Zulu<tspan fill="#22D3EE">Log</tspan></text>
+  <text x="374.50000000000006" y="370.41666666666663" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="36.16666666666667" font-weight="500" fill="#C9D7EC" letter-spacing="1.75">Ham Radio Logger</text>
+  <rect x="374.50000000000006" y="393.75" width="87.5" height="4.083333333333334" rx="2.041666666666667" fill="url(#faixa)"/>
+  <!-- linha de benefícios -->
+  <text x="84.00000000000001" y="542.5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="23.333333333333336" fill="#9FB3D1" letter-spacing="0.5833333333333334">Grátis  ·  Código aberto (GPL)  ·  CAT  ·  FT8  ·  LoTW  ·  QRZ  ·  DX Cluster</text>
+  <text x="84.00000000000001" y="577.5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="18.666666666666668" fill="#6F86A8" letter-spacing="0.5833333333333334">by Edimilson Pereira de Lucena <tspan fill="#22D3EE" font-weight="700">PR8EP</tspan></text>
+</svg>

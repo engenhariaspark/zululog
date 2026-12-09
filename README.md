@@ -1,4 +1,4 @@
-<p align="center"><img src="marca/zululog-logo-escuro.png" alt="ZuluLog" width="560"></p>
+<p align="center"><img src="marca/zululog-marca-social.png" alt="ZuluLog Ham Radio Logger" width="760"></p>
 
 <p align="center">
 <b>Free, open-source, lightweight ham radio logbook for Windows</b><br>
