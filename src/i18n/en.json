@@ -744,5 +744,12 @@
  "→ marque": "→ check",
  "↻ Curto": "↻ Short",
  "✔ Respondeu:": "✔ Answered:",
- "✔ Respondeu: antena em": "✔ Answered: antenna at"
+ "✔ Respondeu: antena em": "✔ Answered: antenna at",
+ "Buscar na ajuda…": "Search help…",
+ "Buscar na ajuda": "Search help",
+ "Nada encontrado.": "Nothing found.",
+ "código aberto (GPL)": "open source (GPL)",
+ "Ajuda do ZuluLog": "ZuluLog help",
+ "Ajuda (Alt+H)": "Help (Alt+H)",
+ "Ajuda": "Help"
 }

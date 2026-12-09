@@ -660,5 +660,12 @@
  "→ Settings (é diferente da senha e da consulta XML). O QRZ recebe um QSO por vez: um log grande demora alguns minutos.": "→ Settings (es distinta de la contraseña y de la consulta XML). QRZ recibe un QSO por vez: un log grande tarda unos minutos.",
  "↻ Curto": "↻ Corto",
  "✔ Respondeu:": "✔ Respondió:",
- "✔ Respondeu: antena em": "✔ Respondió: antena en"
+ "✔ Respondeu: antena em": "✔ Respondió: antena en",
+ "Buscar na ajuda…": "Buscar en la ayuda…",
+ "Buscar na ajuda": "Buscar en la ayuda",
+ "Nada encontrado.": "Nada encontrado.",
+ "código aberto (GPL)": "código abierto (GPL)",
+ "Ajuda do ZuluLog": "Ayuda de ZuluLog",
+ "Ajuda (Alt+H)": "Ayuda (Alt+H)",
+ "Ajuda": "Ayuda"
 }

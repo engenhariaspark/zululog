@@ -1,0 +1,221 @@
+/**
+ * Ajuda do ZuluLog: um texto curto por assunto, para achar depressa pela busca.
+ * O corpo é HTML simples (escrito aqui, nada vindo de fora).
+ */
+export interface HelpTopic {
+  id: string;
+  group: string;
+  title: string;
+  body: string;
+}
+
+const k = (s: string) => `<kbd>${s}</kbd>`;
+
+export const HELP: HelpTopic[] = [
+  // ---------- começo
+  {
+    id: 'inicio',
+    group: 'Começando',
+    title: 'Primeiros passos',
+    body: `<p>Na primeira vez o assistente pede o seu <b>indicativo</b> e o <b>grid</b> (locator). Depois dá para configurar o rádio, o DX Cluster e a consulta no QRZ.com — tudo opcional e tudo pode ser feito depois em <b>Configurações</b> (engrenagem no topo).</p>
+<ol><li>Importe o seu log antigo em <b>Importar ADIF</b> (seta para baixo no topo). QSOs repetidos são ignorados.</li>
+<li>Configure o rádio em <b>Configurações → Rádio</b> para a frequência e o modo virem sozinhos.</li>
+<li>Digite um indicativo e aperte ${k('Enter')} para gravar o QSO.</li></ol>
+<p>O log fica no arquivo <code>zululog.db</code> e é copiado todo dia para <code>Documentos\\ZuluLog\\backup</code>.</p>`,
+  },
+  {
+    id: 'telas',
+    group: 'Começando',
+    title: 'Tela clássica e tela moderna',
+    body: `<p>A <b>tela clássica</b> tem o mostrador do rádio no topo, a entrada do QSO à esquerda, os painéis de estatística à direita (${k('F1')}–${k('F5')}) e as abas de baixo (${k('F6')}–${k('F12')}).</p>
+<p>A <b>tela moderna</b> é mais simples: entrada do QSO, ficha do indicativo, cluster e o log embaixo. Troque pelo ícone de janela no topo (na clássica) ou pelo botão <b>Tela clássica</b> (na moderna).</p>`,
+  },
+  {
+    id: 'atalhos',
+    group: 'Começando',
+    title: 'Atalhos de teclado',
+    body: `<table>
+<tr><td>${k('Enter')}</td><td>grava o QSO</td></tr>
+<tr><td>${k('Esc')}</td><td>limpa o QSO que está sendo digitado / fecha janelas</td></tr>
+<tr><td>${k('F1')}–${k('F5')}</td><td>painéis de cima (Estatística, Info, Diplomas, Minha estação, Extra)</td></tr>
+<tr><td>${k('F6')}–${k('F12')}</td><td>abas de baixo (Principal, Recentes, Cluster, Propagação, Já trabalhado, Tempo, Alertas FT8)</td></tr>
+<tr><td>${k('Ctrl')}+${k('R')}</td><td>vira o rotor para o rumo curto do indicativo</td></tr>
+<tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>rumo longo</td></tr>
+<tr><td>${k('Alt')}+${k('H')}</td><td>esta ajuda</td></tr></table>`,
+  },
+  // ---------- QSO
+  {
+    id: 'qso',
+    group: 'Log',
+    title: 'Digitar e gravar um QSO',
+    body: `<p>Digite o indicativo: o ZuluLog mostra o país, as zonas, o rumo e se é <b>país novo</b>, <b>banda nova</b> ou <b>modo novo</b>. Com o QRZ.com/HamQTH ligado, nome, QTH e grid vêm sozinhos.</p>
+<p>Data e hora ficam em branco = <b>agora (UTC)</b>. Para lançar um QSO antigo, preencha data (AAAA-MM-DD) e hora (HHMM).</p>
+<p>Com o rádio ligado pelo CAT, banda, frequência e modo acompanham o rádio. Sem rádio, escolha à mão.</p>
+<p>Para corrigir um QSO, dê dois cliques nele na lista.</p>`,
+  },
+  {
+    id: 'adif',
+    group: 'Log',
+    title: 'Importar e exportar ADIF',
+    body: `<p><b>Importar ADIF</b> junta o arquivo ao log, sem duplicar (mesmo indicativo, data/hora até o minuto, banda e modo). As confirmações (LoTW, eQSL, cartão) que vierem no arquivo são mantidas.</p>
+<p><b>Exportar ADIF</b> grava o log inteiro. Para exportar só uma parte, use <b>Utilitários → Gerenciador de QSOs</b>, filtre e clique em <b>Exportar ADIF</b>.</p>`,
+  },
+  {
+    id: 'backup',
+    group: 'Log',
+    title: 'Backup do log',
+    body: `<p>Todo dia, ao abrir, o ZuluLog copia o banco para <code>Documentos\\ZuluLog\\backup</code> (guarda os 10 mais novos). Em <b>Configurações → Banco de dados</b> há o botão para fazer uma cópia agora.</p>
+<p>Antes de excluir QSOs em lote (Gerenciador de QSOs) é feita uma cópia automática; se ela falhar, nada é apagado.</p>
+<p>Para restaurar, feche o ZuluLog e troque o <code>zululog.db</code> pela cópia (renomeando).</p>`,
+  },
+  // ---------- rádio
+  {
+    id: 'radio',
+    group: 'Rádio e programas',
+    title: 'Ligar o rádio (CAT)',
+    body: `<p>Em <b>Configurações → Rádio</b>, escolha o modelo na lista (agrupada por fabricante): o protocolo, a velocidade e o endereço CI-V vêm preenchidos. Escolha a <b>porta COM</b> e clique em <b>Testar</b>.</p>
+<ul><li><b>Yaesu com USB</b> (FT-710, FT-991, FTDX10/101, FT-891…): use a porta <b>Enhanced COM</b>; a Standard COM é do PTT.</li>
+<li><b>FT-817/857/897</b>: cabo na tomada CAT/LINEAR, 8 bits e 2 de parada.</li>
+<li><b>Icom e Xiegu</b>: confira o endereço CI-V no menu do rádio.</li>
+<li><b>Flex</b>: crie uma porta no SmartSDR CAT e escolha aqui a porta par dela.</li>
+<li>Rádio fora da lista: use <b>Hamlib (rigctld)</b>.</li></ul>
+<p>Com <b>split</b> ligado no rádio aparece um segundo mostrador (TX, em vermelho) com a frequência de transmissão.</p>
+<p>A porta COM só pode ser usada por um programa de cada vez. Se o WSJT-X já usa o rádio, escolha <b>Pela frequência do WSJT-X / JTDX</b>.</p>`,
+  },
+  {
+    id: 'wsjtx',
+    group: 'Rádio e programas',
+    title: 'WSJT-X / JTDX e Alertas FT8',
+    body: `<p>No WSJT-X: <b>Settings → Reporting → UDP Server</b> = <code>127.0.0.1</code>, porta <code>2237</code>, e marque <b>Accept UDP requests</b>. No ZuluLog ligue em <b>Configurações → WSJT-X</b>.</p>
+<p>Com <b>Gravar sozinho</b> marcado, cada QSO que o WSJT-X logar entra no ZuluLog (com nome e QTH do QRZ, se ligado).</p>
+<p>A aba <b>Alertas FT8</b> (${k('F12')}) mostra as estações decodificadas com cor: país novo, banda nova, grid novo, já trabalhado. Clicar numa linha responde a estação no WSJT-X.</p>
+<p>Usa JTAlert ou GridTracker junto? Ponha <code>224.0.0.1</code> (multicast) nos dois lados.</p>`,
+  },
+  {
+    id: 'rotor',
+    group: 'Rádio e programas',
+    title: 'Rotor de antena',
+    body: `<p>Em <b>Configurações → Rotor</b>: GS-232 (Yaesu), SPID Rot2Prog/MD, rotctld (Hamlib) ou PstRotator. O azimute aparece no topo; clique nele para a rosa dos ventos.</p>
+<p>${k('Ctrl')}+${k('R')} vira para o rumo curto do indicativo digitado; ${k('Ctrl')}+${k('Shift')}+${k('R')} para o longo. No mapa azimutal, clique no ponto para virar a antena.</p>`,
+  },
+  {
+    id: 'cluster',
+    group: 'Rádio e programas',
+    title: 'DX Cluster e banda-mapa',
+    body: `<p>Em <b>Configurações → DX Cluster</b> escolha um nó da lista (ou digite endereço e porta). O login é o seu indicativo.</p>
+<p>Os spots aparecem em cores conforme o seu log: <b>país novo</b>, <b>banda nova</b>, <b>modo novo</b> ou já confirmado. Clique num spot para pôr indicativo, banda e modo no QSO; com CAT, o rádio vai para a frequência.</p>`,
+  },
+  {
+    id: 'qrz',
+    group: 'Rádio e programas',
+    title: 'Consulta no QRZ.com / HamQTH',
+    body: `<p>Em <b>Configurações → QRZ / HamQTH</b> informe o usuário e a senha. O QRZ.com precisa de assinatura XML para trazer todos os dados; o HamQTH é grátis.</p>
+<p>A ficha (foto, nome, endereço, grid, distância, rumo, zonas, LoTW/eQSL, QSL via) aparece ao digitar o indicativo e se ajusta ao tamanho do painel.</p>`,
+  },
+  // ---------- QSL
+  {
+    id: 'lotw',
+    group: 'QSL e diplomas',
+    title: 'LoTW, eQSL, ClubLog e logbook do QRZ',
+    body: `<p>Em <b>QSL Manager → LoTW · eQSL · ClubLog · QRZ</b>:</p>
+<ul><li><b>LoTW</b>: o envio usa o <b>TQSL</b> instalado, com o seu certificado e o Station Location. A senha pedida é a do <i>site</i> do LoTW, para baixar as confirmações.</li>
+<li><b>eQSL</b>: usuário e senha do eQSL.cc.</li>
+<li><b>ClubLog</b>: e-mail, senha do aplicativo e a chave de API.</li>
+<li><b>QRZ.com logbook</b>: a chave de API do seu logbook (Settings do logbook no site).</li></ul>
+<p>Cada um tem <b>Enviar</b> (só o que falta) e <b>Baixar confirmações</b>.</p>`,
+  },
+  {
+    id: 'papel',
+    group: 'QSL e diplomas',
+    title: 'Cartão QSL de papel e etiquetas',
+    body: `<p>Em <b>QSL Manager → Cartões e etiquetas</b> escolha os QSOs (por padrão, os cartões recebidos e não respondidos), a folha de etiquetas ou o cartão, e clique em <b>Imprimir / PDF</b>. Para PDF, escolha a impressora <b>Microsoft Print to PDF</b>.</p>
+<p>Depois de imprimir, clique em <b>Marcar como cartão enviado</b>.</p>
+<p><b>Designer de etiquetas</b>: <b>Nova folha…</b> cria uma folha com as medidas da caixa (colunas, linhas, tamanho, margens e passo em mm). <b>Designer de cartão</b>: fonte, tamanhos e posição de cada bloco; a prévia mostra na hora.</p>
+<p>Etiqueta desalinhada? Imprima com <b>Desenhar a borda</b> numa folha comum e corrija com os ajustes → e ↓.</p>`,
+  },
+  {
+    id: 'diplomas',
+    group: 'QSL e diplomas',
+    title: 'Diplomas e relatório',
+    body: `<p>A aba <b>Diplomas</b> mostra DXCC, WAZ, WAS, WAC, WPX e IOTA por banda: <b>W</b> = trabalhado, <b>C</b> = confirmado. Escolha o que vale como confirmação (LoTW, cartão, eQSL).</p>
+<p><b>Utilitários → Relatório de diplomas</b> lista, para cada item, o QSO que comprova (preferindo o LoTW), por banda e modo, para imprimir em PDF ou salvar em CSV (abre no Excel).</p>`,
+  },
+  // ---------- utilitários
+  {
+    id: 'qsomgr',
+    group: 'Utilitários',
+    title: 'Gerenciador de QSOs',
+    body: `<p>Filtre por indicativo (aceita <code>*</code>: <code>PY2*</code>), período, banda, modo, país, confirmação, repetidos ou QSOs sem país/grid/nome. As ações valem para os escolhidos (todos do filtro, se não desmarcar nenhum):</p>
+<ul><li><b>Aplicar</b>: troca um campo em todos (operador, meu grid, potência, QSL via, concurso…). Vazio apaga o campo.</li>
+<li><b>Recalcular país</b>: refaz país, continente e zonas pela base de países.</li>
+<li><b>Exportar ADIF</b> só dos escolhidos.</li>
+<li><b>Excluir</b>: pede confirmação e faz backup antes.</li></ul>`,
+  },
+  {
+    id: 'lazylog',
+    group: 'Utilitários',
+    title: 'LazyLog (log de papel)',
+    body: `<p>Uma linha por QSO. Banda, modo, frequência, data e hora valem até mudar:</p>
+<pre>date 2026-12-08
+40m cw
+1305 py2abc 579 559 @João #GG66 &lt;boa conversa&gt;
+07 pu8xyz          (só os minutos: 13:07)
+7.074 ft8 1320 lu1aaa -10 -12
+day +              (dia seguinte)</pre>
+<p>Depois do indicativo: RST enviado e recebido. <code>@nome</code>, <code>#grid</code>, <code>&lt;comentário&gt;</code>. A tabela à direita mostra como vai ficar e aponta as linhas com erro; nada é gravado até clicar em <b>Gravar</b>.</p>`,
+  },
+  {
+    id: 'logprint',
+    group: 'Utilitários',
+    title: 'Imprimir o logbook',
+    body: `<p>Escolha o período, a banda ou um indicativo, o papel (A4 deitada mostra nome, QTH e observação) e clique em <b>Imprimir / PDF</b>. A coluna QSL mostra <b>Q</b> = cartão, <b>L</b> = LoTW, <b>E</b> = eQSL.</p>`,
+  },
+  {
+    id: 'net',
+    group: 'Utilitários',
+    title: 'NET Control (roda)',
+    body: `<p>Dê nome à roda, frequência e modo. Digite o indicativo de quem entra e aperte ${k('Enter')}: nome e QTH vêm do log ou do QRZ.</p>
+<p><b>Próximo ▶</b> passa a palavra para o seguinte da fila. A ordem muda com ▲▼. No fim, <b>Gravar no log</b> cria um QSO para cada participante. Nada se perde se fechar o programa no meio.</p>`,
+  },
+  {
+    id: 'web',
+    group: 'Utilitários',
+    title: 'Gerar página web',
+    body: `<p>Gera um <code>index.html</code> único com seus números, QSOs por banda e modo, os últimos QSOs e a busca <b>"fizemos QSO?"</b>. Envie o arquivo para o seu site pelo painel da hospedagem ou FTP.</p>`,
+  },
+  {
+    id: 'cw',
+    group: 'Utilitários',
+    title: 'Treino de CW',
+    body: `<p><b>Método Koch</b>: comece com 2 letras na velocidade final (ex. 20 PPM) e espaço maior entre letras (efetiva 10–12 PPM). Acertou 90%? Passe para a próxima lição.</p>
+<p>Também há treino com <b>indicativos</b> (inclusive do seu log), <b>trechos de QSO/concurso</b> e <b>texto livre</b>. ${k('▶ Tocar novo')}, escreva o que ouvir e clique em <b>Conferir</b>.</p>`,
+  },
+  {
+    id: 'relogio',
+    group: 'Utilitários',
+    title: 'Relógio UTC',
+    body: `<p>Abre uma janelinha com a hora UTC grande, sempre por cima das outras janelas. Pode arrastar para o canto da tela e mudar o tamanho.</p>`,
+  },
+  // ---------- dúvidas
+  {
+    id: 'faq',
+    group: 'Dúvidas',
+    title: 'Perguntas frequentes',
+    body: `<p><b>O rádio não responde.</b> Confira a porta COM (Yaesu USB: Enhanced), a velocidade igual à do menu do rádio e se outro programa não está com a porta aberta.</p>
+<p><b>A frequência aparece mas não muda o rádio pelo cluster.</b> Alguns rádios pedem CAT TOT/RTS no menu; deixe RTS ligado nas Yaesu.</p>
+<p><b>O LoTW não envia.</b> O TQSL precisa estar instalado, com o certificado e um Station Location. O nome do local pode ter acento.</p>
+<p><b>País errado num QSO antigo.</b> Atualize a base de países em <b>Configurações → Base e sobre</b> e use <b>Recalcular país</b> no Gerenciador de QSOs.</p>
+<p><b>Versão nova.</b> Quando sai uma versão, o rodapé avisa e o botão <b>Baixar</b> abre a página do instalador.</p>`,
+  },
+];
+
+/** Busca sem acento e sem maiúsculas, no título e no texto. */
+export function searchHelp(q: string): HelpTopic[] {
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return HELP;
+  return HELP.filter((h) => {
+    const text = norm(h.title + ' ' + h.body.replace(/<[^>]+>/g, ' '));
+    return words.every((w) => text.includes(w));
+  });
+}

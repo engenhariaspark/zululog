@@ -9,6 +9,7 @@
   import WebGen from './tools/WebGen.svelte';
   import CwTrainer from './tools/CwTrainer.svelte';
   import UtcClock from './UtcClock.svelte';
+  import Help from './tools/Help.svelte';
 
   /** Janela grande das ferramentas do menu Utilitários. */
   const TITLES: Record<ToolId, string> = {
@@ -20,6 +21,7 @@
     web: t('Gerar página web'),
     cw: t('Treino de CW'),
     clock: t('Relógio UTC'),
+    help: t('Ajuda do ZuluLog'),
   };
   const close = () => (tools.open = null);
   function onKey(e: KeyboardEvent) {
@@ -45,6 +47,7 @@
         {:else if tools.open === 'web'}<WebGen />
         {:else if tools.open === 'cw'}<CwTrainer />
         {:else if tools.open === 'clock'}<UtcClock />
+        {:else if tools.open === 'help'}<Help />
         {/if}
       </div>
     </div>

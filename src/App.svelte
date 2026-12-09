@@ -10,6 +10,7 @@
   import SettingsDialog from './components/SettingsDialog.svelte';
   import EditDialog from './components/EditDialog.svelte';
   import ToolHost from './components/ToolHost.svelte';
+  import { tools } from './lib/tools.svelte';
   import AskDialog from './components/AskDialog.svelte';
   import SetupWizard from './components/SetupWizard.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
@@ -46,6 +47,11 @@
 
   /** Ctrl+R vira o rotor para o rumo curto do indicativo; Ctrl+Shift+R para o longo. */
   function keys(e: KeyboardEvent) {
+    if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'h') {
+      e.preventDefault();
+      tools.run('help');
+      return;
+    }
     if (!e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'r' || !rotor.cfg.enabled) return;
     e.preventDefault();
     const az = dx.path?.az;

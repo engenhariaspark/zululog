@@ -22,6 +22,8 @@
     ['web', '🌐', t('Gerar página web agora')],
     null,
     ['cw', '·–', t('Treino de CW')],
+    null,
+    ['help', '?', t('Ajuda (Alt+H)')],
   ];
 
   let { compact = false }: { compact?: boolean } = $props();
@@ -43,6 +45,7 @@
   <button class="trigger" class:compact class:sel={open} onclick={() => (open = !open)} aria-haspopup="menu" aria-expanded={open} title={t('Utilitários')}>
     {t('Utilitários')} ▾
   </button>
+  <button class="trigger help" class:compact onclick={() => tools.run('help')} title={t('Ajuda (Alt+H)')} aria-label={t('Ajuda')}>?</button>
   {#if open}
     <div class="drop" role="menu">
       {#each ITEMS as it, i (i)}
@@ -57,6 +60,11 @@
 </div>
 
 <style>
+  .help {
+    margin-left: 4px;
+    font-weight: 700;
+    min-width: 28px;
+  }
   .menu {
     position: relative;
   }

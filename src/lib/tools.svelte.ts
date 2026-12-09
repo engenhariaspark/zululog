@@ -2,7 +2,7 @@
 import { app } from './app.svelte';
 import { isTauri } from './store';
 
-export type ToolId = 'qsomgr' | 'lazylog' | 'logprint' | 'awardrep' | 'net' | 'web' | 'cw' | 'clock';
+export type ToolId = 'qsomgr' | 'lazylog' | 'logprint' | 'awardrep' | 'net' | 'web' | 'cw' | 'clock' | 'help';
 export type MenuId = ToolId | 'qsl' | 'awards' | 'labels' | 'card' | 'qslprint';
 
 class Tools {
