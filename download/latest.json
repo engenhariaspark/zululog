@@ -1,11 +1,11 @@
 {
-  "version": "0.12.3",
-  "notes": "## Correção (0.12.3)\n\n- **Mapa-múndi com DX perto de casa**: quando o indicativo está perto da sua estação (por exemplo, no mesmo estado), a etiqueta com o seu indicativo cobria a do DX com a distância e o rumo. Agora as duas vão para lados opostos dos pontos e as duas ficam legíveis.\n",
-  "pub_date": "2026-12-09T17:34:49Z",
+  "version": "0.12.4",
+  "notes": "## Ajuste (0.12.4)\n\n- **NET Control agora fala \"rodada\"**, como se diz no radioamadorismo brasileiro (antes estava \"roda\"): título da janela, menu Utilitários, campos, avisos, lista impressa e ajuda.\n- A ajuda aponta para o lugar novo da atualização: **Configurações → Base de países e versão** ou a janela **ⓘ Sobre**.\n",
+  "pub_date": "2026-12-09T21:15:03Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1NPNWw4cjdBZHY2TkRFUjBFVjl3WkpwOStKQ28wWHArejIxUmRTMUp5Q3FZUG8vdDk4dkxVdTF0d1Q0M1RHS0FaK1A0dlJyTlZvT3NRMFRHTUVzc2dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM3Njg4CWZpbGU6WnVsdUxvZ18wLjEyLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuMwpsaUdQenJIaXIyUXRFT08yZUFCcExnSmlPalZjL2ZYd3VuYmdGWTF2OEtORXRGTFVrcE9RS0gycmppZTFtOHdRdndQMXZuYzRGMGlWTXMvc3duTGtBUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.3/ZuluLog_0.12.3_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dNU2VDVjB6YTZCOFhhT0lTNE1CZzdtMFJEbVpBSFhXOG9uSGNKNTBjdENON2VrNGI2bXgrdUxPTDlvVjIvYmhSSG15Uk44bTk4QTJtY0RBR08yNHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODUwOTAyCWZpbGU6WnVsdUxvZ18wLjEyLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuNApzUkE4d1dTby94V01VOGYwR1BMcTZWWnd1SDA0UkhtSFNCbGIvbTFqMkhPNG5BVGJqWjF4bXRJRGZra1dzMDdLUkdKbzF0SlE5VVlyQW55cjkyVVlCUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.4/ZuluLog_0.12.4_x64-setup.exe"
     }
   }
 }
