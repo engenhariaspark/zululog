@@ -78,7 +78,7 @@
         <button class="ghost small" onclick={() => qsl.downloadLotw(true)} disabled={!!qsl.busy} title={t('Baixa todas as confirmações desde o início')}>{t('Tudo')}</button>
       </div>
       <p class="note">
-        {t('Última busca: {0}. O envio usa o', fmt(qsl.cfg.lotwSince))} <b>{t('TQSL')}</b> {t('com o seu certificado (o mesmo do Log4OM). A senha aqui é a do')} <b>{t('site')}</b> {t('do LoTW, para baixar as confirmações.')}
+        {t('Última busca: {0}. O envio usa o', fmt(qsl.cfg.lotwSince))} <b>{t('TQSL')}</b> {t('com o seu certificado. A senha aqui é a do')} <b>{t('site')}</b> {t('do LoTW, para baixar as confirmações.')}
       </p>
     </div>
 
@@ -166,7 +166,7 @@
         {#each qsl.log as l, i (i)}
           <div class={l.kind}><span class="mono">{l.t}</span> {l.text}</div>
         {:else}
-          <p class="note">{t('Nada ainda. Os QSOs que você importou do Log4OM já vêm com o que foi enviado e confirmado lá.')}</p>
+          <p class="note">{t('Nada ainda. Os QSOs que você importou de um ADIF já vêm com o que foi enviado e confirmado.')}</p>
         {/each}
       </div>
       <p class="note">{t('As senhas ficam guardadas só neste computador.')}</p>

@@ -88,7 +88,7 @@ class AppState {
     localStorage.setItem('zululog.view', v);
   }
 
-  /** Tela clássica (painéis do Log4OM) ou a moderna das versões anteriores. */
+  /** Tela clássica (painéis em abas, F1–F12) ou a moderna das versões anteriores. */
   layout = $state<Layout>((localStorage.getItem('zululog.layout') as Layout) || 'classica');
   setLayout(l: Layout) {
     this.layout = l;

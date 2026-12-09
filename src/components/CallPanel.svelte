@@ -70,7 +70,7 @@
           {/each}
         </div>
       {:else}
-        <p class="empty">{t('Nenhum QSO ainda. Digite um indicativo ao lado ou importe o log do Log4OM em')} <b>{t('Importar ADIF')}</b>.</p>
+        <p class="empty">{t('Nenhum QSO ainda. Digite um indicativo ao lado ou importe o seu ADIF em')} <b>{t('Importar ADIF')}</b>.</p>
       {/if}
 
 

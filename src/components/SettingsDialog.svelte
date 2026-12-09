@@ -9,6 +9,7 @@
   import DbTab from './DbTab.svelte';
   import { isGrid } from '../lib/geo';
   import { KIND_LABEL, PRESETS, newProfile, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
+  import { modelGroups } from '../lib/rigmodels';
   import Modal from './Modal.svelte';
   import RigForm from './RigForm.svelte';
   import RotorForm from './RotorForm.svelte';
@@ -209,7 +210,7 @@
 
     <div class="add">
       <select bind:value={presetIdx}>
-        {#each PRESETS as p, i (p.label)}<option value={i}>{p.label}</option>{/each}
+        {#each modelGroups() as [mk, list] (mk)}<optgroup label={mk === 'Outros' ? t('Outros') : mk}>{#each list as [i, p] (i)}<option value={i}>{p.label}</option>{/each}</optgroup>{/each}
       </select>
       <button onclick={addRig}>{t('Adicionar rádio')}</button>
     </div>

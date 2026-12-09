@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { tools, type MenuId } from '../lib/tools.svelte';
 
-  /** Menu Utilitários, na ordem do Log4OM (separadores = null). */
+  /** Menu Utilitários (separadores = null). */
   const ITEMS: ([MenuId, string, string] | null)[] = [
     ['qsl', '✉', 'QSL Manager'],
     ['qsomgr', '☰', t('Gerenciador de QSOs')],

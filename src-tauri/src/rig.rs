@@ -156,6 +156,26 @@ struct AsciiRig {
     port: Box<dyn serialport::SerialPort>,
     kind: Ascii,
     buf: Vec<u8>,
+    /// Dígitos da frequência que o rádio usa no FA: 9 nos Yaesu novos (FT-991, FT-710, FTDX10/101),
+    /// 8 nos de antes (FT-450, FT-950, FT-2000, FTDX-1200/3000/5000/9000), 11 na Kenwood.
+    /// Aprendido na primeira leitura, para mandar a frequência no mesmo formato.
+    fa_digits: usize,
+}
+
+/// Quantos dígitos vieram no "FA...;" (0 se não for uma resposta de frequência).
+pub(crate) fn fa_digit_count(resp: &str) -> usize {
+    resp.trim_start_matches("FA").trim_end_matches(';').chars().filter(|c| c.is_ascii_digit()).count()
+}
+
+/// Comando de frequência no formato do rádio.
+pub(crate) fn fa_command(kind_kenwood: bool, digits: usize, hz: u64) -> String {
+    if kind_kenwood {
+        format!("FA{hz:011};")
+    } else if digits == 8 {
+        format!("FA{hz:08};")
+    } else {
+        format!("FA{hz:09};")
+    }
 }
 
 impl AsciiRig {
@@ -195,6 +215,7 @@ impl Rig for AsciiRig {
     fn read(&mut self) -> Result<(u64, String), String> {
         let fa = self.ask("FA;", "FA")?;
         let hz = parse_fa(&fa).ok_or("resposta de frequência inválida")?;
+        self.fa_digits = fa_digit_count(&fa);
         let mode = match self.kind {
             Ascii::Kenwood => {
                 let md = self.ask("MD;", "MD")?;
@@ -209,10 +230,7 @@ impl Rig for AsciiRig {
     }
 
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
-        let cmd = match self.kind {
-            Ascii::Kenwood => format!("FA{hz:011};"),
-            Ascii::Yaesu => format!("FA{hz:09};"),
-        };
+        let cmd = fa_command(self.kind == Ascii::Kenwood, self.fa_digits, hz);
         self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
     }
 
@@ -568,8 +586,8 @@ fn open_serial(cfg: &RigConfig) -> Result<Box<dyn serialport::SerialPort>, Strin
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new() })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new() })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11 })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9 })),
         "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr })),
         "rigctld" => {
@@ -774,6 +792,15 @@ mod tests {
         assert_eq!(parse_fa("FA00014074000;"), Some(14_074_000));
         assert_eq!(parse_fa("FA014074000;"), Some(14_074_000));
         assert_eq!(parse_fa("FA;"), None);
+    }
+
+    #[test]
+    fn digitos_da_frequencia() {
+        assert_eq!(fa_digit_count("FA14074000;"), 8);
+        assert_eq!(fa_digit_count("FA014074000;"), 9);
+        assert_eq!(fa_command(false, 8, 7_074_000), "FA07074000;");
+        assert_eq!(fa_command(false, 9, 7_074_000), "FA007074000;");
+        assert_eq!(fa_command(true, 11, 7_074_000), "FA00007074000;");
     }
 
     #[test]

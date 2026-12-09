@@ -8,7 +8,7 @@
   let bigPhoto = $state(false);
 
   /**
-   * fit: a ficha se ajusta ao painel (como no Log4OM). Ela é montada numa largura que,
+   * fit: a ficha se ajusta ao painel. Ela é montada numa largura que,
    * depois de escalada, ocupa o painel inteiro; a escala sai da altura natural medida.
    * A escala muda a largura, que muda a altura: repete algumas vezes até assentar.
    */
@@ -16,6 +16,9 @@
   let ah = $state(0);
   let nh = $state(0);
   let scale = $state(1);
+  /** largura da ficha: larga (tela moderna) põe os dados numa coluna à direita */
+  let cw = $state(0);
+  const wide = $derived(!fit && cw > 820);
   let tries = 0;
   $effect(() => {
     void d;
@@ -43,7 +46,7 @@
 </script>
 
 {#snippet body()}
-<div class="card" class:fit bind:offsetHeight={nh} style={fit && aw ? `width:${aw / scale}px;transform:scale(${scale})` : ''}>
+<div class="card" class:fit class:wide bind:offsetHeight={nh} bind:clientWidth={cw} style={fit && aw ? `width:${aw / scale}px;transform:scale(${scale})` : ''}>
   {#if d.image}
     <button class="photo" onclick={() => (bigPhoto = true)} title={t('Ver maior')}>
       <img src={d.image} alt={d.call} referrerpolicy="no-referrer" />
@@ -60,7 +63,7 @@
 
     <div class="facts">
       {#if d.grid}<span><i>{t('Grid')}</i><b class="mono">{d.grid}</b></span>{/if}
-      {#if d.lat !== undefined && d.lon !== undefined}<span><i>{t('Lat/Lon')}</i><b class="mono">{d.lat.toFixed(2)}, {d.lon.toFixed(2)}</b></span>{/if}
+      {#if d.lat !== undefined && d.lon !== undefined}<span class="ll"><i>{t('Lat/Lon')}</i><b class="mono">{d.lat.toFixed(2)}, {d.lon.toFixed(2)}</b></span>{/if}
       {#if km !== undefined}<span><i>{t('Distância')}</i><b class="mono">{Math.round(km).toLocaleString(LOCALE)} km</b></span>{/if}
       {#if az !== undefined}<span><i>{t('Rumo')}</i><b class="mono">{Math.round(az)}°</b></span>{/if}
       {#if d.cqz}<span><i>CQ</i><b class="mono">{d.cqz}</b></span>{/if}
@@ -112,6 +115,39 @@
     top: 0;
     left: 0;
     transform-origin: 0 0;
+  }
+  /* ficha larga: nome, endereço e links à esquerda; os dados num quadro à direita */
+  .card.wide .info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1.15fr);
+    column-gap: 28px;
+    align-content: start;
+  }
+  .card.wide .info > * {
+    grid-column: 1;
+  }
+  .card.wide .facts {
+    grid-column: 2;
+    grid-row: 1 / span 8;
+    align-self: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px 16px;
+    margin: 0;
+    padding: 14px 16px;
+    background: #0b1a2f;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .card.wide .facts b {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  .card.wide .facts .ll {
+    grid-column: span 2;
+  }
+  .card.wide .facts i {
+    font-size: 10.5px;
   }
   .card {
     display: flex;

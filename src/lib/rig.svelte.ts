@@ -5,6 +5,7 @@ import { t } from './i18n';
  * configuração, o estado ao vivo e a gravação automática dos QSOs de FT8.
  */
 import { isTauri } from './store';
+import { MODELS } from './rigmodels';
 
 export type RigKind = 'yaesu' | 'yaesu-old' | 'kenwood' | 'icom' | 'rigctld' | 'wsjtx';
 
@@ -74,25 +75,8 @@ export interface Preset {
   hint: string;
 }
 
-/** Modelos prontos: escolher um preenche protocolo e velocidade. */
-export const PRESETS: Preset[] = [
-  { label: t('Yaesu FT-710'), kind: 'yaesu', baud: 38400, rts: true, hint: t('Porta "Enhanced COM" do cabo USB (a "Standard COM" é a do PTT). No rádio: OPERATION SETTING → GENERAL → CAT-1 RATE = 38400. RTS ligado atende o CAT-1 RTS do rádio.') },
-  { label: t('Yaesu FT-991 / FT-991A'), kind: 'yaesu', baud: 38400, rts: true, hint: t('Porta "Enhanced COM". Menu 031 CAT RATE.') },
-  { label: t('Yaesu FTDX10 / FTDX101'), kind: 'yaesu', baud: 38400, rts: true, hint: t('Porta "Enhanced COM".') },
-  { label: t('Yaesu FT-891'), kind: 'yaesu', baud: 38400, rts: true, hint: t('Porta "Enhanced COM". Menu 05-06 CAT RATE.') },
-  { label: t('Yaesu FT-897 / FT-897D'), kind: 'yaesu-old', baud: 4800, stopBits: 2, hint: t('Cabo CAT na tomada CAT/LINEAR (não na DATA). Menu 019 CAT RATE: 4800, 9600 ou 38400 (padrão 4800). 8 bits, 2 de parada.') },
-  { label: t('Yaesu FT-857 / FT-857D'), kind: 'yaesu-old', baud: 4800, stopBits: 2, hint: t('Menu 020 CAT RATE (padrão 4800).') },
-  { label: t('Yaesu FT-817 / FT-818'), kind: 'yaesu-old', baud: 4800, stopBits: 2, hint: t('Menu 14 CAT RATE (padrão 4800).') },
-  { label: t('Icom IC-7300'), kind: 'icom', baud: 115200, civAddr: 0x94, hint: t('Menu CI-V: endereço 94h, USB CI-V Baud Rate.') },
-  { label: t('Icom IC-705'), kind: 'icom', baud: 115200, civAddr: 0xa4, hint: t('Endereço CI-V A4h.') },
-  { label: t('Icom IC-7610'), kind: 'icom', baud: 115200, civAddr: 0x98, hint: t('Endereço CI-V 98h.') },
-  { label: t('Icom IC-9700'), kind: 'icom', baud: 115200, civAddr: 0xa2, hint: t('Endereço CI-V A2h.') },
-  { label: t('Icom IC-7100'), kind: 'icom', baud: 19200, civAddr: 0x88, hint: t('Endereço CI-V 88h.') },
-  { label: t('Kenwood TS-590 / TS-890'), kind: 'kenwood', baud: 115200, hint: t('Confira a velocidade no menu do rádio.') },
-  { label: t('Elecraft K3 / K4 / KX3'), kind: 'kenwood', baud: 38400, hint: t('Protocolo Kenwood.') },
-  { label: t('Hamlib (rigctld)'), kind: 'rigctld', baud: 0, hint: t('Qualquer rádio do Hamlib: rode o rigctld e informe endereço e porta (padrão 4532).') },
-  { label: t('Pela frequência do WSJT-X / JTDX'), kind: 'wsjtx', baud: 0, hint: t('Quando o WSJT-X controla o rádio: o ZuluLog lê a frequência dele, sem usar a porta COM.') },
-];
+/** Modelos prontos (lista por fabricante em rigmodels.ts): escolher um preenche protocolo e velocidade. */
+export const PRESETS: Preset[] = MODELS;
 
 export const KIND_LABEL: Record<RigKind, string> = {
   yaesu: t('Yaesu CAT (novo)'),
