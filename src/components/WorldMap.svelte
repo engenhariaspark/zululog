@@ -297,21 +297,33 @@
     qsoPts.forEach(dot);
     spotPts.forEach(dot);
 
-    const label = (p: LL, text: string, color: string) => {
+    /** etiqueta à direita (r) ou à esquerda (l) do ponto */
+    const label = (p: LL, text: string, color: string, side: 'r' | 'l' = 'r') => {
+      ctx.font = '600 12px "Segoe UI", sans-serif';
+      const w = ctx.measureText(text).width;
       for (const off of offs) {
         const x = X(p.lon, off),
           y = Y(p.lat);
-        ctx.font = '600 12px "Segoe UI", sans-serif';
-        const w = ctx.measureText(text).width;
+        const x0 = side === 'r' ? x + 9 : x - 19 - w;
         ctx.fillStyle = '#020617cc';
-        ctx.fillRect(x + 9, y - 9, w + 10, 18);
+        ctx.fillRect(x0, y - 9, w + 10, 18);
         ctx.fillStyle = color;
-        ctx.fillText(text, x + 14, y + 4);
+        ctx.fillText(text, x0 + 5, y + 4);
       }
     };
+    // DX perto de casa: as etiquetas vão para lados opostos, para uma não cobrir a outra
+    let targetSide: 'r' | 'l' = 'r';
+    let homeSide: 'r' | 'l' = 'r';
+    if (target && home) {
+      const dx = X(target.lon, 0) - X(home.lon, 0);
+      const dy = Y(target.lat) - Y(home.lat);
+      ctx.font = '600 12px "Segoe UI", sans-serif';
+      const near = Math.abs(dy) < 22 && Math.abs(dx) < ctx.measureText(target.label).width + 30;
+      if (near) [targetSide, homeSide] = dx < 0 ? ['l', 'r'] : ['r', 'l'];
+    }
     if (target) {
       dot(target);
-      label(target, target.label, '#22d3ee');
+      label(target, target.label, '#22d3ee', targetSide);
     }
     if (home) {
       for (const off of offs) {
@@ -325,7 +337,7 @@
         ctx.strokeStyle = '#fff';
         ctx.stroke();
       }
-      label(home, app.station.call || t('Casa'), '#f9a8d4');
+      label(home, app.station.call || t('Casa'), '#f9a8d4', homeSide);
     }
   }
 
