@@ -1,11 +1,11 @@
 {
-  "version": "0.12.2",
-  "notes": "## Novidades (0.12.1)\n\n- **Janela \"Sobre o ZuluLog\"**: abre pelo botão **ⓘ** ao lado do **?**, pelo clique na logo do cabeçalho ou pelo menu Utilitários. Mostra a versão, o autor (Edimilson Pereira de Lucena, PR8EP), links para o código e para relatar problemas, e o botão de procurar atualização.\n- **Licença explicada em palavras simples** (GNU GPL versão 3 ou posterior) e o **texto completo da licença** dentro do programa, sem precisar de internet.\n- **Créditos** dos dados e serviços usados: Big CTY (AD1C), Natural Earth, hamqsl.com (N0NBH), Open-Meteo, QRZ.com, HamQTH, LoTW/ARRL, eQSL, Club Log, WSJT-X, e do software livre que forma o programa (Tauri, Svelte, SQLite e outros).\n- Nas Configurações, a aba \"Base e sobre\" virou \"Base de países e versão\", com atalho para a janela Sobre.\n\n## Ficha do QRZ (0.12.2)\n\n- **A ficha aproveita o espaço da tela clássica**: quando o painel é largo, os dados (grid, lat/lon, distância, rumo, zonas CQ/ITU, classe, idade) vão num quadro de 4 colunas à direita, e o nome fica numa linha só.\n- **A foto aparece inteira**, no formato dela (o QRZ tem muita foto larga, que antes era cortada numa caixa estreita e alta).\n- Em painel estreito a ficha não fica mais minúscula: o ajuste de tamanho, que pulava entre dois valores e acabava em 50%, agora assenta no tamanho certo.\n",
-  "pub_date": "2026-12-09T17:20:00Z",
+  "version": "0.12.3",
+  "notes": "## Correção (0.12.3)\n\n- **Mapa-múndi com DX perto de casa**: quando o indicativo está perto da sua estação (por exemplo, no mesmo estado), a etiqueta com o seu indicativo cobria a do DX com a distância e o rumo. Agora as duas vão para lados opostos dos pontos e as duas ficam legíveis.\n",
+  "pub_date": "2026-12-09T17:34:49Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dva1VLbXAyUkV4S1VpWlFSTU1Ra25SaDlpZjRWeEJ5V0YxaGlXV01vTGs5YmNuL1BaRGljMTRhWWVpQnBMeTRpbzZ0WHd4ZEtxc0NlcWk3TjRsNnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM2Nzk5CWZpbGU6WnVsdUxvZ18wLjEyLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuMgo3NEJjRzR4eHpIcC9UVVlFU2swdXE2OE1FZXlXb1I5V1VoS3kwVkl2dlRvNFY0RUdFeHIvVEZaZHVid2NyUGU5eDBOajFKUzdueDRvVzlLYnRqMTFBQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.2/ZuluLog_0.12.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1NPNWw4cjdBZHY2TkRFUjBFVjl3WkpwOStKQ28wWHArejIxUmRTMUp5Q3FZUG8vdDk4dkxVdTF0d1Q0M1RHS0FaK1A0dlJyTlZvT3NRMFRHTUVzc2dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM3Njg4CWZpbGU6WnVsdUxvZ18wLjEyLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuMwpsaUdQenJIaXIyUXRFT08yZUFCcExnSmlPalZjL2ZYd3VuYmdGWTF2OEtORXRGTFVrcE9RS0gycmppZTFtOHdRdndQMXZuYzRGMGlWTXMvc3duTGtBUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.3/ZuluLog_0.12.3_x64-setup.exe"
     }
   }
 }
