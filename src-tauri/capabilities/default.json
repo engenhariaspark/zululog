@@ -51,6 +51,7 @@
     "dialog:allow-open",
     "core:window:allow-request-user-attention",
     "core:webview:allow-create-webview-window",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "core:window:allow-set-focus"
   ]
 }

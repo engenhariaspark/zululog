@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "imprimir",
-  "description": "Janela de impressão das QSL: só fechar a si mesma",
+  "description": "Janelas de impressão e do relógio UTC: só fechar a si mesmas",
   "windows": [
-    "imprimir"
+    "imprimir",
+    "relogio"
   ],
   "permissions": [
     "core:default",

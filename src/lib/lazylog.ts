@@ -1,0 +1,190 @@
+/**
+ * LazyLog: digitar um log de papel (ou de um concurso) depressa, uma linha por QSO, no estilo
+ * do Fast Log Entry. Banda, modo, frequência, data e hora ficam valendo até mudarem.
+ *
+ *   date 2026-12-08        (ou 08/12/2026)
+ *   40m ssb                 banda e modo valem para as próximas linhas
+ *   1305 py2abc 57 59 @João #GG66 <boa conversa>
+ *   07 pu8xyz               só os minutos: 13:07 (a hora vem da linha de cima)
+ *   7.074 ft8 1320 lu1aaa -10 -12
+ */
+import { BANDS, bandOf, defaultRst, modeDef, MODES } from './bands';
+import type { Qso } from './types';
+
+export interface LazyDefaults {
+  date: string; // AAAA-MM-DD
+  band: string;
+  mode: string;
+  freq?: number;
+}
+
+export interface LazyResult {
+  qsos: Qso[];
+  errors: { line: number; text: string; msg: string }[];
+}
+
+const CALL = /^(?:[A-Z0-9]{1,4}\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]{1,4})?$/;
+const RST = /^(?:[1-5][1-9][1-9]?|[+-]\d{1,2})$/;
+
+export function isCall(s: string): boolean {
+  return CALL.test(s) && /[A-Z]/.test(s) && /\d/.test(s);
+}
+
+function parseDate(s: string): string | undefined {
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return undefined;
+}
+
+function nextDay(d: string): string {
+  const x = new Date(d + 'T00:00:00Z');
+  x.setUTCDate(x.getUTCDate() + 1);
+  return x.toISOString().slice(0, 10);
+}
+
+const BAND_SET = new Set(BANDS.map((b) => b.band.toLowerCase()));
+
+export function parseLazy(text: string, def: LazyDefaults): LazyResult {
+  let { date, band, mode } = def;
+  let freq = def.freq;
+  let hh = -1;
+  let mm = -1;
+  const qsos: Qso[] = [];
+  const errors: LazyResult['errors'] = [];
+
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const lineNo = i + 1;
+    // comentário entre < > e linhas de observação começando com #
+    let comment: string | undefined;
+    const line = raw.replace(/<([^>]*)>/g, (_, c: string) => ((comment = c.trim()), ' ')).trim();
+    if (!line || line.startsWith('//')) return;
+    const tk = line.split(/\s+/);
+
+    // comandos de cabeçalho
+    if (/^(date|data|day|dia)$/i.test(tk[0])) {
+      const arg = tk[1] ?? '';
+      // data trocada à mão: a próxima hora não vira o dia sozinha
+      if (arg === '+' || arg === '++') {
+        date = nextDay(date);
+        hh = mm = -1;
+        return;
+      }
+      const d = parseDate(arg);
+      if (d) {
+        date = d;
+        hh = mm = -1;
+      } else errors.push({ line: lineNo, text: raw, msg: 'data inválida' });
+      return;
+    }
+
+    let call: string | undefined;
+    const reports: string[] = [];
+    let name: string | undefined;
+    let grid: string | undefined;
+    let timeSet = false;
+    let err = '';
+
+    for (const tok0 of tk) {
+      const tok = tok0.toUpperCase();
+      const low = tok0.toLowerCase();
+      if (tok0.startsWith('@')) {
+        name = tok0.slice(1).replace(/_/g, ' ');
+        continue;
+      }
+      if (tok0.startsWith('#')) {
+        const g = tok0.slice(1);
+        if (/^[A-R]{2}\d{2}([A-X]{2})?$/i.test(g)) grid = g.slice(0, 2).toUpperCase() + g.slice(2, 4) + g.slice(4).toLowerCase();
+        else err = `grid inválido: ${g}`;
+        continue;
+      }
+      if (BAND_SET.has(low)) {
+        band = low;
+        freq = undefined;
+        continue;
+      }
+      const md = modeDef(tok) ?? MODES.find((m) => m.mode === tok);
+      if (md && !call) {
+        mode = md.mode;
+        continue;
+      }
+      if (/^\d+\.\d+$/.test(tok)) {
+        const f = Number(tok);
+        // 14.205 = MHz; 14205.0 = kHz
+        const mhz = f > 1000 ? f / 1000 : f;
+        const b = bandOf(mhz);
+        if (!b) {
+          err = `frequência fora das bandas: ${tok}`;
+          continue;
+        }
+        freq = mhz;
+        band = b;
+        continue;
+      }
+      if (/^\d{4}$/.test(tok) && !call && !timeSet) {
+        const h = Number(tok.slice(0, 2));
+        const m = Number(tok.slice(2));
+        if (h > 23 || m > 59) {
+          err = `hora inválida: ${tok}`;
+          continue;
+        }
+        if (hh >= 0 && h * 60 + m < hh * 60 + mm - 12 * 60) date = nextDay(date);
+        hh = h;
+        mm = m;
+        timeSet = true;
+        continue;
+      }
+      if (/^\d{1,2}$/.test(tok) && !call && !timeSet) {
+        const m = Number(tok);
+        if (m > 59 || hh < 0) {
+          err = hh < 0 ? 'falta a hora completa (ex.: 1305) antes dos minutos' : `minuto inválido: ${tok}`;
+          continue;
+        }
+        if (m < mm) {
+          hh = (hh + 1) % 24;
+          if (hh === 0) date = nextDay(date);
+        }
+        mm = m;
+        timeSet = true;
+        continue;
+      }
+      if (!call && isCall(tok)) {
+        call = tok;
+        continue;
+      }
+      if (call && RST.test(tok)) {
+        reports.push(tok);
+        continue;
+      }
+      err = `não entendi "${tok0}"`;
+    }
+
+    if (err) {
+      errors.push({ line: lineNo, text: raw, msg: err });
+      return;
+    }
+    if (!call) return; // linha só com banda/modo/hora
+    if (hh < 0) {
+      errors.push({ line: lineNo, text: raw, msg: 'falta a hora (ex.: 1305)' });
+      return;
+    }
+    const rst = defaultRst(mode);
+    qsos.push({
+      call,
+      start: `${date}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00Z`,
+      band,
+      mode,
+      freq,
+      rstSent: reports[0] ?? rst,
+      rstRcvd: reports[1] ?? rst,
+      name,
+      grid,
+      comment,
+      extra: {},
+    });
+  });
+  return { qsos, errors };
+}

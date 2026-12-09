@@ -18,7 +18,8 @@ import type { SpotItem } from './spots';
 import { t } from './i18n';
 import { stationExtra } from './station';
 
-export const VERSION = '0.9.1';
+/** Versão do package.json (o vite põe no lugar na hora de montar). */
+export const VERSION: string = __APP_VERSION__;
 
 /** O QSO sendo digitado. */
 export interface Draft {
@@ -296,6 +297,38 @@ class AppState {
     for (const q of qs) await this.store.update(q);
     const m = new Map(qs.map((q) => [q.id, q]));
     this.log = this.log.map((x) => m.get(x.id) ?? x);
+  }
+
+  /**
+   * Apaga vários QSOs (Gerenciador de QSOs). Faz uma cópia do banco antes, porque
+   * não tem volta; se a cópia falhar, não apaga nada.
+   */
+  async deleteMany(qs: Qso[]): Promise<boolean> {
+    if (!qs.length) return false;
+    if (this.store.backupTo) {
+      try {
+        await db.backupNow(this.store.backupTo.bind(this.store));
+      } catch (e) {
+        this.notify(t('Não apaguei nada: o backup antes de apagar falhou ({0})', String(e)), 'erro');
+        return false;
+      }
+    }
+    const ids = new Set<number>();
+    for (const q of qs) {
+      if (q.id === undefined) continue;
+      await this.store.remove(q.id);
+      ids.add(q.id);
+    }
+    this.log = this.log.filter((x) => x.id === undefined || !ids.has(x.id));
+    this.notify(t('{0} QSOs excluídos (backup feito antes)', ids.size));
+    return true;
+  }
+
+  /** País, continente e zonas de novo pela base de países (corrige QSOs antigos). */
+  refreshEntity(q: Qso): Qso {
+    const info = this.cty.lookup(q.call);
+    if (!info) return q;
+    return { ...q, dxcc: info.dxcc ?? q.dxcc, country: info.name, cont: info.cont, cqz: info.cqz, ituz: info.ituz };
   }
 
   async deleteQso(q: Qso) {

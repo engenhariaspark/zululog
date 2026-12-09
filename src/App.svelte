@@ -9,6 +9,8 @@
   import LogTable from './components/LogTable.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import EditDialog from './components/EditDialog.svelte';
+  import ToolHost from './components/ToolHost.svelte';
+  import AskDialog from './components/AskDialog.svelte';
   import SetupWizard from './components/SetupWizard.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
   import WorldMap from './components/WorldMap.svelte';
@@ -105,7 +107,9 @@
 {#if rotor.open && rotor.cfg.enabled}<RotorCompass />{/if}
 {#if app.settingsOpen}<SettingsDialog />{/if}
 {#if app.wizardOpen}<SetupWizard />{/if}
+<ToolHost />
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
+<AskDialog />
 
 {#if app.toast}
   <div class="toast {app.toast.kind}" role="status">{app.toast.text}</div>

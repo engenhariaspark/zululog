@@ -2,6 +2,7 @@
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
+  import ToolsMenu from './ToolsMenu.svelte';
   import { fmtHz, rig } from '../lib/rig.svelte';
   import { cardinal, fmtAz, rotor } from '../lib/rotor.svelte';
 
@@ -93,6 +94,7 @@
     </div>
   {/if}
 
+  <ToolsMenu />
   <nav>
     <button class="ghost" onclick={() => app.setLayout('classica')} title={t('Trocar para a tela clássica (painéis e F1–F11)')}>{t('Tela clássica')}</button>
     <button onclick={() => app.importAdif()}>{t('Importar ADIF')}</button>

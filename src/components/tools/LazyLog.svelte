@@ -1,0 +1,127 @@
+<script lang="ts">
+  import { t } from '../../lib/i18n';
+  import { app } from '../../lib/app.svelte';
+  import { BANDS, MODES } from '../../lib/bands';
+  import { parseLazy } from '../../lib/lazylog';
+  import { dupKey } from '../../lib/adif';
+  import { stationExtra } from '../../lib/station';
+  import { ask } from '../../lib/ask.svelte';
+
+  /** Digitar um log de papel depressa: o texto vira QSOs na hora, e só grava no fim. */
+  const KEY = 'zululog.lazylog';
+  let text = $state(localStorage.getItem(KEY) ?? '');
+  let date = $state(new Date().toISOString().slice(0, 10));
+  let band = $state(app.draft.band || '20m');
+  let mode = $state(app.draft.mode || 'SSB');
+  let busy = $state(false);
+  $effect(() => localStorage.setItem(KEY, text));
+
+  const res = $derived(parseLazy(text, { date, band, mode }));
+  const seen = $derived(new Set(app.log.map(dupKey)));
+  const fresh = $derived(res.qsos.filter((q) => !seen.has(dupKey(q))));
+
+  async function save() {
+    if (!fresh.length) return;
+    if (res.errors.length && !(await ask(t('Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?', res.errors.length, fresh.length)))) return;
+    busy = true;
+    try {
+      for (const q of fresh) {
+        await app.addQso({
+          ...q,
+          stationCall: app.station.call || undefined,
+          myGrid: app.station.grid || undefined,
+          txPwr: app.station.txPwr || undefined,
+          extra: { ...stationExtra(app.station), ...q.extra },
+        });
+      }
+      app.notify(t('{0} QSOs gravados pelo LazyLog', fresh.length));
+      text = '';
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<div class="tool lazy">
+  <div class="row">
+    <label>{t('Data inicial')}<input type="date" bind:value={date} /></label>
+    <label
+      >{t('Banda inicial')}<select bind:value={band}>{#each BANDS as b (b.band)}<option>{b.band}</option>{/each}</select></label
+    >
+    <label
+      >{t('Modo inicial')}<select bind:value={mode}>{#each MODES as m (m.mode)}<option>{m.mode}</option>{/each}</select></label
+    >
+    <p class="hint grow">
+      {t('Uma linha por QSO. Banda, modo, frequência, data e hora valem até mudar.')}
+      <br /><code>40m cw</code> · <code>1305 py2abc 579 559</code> · <code>07 pu8xyz</code> {t('(só os minutos)')} · <code>7.074 ft8</code> ·
+      <code>@Nome</code> · <code>#GG66</code> {t('(grid)')} · <code>&lt;comentário&gt;</code> · <code>date 2026-12-08</code> · <code>day +</code>
+    </p>
+  </div>
+
+  <div class="cols">
+    <!-- svelte-ignore a11y_autofocus -->
+    <textarea class="mono" bind:value={text} autofocus spellcheck="false" placeholder={'40m ssb\n1305 py2abc 57 59 @João\n07 pu8xyz\n12 lu1aaa 59 55 #GF05'}></textarea>
+    <div class="scroll">
+      <table class="grid">
+        <thead><tr><th>{t('Data')}</th><th>UTC</th><th>{t('Indicativo')}</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>RST</th><th>{t('Nome')}</th><th>Grid</th><th></th></tr></thead>
+        <tbody>
+          {#each res.qsos as q, i (i)}
+            {@const dup = seen.has(dupKey(q))}
+            <tr class:dup>
+              <td class="mono">{q.start.slice(8, 10)}/{q.start.slice(5, 7)}</td>
+              <td class="mono">{q.start.slice(11, 16)}</td>
+              <td class="c">{q.call}</td>
+              <td>{q.band}{q.freq ? ` · ${q.freq}` : ''}</td>
+              <td>{q.mode}</td>
+              <td class="mono">{q.rstSent}/{q.rstRcvd}</td>
+              <td>{q.name ?? ''}</td>
+              <td class="mono">{q.grid ?? ''}</td>
+              <td class="hint">{dup ? t('já no log') : ''}{q.comment ? ' ' + q.comment : ''}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if res.errors.length}
+        <div class="errs">
+          {#each res.errors as e (e.line)}<div class="err">{t('Linha {0}: {1}', e.line, e.msg)} — <span class="mono">{e.text}</span></div>{/each}
+        </div>
+      {/if}
+    </div>
+  </div>
+
+  <div class="row end">
+    <span class="hint grow">{t('{0} QSOs prontos · {1} já estavam no log · {2} linhas com erro', fresh.length, res.qsos.length - fresh.length, res.errors.length)}</span>
+    <button class="ghost" onclick={() => (text = '')} disabled={!text}>{t('Limpar')}</button>
+    <button class="primary" onclick={save} disabled={busy || !fresh.length}>{t('Gravar {0} QSOs no log', fresh.length)}</button>
+  </div>
+</div>
+
+<style>
+  .cols {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(320px, 0.8fr) minmax(0, 1.2fr);
+    gap: 10px;
+  }
+  textarea {
+    resize: none;
+    height: 100%;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  tr.dup td {
+    opacity: 0.5;
+  }
+  .errs {
+    padding: 8px;
+    font-size: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .end {
+    align-items: center;
+  }
+  .hint {
+    margin: 0;
+  }
+</style>

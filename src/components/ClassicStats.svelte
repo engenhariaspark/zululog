@@ -131,7 +131,7 @@
 
         <div class="right">
           {#if qd}
-            <StationCard d={qd} km={dx.path?.km} az={dx.path?.az} />
+            <StationCard d={qd} km={dx.path?.km} az={dx.path?.az} fit />
           {:else if info}
             <div class="ent">
               <div class="cname">{info.name}</div>

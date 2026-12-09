@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { t } from '../lib/i18n';
+  import { tools, type MenuId } from '../lib/tools.svelte';
+
+  /** Menu Utilitários, na ordem do Log4OM (separadores = null). */
+  const ITEMS: ([MenuId, string, string] | null)[] = [
+    ['qsl', '✉', 'QSL Manager'],
+    ['qsomgr', '☰', t('Gerenciador de QSOs')],
+    ['clock', '🕓', t('Relógio UTC')],
+    ['logprint', '🖶', t('Imprimir o logbook')],
+    ['lazylog', '⌨', t('LazyLog (digitar log de papel)')],
+    null,
+    ['awards', '🏆', t('Gerenciador de diplomas')],
+    ['awardrep', '📄', t('Relatório de diplomas')],
+    null,
+    ['labels', '🏷', t('Designer de etiquetas')],
+    ['card', '🖼', t('Designer de cartão QSL')],
+    ['qslprint', '🖨', t('Imprimir etiquetas / QSL')],
+    null,
+    ['net', '📻', t('NET Control (roda)')],
+    null,
+    ['web', '🌐', t('Gerar página web agora')],
+    null,
+    ['cw', '·–', t('Treino de CW')],
+  ];
+
+  let { compact = false }: { compact?: boolean } = $props();
+  let open = $state(false);
+  let root: HTMLDivElement;
+
+  function choose(id: MenuId) {
+    open = false;
+    tools.run(id);
+  }
+  function outside(e: MouseEvent) {
+    if (open && root && !root.contains(e.target as Node)) open = false;
+  }
+</script>
+
+<svelte:window onclick={outside} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
+
+<div class="menu" bind:this={root}>
+  <button class="trigger" class:compact class:sel={open} onclick={() => (open = !open)} aria-haspopup="menu" aria-expanded={open} title={t('Utilitários')}>
+    {t('Utilitários')} ▾
+  </button>
+  {#if open}
+    <div class="drop" role="menu">
+      {#each ITEMS as it, i (i)}
+        {#if it}
+          <button role="menuitem" onclick={() => choose(it[0])}><span class="ic">{it[1]}</span>{it[2]}</button>
+        {:else}
+          <hr />
+        {/if}
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .menu {
+    position: relative;
+  }
+  .trigger {
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    background: transparent;
+    border-color: var(--line);
+    color: var(--text);
+  }
+  .trigger.sel,
+  .trigger:hover {
+    background: var(--panel-2);
+  }
+  .drop {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 60;
+    min-width: 250px;
+    background: #0f1d33;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    box-shadow: 0 10px 30px #000a;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+  }
+  .drop button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    text-align: left;
+    padding: 5px 10px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    border-radius: 4px;
+    color: var(--text);
+  }
+  .drop button:hover {
+    background: #1d3a63;
+  }
+  .ic {
+    width: 18px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  hr {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 3px 4px;
+  }
+</style>

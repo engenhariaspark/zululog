@@ -7,11 +7,19 @@
   import type { Qso } from '../lib/types';
   import QslSync from './QslSync.svelte';
   import PaperQsl from './PaperQsl.svelte';
+  import { tools } from '../lib/tools.svelte';
 
   /** Tudo de QSL num lugar: resumo, serviços online, cartões/etiquetas e marcação manual. */
   type Tab = 'resumo' | 'online' | 'papel' | 'marcar';
   let tab = $state<Tab>((localStorage.getItem('zululog.qslmgr') as Tab) || 'resumo');
   $effect(() => localStorage.setItem('zululog.qslmgr', tab));
+  // o menu Utilitários pode pedir uma aba (ex.: Designer de etiquetas → Cartões e etiquetas)
+  $effect(() => {
+    const r = tools.qslReq;
+    if (!r) return;
+    tab = r.tab;
+    if (!r.paper) tools.qslReq = null; // pedido atendido (o de papel o PaperQsl termina)
+  });
 
   const TABS: [Tab, string][] = [
     ['resumo', t('Resumo')],

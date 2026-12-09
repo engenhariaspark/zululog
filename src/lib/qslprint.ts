@@ -36,6 +36,38 @@ export const LABEL_LAYOUTS: LabelLayout[] = [
   { id: 'pimaco-6181', name: 'Pimaco 6181 / Avery 5161 · Carta · 20 (101,6 × 25,4)', page: 'Letter', cols: 2, rows: 10, w: 101.6, h: 25.4, top: 12.7, left: 4.0, hPitch: 104.8, vPitch: 25.4 },
 ];
 
+/** Folhas que o usuário desenhou no Designer de etiquetas (guardadas no localStorage). */
+export const CUSTOM_SHEETS_KEY = 'zululog.labelsheets';
+
+export function customLayouts(): LabelLayout[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CUSTOM_SHEETS_KEY) ?? '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomLayouts(list: LabelLayout[]): void {
+  localStorage.setItem(CUSTOM_SHEETS_KEY, JSON.stringify(list));
+}
+
+/** Prontas + as do usuário. */
+export function allLayouts(): LabelLayout[] {
+  return [...LABEL_LAYOUTS, ...customLayouts()];
+}
+
+/** Confere se a folha cabe no papel (etiquetas não podem passar da borda). */
+export function sheetProblem(l: LabelLayout): string {
+  const W = l.page === 'A4' ? 210 : 215.9;
+  const H = l.page === 'A4' ? 297 : 279.4;
+  if (!(l.cols >= 1 && l.rows >= 1 && l.w > 10 && l.h > 10)) return t('colunas, linhas e tamanho da etiqueta precisam ser maiores');
+  if (l.hPitch < l.w - 0.01 || l.vPitch < l.h - 0.01) return t('o passo não pode ser menor que a etiqueta');
+  if (l.left + (l.cols - 1) * l.hPitch + l.w > W + 0.5) return t('as colunas passam da largura do papel');
+  if (l.top + (l.rows - 1) * l.vPitch + l.h > H + 0.5) return t('as linhas passam da altura do papel');
+  return '';
+}
+
 export interface LabelOptions {
   layout: string;
   /** quantas etiquetas já foram usadas na primeira folha */
@@ -49,6 +81,10 @@ export interface LabelOptions {
   footer: string;
   /** desenha a borda de cada etiqueta (para conferir o alinhamento numa folha comum) */
   border: boolean;
+  /** coluna MHz no lugar da banda */
+  showFreq: boolean;
+  /** coluna RST */
+  showRst: boolean;
 }
 
 export const defaultLabelOptions: LabelOptions = {
@@ -59,6 +95,8 @@ export const defaultLabelOptions: LabelOptions = {
   dy: 0,
   footer: '',
   border: false,
+  showFreq: false,
+  showRst: true,
 };
 
 /** Quantos QSOs cabem na altura da etiqueta (cabeçalho, títulos e rodapé ocupam ~13 mm). */
@@ -90,7 +128,7 @@ export const qslTime = (iso: string) => iso.slice(11, 13) + iso.slice(14, 16);
 
 export const qslMode = (q: Qso) => (q.mode === 'SSB' || q.mode === 'CW' ? q.mode : q.submode || q.mode);
 
-const esc = (s: unknown) =>
+export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Frase do rodapé: pede cartão se ainda não recebeu, agradece se já recebeu. */
@@ -103,8 +141,10 @@ function rstOf(q: Qso) {
   return q.rstSent || (/^(SSB|AM|FM)$/.test(q.mode) ? '59' : /^(FT8|FT4|JT65|JT9|MSK144|Q65)$/.test(q.mode) ? '' : '599');
 }
 
-export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions): string {
-  const l = LABEL_LAYOUTS.find((x) => x.id === o.layout) ?? LABEL_LAYOUTS[0];
+export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions, layouts: LabelLayout[] = allLayouts()): string {
+  const l = layouts.find((x) => x.id === o.layout) ?? LABEL_LAYOUTS[0];
+  const showRst = o.showRst !== false;
+  const band = (q: Qso) => (o.showFreq && q.freq ? q.freq.toFixed(3) : q.band.toUpperCase());
   const per = Math.max(1, Math.min(o.perLabel, maxRowsFor(l)));
   const groups = groupForLabels(qsos, per);
   const perPage = l.cols * l.rows;
@@ -124,13 +164,13 @@ export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions): stri
       const rows = g
         .map(
           (q) =>
-            `<tr><td>${qslDate(q.start)}</td><td>${qslTime(q.start)}</td><td>${esc(q.band.toUpperCase())}</td><td>${esc(qslMode(q))}</td><td>${esc(rstOf(q))}</td></tr>`,
+            `<tr><td>${qslDate(q.start)}</td><td>${qslTime(q.start)}</td><td>${esc(band(q))}</td><td>${esc(qslMode(q))}</td>${showRst ? `<td>${esc(rstOf(q))}</td>` : ''}</tr>`,
         )
         .join('');
       cells.push(
         `<div class="lb" style="left:${(l.left + c * l.hPitch + o.dx).toFixed(2)}mm;top:${(l.top + r * l.vPitch + o.dy).toFixed(2)}mm;width:${l.w}mm;height:${l.h}mm">` +
           `<div class="to"><span>To: <b>${esc(g[0].call)}</b></span>${via ? `<span class="via">via ${esc(via)}</span>` : ''}</div>` +
-          `<table><tr><th>DATE</th><th>UTC</th><th>BAND</th><th>MODE</th><th>RST</th></tr>${rows}</table>` +
+          `<table><tr><th>DATE</th><th>UTC</th><th>${o.showFreq ? 'MHz' : 'BAND'}</th><th>MODE</th>${showRst ? '<th>RST</th>' : ''}</tr>${rows}</table>` +
           `<div class="ft"><span>${esc(footerFor(g, o.footer))}</span><span>de ${esc(station.call)}</span></div></div>`,
       );
     }
@@ -169,7 +209,26 @@ export interface CardDesign {
   message: string;
   /** 'a4' = 3 cartões numa folha A4 (com marcas de corte); 'card' = um por página 140 × 90 mm */
   paper: 'a4' | 'card';
+  /** Designer: fonte e tamanho (pt) do indicativo e das linhas, e deslocamento (mm) de cada bloco */
+  font: string;
+  callSize: number;
+  linesSize: number;
+  callDx: number;
+  callDy: number;
+  linesDx: number;
+  linesDy: number;
+  boxDx: number;
+  boxDy: number;
 }
+
+export const CARD_FONTS: [string, string][] = [
+  ["'Arial Black',Arial,sans-serif", 'Arial Black'],
+  ["Impact,'Arial Narrow',sans-serif", 'Impact'],
+  ["Georgia,'Times New Roman',serif", 'Georgia'],
+  ["'Segoe UI',Arial,sans-serif", 'Segoe UI'],
+  ["'Courier New',monospace", 'Courier New'],
+  ["'Comic Sans MS',cursive", 'Comic Sans'],
+];
 
 export function defaultCard(st: Station): CardDesign {
   return {
@@ -187,8 +246,19 @@ export function defaultCard(st: Station): CardDesign {
     boxShade: 70,
     message: 'Thanks for the QSO · 73!',
     paper: 'a4',
+    font: CARD_FONTS[0][0],
+    callSize: 34,
+    linesSize: 9,
+    callDx: 0,
+    callDy: 0,
+    linesDx: 0,
+    linesDy: 0,
+    boxDx: 0,
+    boxDy: 0,
   };
 }
+
+const mv = (dx = 0, dy = 0) => (dx || dy ? `transform:translate(${Number(dx) || 0}mm,${Number(dy) || 0}mm);` : '');
 
 /** Cartão padrão: 140 × 90 mm (o tamanho comum de QSL). */
 export const CARD_W = 140;
@@ -212,13 +282,13 @@ function cardHtml(g: Qso[], st: Station, d: CardDesign): string {
     : `<div class="bg def"></div>`;
   return (
     `<div class="card">${bg}` +
-    `<div class="call" style="${callPos};${side};color:${esc(d.callColor)}">${esc(st.call)}</div>` +
-    `<div class="lines" style="${linesPos};${side};color:${esc(d.textColor)}">${d.lines
+    `<div class="call" style="${callPos};${side};color:${esc(d.callColor)};${mv(d.callDx, d.callDy)}${d.font ? `font-family:${esc(d.font)};` : ''}${d.callSize ? `font-size:${Number(d.callSize)}pt;` : ''}">${esc(st.call)}</div>` +
+    `<div class="lines" style="${linesPos};${side};color:${esc(d.textColor)};${mv(d.linesDx, d.linesDy)}${d.linesSize ? `font-size:${Number(d.linesSize)}pt;` : ''}">${d.lines
       .split('\n')
       .filter((x) => x.trim())
       .map((x) => `<div>${esc(x)}</div>`)
       .join('')}</div>` +
-    `<div class="box" style="${pos};background:rgba(0,0,0,${shade})">` +
+    `<div class="box" style="${pos};background:rgba(0,0,0,${shade});${mv(d.boxDx, d.boxDy)}">` +
     `<div class="to">To Radio <b>${esc(g[0].call)}</b>${via ? ` <span>via ${esc(via)}</span>` : ''}</div>` +
     `<table><tr><th>DATE</th><th>UTC</th><th>${g.some((q) => q.freq) ? 'MHz' : 'BAND'}</th><th>MODE</th><th>RST</th><th>QSL</th></tr>${rows}</table>` +
     `<div class="msg">${esc(d.message)}</div></div></div>`
@@ -262,7 +332,7 @@ export function cardsHtml(qsos: Qso[], st: Station, d: CardDesign): string {
   );
 }
 
-function page(css: string, body: string): string {
+export function page(css: string, body: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ZuluLog QSL</title><style>
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     html,body{margin:0;padding:0;background:#fff}

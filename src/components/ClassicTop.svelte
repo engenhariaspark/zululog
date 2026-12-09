@@ -10,6 +10,7 @@
   import { fmtMinutes, sunTimes } from '../lib/sun';
   import { gridToLatLon, isGrid } from '../lib/geo';
   import SevenSeg from './SevenSeg.svelte';
+  import ToolsMenu from './ToolsMenu.svelte';
 
   let now = $state(new Date());
   const tick = setInterval(() => (now = new Date()), 1000);
@@ -89,6 +90,7 @@
     {#if app.station.call}<button class="ghost st mono" onclick={() => app.openSettings()} title={t('Configurar a estação')}>{app.station.call} · {app.station.grid || '—'}</button>{/if}
   </div>
 
+  <ToolsMenu />
   <nav class="tools">
     <button class="ico" onclick={() => app.importAdif()} title={t('Importar ADIF')} aria-label={t('Importar ADIF')}>
       <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" /></svg>

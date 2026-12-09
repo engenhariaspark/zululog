@@ -2,7 +2,12 @@
   import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import {
+    CARD_FONTS,
     LABEL_LAYOUTS,
+    allLayouts,
+    customLayouts,
+    saveCustomLayouts,
+    sheetProblem,
     cardsHtml,
     defaultCard,
     defaultLabelOptions,
@@ -16,10 +21,13 @@
     qslDate,
     qslTime,
     type CardDesign,
+    type LabelLayout,
     type LabelOptions,
     type PaperFilter,
   } from '../lib/qslprint';
   import type { Qso } from '../lib/types';
+  import { tools } from '../lib/tools.svelte';
+  import { ask } from '../lib/ask.svelte';
 
   /** QSL de papel: escolher os QSOs, imprimir etiquetas ou cartões e marcar como enviados. */
   const LKEY = 'zululog.labels';
@@ -34,7 +42,46 @@
 
   let lab = $state<LabelOptions>(load(LKEY, defaultLabelOptions));
   let card = $state<CardDesign>(load(CKEY, defaultCard(app.station)));
-  let tab = $state<'etiquetas' | 'cartao'>('etiquetas');
+  let tab = $state<'etiquetas' | 'cartao'>(tools.qslReq?.paper ?? 'etiquetas');
+  // o menu Utilitários pede etiquetas ou cartão
+  $effect(() => {
+    const r = tools.qslReq;
+    if (!r?.paper) return;
+    tab = r.paper;
+    tools.qslReq = null;
+  });
+
+  // ---- Designer de etiquetas: folhas do usuário
+  let layouts = $state<LabelLayout[]>(allLayouts());
+  let sheet = $state<LabelLayout | null>(null);
+  const sheetErr = $derived(sheet ? sheetProblem(sheet) : '');
+  const isCustom = (id: string) => !LABEL_LAYOUTS.some((l) => l.id === id);
+  function newSheet(from?: LabelLayout) {
+    const b = from ?? LABEL_LAYOUTS[0];
+    sheet = { ...b, id: 'user-' + Date.now(), name: from ? t('{0} (cópia)', b.name) : t('Minha folha') };
+  }
+  function saveSheet() {
+    if (!sheet || sheetErr) return;
+    const list = customLayouts().filter((l) => l.id !== sheet!.id);
+    list.push({ ...sheet, name: sheet.name.trim() || t('Minha folha') });
+    saveCustomLayouts(list);
+    layouts = allLayouts();
+    lab.layout = sheet.id;
+    saveLab();
+    sheet = null;
+  }
+  async function deleteSheet() {
+    if (!isCustom(lab.layout)) return;
+    if (!(await ask(t('Apagar a folha "{0}"?', layout.name), true))) return;
+    saveCustomLayouts(customLayouts().filter((l) => l.id !== lab.layout));
+    layouts = allLayouts();
+    lab.layout = LABEL_LAYOUTS[0].id;
+    saveLab();
+  }
+  function resetPositions() {
+    Object.assign(card, { callSize: 34, linesSize: 9, callDx: 0, callDy: 0, linesDx: 0, linesDy: 0, boxDx: 0, boxDy: 0 });
+    saveCard();
+  }
   let filter = $state<PaperFilter>('recebidos');
   let from = $state('');
   let to = $state('');
@@ -61,7 +108,7 @@
       .slice(0, 2000);
   });
   const chosen = $derived(list.filter((q) => q.id !== undefined && (picked === null || picked.has(q.id))));
-  const layout = $derived(LABEL_LAYOUTS.find((l) => l.id === lab.layout) ?? LABEL_LAYOUTS[0]);
+  const layout = $derived(sheet ?? layouts.find((l) => l.id === lab.layout) ?? LABEL_LAYOUTS[0]);
   const groups = $derived(groupForLabels(chosen, tab === 'cartao' ? 4 : Math.min(lab.perLabel, maxRowsFor(layout))).length);
 
   // amostra para a prévia quando nada está escolhido
@@ -72,7 +119,7 @@
   const previewQsos = $derived(chosen.length ? chosen.slice(0, 60) : sample);
   const preview = $derived(
     tab === 'etiquetas'
-      ? labelsHtml(previewQsos, app.station, lab)
+      ? labelsHtml(previewQsos, app.station, sheet ? { ...lab, layout: sheet.id, border: true } : lab, sheet ? [...layouts, sheet] : layouts)
       : cardsHtml(previewQsos.slice(0, 8), app.station, { ...card, paper: 'card' }),
   );
 
@@ -177,9 +224,41 @@
         <label class="w2"
           >{t('Folha de etiquetas')}
           <select bind:value={lab.layout} onchange={saveLab}>
-            {#each LABEL_LAYOUTS as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+            {#each layouts as l (l.id)}<option value={l.id}>{isCustom(l.id) ? '★ ' : ''}{l.name}</option>{/each}
           </select>
         </label>
+        <div class="w2 row">
+          <button class="small" onclick={() => newSheet()}>{t('Nova folha…')}</button>
+          <button class="small" onclick={() => newSheet(layout)}>{t('Copiar esta folha…')}</button>
+          {#if isCustom(lab.layout)}
+            <button class="small" onclick={() => (sheet = { ...layout })}>{t('Editar…')}</button>
+            <button class="small danger" onclick={deleteSheet}>{t('Apagar')}</button>
+          {/if}
+        </div>
+        {#if sheet}
+          <fieldset class="w2 designer">
+            <legend>{t('Designer de etiquetas — medidas em mm, como na caixa da folha')}</legend>
+            <label class="w2">{t('Nome')}<input bind:value={sheet.name} /></label>
+            <label
+              >{t('Papel')}<select bind:value={sheet.page}><option value="A4">A4</option><option value="Letter">{t('Carta')}</option></select></label
+            >
+            <span></span>
+            <label>{t('Colunas')}<input type="number" min="1" max="6" bind:value={sheet.cols} /></label>
+            <label>{t('Linhas')}<input type="number" min="1" max="20" bind:value={sheet.rows} /></label>
+            <label>{t('Largura da etiqueta')}<input type="number" step="0.1" bind:value={sheet.w} /></label>
+            <label>{t('Altura da etiqueta')}<input type="number" step="0.1" bind:value={sheet.h} /></label>
+            <label>{t('Margem de cima')}<input type="number" step="0.1" bind:value={sheet.top} /></label>
+            <label>{t('Margem da esquerda')}<input type="number" step="0.1" bind:value={sheet.left} /></label>
+            <label>{t('Passo horizontal')}<input type="number" step="0.01" bind:value={sheet.hPitch} /></label>
+            <label>{t('Passo vertical')}<input type="number" step="0.01" bind:value={sheet.vPitch} /></label>
+            <p class="w2 hint">{t('Passo = do começo de uma etiqueta ao começo da próxima (etiqueta + vão).')}</p>
+            {#if sheetErr}<p class="w2 err">{sheetErr}</p>{/if}
+            <div class="w2 row">
+              <button class="small primary" disabled={!!sheetErr} onclick={saveSheet}>{t('Salvar folha')}</button>
+              <button class="small ghost" onclick={() => (sheet = null)}>{t('Cancelar')}</button>
+            </div>
+          </fieldset>
+        {/if}
         <label
           >{t('QSOs por etiqueta')}
           <input type="number" min="1" max={maxRowsFor(layout)} bind:value={lab.perLabel} onchange={saveLab} />
@@ -201,6 +280,8 @@
           <input bind:value={lab.footer} onchange={saveLab} />
         </label>
         <label class="ck"><input type="checkbox" bind:checked={lab.border} onchange={saveLab} /> {t('Desenhar a borda (teste em folha comum)')}</label>
+        <label class="ck"><input type="checkbox" bind:checked={lab.showFreq} onchange={saveLab} /> {t('Frequência (MHz) no lugar da banda')}</label>
+        <label class="ck"><input type="checkbox" bind:checked={lab.showRst} onchange={saveLab} /> {t('Coluna RST')}</label>
       </div>
     {:else}
       <div class="opts">
@@ -240,6 +321,22 @@
           >{t('Mensagem')}
           <input bind:value={card.message} onchange={saveCard} />
         </label>
+        <fieldset class="w2 designer">
+          <legend>{t('Designer do cartão')}</legend>
+          <label class="w2"
+            >{t('Fonte do indicativo')}
+            <select bind:value={card.font} onchange={saveCard}>{#each CARD_FONTS as [v, n] (v)}<option value={v}>{n}</option>{/each}</select>
+          </label>
+          <label>{t('Tamanho do indicativo (pt)')}<input type="number" min="12" max="80" bind:value={card.callSize} onchange={saveCard} /></label>
+          <label>{t('Tamanho das linhas (pt)')}<input type="number" min="5" max="20" step="0.5" bind:value={card.linesSize} onchange={saveCard} /></label>
+          <label>{t('Indicativo → (mm)')}<input type="number" step="1" bind:value={card.callDx} oninput={saveCard} /></label>
+          <label>{t('Indicativo ↓ (mm)')}<input type="number" step="1" bind:value={card.callDy} oninput={saveCard} /></label>
+          <label>{t('Linhas → (mm)')}<input type="number" step="1" bind:value={card.linesDx} oninput={saveCard} /></label>
+          <label>{t('Linhas ↓ (mm)')}<input type="number" step="1" bind:value={card.linesDy} oninput={saveCard} /></label>
+          <label>{t('Quadro → (mm)')}<input type="number" step="1" bind:value={card.boxDx} oninput={saveCard} /></label>
+          <label>{t('Quadro ↓ (mm)')}<input type="number" step="1" bind:value={card.boxDy} oninput={saveCard} /></label>
+          <div class="w2 row"><button class="small ghost" onclick={resetPositions}>{t('Voltar posições e tamanhos ao padrão')}</button></div>
+        </fieldset>
         <label class="w2"
           >{t('Papel')}
           <select bind:value={card.paper} onchange={saveCard}>
@@ -385,6 +482,30 @@
   }
   .w2 {
     grid-column: span 2;
+  }
+  .designer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 0;
+  }
+  .designer legend {
+    font-size: 11px;
+    color: var(--accent);
+    padding: 0 4px;
+  }
+  .hint {
+    margin: 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .err {
+    margin: 0;
+    font-size: 12px;
+    color: #fca5a5;
   }
   .ck {
     flex-direction: row;

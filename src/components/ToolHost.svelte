@@ -1,0 +1,88 @@
+<script lang="ts">
+  import { t } from '../lib/i18n';
+  import { tools, type ToolId } from '../lib/tools.svelte';
+  import QsoManager from './tools/QsoManager.svelte';
+  import LazyLog from './tools/LazyLog.svelte';
+  import LogPrint from './tools/LogPrint.svelte';
+  import AwardReport from './tools/AwardReport.svelte';
+  import NetControl from './tools/NetControl.svelte';
+  import WebGen from './tools/WebGen.svelte';
+  import CwTrainer from './tools/CwTrainer.svelte';
+  import UtcClock from './UtcClock.svelte';
+
+  /** Janela grande das ferramentas do menu Utilitários. */
+  const TITLES: Record<ToolId, string> = {
+    qsomgr: t('Gerenciador de QSOs'),
+    lazylog: t('LazyLog — digitar log de papel'),
+    logprint: t('Imprimir o logbook'),
+    awardrep: t('Relatório de diplomas'),
+    net: t('NET Control — roda'),
+    web: t('Gerar página web'),
+    cw: t('Treino de CW'),
+    clock: t('Relógio UTC'),
+  };
+  const close = () => (tools.open = null);
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && tools.open && !(e.target instanceof HTMLTextAreaElement)) close();
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+{#if tools.open}
+  <div class="backdrop" role="presentation">
+    <div class="dlg panel" class:small={tools.open === 'clock'} role="dialog" aria-modal="true" aria-label={TITLES[tools.open]}>
+      <div class="panel-title">
+        {TITLES[tools.open]}
+        <button class="ghost x" onclick={close} aria-label={t('Fechar')}>✕</button>
+      </div>
+      <div class="body">
+        {#if tools.open === 'qsomgr'}<QsoManager />
+        {:else if tools.open === 'lazylog'}<LazyLog />
+        {:else if tools.open === 'logprint'}<LogPrint />
+        {:else if tools.open === 'awardrep'}<AwardReport />
+        {:else if tools.open === 'net'}<NetControl />
+        {:else if tools.open === 'web'}<WebGen />
+        {:else if tools.open === 'cw'}<CwTrainer />
+        {:else if tools.open === 'clock'}<UtcClock />
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: #02081488;
+    display: grid;
+    place-items: center;
+  }
+  .dlg {
+    width: min(1280px, 96vw);
+    height: min(860px, 92vh);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px #000a;
+  }
+  .dlg.small {
+    width: 460px;
+    height: 260px;
+  }
+  .x {
+    margin-left: auto;
+    padding: 2px 8px;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+  }
+  .body > :global(*) {
+    flex: 1;
+  }
+</style>

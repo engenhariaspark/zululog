@@ -4,8 +4,30 @@
   import { isTauri } from '../lib/store';
 
   /** Ficha da estação vinda do QRZ.com/HamQTH: foto grande, nome, endereço, licença e QSL. */
-  let { d, km, az }: { d: CallData; km?: number; az?: number } = $props();
+  let { d, km, az, fit = false }: { d: CallData; km?: number; az?: number; fit?: boolean } = $props();
   let bigPhoto = $state(false);
+
+  /**
+   * fit: a ficha se ajusta ao painel (como no Log4OM). Ela é montada numa largura que,
+   * depois de escalada, ocupa o painel inteiro; a escala sai da altura natural medida.
+   * A escala muda a largura, que muda a altura: repete algumas vezes até assentar.
+   */
+  let aw = $state(0);
+  let ah = $state(0);
+  let nh = $state(0);
+  let scale = $state(1);
+  let tries = 0;
+  $effect(() => {
+    void d;
+    void aw;
+    void ah;
+    tries = 0;
+  });
+  $effect(() => {
+    if (!fit || !aw || !ah || !nh) return;
+    const want = Math.max(0.5, Math.min(1.3, (ah - 2) / nh, aw / 380));
+    if (Math.abs(want - scale) > 0.01 && tries++ < 8) scale = want;
+  });
 
   async function open(url?: string) {
     if (!url) return;
@@ -20,7 +42,8 @@
   const age = $derived(d.born && /^\d{4}$/.test(d.born) ? new Date().getUTCFullYear() - Number(d.born) : undefined);
 </script>
 
-<div class="card">
+{#snippet body()}
+<div class="card" class:fit bind:offsetHeight={nh} style={fit && aw ? `width:${aw / scale}px;transform:scale(${scale})` : ''}>
   {#if d.image}
     <button class="photo" onclick={() => (bigPhoto = true)} title={t('Ver maior')}>
       <img src={d.image} alt={d.call} referrerpolicy="no-referrer" />
@@ -62,6 +85,13 @@
     </div>
   </div>
 </div>
+{/snippet}
+
+{#if fit}
+  <div class="fitbox" bind:clientWidth={aw} bind:clientHeight={ah}>{@render body()}</div>
+{:else}
+  {@render body()}
+{/if}
 
 {#if bigPhoto && d.image}
   <button class="zoom" onclick={() => (bigPhoto = false)} title={t('Fechar')}>
@@ -71,6 +101,18 @@
 {/if}
 
 <style>
+  .fitbox {
+    position: relative;
+    overflow: hidden;
+    min-height: 0;
+    height: 100%;
+  }
+  .card.fit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
   .card {
     display: flex;
     gap: 16px;
