@@ -16,9 +16,9 @@
   let ah = $state(0);
   let nh = $state(0);
   let scale = $state(1);
-  /** largura da ficha: larga (tela moderna) põe os dados numa coluna à direita */
+  /** largura da ficha: larga põe os dados num quadro à direita (na tela clássica também, quando o painel é largo) */
   let cw = $state(0);
-  const wide = $derived(!fit && cw > 820);
+  const wide = $derived(fit ? aw > 0 && ah > 0 && aw / ah > 2.6 : cw > 820);
   let tries = 0;
   $effect(() => {
     void d;
@@ -28,8 +28,9 @@
   });
   $effect(() => {
     if (!fit || !aw || !ah || !nh) return;
-    const want = Math.max(0.5, Math.min(1.3, (ah - 2) / nh, aw / 380));
-    if (Math.abs(want - scale) > 0.01 && tries++ < 8) scale = want;
+    const want = Math.max(0.5, Math.min(1.3, (ah - 2) / nh, aw / (wide ? 1000 : 380)));
+    // meio passo por vez: a largura muda a altura, e o passo cheio ficava pulando entre dois tamanhos
+    if (Math.abs(want - scale) > 0.01 && tries++ < 20) scale = tries === 1 ? want : scale + (want - scale) / 2;
   });
 
   async function open(url?: string) {
@@ -119,7 +120,7 @@
   /* ficha larga: nome, endereço e links à esquerda; os dados num quadro à direita */
   .card.wide .info {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 1.15fr);
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 1.6fr);
     column-gap: 28px;
     align-content: start;
   }
@@ -131,13 +132,23 @@
     grid-row: 1 / span 8;
     align-self: center;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 12px 16px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 14px;
     margin: 0;
     padding: 14px 16px;
     background: #0b1a2f;
     border: 1px solid var(--line);
     border-radius: 8px;
+  }
+  .card.wide .photo img {
+    max-width: 260px;
+  }
+  /* painel estreito: foto menor para sobrar lugar para os dados */
+  .card.fit:not(.wide) .photo img {
+    max-width: 170px;
+  }
+  .card.wide .facts:empty {
+    display: none;
   }
   .card.wide .facts b {
     font-size: 18px;
@@ -165,10 +176,15 @@
     flex: none;
     cursor: zoom-in;
   }
+  /* a foto fica inteira, no formato dela (o QRZ tem muita foto larga) */
   .photo img {
-    width: 170px;
-    height: 200px;
-    object-fit: cover;
+    height: auto;
+    max-height: 200px;
+    width: auto;
+    min-width: 120px;
+    max-width: 300px;
+    object-fit: contain;
+    background: #0a1426;
     border-radius: 8px;
     border: 1px solid var(--line-2);
     display: block;
