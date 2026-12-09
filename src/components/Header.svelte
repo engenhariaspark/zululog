@@ -22,7 +22,7 @@
 <header>
   <div class="brand">
     <img src="/icone.svg" alt="" width="34" height="34" />
-    <span class="name">{t('Zulu')}<b>Log</b></span>
+    <span class="name">{t('Zulu')}<b>Log</b><small>Ham Radio Logger</small></span>
   </div>
 
   {#if app.station.call}
@@ -124,12 +124,20 @@
     gap: 10px;
   }
   .name {
+    white-space: nowrap;
     font-size: 20px;
     font-weight: 700;
     letter-spacing: -0.02em;
   }
   .name b {
     color: var(--accent);
+  }
+  .name small {
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--muted);
   }
   .station {
     display: flex;

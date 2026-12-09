@@ -5,11 +5,25 @@ import { showPrintPage } from './lib/qslprint';
 import UtcClock from './components/UtcClock.svelte';
 
 // a janela de impressão (QSL Manager) e a do relógio UTC usam o mesmo programa, só com a sua página
+// Qual janela é esta: pelo nome (label) que o Tauri dá a ela. O "#imprimir" do endereço às
+// vezes não chega (o WebView2 perde o fragmento) e aí a janela abria o programa inteiro.
+function windowLabel(): string {
+  try {
+    const meta = (window as unknown as { __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } } }).__TAURI_INTERNALS__;
+    const label = meta?.metadata?.currentWindow?.label;
+    if (label) return label;
+  } catch {
+    /* fora do Tauri */
+  }
+  return location.hash.replace(/^#/, '') || 'main';
+}
+
+const which = windowLabel();
 const target = document.getElementById('app')!;
 const app =
-  location.hash === '#imprimir'
+  which === 'imprimir'
     ? (showPrintPage(), undefined)
-    : location.hash === '#relogio'
+    : which === 'relogio'
       ? mount(UtcClock, { target, props: { window: true } })
       : mount(App, { target });
 export default app;

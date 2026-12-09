@@ -437,6 +437,9 @@
     padding: 12px 14px;
   }
   .call input {
+    /* largura de um indicativo longo (PY2ABC/MM), não do painel todo */
+    width: 14ch;
+    max-width: 100%;
     font-size: 24px;
     font-weight: 700;
     letter-spacing: 0.05em;

@@ -44,7 +44,7 @@
 </script>
 
 <header class="ctop">
-  <div class="brand" title="ZuluLog">
+  <div class="brand" title="ZuluLog Ham Radio Logger">
     <img src="/icone.svg" alt="" width="30" height="30" />
   </div>
 
