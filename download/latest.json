@@ -1,11 +1,11 @@
 {
-  "version": "0.11.1",
-  "notes": "## Novidades (0.11.1)\n\n- **Janela \"Confirmações recebidas\"**: depois de baixar do LoTW, do eQSL ou do logbook do QRZ, abre a lista dos QSOs que confirmaram agora (data, indicativo, banda, modo e país).\n- No LoTW e no QRZ, cada linha mostra se trouxe **país novo**, **banda nova** ou **modo novo** confirmado para o DXCC, com o total no topo. Há um filtro para ver só esses.\n- Também lista as confirmações que não acharam QSO no log, para conferir.\n- Duplo clique abre o QSO. O botão **Ver os últimos confirmados** (QSL Manager → LoTW · eQSL · ClubLog · QRZ) abre a lista de novo.\n- Primeira versão entregue pelo botão **Atualizar agora** de quem já está na 0.11.0.\n",
-  "pub_date": "2026-12-09T12:23:24Z",
+  "version": "0.11.2",
+  "notes": "## Correções (0.11.2)\n\n- **Impressão voltou a abrir**: etiquetas, cartões QSL, logbook, relatório de diplomas e lista da roda abriam uma segunda cópia do programa em vez da prévia de impressão. Agora abre a janela \"ZuluLog — Imprimir\" de novo. O Relógio UTC tinha o mesmo defeito e também foi corrigido.\n- **Caixa do indicativo menor na tela moderna**: do tamanho de um indicativo, como já era na tela clássica.\n- **Nome**: o programa agora aparece como **ZuluLog Ham Radio Logger** no título da janela e no cabeçalho.\n",
+  "pub_date": "2026-12-09T13:08:12Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2V2bWl2R3ErNjNtRHBLWkFrdnhUZVJORGpFd0NnY2N5elJ4NEcrem12dnFzRHJnd2wxSmFwMUpVdkNJUGFubUVqK2paaFJoTE9vb3BOZXBwTUpNT3c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODE5MDAzCWZpbGU6WnVsdUxvZ18wLjExLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuMQpQNTdaWWNyRlQ1djVoRnVRaGVHV2VCdW55bmxES0tacU9CcGdpVHh0cGRYRTNQcTVCV1pESlRjZVJNLzJyb0xzeHVWUHFXUStzc3Y3anhrcWlad3lEUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.1/ZuluLog_0.11.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1lXN2RyWW1TMWIxbXR2anBxMlVCWDhQSUdiVmY0YUpodGlmUklVZ3c2RFRUaVM4b1l3K1M3Mjl6aFFIK3lXajlZdE9VdXJ3emZ2dCtwck5QMUgycEFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODIxNjkyCWZpbGU6WnVsdUxvZ18wLjExLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuMgo2L1hvV2U2Tmp4RjdkZlBKUnFmT2RHdGY3ZTBpaEVla2U5OG5VMHBBMU9JUmJzNU5aYW9jTC9qVW1FUFlhUEJ2RXNLY2VqbHo3OHNURUV3OG54eW1Cdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.2/ZuluLog_0.11.2_x64-setup.exe"
     }
   }
 }
