@@ -1,11 +1,11 @@
 {
-  "version": "0.11.5",
-  "notes": "## Correção (0.11.5)\n\n- **Imprimir sem QSO escolhido**: quando o filtro do QSL Manager não tem nenhum QSO (por exemplo, \"Recebi o cartão e não respondi\" vazio), o botão ficava desligado e nada acontecia. Agora ele vira **Imprimir teste** e imprime uma página com os QSOs de exemplo da prévia, ótima para conferir o alinhamento das etiquetas ou do cartão no papel.\n- Se a janela de impressão não puder abrir, aparece uma mensagem com o motivo (antes falhava calado).\n",
-  "pub_date": "2026-12-09T13:53:05Z",
+  "version": "0.12.0",
+  "notes": "## Novidades (0.12.0)\n\n- **Ícone novo**: um Z sobre o globo (Zulu = hora UTC = o mundo todo). Mais legível na barra de tarefas e no atalho, e também na logo e na capa do projeto.\n\n## Correção\n\n- **Distância 0 km / rumo 0° na ficha do QRZ**: ao trocar de indicativo (digitando, clicando num spot do cluster ou num decode do FT8), o nome, o QTH e o grid preenchidos sozinhos para o indicativo anterior continuavam no QSO. A distância e o rumo eram calculados com esse grid antigo e davam 0 km / 0° quando o anterior era o seu próprio indicativo ou alguém da sua cidade. Agora o que foi preenchido sozinho sai ao trocar o indicativo; o que você digitou à mão fica.\n",
+  "pub_date": "2026-12-09T16:59:03Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1ZZaVZPZThQQjlXN1RMM014cm13aUVqTEwyTGN6WmZuSDZRWkVSM1RRamh4T2ZPRkFzbjRxS0lpd2NwYXM3NE5JRTZwclk0M1A1NnRuTE5XdHp3R2c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODI0Mzg0CWZpbGU6WnVsdUxvZ18wLjExLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuNQpGYURiVmN3SUlwR2c2RDhBN1hRbGkwYWplK0M5WDJLWkNkSVVBT21obGZleXVZazlEZUl2Rkc5UG1JU05nRzdGSUVRazUrVml6L0xwZXN2aWlpR2ZBUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.5/ZuluLog_0.11.5_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2NlN0pib3FvamZRV2RaUWt5dE5vaDNhSmZkVWo4TU13cW9RYVlObGQ5UkRYeW5FSU5saGJtVXRZVEFjQzRJWU5OWGFSV2NSbmh1M2xhYVRPZ3kvRFFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM1NTQzCWZpbGU6WnVsdUxvZ18wLjEyLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuMAp5THA4TnZpMEVZMTI1czlTSll1aUkzeXlZVldsNWlqb013MzhpZ3dreDIzMFNvODBSSVdoMU9Rejl3Z0pweVdwc0NucUY4end1c25nelZOeTFrektCUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.0/ZuluLog_0.12.0_x64-setup.exe"
     }
   }
 }
