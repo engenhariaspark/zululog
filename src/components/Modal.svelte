@@ -2,8 +2,13 @@
   import { t } from '../lib/i18n';
   import type { Snippet } from 'svelte';
 
-  let { title, onclose, children, footer }: { title: string; onclose: () => void; children: Snippet; footer?: Snippet } =
-    $props();
+  let {
+    title,
+    onclose,
+    children,
+    footer,
+    width,
+  }: { title: string; onclose: () => void; children: Snippet; footer?: Snippet; width?: string } = $props();
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -14,7 +19,7 @@
 </script>
 
 <div class="backdrop" onkeydown={onKey} role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="dialog panel" role="dialog" aria-modal="true" aria-label={title}>
+  <div class="dialog panel" style:width={width} role="dialog" aria-modal="true" aria-label={title}>
     <div class="panel-title">
       {title}
       <button class="ghost x" onclick={onclose} aria-label={t('Fechar')}>✕</button>

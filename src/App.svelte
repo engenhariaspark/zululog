@@ -12,6 +12,7 @@
   import ToolHost from './components/ToolHost.svelte';
   import { tools } from './lib/tools.svelte';
   import AskDialog from './components/AskDialog.svelte';
+  import ConfReport from './components/ConfReport.svelte';
   import SetupWizard from './components/SetupWizard.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
   import WorldMap from './components/WorldMap.svelte';
@@ -118,6 +119,7 @@
 {#if app.settingsOpen}<SettingsDialog />{/if}
 {#if app.wizardOpen}<SetupWizard />{/if}
 <ToolHost />
+<ConfReport />
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
 <AskDialog />
 

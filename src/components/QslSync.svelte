@@ -161,7 +161,10 @@
     </div>
 
     <div class="col act">
-      <div class="h"><b>{t('Atividade')}</b></div>
+      <div class="h">
+        <b>{t('Atividade')}</b>
+        {#if qsl.lastReport}<button class="ghost small" onclick={() => (qsl.report = qsl.lastReport)}>{t('Ver os últimos confirmados ({0})', qsl.lastReport.rows.length)}</button>{/if}
+      </div>
       <div class="acts">
         {#each qsl.log as l, i (i)}
           <div class={l.kind}><span class="mono">{l.t}</span> {l.text}</div>
@@ -196,6 +199,12 @@
   }
   .h b {
     font-size: 16px;
+  }
+  .act .h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .h span {
     color: var(--muted);

@@ -3,6 +3,7 @@ import { app, VERSION } from './app.svelte';
 import { writeAdif } from './adif';
 import { isTauri } from './store';
 import type { Qso } from './types';
+import { confirmationReport, type ConfReport } from './confreport';
 import {
   applyConfirmations,
   emptyQsl,
@@ -10,6 +11,8 @@ import {
   eqslDownloadLink,
   eqslResult,
   parseConfirmations,
+  type Confirmation,
+  type QslService,
   type QslSettings,
 } from './qsl';
 import {
@@ -67,6 +70,16 @@ class QslSync {
 
   save() {
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
+  }
+
+  /** Janela com os QSOs confirmados no último download (null = fechada). */
+  report = $state<ConfReport | null>(null);
+  /** a última, para reabrir pelo botão depois de fechar */
+  lastReport = $state<ConfReport | null>(null);
+
+  private showReport(service: QslService, before: Qso[], fresh: Qso[], missing: Confirmation[]) {
+    if (!fresh.length && !missing.length) return;
+    this.report = this.lastReport = confirmationReport(service, before, fresh, missing);
   }
 
   private say(text: string, kind: 'ok' | 'erro' | 'info' = 'info') {
@@ -225,8 +238,10 @@ class QslSync {
         after = page.maxLogId;
         this.say(t('QRZ: lidos {0} QSOs…', total));
       }
-      const { changed, unmatched } = applyConfirmations(app.log, confs, 'qrz');
+      const before = app.log;
+      const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'qrz');
       if (changed.length) await app.updateMany(changed, false);
+      this.showReport('qrz', before, fresh, missing);
       this.cfg.qrzlogSince = today();
       this.save();
       this.say(
@@ -280,8 +295,10 @@ class QslSync {
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       const confs = parseConfirmations(text, 'lotw');
-      const { changed, unmatched } = applyConfirmations(app.log, confs, 'lotw');
+      const before = app.log;
+      const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'lotw');
       if (changed.length) await app.updateMany(changed, false);
+      this.showReport('lotw', before, fresh, missing);
       this.cfg.lotwSince = today();
       this.save();
       this.say(
@@ -351,8 +368,10 @@ class QslSync {
       }
       const text = await http(link);
       const confs = parseConfirmations(text, 'eqsl');
-      const { changed, unmatched } = applyConfirmations(app.log, confs, 'eqsl');
+      const before = app.log;
+      const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'eqsl');
       if (changed.length) await app.updateMany(changed, false);
+      this.showReport('eqsl', before, fresh, missing);
       this.cfg.eqslSince = today();
       this.save();
       this.say(
@@ -368,3 +387,6 @@ class QslSync {
 }
 
 export const qsl = new QslSync();
+
+// só no modo de desenvolvimento: abrir a janela de confirmações pelo console para testar a tela
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__zuluQsl = { qsl, confirmationReport };

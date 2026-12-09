@@ -132,7 +132,8 @@ export const HELP: HelpTopic[] = [
 <li><b>eQSL</b>: usuário e senha do eQSL.cc.</li>
 <li><b>ClubLog</b>: e-mail, senha do aplicativo e a chave de API.</li>
 <li><b>QRZ.com logbook</b>: a chave de API do seu logbook (Settings do logbook no site).</li></ul>
-<p>Cada um tem <b>Enviar</b> (só o que falta) e <b>Baixar confirmações</b>.</p>`,
+<p>Cada um tem <b>Enviar</b> (só o que falta) e <b>Baixar confirmações</b>.</p>
+<p>Depois de baixar, abre a janela <b>Confirmações recebidas</b> com os QSOs que confirmaram agora. No LoTW e no QRZ, cada linha mostra se trouxe <b>país novo</b>, <b>banda nova</b> ou <b>modo novo</b> confirmado para o DXCC. Embaixo ficam as confirmações que não acharam QSO no log. Duplo clique numa linha abre o QSO. Fechou sem querer? O botão <b>Ver os últimos confirmados</b>, ao lado de Atividade, abre de novo.</p>`,
   },
   {
     id: 'papel',

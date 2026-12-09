@@ -113,14 +113,25 @@ export function indexByCall(log: Qso[]): Map<string, Qso[]> {
 }
 
 /** Aplica as confirmações; devolve só os QSOs que mudaram (cópias novas). */
-export function applyConfirmations(log: Qso[], confs: Confirmation[], which: QslService): { changed: Qso[]; unmatched: number } {
+/** O QSO já estava confirmado por este serviço? */
+export function confirmedBy(q: Qso, which: QslService): boolean {
+  if (which === 'lotw') return q.lotwRcvd === 'Y';
+  if (which === 'eqsl') return q.eqslRcvd === 'Y';
+  return q.extra?.QRZCOM_QSO_DOWNLOAD_STATUS === 'Y';
+}
+
+export function applyConfirmations(
+  log: Qso[],
+  confs: Confirmation[],
+  which: QslService,
+): { changed: Qso[]; unmatched: number; fresh: Qso[]; missing: Confirmation[] } {
   const idx = indexByCall(log);
   const changed = new Map<Qso, Qso>();
-  let unmatched = 0;
+  const missing: Confirmation[] = [];
   for (const c of confs) {
     const orig = matchConfirmation(log, c, idx);
     if (!orig) {
-      unmatched++;
+      missing.push(c);
       continue;
     }
     const cur = changed.get(orig) ?? { ...orig, extra: { ...orig.extra } };
@@ -150,7 +161,10 @@ export function applyConfirmations(log: Qso[], confs: Confirmation[], which: Qsl
       orig.eqslSent === cur.eqslSent;
     if (!same) changed.set(orig, cur);
   }
-  return { changed: [...changed.values()], unmatched };
+  const all = [...changed.entries()];
+  // confirmados agora: não estavam confirmados por este serviço antes
+  const fresh = all.filter(([o]) => !confirmedBy(o, which)).map(([, n]) => n);
+  return { changed: all.map(([, n]) => n), unmatched: missing.length, fresh, missing };
 }
 
 /** ADIF enxuto para o eQSL (só o que ele usa). */

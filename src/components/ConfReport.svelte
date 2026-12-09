@@ -1,0 +1,222 @@
+<script lang="ts">
+  /** Janela que abre depois de baixar confirmações: quais QSOs confirmaram agora. */
+  import { LOCALE, t } from '../lib/i18n';
+  import { app } from '../lib/app.svelte';
+  import { qsl } from '../lib/qslsync.svelte';
+  import type { ConfTag } from '../lib/confreport';
+  import Modal from './Modal.svelte';
+
+  const NAMES = { lotw: 'LoTW', eqsl: 'eQSL', qrz: 'QRZ.com' } as const;
+  const TAG: Record<ConfTag, string> = { dxcc: t('PAÍS NOVO'), banda: t('banda nova'), modo: t('modo novo') };
+
+  let onlyNew = $state(false);
+  let showMissing = $state(false);
+
+  const r = $derived(qsl.report);
+  const rows = $derived(r ? (onlyNew ? r.rows.filter((x) => x.tags.length) : r.rows) : []);
+  const close = () => (qsl.report = null);
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit' });
+
+  function edit(id: number | undefined) {
+    const q = app.log.find((x) => x.id === id);
+    if (q) app.editing = q;
+  }
+</script>
+
+{#if r}
+  <Modal title={t('Confirmações recebidas — {0}', NAMES[r.service])} onclose={close} width="min(920px, 94vw)">
+    <div class="sum">
+      <span class="big"><b>{r.rows.length}</b> {r.rows.length === 1 ? t('QSO confirmado agora') : t('QSOs confirmados agora')}</span>
+      {#if r.service !== 'eqsl'}
+        <span class="pill dxcc" class:zero={!r.newDxcc}>{t('{0} países novos', r.newDxcc)}</span>
+        <span class="pill banda" class:zero={!r.newBand}>{t('{0} bandas novas', r.newBand)}</span>
+        <span class="pill modo" class:zero={!r.newMode}>{t('{0} modos novos', r.newMode)}</span>
+      {:else}
+        <span class="note">{t('O eQSL não vale para o DXCC: aqui não há marcação de país novo.')}</span>
+      {/if}
+    </div>
+
+    {#if r.rows.length}
+      {#if r.service !== 'eqsl'}
+        <label class="ck"><input type="checkbox" bind:checked={onlyNew} /> {t('Só os que trouxeram algo novo')}</label>
+      {/if}
+      <div class="wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t('Data')}</th><th>UTC</th><th>{t('Indicativo')}</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>{t('País')}</th><th>{t('Novo para o DXCC')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each rows as row (row.qso.id)}
+              <tr class:hit={row.tags.includes('dxcc')} ondblclick={() => edit(row.qso.id)} title={t('Duplo clique abre o QSO')}>
+                <td class="mono">{fmtDate(row.qso.start)}</td>
+                <td class="mono">{row.qso.start.slice(11, 16)}</td>
+                <td class="mono call">{row.qso.call}</td>
+                <td class="mono">{row.qso.band}</td>
+                <td class="mono">{row.qso.mode}</td>
+                <td>{row.qso.country ?? ''}</td>
+                <td>{#each row.tags as tg (tg)}<span class="tag {tg}">{TAG[tg]}</span>{/each}</td>
+              </tr>
+            {:else}
+              <tr><td colspan="7" class="note">{t('Nenhum trouxe país, banda ou modo novo.')}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+
+    {#if r.missing.length}
+      <div class="miss">
+        <button class="ghost small" onclick={() => (showMissing = !showMissing)}
+          >{showMissing ? t('Esconder') : r.missing.length === 1 ? t('1 confirmação sem QSO no log') : t('{0} confirmações sem QSO no log', r.missing.length)}</button
+        >
+        {#if showMissing}
+          <p class="note">{t('O serviço confirmou, mas o ZuluLog não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.')}</p>
+          <div class="wrap small">
+            <table>
+              <tbody>
+                {#each r.missing as c, i (i)}
+                  <tr>
+                    <td class="mono">{fmtDate(c.start)}</td>
+                    <td class="mono">{c.start.slice(11, 16)}</td>
+                    <td class="mono call">{c.call}</td>
+                    <td class="mono">{c.band}</td>
+                    <td class="mono">{c.mode}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    {#snippet footer()}
+      <span class="sp"></span>
+      <button class="primary" onclick={close}>{t('Fechar')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+<style>
+  .sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .big {
+    font-size: 15px;
+    margin-right: 8px;
+  }
+  .big b {
+    font-size: 22px;
+    color: var(--accent);
+  }
+  .pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid currentColor;
+  }
+  .pill.zero {
+    opacity: 0.4;
+  }
+  .dxcc {
+    color: #f5b942;
+  }
+  .banda {
+    color: #4cc38a;
+  }
+  .modo {
+    color: #6cb6ff;
+  }
+  .ck {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+    font-size: 13px;
+  }
+  .ck input {
+    width: auto;
+  }
+  .wrap {
+    max-height: 52vh;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .wrap.small {
+    max-height: 24vh;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--panel, #0f1e33);
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    padding: 6px 8px;
+  }
+  td {
+    padding: 4px 8px;
+    border-top: 1px solid var(--line);
+  }
+  tbody tr {
+    cursor: default;
+  }
+  tr.hit td {
+    background: #f5b94214;
+  }
+  .call {
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .tag {
+    display: inline-block;
+    margin-right: 4px;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    background: currentColor;
+  }
+  .tag.dxcc {
+    background: #f5b942;
+    color: #1a1200;
+  }
+  .tag.banda {
+    background: #4cc38a;
+    color: #04170d;
+  }
+  .tag.modo {
+    background: #6cb6ff;
+    color: #021426;
+  }
+  .note {
+    margin: 4px 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .miss {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .sp {
+    flex: 1;
+  }
+</style>
