@@ -74,7 +74,7 @@ export const HELP: HelpTopic[] = [
     id: 'atualizar',
     group: 'Log',
     title: 'Atualizar o ZuluLog',
-    body: `<p>Uma vez por dia o ZuluLog procura versão nova. Quando há, aparece no rodapé <b>Versão X disponível</b> com o botão <b>Atualizar agora</b> (também em <b>Configurações → Base e sobre</b>).</p>
+    body: `<p>Uma vez por dia o ZuluLog procura versão nova. Quando há, aparece no rodapé <b>Versão X disponível</b> com o botão <b>Atualizar agora</b> (também em <b>Configurações → Base de países e versão</b> ou na janela <b>ⓘ Sobre</b>).</p>
 <p>Ao clicar, ele faz um backup do log, baixa a versão nova, confere a assinatura digital do ZuluLog (um arquivo adulterado é recusado) e instala. O programa fecha e abre de novo já atualizado. O log não é mexido.</p>
 <p><b>Agora não</b> esconde o aviso daquela versão; <b>Procurar atualização</b> mostra de novo.</p>`,
   },
@@ -184,8 +184,8 @@ day +              (dia seguinte)</pre>
   {
     id: 'net',
     group: 'Utilitários',
-    title: 'NET Control (roda)',
-    body: `<p>Dê nome à roda, frequência e modo. Digite o indicativo de quem entra e aperte ${k('Enter')}: nome e QTH vêm do log ou do QRZ.</p>
+    title: 'NET Control (rodada)',
+    body: `<p>Dê nome à rodada, frequência e modo. Digite o indicativo de quem entra e aperte ${k('Enter')}: nome e QTH vêm do log ou do QRZ.</p>
 <p><b>Próximo ▶</b> passa a palavra para o seguinte da fila. A ordem muda com ▲▼. No fim, <b>Gravar no log</b> cria um QSO para cada participante. Nada se perde se fechar o programa no meio.</p>`,
   },
   {

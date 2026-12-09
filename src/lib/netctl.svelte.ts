@@ -1,7 +1,7 @@
 /**
- * NET Control: conduzir uma roda. Lista de quem entrou (check-in), na ordem, com quem
+ * NET Control: conduzir uma rodada. Lista de quem entrou (check-in), na ordem, com quem
  * já falou e quem saiu; no fim grava todos no log de uma vez.
- * Fica guardado no localStorage: fechar o programa no meio da roda não perde nada.
+ * Fica guardado no localStorage: fechar o programa no meio da rodada não perde nada.
  */
 import { app } from './app.svelte';
 import { bandOf, defaultRst } from './bands';
@@ -63,12 +63,12 @@ class NetControl {
     this.save();
   }
 
-  /** Entra na roda; busca nome e QTH no QRZ/HamQTH sem travar a digitação. */
+  /** Entra na rodada; busca nome e QTH no QRZ/HamQTH sem travar a digitação. */
   add(callRaw: string, note = '') {
     const call = callRaw.trim().toUpperCase();
     if (!call) return;
     if (this.list.some((c) => c.call === call && c.status !== 'saiu')) {
-      app.notify(t('{0} já está na roda', call), 'erro');
+      app.notify(t('{0} já está na rodada', call), 'erro');
       return;
     }
     if (!this.info.started) this.start();
@@ -131,7 +131,7 @@ class NetControl {
     this.save();
   }
 
-  /** QSOs da roda (quem não saiu sem falar conta igual: entrou na frequência). */
+  /** QSOs da rodada (quem não saiu sem falar conta igual: entrou na frequência). */
   toQsos(): Qso[] {
     const mhz = Number(this.info.freq.replace(',', '.'));
     const freq = isFinite(mhz) && mhz > 0 ? mhz : undefined;

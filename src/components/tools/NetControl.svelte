@@ -6,7 +6,7 @@
   import { ask } from '../../lib/ask.svelte';
   import { esc, page, printHtml } from '../../lib/qslprint';
 
-  /** Roda: quem entrou, na ordem; quem está com a palavra; no fim, tudo vai para o log. */
+  /** Rodada: quem entrou, na ordem; quem está com a palavra; no fim, tudo vai para o log. */
   let call = $state('');
   let note = $state('');
   let input: HTMLInputElement;
@@ -30,12 +30,12 @@
 
   async function logAll() {
     if (!counts.pend) return;
-    if (!(await ask(t('Gravar {0} QSOs da roda no log?', counts.pend)))) return;
+    if (!(await ask(t('Gravar {0} QSOs da rodada no log?', counts.pend)))) return;
     const n = await net.logAll();
-    app.notify(t('{0} QSOs da roda gravados', n));
+    app.notify(t('{0} QSOs da rodada gravados', n));
   }
   async function clear() {
-    if (counts.pend && !(await ask(t('{0} participantes ainda não foram para o log. Começar uma roda nova mesmo assim?', counts.pend), true))) return;
+    if (counts.pend && !(await ask(t('{0} participantes ainda não foram para o log. Começar uma rodada nova mesmo assim?', counts.pend), true))) return;
     net.clear();
   }
 
@@ -50,14 +50,14 @@
         `<h1>NET ${esc(net.info.name)} — ${esc(app.station.call)}</h1><p>${esc(net.info.freq)} MHz · ${esc(net.info.mode)} · ${net.info.started.slice(0, 10)} ${net.info.started.slice(11, 16)}Z · ${net.list.length} participantes</p>` +
           `<table><tr><th>#</th><th>UTC</th><th>INDICATIVO</th><th>NOME</th><th>QTH</th><th>SITUAÇÃO</th><th>OBS.</th></tr>${rows}</table>`,
       ),
-      t('ZuluLog — Roda'),
+      t('ZuluLog — Rodada'),
     );
   }
 </script>
 
 <div class="tool">
   <div class="row">
-    <label class="grow">{t('Nome da roda')}<input bind:value={net.info.name} onchange={() => net.persist()} placeholder={t('Roda dos amigos do 40 m')} /></label>
+    <label class="grow">{t('Nome da rodada')}<input bind:value={net.info.name} onchange={() => net.persist()} placeholder={t('Rodada dos amigos do 40 m')} /></label>
     <label>{t('Frequência (MHz)')}<input class="mono" style="width:110px" bind:value={net.info.freq} onchange={() => net.persist()} placeholder={app.draft.freq || '7.090'} /></label>
     <label
       >{t('Modo')}<select bind:value={net.info.mode} onchange={() => net.persist()}>{#each MODES as m (m.mode)}<option>{m.mode}</option>{/each}</select></label
@@ -85,7 +85,7 @@
       <div class="row">
         <button onclick={logAll} disabled={!counts.pend}>{t('Gravar {0} no log', counts.pend)}</button>
         <button onclick={print} disabled={!counts.total}>{t('Imprimir lista')}</button>
-        <button class="danger" onclick={clear} disabled={!counts.total}>{t('Nova roda')}</button>
+        <button class="danger" onclick={clear} disabled={!counts.total}>{t('Nova rodada')}</button>
       </div>
     </div>
 
@@ -113,7 +113,7 @@
               </td>
             </tr>
           {:else}
-            <tr><td colspan="8" class="hint" style="padding:14px">{t('Digite o indicativo de quem entra na roda e aperte Enter.')}</td></tr>
+            <tr><td colspan="8" class="hint" style="padding:14px">{t('Digite o indicativo de quem entra na rodada e aperte Enter.')}</td></tr>
           {/each}
         </tbody>
       </table>

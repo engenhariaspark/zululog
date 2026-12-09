@@ -17,7 +17,7 @@
     ['card', '🖼', t('Designer de cartão QSL')],
     ['qslprint', '🖨', t('Imprimir etiquetas / QSL')],
     null,
-    ['net', '📻', t('NET Control (roda)')],
+    ['net', '📻', t('NET Control (rodada)')],
     null,
     ['web', '🌐', t('Gerar página web agora')],
     null,

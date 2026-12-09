@@ -18,7 +18,7 @@
     lazylog: t('LazyLog — digitar log de papel'),
     logprint: t('Imprimir o logbook'),
     awardrep: t('Relatório de diplomas'),
-    net: t('NET Control — roda'),
+    net: t('NET Control — rodada'),
     web: t('Gerar página web'),
     cw: t('Treino de CW'),
     clock: t('Relógio UTC'),
