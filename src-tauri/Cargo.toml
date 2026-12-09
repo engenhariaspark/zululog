@@ -1,6 +1,6 @@
 [package]
 name = "zululog"
-version = "0.10.3"
+version = "0.11.0"
 description = "ZuluLog â€” lightweight ham radio logger"
 authors = ["Edimilson Pereira de Lucena PR8EP"]
 license = "GPL-3.0-or-later"
@@ -23,6 +23,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serialport = "4"
 socket2 = "0.5"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 [profile.release]
 codegen-units = 1

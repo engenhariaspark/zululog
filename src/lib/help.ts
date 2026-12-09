@@ -63,10 +63,20 @@ export const HELP: HelpTopic[] = [
   {
     id: 'backup',
     group: 'Log',
-    title: 'Backup do log',
+    title: 'Backup, lixeira e histórico',
     body: `<p>Todo dia, ao abrir, o ZuluLog copia o banco para <code>Documentos\\ZuluLog\\backup</code> (guarda os 10 mais novos). Em <b>Configurações → Banco de dados</b> há o botão para fazer uma cópia agora.</p>
-<p>Antes de excluir QSOs em lote (Gerenciador de QSOs) é feita uma cópia automática; se ela falhar, nada é apagado.</p>
-<p>Para restaurar, feche o ZuluLog e troque o <code>zululog.db</code> pela cópia (renomeando).</p>`,
+<p><b>Cópia extra</b>: escolha uma pasta do Google Drive, do OneDrive ou de um pendrive e cada backup vai também para lá. Se o disco do PC estragar, o log continua salvo. Se a pasta não estiver disponível (pendrive fora), o backup normal é feito do mesmo jeito e aparece um aviso.</p>
+<p><b>Lixeira</b>: QSO excluído não some. Ele vai para a lixeira, na mesma aba, e fica lá por 365 dias, com o botão <b>Restaurar</b>. Antes de excluir QSOs em lote (Gerenciador de QSOs) também é feito um backup; se ele falhar, nada é apagado.</p>
+<p><b>Histórico</b>: cada alteração de um QSO guarda como ele estava antes. Na janela <b>Editar QSO</b>, o botão <b>Histórico</b> mostra o que mudou e <b>Voltar a esta</b> põe a versão antiga no formulário (grava ao Salvar). As confirmações automáticas do LoTW/eQSL/ClubLog/QRZ não entram no histórico.</p>
+<p>Para voltar um backup inteiro, feche o ZuluLog e troque o <code>zululog.db</code> pela cópia (renomeando).</p>`,
+  },
+  {
+    id: 'atualizar',
+    group: 'Log',
+    title: 'Atualizar o ZuluLog',
+    body: `<p>Uma vez por dia o ZuluLog procura versão nova. Quando há, aparece no rodapé <b>Versão X disponível</b> com o botão <b>Atualizar agora</b> (também em <b>Configurações → Base e sobre</b>).</p>
+<p>Ao clicar, ele faz um backup do log, baixa a versão nova, confere a assinatura digital do ZuluLog (um arquivo adulterado é recusado) e instala. O programa fecha e abre de novo já atualizado. O log não é mexido.</p>
+<p><b>Agora não</b> esconde o aviso daquela versão; <b>Procurar atualização</b> mostra de novo.</p>`,
   },
   // ---------- rádio
   {

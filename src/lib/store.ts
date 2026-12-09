@@ -6,12 +6,39 @@
  */
 import type { Qso } from './types';
 
+/** QSO apagado que ainda pode voltar. */
+export interface TrashItem {
+  qso: Qso;
+  /** quando foi apagado (ISO, UTC) */
+  deletedAt: string;
+}
+
+/** Como o QSO estava antes de uma alteração. */
+export interface HistItem {
+  qso: Qso;
+  /** quando foi alterado (ISO, UTC) */
+  changedAt: string;
+}
+
+/** Quanto tempo a lixeira e o histórico guardam. */
+export const KEEP_DAYS = 365;
+
 export interface LogStore {
   readonly kind: 'sqlite' | 'browser';
   all(): Promise<Qso[]>;
   add(q: Qso): Promise<Qso>;
-  update(q: Qso): Promise<void>;
+  /** `history`: guarda a versão anterior (falso nas confirmações automáticas do LoTW/eQSL…). */
+  update(q: Qso, history?: boolean): Promise<void>;
+  /** Apaga o QSO, mas ele vai para a lixeira. */
   remove(id: number): Promise<void>;
+  /** Lixeira, mais recentes primeiro. */
+  trash(): Promise<TrashItem[]>;
+  /** Volta da lixeira para o log, com o mesmo número. */
+  restore(id: number): Promise<Qso | undefined>;
+  /** Esvazia a lixeira (sem volta). */
+  emptyTrash(): Promise<void>;
+  /** Versões anteriores de um QSO, mais recentes primeiro. */
+  history(id: number): Promise<HistItem[]>;
   addMany(qs: Qso[]): Promise<Qso[]>;
   /** Copia o banco inteiro para um arquivo novo (só no SQLite). */
   backupTo?(path: string): Promise<void>;
@@ -23,6 +50,9 @@ function strip(q: Qso): Omit<Qso, 'id'> {
   const { id: _id, ...rest } = q;
   return rest;
 }
+
+const nowIso = () => new Date().toISOString().slice(0, 19) + 'Z';
+const cutoffIso = () => new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString().slice(0, 19) + 'Z';
 
 class SqliteStore implements LogStore {
   readonly kind = 'sqlite' as const;
@@ -42,6 +72,27 @@ class SqliteStore implements LogStore {
     )`);
     await db.execute('CREATE INDEX IF NOT EXISTS qso_call ON qso(call)');
     await db.execute('CREATE INDEX IF NOT EXISTS qso_start ON qso(start)');
+    // 0.11: lixeira (QSO apagado volta) e histórico (como estava antes de cada alteração)
+    await db.execute(`CREATE TABLE IF NOT EXISTS qso_lixeira (
+      qso_id INTEGER PRIMARY KEY,
+      call TEXT NOT NULL,
+      start TEXT NOT NULL,
+      band TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      data TEXT NOT NULL,
+      apagado TEXT NOT NULL
+    )`);
+    await db.execute(`CREATE TABLE IF NOT EXISTS qso_hist (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      qso_id INTEGER NOT NULL,
+      data TEXT NOT NULL,
+      quando TEXT NOT NULL
+    )`);
+    await db.execute('CREATE INDEX IF NOT EXISTS qso_hist_qso ON qso_hist(qso_id)');
+    // o que passou do prazo sai sozinho
+    const lim = cutoffIso();
+    await db.execute('DELETE FROM qso_lixeira WHERE apagado < $1', [lim]);
+    await db.execute('DELETE FROM qso_hist WHERE quando < $1', [lim]);
     return new SqliteStore(db as never);
   }
 
@@ -57,15 +108,57 @@ class SqliteStore implements LogStore {
     return { ...q, id: r.lastInsertId };
   }
 
-  async update(q: Qso): Promise<void> {
+  async update(q: Qso, history = true): Promise<void> {
     if (q.id === undefined) return;
+    const data = JSON.stringify(strip(q));
+    if (history) {
+      // só guarda se mudou alguma coisa
+      await this.db.execute('INSERT INTO qso_hist (qso_id, data, quando) SELECT id, data, $2 FROM qso WHERE id = $1 AND data <> $3', [
+        q.id, nowIso(), data,
+      ]);
+    }
     await this.db.execute('UPDATE qso SET call = $1, start = $2, band = $3, mode = $4, data = $5 WHERE id = $6', [
-      q.call, q.start, q.band, q.mode, JSON.stringify(strip(q)), q.id,
+      q.call, q.start, q.band, q.mode, data, q.id,
     ]);
   }
 
   async remove(id: number): Promise<void> {
+    // primeiro a lixeira, depois apaga: se cair no meio, o QSO fica nos dois, nunca em nenhum
+    await this.db.execute(
+      'INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado) SELECT id, call, start, band, mode, data, $2 FROM qso WHERE id = $1',
+      [id, nowIso()],
+    );
     await this.db.execute('DELETE FROM qso WHERE id = $1', [id]);
+  }
+
+  async trash(): Promise<TrashItem[]> {
+    const rows = await this.db.select<{ qso_id: number; data: string; apagado: string }[]>(
+      'SELECT qso_id, data, apagado FROM qso_lixeira ORDER BY apagado DESC, qso_id DESC',
+    );
+    return rows.map((r) => ({ qso: { ...(JSON.parse(r.data) as Qso), id: r.qso_id }, deletedAt: r.apagado }));
+  }
+
+  async restore(id: number): Promise<Qso | undefined> {
+    await this.db.execute(
+      'INSERT OR IGNORE INTO qso (id, call, start, band, mode, data) SELECT qso_id, call, start, band, mode, data FROM qso_lixeira WHERE qso_id = $1',
+      [id],
+    );
+    const back = await this.db.select<{ id: number; data: string }[]>('SELECT id, data FROM qso WHERE id = $1', [id]);
+    if (!back.length) return undefined;
+    await this.db.execute('DELETE FROM qso_lixeira WHERE qso_id = $1', [id]);
+    return { ...(JSON.parse(back[0].data) as Qso), id: back[0].id };
+  }
+
+  async emptyTrash(): Promise<void> {
+    await this.db.execute('DELETE FROM qso_lixeira');
+  }
+
+  async history(id: number): Promise<HistItem[]> {
+    const rows = await this.db.select<{ data: string; quando: string }[]>(
+      'SELECT data, quando FROM qso_hist WHERE qso_id = $1 ORDER BY id DESC',
+      [id],
+    );
+    return rows.map((r) => ({ qso: { ...(JSON.parse(r.data) as Qso), id }, changedAt: r.quando }));
   }
 
   async backupTo(path: string): Promise<void> {
@@ -104,7 +197,9 @@ class BrowserStore implements LogStore {
     localStorage.setItem(this.key, JSON.stringify(qs));
   }
   private nextId(qs: Qso[]) {
-    return qs.reduce((m, q) => Math.max(m, q.id ?? 0), 0) + 1;
+    // como o AUTOINCREMENT do SQLite: número de QSO na lixeira não é reaproveitado
+    const tr = this.read<TrashItem>(this.key + '.lixeira');
+    return Math.max(qs.reduce((m, q) => Math.max(m, q.id ?? 0), 0), tr.reduce((m, x) => Math.max(m, x.qso.id ?? 0), 0)) + 1;
   }
   async all() {
     return this.load().sort((a, b) => a.start.localeCompare(b.start));
@@ -116,11 +211,57 @@ class BrowserStore implements LogStore {
     this.save(qs);
     return n;
   }
-  async update(q: Qso) {
-    this.save(this.load().map((x) => (x.id === q.id ? q : x)));
+  private read<T>(k: string): T[] {
+    try {
+      return JSON.parse(localStorage.getItem(k) ?? '[]') as T[];
+    } catch {
+      return [];
+    }
+  }
+  private put(k: string, v: unknown[]) {
+    localStorage.setItem(k, JSON.stringify(v));
+  }
+  async update(q: Qso, history = true) {
+    const qs = this.load();
+    const old = qs.find((x) => x.id === q.id);
+    if (history && old && JSON.stringify(strip(old)) !== JSON.stringify(strip(q))) {
+      const h = this.read<HistItem>(this.key + '.hist');
+      h.push({ qso: old, changedAt: nowIso() });
+      this.put(this.key + '.hist', h);
+    }
+    this.save(qs.map((x) => (x.id === q.id ? q : x)));
   }
   async remove(id: number) {
-    this.save(this.load().filter((x) => x.id !== id));
+    const qs = this.load();
+    const q = qs.find((x) => x.id === id);
+    if (q) {
+      const tr = this.read<TrashItem>(this.key + '.lixeira').filter((x) => x.qso.id !== id);
+      tr.push({ qso: q, deletedAt: nowIso() });
+      this.put(this.key + '.lixeira', tr);
+    }
+    this.save(qs.filter((x) => x.id !== id));
+  }
+  async trash() {
+    return this.read<TrashItem>(this.key + '.lixeira').reverse().sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  }
+  async restore(id: number) {
+    const tr = this.read<TrashItem>(this.key + '.lixeira');
+    const it = tr.find((x) => x.qso.id === id);
+    if (!it) return undefined;
+    const qs = this.load();
+    if (!qs.some((x) => x.id === id)) qs.push(it.qso);
+    this.save(qs);
+    this.put(this.key + '.lixeira', tr.filter((x) => x.qso.id !== id));
+    return it.qso;
+  }
+  async emptyTrash() {
+    this.put(this.key + '.lixeira', []);
+  }
+  async history(id: number) {
+    return this.read<HistItem>(this.key + '.hist')
+      .filter((h) => h.qso.id === id)
+      .reverse()
+      .sort((a, b) => b.changedAt.localeCompare(a.changedAt));
   }
   async addMany(add: Qso[]) {
     const qs = this.load();

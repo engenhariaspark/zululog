@@ -87,6 +87,34 @@ pub fn backup_prune(dir: String, keep: usize) -> Result<Vec<BackupFile>, String>
     Ok(list_backups(&dir))
 }
 
+/// Copia um backup já feito para outra pasta (nuvem, pendrive) e limpa os antigos de lá.
+/// A cópia vai primeiro para um nome temporário: um pendrive arrancado no meio não deixa
+/// um `zululog-….db` pela metade com cara de backup bom.
+#[tauri::command]
+pub fn backup_copy(src: String, dir: String, keep: usize) -> Result<Vec<BackupFile>, String> {
+    let d = PathBuf::from(dir.trim());
+    if d.as_os_str().is_empty() {
+        return Err("pasta da cópia extra vazia".into());
+    }
+    if !d.is_dir() {
+        return Err(format!("a pasta {} não existe (pendrive fora?)", d.display()));
+    }
+    let s = PathBuf::from(&src);
+    let name = s.file_name().ok_or("backup sem nome")?;
+    let fim = d.join(name);
+    let tmp = d.join(format!("{}.parcial", name.to_string_lossy()));
+    std::fs::copy(&s, &tmp).map_err(|e| format!("não copiei para {}: {e}", d.display()))?;
+    let a = std::fs::metadata(&s).map(|m| m.len()).unwrap_or(0);
+    let b = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(u64::MAX);
+    if a != b {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("cópia incompleta em {}", d.display()));
+    }
+    let _ = std::fs::remove_file(&fim);
+    std::fs::rename(&tmp, &fim).map_err(|e| e.to_string())?;
+    backup_prune(d.display().to_string(), keep)
+}
+
 #[tauri::command]
 pub fn open_folder(path: String) -> Result<(), String> {
     #[cfg(windows)]
@@ -130,5 +158,27 @@ mod tests {
         assert_eq!(nomes, ["zululog-2026-12-05_1200.db", "zululog-2026-12-04_1200.db", "zululog-2026-12-03_1200.db"]);
         assert!(d.join("outro.txt").exists());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn copia_extra() {
+        let base = std::env::temp_dir().join(format!("zululog-teste-espelho-{}", std::process::id()));
+        let (a, b) = (base.join("a"), base.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        for i in 1..=3 {
+            std::fs::write(b.join(format!("zululog-2026-12-0{i}_1200.db")), b"velho").unwrap();
+        }
+        let src = a.join("zululog-2026-12-09_1200.db");
+        std::fs::write(&src, b"novo-backup").unwrap();
+        let ficou = backup_copy(src.display().to_string(), b.display().to_string(), 2).unwrap();
+        let nomes: Vec<_> = ficou.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(nomes, ["zululog-2026-12-09_1200.db", "zululog-2026-12-03_1200.db"]);
+        assert_eq!(std::fs::read(b.join("zululog-2026-12-09_1200.db")).unwrap(), b"novo-backup");
+        assert!(!b.join("zululog-2026-12-09_1200.db.parcial").exists());
+        // pasta que não existe (pendrive fora): erro claro, nada criado
+        let e = backup_copy(src.display().to_string(), base.join("x").display().to_string(), 2).err().expect("devia dar erro");
+        assert!(e.contains("não existe"));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

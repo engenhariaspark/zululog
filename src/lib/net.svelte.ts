@@ -187,6 +187,8 @@ export interface BackupSettings {
   keep: number;
   /** data (AAAA-MM-DD) do último backup automático */
   last: string;
+  /** segunda pasta (Google Drive, OneDrive, pendrive…): cada backup também vai para lá; vazio = não */
+  mirror?: string;
 }
 
 export interface BackupFile {
@@ -204,6 +206,9 @@ class DbStore {
   files = $state<BackupFile[]>([]);
   defaultDir = $state('');
   busy = $state(false);
+  /** erro da última cópia extra (vazio = deu certo ou não há cópia extra) */
+  mirrorError = $state('');
+  mirrorFiles = $state<BackupFile[]>([]);
 
   save() {
     localStorage.setItem(BACKUP_KEY, JSON.stringify(this.cfg));
@@ -232,12 +237,31 @@ class DbStore {
       const dir = this.dir().replace(/[\\/]+$/, '');
       const path = `${dir}\\zululog-${stamp}.db`;
       await backupTo(path);
-      this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep: Math.max(1, Number(this.cfg.keep) || 10) });
+      const keep = Math.max(1, Number(this.cfg.keep) || 10);
+      this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep });
       this.info = await invoke('db_info');
+      await this.copyMirror(path, keep);
       return path;
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Copia o backup para a segunda pasta. Falha aqui não desfaz o backup principal. */
+  private async copyMirror(path: string, keep: number) {
+    this.mirrorError = '';
+    const m = this.cfg.mirror?.trim();
+    if (!m) return;
+    try {
+      this.mirrorFiles = await invoke<BackupFile[]>('backup_copy', { src: path, dir: m, keep });
+    } catch (e) {
+      this.mirrorError = String(e);
+    }
+  }
+
+  async refreshMirror() {
+    const m = this.cfg.mirror?.trim();
+    this.mirrorFiles = m && isTauri() ? await invoke<BackupFile[]>('backup_prune', { dir: m, keep: 10_000 }).catch(() => []) : [];
   }
 
   /** Backup do dia, se ainda não foi feito. */

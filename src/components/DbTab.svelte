@@ -3,10 +3,54 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { db, fmtBytes } from '../lib/net.svelte';
-  import { isTauri } from '../lib/store';
+  import { isTauri, KEEP_DAYS, type TrashItem } from '../lib/store';
+  import { ask } from '../lib/ask.svelte';
+
+  let trash = $state<TrashItem[]>([]);
+  let trashAll = $state(false);
+  const loadTrash = async () => (trash = await app.trash().catch(() => []));
+
+  async function restore(id: number | undefined) {
+    if (id === undefined) return;
+    if (await app.restoreQso(id)) await loadTrash();
+  }
+
+  async function emptyTrash() {
+    if (!(await ask(t('Apagar de vez os {0} QSOs da lixeira? Não tem volta (só pelos backups).', trash.length), true))) return;
+    await app.emptyTrash();
+    await loadTrash();
+  }
+
+  const fmtIso = (s: string) => new Date(s).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
 
   /** Onde está o log, tamanho, backup agora e backup automático. */
-  onMount(() => db.refresh().catch(() => undefined));
+  onMount(() => {
+    db.refresh().catch(() => undefined);
+    db.refreshMirror();
+    loadTrash();
+  });
+
+  async function pickMirror() {
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    const d = await open({ directory: true, title: t('Pasta da cópia extra (Google Drive, OneDrive, pendrive…)') });
+    if (typeof d === 'string') {
+      const norm = (x: string) => x.replace(/[\\/]+$/, '').toLowerCase();
+      if (norm(d) === norm(db.dir())) {
+        app.notify(t('A cópia extra precisa ser outra pasta, de preferência fora deste disco.'), 'erro');
+        return;
+      }
+      db.cfg.mirror = d;
+      db.save();
+      await db.refreshMirror();
+    }
+  }
+
+  function clearMirror() {
+    db.cfg.mirror = '';
+    db.mirrorError = '';
+    db.save();
+    db.refreshMirror();
+  }
 
   async function pickDir() {
     const { open } = await import('@tauri-apps/plugin-dialog');
@@ -57,6 +101,21 @@
       <input class="mono" type="number" min="1" max="999" bind:value={db.cfg.keep} onchange={() => db.save()} />
     </label>
   </div>
+  <div class="row">
+    <label class="grow"
+      >{t('Cópia extra em outra pasta (nuvem ou pendrive)')}
+      <input class="mono" value={db.cfg.mirror ?? ''} placeholder={t('nenhuma — escolha uma pasta do Google Drive, OneDrive ou pendrive')} readonly />
+    </label>
+    <button class="ghost" onclick={pickMirror}>{t('Escolher…')}</button>
+    {#if db.cfg.mirror}<button class="ghost" onclick={clearMirror}>{t('Tirar')}</button>{/if}
+  </div>
+  {#if db.cfg.mirror}
+    {#if db.mirrorError}
+      <p class="note err">{t('A última cópia extra falhou: {0}', db.mirrorError)}</p>
+    {:else}
+      <p class="note">{db.mirrorFiles.length ? t('{0} backups na cópia extra; o mais novo é {1}.', db.mirrorFiles.length, db.mirrorFiles[0].name) : t('Nenhum backup na cópia extra ainda: clique em Fazer backup agora.')}</p>
+    {/if}
+  {/if}
   <div class="btns">
     <button class="primary" onclick={() => app.backupNow()} disabled={db.busy}>{db.busy ? t('Copiando…') : t('Fazer backup agora')}</button>
     <button class="ghost" onclick={() => db.openFolder(db.dir())}>{t('Abrir pasta dos backups')}</button>
@@ -79,7 +138,35 @@
   </p>
 {/if}
 
+<h3>{t('Lixeira')}</h3>
+{#if trash.length}
+  <p class="note">{t('QSOs apagados ficam aqui por {0} dias e podem voltar para o log.', KEEP_DAYS)}</p>
+  <table class="list">
+    <tbody>
+      {#each trashAll ? trash : trash.slice(0, 8) as it (it.qso.id)}
+        <tr>
+          <td class="mono call">{it.qso.call}</td>
+          <td class="mono">{it.qso.start.slice(0, 16).replace('T', ' ')}</td>
+          <td class="mono">{it.qso.band} {it.qso.mode}</td>
+          <td>{t('apagado {0}', fmtIso(it.deletedAt))}</td>
+          <td class="r"><button class="ghost small" onclick={() => restore(it.qso.id)}>{t('Restaurar')}</button></td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  <div class="btns">
+    {#if trash.length > 8}<button class="ghost" onclick={() => (trashAll = !trashAll)}>{trashAll ? t('Mostrar menos') : t('Mostrar todos ({0})', trash.length)}</button>{/if}
+    <button class="ghost danger" onclick={emptyTrash}>{t('Esvaziar lixeira')}</button>
+  </div>
+{:else}
+  <p class="note">{t('Lixeira vazia. QSO apagado vem para cá e pode voltar para o log.')}</p>
+{/if}
+
 <style>
+  .call {
+    color: var(--text);
+    font-weight: 600;
+  }
   h3 {
     margin: 4px 0 0;
     font-size: 13px;
@@ -148,6 +235,9 @@
   }
   .r {
     text-align: right;
+  }
+  .note.err {
+    color: var(--danger, #e5484d);
   }
   .note {
     margin: 0;

@@ -1,5 +1,11 @@
-/** Aviso de versão nova: olha a última release no GitHub (uma vez por dia). */
-import { VERSION } from './app.svelte';
+/**
+ * Atualização do programa.
+ * - Procura pelo atualizador do Tauri (latest.json da última release, assinado com a chave
+ *   do ZuluLog): achou versão nova → baixa, confere a assinatura, faz backup do log e instala.
+ * - Se o atualizador não responder (release antiga sem latest.json, GitHub fora…), cai no
+ *   aviso antigo pela API do GitHub, com botão que abre a página da versão.
+ */
+import { VERSION, app } from './app.svelte';
 import { isTauri } from './store';
 import { compareVersions } from './version';
 import { t } from './i18n';
@@ -7,36 +13,59 @@ import { t } from './i18n';
 export const REPO = 'engenhariaspark/zululog';
 const KEY = 'zululog.update';
 
+type Latest = { version: string; url: string; notes?: string; auto: boolean };
+/** Só o que usamos do objeto Update do plugin. */
+type PluginUpdate = {
+  version: string;
+  body?: string;
+  downloadAndInstall(cb?: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void): Promise<void>;
+};
+
 class Updater {
-  latest = $state<{ version: string; url: string } | null>(null);
+  latest = $state<Latest | null>(null);
   checking = $state(false);
   error = $state('');
+  /** Instalando: 0–100 durante o download; -1 = conferindo/instalando. */
+  progress = $state<number | null>(null);
   /** Versão que o usuário mandou não avisar mais. */
   skipped = $state(localStorage.getItem(KEY + '.skip') ?? '');
+  private pending: PluginUpdate | null = null;
 
   get available(): boolean {
     return !!this.latest && compareVersions(this.latest.version, VERSION) > 0 && this.latest.version !== this.skipped;
   }
 
-  /** `force`: o botão "Procurar agora" ignora o intervalo de um dia. */
+  /** Dá para instalar sem sair do programa. */
+  get automatic(): boolean {
+    return !!this.pending;
+  }
+
+  /** `force`: o botão "Procurar atualização" ignora o intervalo e a versão pulada. */
   async check(force = false) {
     if (!isTauri()) return;
     const last = Number(localStorage.getItem(KEY + '.last') ?? 0);
     if (!force && Date.now() - last < 20 * 3600_000) {
       const cached = localStorage.getItem(KEY + '.latest');
-      if (cached) this.latest = JSON.parse(cached);
+      if (cached) {
+        this.latest = { ...(JSON.parse(cached) as Latest), auto: false };
+        // para instalar sozinho precisa do objeto do plugin: procura de novo, em silêncio
+        if (compareVersions(this.latest.version, VERSION) > 0) await this.checkPlugin().catch(() => undefined);
+      }
       return;
+    }
+    if (force) {
+      this.skipped = '';
+      localStorage.removeItem(KEY + '.skip');
     }
     this.checking = true;
     this.error = '';
     try {
-      const { fetch } = await import('@tauri-apps/plugin-http');
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZuluLog/${VERSION}` },
-      });
-      if (!r.ok) throw new Error(t('o GitHub respondeu {0}', r.status));
-      const j = (await r.json()) as { tag_name: string; html_url: string };
-      this.latest = { version: j.tag_name.replace(/^v/i, ''), url: j.html_url };
+      try {
+        await this.checkPlugin();
+      } catch {
+        this.pending = null;
+        await this.checkGithub();
+      }
       localStorage.setItem(KEY + '.latest', JSON.stringify(this.latest));
       localStorage.setItem(KEY + '.last', String(Date.now()));
     } catch (e) {
@@ -46,7 +75,64 @@ class Updater {
     }
   }
 
-  async download() {
+  private async checkPlugin() {
+    const { check } = await import('@tauri-apps/plugin-updater');
+    const u = (await check({ timeout: 20_000 })) as PluginUpdate | null;
+    this.pending = u;
+    this.latest = u
+      ? { version: u.version, url: `https://github.com/${REPO}/releases/tag/v${u.version}`, notes: u.body, auto: true }
+      : { version: VERSION, url: `https://github.com/${REPO}/releases/latest`, auto: true };
+  }
+
+  private async checkGithub() {
+    const { fetch } = await import('@tauri-apps/plugin-http');
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZuluLog/${VERSION}` },
+    });
+    if (!r.ok) throw new Error(t('o GitHub respondeu {0}', r.status));
+    const j = (await r.json()) as { tag_name: string; html_url: string; body?: string };
+    this.latest = { version: j.tag_name.replace(/^v/i, ''), url: j.html_url, notes: j.body, auto: false };
+  }
+
+  /** Atualiza sozinho quando dá; senão abre a página da versão. */
+  async install() {
+    if (!this.latest) return;
+    if (!this.pending) {
+      await this.openPage();
+      return;
+    }
+    if (this.progress !== null) return;
+    this.error = '';
+    // o log vem primeiro: sem backup, não instala
+    try {
+      await app.backupBefore();
+    } catch (e) {
+      this.error = t('Não atualizei: o backup antes de atualizar falhou ({0})', String(e));
+      app.notify(this.error, 'erro');
+      return;
+    }
+    let total = 0;
+    let got = 0;
+    this.progress = 0;
+    try {
+      await this.pending.downloadAndInstall((ev) => {
+        if (ev.event === 'Started') total = ev.data?.contentLength ?? 0;
+        else if (ev.event === 'Progress') {
+          got += ev.data?.chunkLength ?? 0;
+          this.progress = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
+        } else if (ev.event === 'Finished') this.progress = -1;
+      });
+      // no Windows o instalador fecha o programa e abre a versão nova; nos outros, reabre aqui
+      const { relaunch } = await import('@tauri-apps/plugin-process');
+      await relaunch();
+    } catch (e) {
+      this.progress = null;
+      this.error = t('A atualização falhou: {0}', e instanceof Error ? e.message : String(e));
+      app.notify(this.error, 'erro');
+    }
+  }
+
+  async openPage() {
     if (!this.latest) return;
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('open_url', { url: this.latest.url }).catch(() => undefined);

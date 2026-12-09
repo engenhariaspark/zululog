@@ -108,7 +108,7 @@ class QslSync {
             ? { ...q, extra: { ...q.extra, CLUBLOG_QSO_UPLOAD_STATUS: 'Y', CLUBLOG_QSO_UPLOAD_DATE: d } }
             : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } },
     );
-    await app.updateMany(upd);
+    await app.updateMany(upd, false);
   }
 
   /** Para o envio ao QRZ no meio. */
@@ -226,7 +226,7 @@ class QslSync {
         this.say(t('QRZ: lidos {0} QSOs…', total));
       }
       const { changed, unmatched } = applyConfirmations(app.log, confs, 'qrz');
-      if (changed.length) await app.updateMany(changed);
+      if (changed.length) await app.updateMany(changed, false);
       this.cfg.qrzlogSince = today();
       this.save();
       this.say(
@@ -281,7 +281,7 @@ class QslSync {
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       const confs = parseConfirmations(text, 'lotw');
       const { changed, unmatched } = applyConfirmations(app.log, confs, 'lotw');
-      if (changed.length) await app.updateMany(changed);
+      if (changed.length) await app.updateMany(changed, false);
       this.cfg.lotwSince = today();
       this.save();
       this.say(
@@ -352,7 +352,7 @@ class QslSync {
       const text = await http(link);
       const confs = parseConfirmations(text, 'eqsl');
       const { changed, unmatched } = applyConfirmations(app.log, confs, 'eqsl');
-      if (changed.length) await app.updateMany(changed);
+      if (changed.length) await app.updateMany(changed, false);
       this.cfg.eqslSince = today();
       this.save();
       this.say(

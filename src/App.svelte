@@ -100,8 +100,12 @@
     {#if updater.available}
       <span class="upd">
         {t('Versão {0} disponível', updater.latest?.version)}
-        <button class="small" onclick={() => updater.download()}>{t('Baixar')}</button>
-        <button class="ghost small" onclick={() => updater.skip()} title={t('Não avisar desta versão')}>{t('Agora não')}</button>
+        {#if updater.progress !== null}
+          <b>{updater.progress < 0 ? t('Instalando…') : t('Baixando {0}%', updater.progress)}</b>
+        {:else}
+          <button class="small" onclick={() => updater.install()} title={updater.automatic ? t('Faz backup do log, baixa, confere a assinatura e instala') : t('Abre a página da versão')}>{updater.automatic ? t('Atualizar agora') : t('Baixar')}</button>
+          <button class="ghost small" onclick={() => updater.skip()} title={t('Não avisar desta versão')}>{t('Agora não')}</button>
+        {/if}
       </span>
     {/if}
     <span class="r">{t('By Edimilson Pereira de Lucena PR8EP · {0} · v{1}', app.storeKind === 'sqlite' ? 'zululog.db' : t('modo navegador'), VERSION)}</span>

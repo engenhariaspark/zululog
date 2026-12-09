@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { t } from '../lib/i18n';
+  import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { BANDS, MODES, bandOf } from '../lib/bands';
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
   import Modal from './Modal.svelte';
+  import { diffQso, FIELD_LABEL } from '../lib/qsodiff';
+  import type { HistItem } from '../lib/store';
 
   let { qso }: { qso: Qso } = $props();
 
@@ -17,6 +19,18 @@
     freqText: qso.freq?.toString() ?? '',
   });
   let confirmDelete = $state(false);
+  let hist = $state<HistItem[]>([]);
+  let showHist = $state(false);
+  $effect(() => {
+    if (qso.id !== undefined) app.qsoHistory(qso.id).then((h) => (hist = h)).catch(() => undefined);
+  });
+
+  /** Põe uma versão antiga no formulário; só grava quando clicar em Salvar. */
+  function useVersion(old: Qso) {
+    q = { ...old, id: qso.id, date: old.start.slice(0, 10), time: old.start.slice(11, 19), freqText: old.freq?.toString() ?? '' };
+    showHist = false;
+  }
+  const fmtIso = (s: string) => new Date(s).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
   let error = $state('');
 
   const yn = (v?: string) => v === 'Y';
@@ -103,6 +117,26 @@
 
   <p class="info">{q.country ?? t('País não definido')}{q.dxcc ? t(' · DXCC {0}', q.dxcc) : ''}{q.cqz ? t(' · CQ {0}', q.cqz) : ''}{q.ituz ? t(' · ITU {0}', q.ituz) : ''}</p>
 
+  {#if hist.length}
+    <div class="hist">
+      <button class="ghost small" onclick={() => (showHist = !showHist)}>{showHist ? t('Esconder histórico') : t('Histórico ({0} alterações)', hist.length)}</button>
+      {#if showHist}
+        <ul>
+          {#each hist as h, i (i)}
+            {@const newer = i === 0 ? qso : hist[i - 1].qso}
+            <li>
+              <span class="when">{fmtIso(h.changedAt)}</span>
+              <span class="what">
+                {#each diffQso(h.qso, newer) as c (c.field)}<span class="mono"><b>{FIELD_LABEL[c.field] ? t(FIELD_LABEL[c.field]) : c.field}</b> {c.before} → {c.after}</span>{/each}
+              </span>
+              <button class="ghost small" onclick={() => useVersion(h.qso)} title={t('Põe como estava antes desta alteração; grava ao Salvar')}>{t('Voltar a esta')}</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+
   {#if error}<div class="error">{error}</div>{/if}
 
   {#snippet footer()}
@@ -114,6 +148,33 @@
 </Modal>
 
 <style>
+  .hist ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    max-height: 180px;
+    overflow: auto;
+    font-size: 12px;
+  }
+  .hist li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .when {
+    color: var(--muted);
+    flex: none;
+    width: 110px;
+  }
+  .what {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    word-break: break-all;
+  }
   .grid {
     display: grid;
     gap: 10px;

@@ -14,6 +14,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(rig::RigManager::default())
         .manage(rotor::RotorManager::default())
         .manage(wsjtx::WsjtxManager::default())
@@ -39,6 +41,7 @@ pub fn run() {
             backup::db_info,
             backup::backup_default_dir,
             backup::backup_prune,
+            backup::backup_copy,
             backup::open_folder,
             backup::open_url,
             tqsl::tqsl_info,

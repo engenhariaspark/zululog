@@ -276,7 +276,7 @@
       </span>
       <div class="btns">
         <button onclick={() => updater.check(true)} disabled={updater.checking}>{t('Procurar atualização')}</button>
-        {#if updater.available}<button class="primary" onclick={() => updater.download()}>{t('Baixar')}</button>{/if}
+        {#if updater.available}<button class="primary" onclick={() => updater.install()} disabled={updater.progress !== null}>{updater.progress !== null ? (updater.progress < 0 ? t('Instalando…') : t('Baixando {0}%', updater.progress)) : updater.automatic ? t('Atualizar agora') : t('Baixar')}</button>{/if}
       </div>
     </div>
   {/if}

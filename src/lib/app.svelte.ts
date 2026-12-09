@@ -1,7 +1,7 @@
 /** Estado do programa: log, base de países, estação e avisos. */
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
-import { openStore, type LogStore } from './store';
+import { openStore, type HistItem, type LogStore, type TrashItem } from './store';
 import { BUNDLED_CTY_DATE, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
 import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
@@ -145,16 +145,23 @@ class AppState {
     try {
       const p = await db.autoBackup(this.store?.backupTo?.bind(this.store));
       if (p) console.info('backup automático:', p);
+      if (p && db.mirrorError) this.notify(t('Backup do dia feito, mas a cópia extra falhou: {0}', db.mirrorError), 'erro');
     } catch (e) {
       this.notify(t('Backup automático falhou: ') + String(e), 'erro');
     }
+  }
+
+  /** Backup antes de algo arriscado (atualizar, apagar em lote). Dá erro se a cópia falhar. */
+  async backupBefore(): Promise<void> {
+    if (this.store?.backupTo) await db.backupNow(this.store.backupTo.bind(this.store));
   }
 
   /** Cópia do banco agora (aba Banco de dados). */
   async backupNow() {
     try {
       const p = await db.backupNow(this.store?.backupTo?.bind(this.store));
-      this.notify(t('Backup gravado em ') + p);
+      if (db.mirrorError) this.notify(t('Backup gravado, mas a cópia extra falhou: {0}', db.mirrorError), 'erro');
+      else this.notify(t('Backup gravado em ') + p + (db.cfg.mirror ? t(' (e na cópia extra)') : ''));
     } catch (e) {
       this.notify(t('Não consegui fazer o backup: ') + String(e), 'erro');
     }
@@ -292,9 +299,12 @@ class AppState {
     this.notify(t('QSO com {0} alterado', q.call));
   }
 
-  /** Grava vários QSOs alterados de uma vez (confirmações do LoTW/eQSL). */
-  async updateMany(qs: Qso[]) {
-    for (const q of qs) await this.store.update(q);
+  /**
+   * Grava vários QSOs alterados de uma vez. `history: false` nas confirmações automáticas
+   * (LoTW/eQSL/ClubLog/QRZ), que mexem em milhares de QSOs e não precisam de "desfazer".
+   */
+  async updateMany(qs: Qso[], history = true) {
+    for (const q of qs) await this.store.update(q, history);
     const m = new Map(qs.map((q) => [q.id, q]));
     this.log = this.log.map((x) => m.get(x.id) ?? x);
   }
@@ -320,7 +330,7 @@ class AppState {
       ids.add(q.id);
     }
     this.log = this.log.filter((x) => x.id === undefined || !ids.has(x.id));
-    this.notify(t('{0} QSOs excluídos (backup feito antes)', ids.size));
+    this.notify(t('{0} QSOs excluídos (estão na lixeira e no backup)', ids.size));
     return true;
   }
 
@@ -335,7 +345,33 @@ class AppState {
     if (q.id === undefined) return;
     await this.store.remove(q.id);
     this.log = this.log.filter((x) => x.id !== q.id);
-    this.notify(t('QSO com {0} excluído', q.call));
+    this.notify(t('QSO com {0} excluído (está na lixeira)', q.call));
+  }
+
+  /** Lixeira (aba Banco de dados). */
+  trash(): Promise<TrashItem[]> {
+    return this.store ? this.store.trash() : Promise.resolve([]);
+  }
+
+  async restoreQso(id: number): Promise<boolean> {
+    const q = await this.store.restore(id);
+    if (!q) {
+      this.notify(t('Esse QSO não está mais na lixeira.'), 'erro');
+      return false;
+    }
+    if (!this.log.some((x) => x.id === q.id)) this.log = [...this.log, q].sort((a, b) => a.start.localeCompare(b.start));
+    this.notify(t('QSO com {0} voltou para o log', q.call));
+    return true;
+  }
+
+  async emptyTrash() {
+    await this.store.emptyTrash();
+    this.notify(t('Lixeira esvaziada'));
+  }
+
+  /** Versões anteriores de um QSO (janela Editar QSO). */
+  qsoHistory(id: number): Promise<HistItem[]> {
+    return this.store ? this.store.history(id) : Promise.resolve([]);
   }
 
   saveStation(s: Station) {
