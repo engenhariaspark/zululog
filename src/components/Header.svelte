@@ -46,6 +46,7 @@
     <span class="dot"></span>
     {#if rig.live.connected}
       <span class="mono freq">{fmtHz(rig.live.freqHz)}</span>
+      {#if rig.live.txHz && rig.live.txHz !== rig.live.freqHz}<span class="mono txs" title={t('Split: transmite nesta frequência')}>TX {fmtHz(rig.live.txHz)}</span>{/if}
       <span class="side">
         <span class="mode">{rig.live.mode || '—'}</span>
         <span class="rname">{rigName}</span>
@@ -206,6 +207,11 @@
     color: var(--accent);
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
+  }
+  .txs {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f87171;
   }
   .side {
     display: flex;

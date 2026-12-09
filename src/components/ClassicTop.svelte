@@ -28,6 +28,9 @@
   });
   const rx = $derived(rig.live.connected && rig.live.freqHz ? ledFreq(rig.live.freqHz) : typedHz ? ledFreq(typedHz) : 'OFFLINE');
   const live = $derived(rig.live.connected && !!rig.live.freqHz);
+  /** Split: o segundo mostrador só aparece quando o rádio transmite em outra frequência. */
+  const split = $derived(live && !!rig.live.txHz && rig.live.txHz !== rig.live.freqHz);
+  const tx = $derived(split ? ledFreq(rig.live.txHz!) : '');
   const modeTxt = $derived(rig.live.connected && rig.live.mode ? rig.live.mode : app.draft.mode);
   const wsjtxOn = $derived(now.getTime() - rig.wsjtxSeen < 30_000);
   const utc = $derived(now.toISOString().slice(11, 19));
@@ -45,10 +48,15 @@
   </div>
 
   <button class="led" class:live onclick={() => (rig.active ? app.openSettings('radio') : app.openWizard(1))} title={rig.live.error ?? t('Rádio (clique para configurar)')}>
-    <span class="lbl"><i>RX</i><i>TX</i></span>
+    <span class="lbl">{#if split}<i>RX</i><i class="split">SPLIT</i>{:else}<i>VFO</i>{/if}</span>
     <span class="digits">
       <SevenSeg text={rx} digits={10} height={30} color={live || !typedHz ? '#ffa726' : '#c98b2b'} />
-      <SevenSeg text={live ? rx : '        '} digits={10} height={30} color="#ffa726" />
+      {#if split}
+        <span class="txled" title={t('Split: transmite nesta frequência')}>
+          <i>TX</i>
+          <SevenSeg text={tx} digits={10} height={30} color="#f87171" />
+        </span>
+      {/if}
     </span>
     <span class="lbl r"><i class="mode">{modeTxt}</i><i class:on={rig.wsjtxCfg.enabled && wsjtxOn} title="WSJT-X">{rig.wsjtx?.transmitting && wsjtxOn ? 'TX' : 'RX'}</i></span>
   </button>
@@ -158,6 +166,20 @@
   .lbl i {
     font-style: normal;
     font-weight: 700;
+  }
+  .lbl .split {
+    color: #f87171;
+  }
+  .txled {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .txled i {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    color: #f87171;
   }
   .lbl.r i {
     color: #555;

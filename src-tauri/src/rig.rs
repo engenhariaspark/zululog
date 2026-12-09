@@ -85,12 +85,19 @@ pub struct RigState {
     pub freq_hz: u64,
     /// LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-U, DATA-L, DATA-FM, DV ou vazio.
     pub mode: String,
+    /// Frequência de transmissão quando o rádio está em split; 0 = sem split.
+    pub tx_hz: u64,
     pub error: Option<String>,
 }
 
 trait Rig: Send {
     fn read(&mut self) -> Result<(u64, String), String>;
     fn set_freq(&mut self, hz: u64) -> Result<(), String>;
+    /// `Ok(Some(tx))` = split ligado transmitindo em `tx`; `Ok(None)` = sem split.
+    /// `Err` = o rádio/protocolo não informa o split (o laço para de perguntar).
+    fn read_split(&mut self) -> Result<Option<u64>, String> {
+        Err("split não suportado".into())
+    }
 }
 
 // ---------------------------------------------------------------- texto (Kenwood / Yaesu)
@@ -103,7 +110,7 @@ enum Ascii {
 
 /// Número no meio da resposta ("FA00014074000;" → 14074000).
 pub(crate) fn parse_fa(resp: &str) -> Option<u64> {
-    let d: String = resp.trim_start_matches("FA").trim_end_matches(';').chars().filter(|c| c.is_ascii_digit()).collect();
+    let d: String = resp.trim_start_matches("FA").trim_start_matches("FB").trim_end_matches(';').chars().filter(|c| c.is_ascii_digit()).collect();
     if d.is_empty() {
         None
     } else {
@@ -207,6 +214,32 @@ impl Rig for AsciiRig {
             Ascii::Yaesu => format!("FA{hz:09};"),
         };
         self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    /// "FT;" diz qual VFO transmite (FT0 = A, FT1 = B). Kenwood também tem "FR;"
+    /// (VFO que recebe): split = FR diferente de FT. Na Yaesu o FA é sempre o RX.
+    fn read_split(&mut self) -> Result<Option<u64>, String> {
+        let ft = self.ask("FT;", "FT")?;
+        let tx_b = ascii_vfo(&ft, "FT")?;
+        let rx_b = match self.kind {
+            Ascii::Kenwood => ascii_vfo(&self.ask("FR;", "FR")?, "FR")?,
+            Ascii::Yaesu => false,
+        };
+        if tx_b == rx_b {
+            return Ok(None);
+        }
+        let (cmd, pre) = if tx_b { ("FB;", "FB") } else { ("FA;", "FA") };
+        let r = self.ask(cmd, pre)?;
+        Ok(parse_fa(&r).filter(|&hz| hz > 0))
+    }
+}
+
+/// "FT1;" → true (VFO B). Só 0 e 1 valem; outro valor = não sabemos.
+pub(crate) fn ascii_vfo(resp: &str, prefix: &str) -> Result<bool, String> {
+    match resp.trim_start_matches(prefix).trim_end_matches(';') {
+        "0" => Ok(false),
+        "1" => Ok(true),
+        o => Err(format!("resposta {prefix} inesperada: {o}")),
     }
 }
 
@@ -412,6 +445,19 @@ impl Rig for IcomRig {
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
         self.ask(0x05, &hz_to_bcd(hz)).map(|_| ())
     }
+
+    /// 0x0F = split (00 desligado, 01 ligado). 0x25 01 = frequência do VFO que
+    /// não está selecionado (IC-7300, IC-705, IC-9700…); sem ele não mostramos TX.
+    fn read_split(&mut self) -> Result<Option<u64>, String> {
+        let s = self.ask(0x0F, &[])?;
+        if s.first().copied().unwrap_or(0) != 0x01 {
+            return Ok(None);
+        }
+        match self.ask(0x25, &[0x01]) {
+            Ok(f) if f.len() >= 6 => Ok(Some(bcd_to_hz(&f[1..6])).filter(|&hz| hz > 0)),
+            _ => Ok(None),
+        }
+    }
 }
 
 // ---------------------------------------------------------------- Hamlib rigctld
@@ -470,6 +516,19 @@ impl Rig for Rigctld {
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
         self.writer.write_all(format!("F {hz}\n").as_bytes()).map_err(|e| e.to_string())?;
         self.line().map(|_| ())
+    }
+
+    /// "s" = split (0/1) + VFO de TX; "i" = frequência de TX.
+    fn read_split(&mut self) -> Result<Option<u64>, String> {
+        self.writer.write_all(b"s\n").map_err(|e| e.to_string())?;
+        let on = self.line()?;
+        let _tx_vfo = self.line()?;
+        if on.trim() != "1" {
+            return Ok(None);
+        }
+        self.writer.write_all(b"i\n").map_err(|e| e.to_string())?;
+        let f = self.line()?;
+        Ok(f.trim().parse::<f64>().ok().map(|v| v as u64).filter(|&hz| hz > 0))
     }
 }
 
@@ -562,6 +621,9 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             }
         };
         let mut fails = 0;
+        // Se o rádio não responde ao split uma vez, não perguntamos de novo
+        // (evita esperar a resposta que não vem a cada leitura).
+        let mut split_ok = true;
         while !stop.load(Ordering::Relaxed) {
             while let Ok(cmd) = rx.try_recv() {
                 match cmd {
@@ -575,7 +637,14 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             match rig.read() {
                 Ok((hz, mode)) => {
                     fails = 0;
-                    emit(RigState { connected: true, freq_hz: hz, mode, error: None }, false);
+                    let mut tx_hz = 0;
+                    if split_ok {
+                        match rig.read_split() {
+                            Ok(tx) => tx_hz = tx.unwrap_or(0),
+                            Err(_) => split_ok = false,
+                        }
+                    }
+                    emit(RigState { connected: true, freq_hz: hz, mode, tx_hz, error: None }, false);
                 }
                 Err(e) => {
                     fails += 1;
@@ -658,7 +727,7 @@ pub async fn rig_test(mgr: State<'_, RigManager>, config: RigConfig) -> Result<R
         let mut last = String::new();
         for _ in 0..3 {
             match rig.read() {
-                Ok((hz, mode)) => return Ok(RigState { connected: true, freq_hz: hz, mode, error: None }),
+                Ok((hz, mode)) => return Ok(RigState { connected: true, freq_hz: hz, mode, tx_hz: 0, error: None }),
                 Err(e) => last = e,
             }
             std::thread::sleep(Duration::from_millis(200));
@@ -705,6 +774,14 @@ mod tests {
         assert_eq!(parse_fa("FA00014074000;"), Some(14_074_000));
         assert_eq!(parse_fa("FA014074000;"), Some(14_074_000));
         assert_eq!(parse_fa("FA;"), None);
+    }
+
+    #[test]
+    fn vfo_do_split() {
+        assert_eq!(ascii_vfo("FT0;", "FT"), Ok(false));
+        assert_eq!(ascii_vfo("FT1;", "FT"), Ok(true));
+        assert!(ascii_vfo("FT2;", "FT").is_err());
+        assert_eq!(parse_fa("FB014077000;"), Some(14_077_000));
     }
 
     #[test]

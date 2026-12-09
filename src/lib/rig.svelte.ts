@@ -37,6 +37,8 @@ export interface RigLive {
   connected: boolean;
   freqHz: number;
   mode: string;
+  /** Frequência de TX quando o rádio está em split; 0 = sem split. */
+  txHz?: number;
   error: string | null;
 }
 
