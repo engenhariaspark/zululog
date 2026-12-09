@@ -350,14 +350,8 @@ export const PRINT_KEY = 'zululog.print';
 export async function printHtml(html: string, title = 'ZuluLog — Imprimir'): Promise<void> {
   if (isTauri()) {
     localStorage.setItem(PRINT_KEY, html);
-    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-    const old = await WebviewWindow.getByLabel('imprimir');
-    if (old) await old.close().catch(() => undefined);
-    const w = new WebviewWindow('imprimir', { url: 'index.html#imprimir', title, width: 980, height: 820, center: true });
-    await new Promise<void>((resolve, reject) => {
-      void w.once('tauri://created', () => resolve());
-      void w.once('tauri://error', (e) => reject(new Error(String(e.payload))));
-    });
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('abrir_janela', { label: 'imprimir', title, width: 980, height: 820, recriar: true });
     return;
   }
   return new Promise((resolve) => {

@@ -2,6 +2,7 @@
 
 mod backup;
 mod cluster;
+mod janelas;
 mod rig;
 mod rotor;
 mod tqsl;
@@ -21,6 +22,7 @@ pub fn run() {
         .manage(wsjtx::WsjtxManager::default())
         .manage(cluster::ClusterManager::default())
         .invoke_handler(tauri::generate_handler![
+            janelas::abrir_janela,
             rig::list_serial_ports,
             rig::rig_connect,
             rig::rig_disconnect,
@@ -47,6 +49,25 @@ pub fn run() {
             tqsl::tqsl_info,
             tqsl::tqsl_upload,
         ])
+        .setup(|_app| {
+            // só no build de depuração: ZULULOG_ABRIR=imprimir abre essa janela sozinha (teste sem clicar)
+            #[cfg(debug_assertions)]
+            if let Ok(label) = std::env::var("ZULULOG_ABRIR") {
+                let h = _app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    let r = janelas::abrir_janela(h.clone(), label, "ZuluLog — Imprimir".into(), 600.0, 400.0, None, Some(true)).await;
+                    eprintln!("autoteste abrir_janela: {r:?}");
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    if let Some(w) = tauri::Manager::get_webview_window(&h, "imprimir") {
+                        let _ = w.eval("location.hash = document.getElementById('zl-print') ? 'pagina-de-impressao' : 'programa-inteiro'");
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                        eprintln!("autoteste url: {:?}", w.url().map(|u| u.to_string()));
+                    }
+                });
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o ZuluLog");
 }

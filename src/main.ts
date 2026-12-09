@@ -8,6 +8,9 @@ import UtcClock from './components/UtcClock.svelte';
 // Qual janela é esta: pelo nome (label) que o Tauri dá a ela. O "#imprimir" do endereço às
 // vezes não chega (o WebView2 perde o fragmento) e aí a janela abria o programa inteiro.
 function windowLabel(): string {
+  // marcada pelo Rust antes de qualquer script (janelas.rs)
+  const marked = (window as unknown as { __ZULU_JANELA__?: string }).__ZULU_JANELA__;
+  if (marked) return marked;
   try {
     const meta = (window as unknown as { __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } } }).__TAURI_INTERNALS__;
     const label = meta?.metadata?.currentWindow?.label;

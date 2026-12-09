@@ -40,21 +40,8 @@ class Tools {
       this.open = 'clock';
       return;
     }
-    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-    const old = await WebviewWindow.getByLabel('relogio');
-    if (old) {
-      await old.setFocus().catch(() => undefined);
-      return;
-    }
-    new WebviewWindow('relogio', {
-      url: 'index.html#relogio',
-      title: 'ZuluLog — UTC',
-      width: 420,
-      height: 190,
-      alwaysOnTop: true,
-      resizable: true,
-      center: true,
-    });
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('abrir_janela', { label: 'relogio', title: 'ZuluLog — UTC', width: 420, height: 190, alwaysOnTop: true });
   }
 }
 
