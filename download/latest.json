@@ -1,11 +1,11 @@
 {
-  "version": "0.11.3",
-  "notes": "## Correção (0.11.3)\n\n- **Impressão abre de verdade**: a janela de impressão (etiquetas, cartão QSL, logbook, relatório de diplomas, lista da roda) e o Relógio UTC ainda abriam uma cópia do programa inteiro na 0.11.2. Agora o próprio programa cria essas janelas e diz a cada uma qual página mostrar. Conferido no programa: a janela abre a prévia de impressão.\n",
-  "pub_date": "2026-12-09T13:26:40Z",
+  "version": "0.11.4",
+  "notes": "## Correções (0.11.4)\n\n- **Imprimir abre a janela do Windows**: ao mandar imprimir etiquetas, cartão QSL, logbook, relatório de diplomas ou a lista da roda, aparece a janela \"Imprimir\" do Windows para escolher a impressora (ou Microsoft Print to PDF), as cópias e as páginas. Antes ia direto para a impressora padrão, sem perguntar.\n- **Um ZuluLog só**: abrir o programa de novo traz para a frente o que já está aberto. Antes abria uma segunda janela escura, vazia.\n",
+  "pub_date": "2026-12-09T13:41:26Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dKa2x6czNuOEhMSUtYeUYyckU2eXlhaXlvZldrTko1VzFJQmlwSTE0K01WSjFXaVZBaGsyOVZ5TEIzZ3p2b2sxV1plMGIrWTB1by9HeWtEZ0RPUlFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODIyODAwCWZpbGU6WnVsdUxvZ18wLjExLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuMwplRVlUOWkzNHpUcitCZWVNb0VwbjVEL2NOdlJVRGVEeTlXZ2xMNGR1VzZVTXZETFZ5QitjNDJWcm5xQ3hGaTMzN2RnajNjc01PcjQ4VlBHMHlqRGRBQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.3/ZuluLog_0.11.3_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2J0VUdTaW05Y2FpV0lVUGV0YVdFSi9kaHdYZEplZEtjbFRuWWZEaFZaOEs0a1JXc0ZmYURnQUgwMldLMnYzNHp4RXhuWWVEWkVvTS9GRXMyNjNjM3d3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODIzNjg1CWZpbGU6WnVsdUxvZ18wLjExLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuNApseTlaSE5wSUl4RGxGZzhTdE1idlFROG1BcDJDQkVLZGlraC9sWTZsOUtyT0FYZmhaQ0xrc05hV2UraFVvQnIrVldUYXhnTHZ4RmJBcS9FVTNMWmJCZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.4/ZuluLog_0.11.4_x64-setup.exe"
     }
   }
 }
