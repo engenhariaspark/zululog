@@ -68,7 +68,7 @@
   function onCall(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
     const v = el.value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
-    app.draft.call = v;
+    app.setCall(v);
     if (v && !startedAt) startedAt = new Date();
     if (!v) startedAt = null;
     error = '';
@@ -81,9 +81,7 @@
     for (let i = app.log.length - 1; i >= 0; i--) {
       const q = app.log[i];
       if (q.call !== call) continue;
-      if (!app.draft.name && q.name) app.draft.name = q.name;
-      if (!app.draft.qth && q.qth) app.draft.qth = q.qth;
-      if (!app.draft.grid && q.grid) app.draft.grid = q.grid;
+      app.fillAuto(call, { name: q.name, qth: q.qth, grid: q.grid });
       break;
     }
   }

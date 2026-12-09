@@ -1,34 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#10284F"/>
-      <stop offset="1" stop-color="#081428"/>
-    </linearGradient>
-    <linearGradient id="onda" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
-      <stop offset="0" stop-color="#3B82F6"/>
-      <stop offset="1" stop-color="#22D3EE"/>
-    </linearGradient>
-    <linearGradient id="arco" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
-      <stop offset="0" stop-color="#22D3EE"/>
-      <stop offset="1" stop-color="#3B82F6"/>
-    </linearGradient>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="aro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E0F2FE"/></linearGradient>
   </defs>
   <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo)"/>
-  <!-- mostrador UTC / ionosfera -->
-  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
-  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco)" stroke-width="10" stroke-linecap="round"/>
-  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
-    <line x1="256" y1="98" x2="256" y2="114"/>
-    <line x1="256" y1="414" x2="256" y2="398"/>
-    <line x1="98" y1="256" x2="114" y2="256"/>
+  <g fill="none" stroke="#A5E4F7" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
   </g>
-  <!-- Z: barras brancas e diagonal em onda -->
-  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
-    <line x1="166" y1="168" x2="346" y2="168"/>
-    <line x1="166" y1="344" x2="346" y2="344"/>
-  </g>
-  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- sinal -->
-  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
-  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#0E2347" stroke="#22B5E0" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
 </svg>

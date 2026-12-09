@@ -16,9 +16,7 @@ export function autoLookup() {
     qTimer = setTimeout(async () => {
       const d = await lookup.lookup(c);
       if (!d || !lookup.cfg.fill || app.draft.call !== c) return;
-      if (!app.draft.name && d.name) app.draft.name = d.name.split(' ')[0];
-      if (!app.draft.qth && d.qth) app.draft.qth = d.qth;
-      if (!app.draft.grid && d.grid) app.draft.grid = d.grid;
+      app.fillAuto(c, { name: d.name?.split(' ')[0], qth: d.qth, grid: d.grid });
     }, 600);
   });
 }

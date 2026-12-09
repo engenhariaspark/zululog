@@ -37,6 +37,10 @@ function imagem(W, H) {
       <stop offset="0.55" stop-color="#0A1A33"/>
       <stop offset="1" stop-color="#050D1C"/>
     </radialGradient>
+    <linearGradient id="sub" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FDE047"/>
+      <stop offset="1" stop-color="#FB923C"/>
+    </linearGradient>
     <linearGradient id="faixa" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#22D3EE"/>
       <stop offset="1" stop-color="#3B82F6"/>
@@ -56,8 +60,8 @@ function imagem(W, H) {
   <g transform="translate(${icX} ${icY}) scale(${ic / 512})">${icone}</g>
   <!-- nome -->
   <text x="${tx}" y="${icY + 250 * k}" font-family="${font}" font-size="${200 * k}" font-weight="700" fill="#FFFFFF" letter-spacing="${-5 * k}">Zulu<tspan fill="#22D3EE">Log</tspan></text>
-  <text x="${tx + 8 * k}" y="${icY + 345 * k}" font-family="${font}" font-size="${62 * k}" font-weight="500" fill="#C9D7EC" letter-spacing="${3 * k}">Ham Radio Logger</text>
-  <rect x="${tx + 8 * k}" y="${icY + 385 * k}" width="${150 * k}" height="${7 * k}" rx="${3.5 * k}" fill="url(#faixa)"/>
+  <text x="${tx + 8 * k}" y="${icY + 350 * k}" font-family="${font}" font-size="${64 * k}" font-weight="700" fill="url(#sub)" letter-spacing="${9 * k}">HAM RADIO LOGGER</text>
+  <rect x="${tx + 8 * k}" y="${icY + 392 * k}" width="${150 * k}" height="${7 * k}" rx="${3.5 * k}" fill="url(#faixa)"/>
   <!-- linha de benefícios -->
   <text x="${icX}" y="${H - 150 * k}" font-family="${font}" font-size="${40 * k}" fill="#9FB3D1" letter-spacing="${1 * k}">Grátis  ·  Código aberto (GPL)  ·  CAT  ·  FT8  ·  LoTW  ·  QRZ  ·  DX Cluster</text>
   <text x="${icX}" y="${H - 90 * k}" font-family="${font}" font-size="${32 * k}" fill="#6F86A8" letter-spacing="${1 * k}">by Edimilson Pereira de Lucena <tspan fill="#22D3EE" font-weight="700">PR8EP</tspan></text>

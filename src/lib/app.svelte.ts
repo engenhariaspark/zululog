@@ -17,6 +17,7 @@ import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
 import { t } from './i18n';
 import { stationExtra } from './station';
+import { clearAuto, fillEmpty, type AutoValues } from './autofill';
 
 /** Versão do package.json (o vite põe no lugar na hora de montar). */
 export const VERSION: string = __APP_VERSION__;
@@ -67,6 +68,22 @@ export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
+  /** O que foi preenchido sozinho no QSO sendo digitado (sai ao trocar o indicativo). */
+  private autoVals: AutoValues = {};
+
+  /** Troca o indicativo do QSO; nome/QTH/grid do indicativo anterior que vieram sozinhos saem. */
+  setCall(call: string) {
+    if (call === this.draft.call) return;
+    clearAuto(this.draft, this.autoVals);
+    this.autoVals = {};
+    this.draft.call = call;
+  }
+
+  /** Preenche nome/QTH/grid vazios para o indicativo dado (se ainda for o do QSO). */
+  fillAuto(call: string, vals: AutoValues) {
+    if (this.draft.call !== call) return;
+    this.autoVals = fillEmpty(this.draft, vals, this.autoVals);
+  }
   log = $state<Qso[]>([]);
   station = $state<Station>(loadStation());
   cty = $state<CtyDb>(new CtyDb());
@@ -170,7 +187,7 @@ class AppState {
   /** Clique num spot: indicativo, banda, modo e o rádio vai para a frequência. */
   takeSpot(s: SpotItem) {
     const oldMode = this.draft.mode;
-    this.draft.call = s.call;
+    this.setCall(s.call);
     this.draft.band = s.band;
     this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
     if (s.mode !== oldMode) {
@@ -190,6 +207,7 @@ class AppState {
     const mine = !d.call || d.call === this.wsjtxDraft;
     if (!mine || !call || call === d.call) return;
     Object.assign(d, { call, name: '', qth: '', grid: grid.length >= 4 ? grid : '', comment: '' });
+    this.autoVals = { grid: d.grid };
     this.wsjtxDraft = call;
   }
 

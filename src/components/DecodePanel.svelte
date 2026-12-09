@@ -38,8 +38,8 @@
 
   function pick(r: DecodeRow) {
     if (!r.msg) return;
-    app.draft.call = r.msg.call;
-    if (r.msg.grid) app.draft.grid = r.msg.grid;
+    app.setCall(r.msg.call);
+    if (r.msg.grid) app.fillAuto(r.msg.call, { grid: r.msg.grid });
   }
 
   function toggleSound(w: Worth) {

@@ -1,0 +1,584 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1600" height="540" fill="#0B1424"/>
+  <rect y="540" width="1600" height="360" fill="#F1F3F6"/>
+  <text x="40" y="410" font-size="20" fill="#7D8FAB">64 · 32 · 24 · 16 px — barra de tarefas escura</text>
+  <text x="40" y="580" font-size="20" fill="#6B7280">fundo claro (área de trabalho / explorador)</text>
+  <text x="200" y="70" text-anchor="middle" font-size="34" font-weight="600" fill="#E5EDF8">Atual</text><svg x="70" y="100" width="260" height="260" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo0" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda0" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco0" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo0)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco0)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda0)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="40" y="430" width="64" height="64" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda1" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco1" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo1)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco1)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda1)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="132" y="462" width="32" height="32" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda2" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco2" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo2)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco2)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda2)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="192" y="470" width="24" height="24" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda3" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco3" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo3)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco3)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda3)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="244" y="478" width="16" height="16" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda4" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco4" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo4)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco4)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda4)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="40" y="600" width="64" height="64" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda5" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco5" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo5)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco5)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda5)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="132" y="632" width="32" height="32" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo6" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda6" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco6" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo6)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco6)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda6)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="192" y="640" width="24" height="24" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda7" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco7" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo7)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco7)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda7)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><svg x="244" y="648" width="16" height="16" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo8" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284F"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="onda8" gradientUnits="userSpaceOnUse" x1="346" y1="168" x2="166" y2="344">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="arco8" gradientUnits="userSpaceOnUse" x1="256" y1="78" x2="434" y2="256">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo8)"/>
+  <!-- mostrador UTC / ionosfera -->
+  <circle cx="256" cy="256" r="178" fill="none" stroke="#1E3A66" stroke-width="10"/>
+  <path d="M 256 78 A 178 178 0 0 1 434 256" fill="none" stroke="url(#arco8)" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#2F5288" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="98" x2="256" y2="114"/>
+    <line x1="256" y1="414" x2="256" y2="398"/>
+    <line x1="98" y1="256" x2="114" y2="256"/>
+  </g>
+  <!-- Z: barras brancas e diagonal em onda -->
+  <g stroke="#FFFFFF" stroke-width="36" stroke-linecap="round">
+    <line x1="166" y1="168" x2="346" y2="168"/>
+    <line x1="166" y1="344" x2="346" y2="344"/>
+  </g>
+  <path d="M 346.0 168.0 L 342.8 170.8 L 339.4 173.3 L 335.7 175.5 L 331.8 177.5 L 327.9 179.5 L 323.9 181.4 L 320.0 183.4 L 316.3 185.7 L 313.0 188.2 L 309.9 191.1 L 307.3 194.5 L 305.2 198.3 L 303.4 202.5 L 302.1 207.1 L 301.0 212.0 L 300.2 217.1 L 299.4 222.4 L 298.6 227.6 L 297.7 232.6 L 296.5 237.4 L 294.8 241.7 L 292.7 245.5 L 290.0 248.7 L 286.6 251.3 L 282.7 253.3 L 278.2 254.7 L 273.1 255.5 L 267.7 255.9 L 261.9 256.0 L 256.0 256.0 L 250.1 256.0 L 244.3 256.1 L 238.9 256.5 L 233.8 257.3 L 229.3 258.7 L 225.4 260.7 L 222.0 263.3 L 219.3 266.5 L 217.2 270.3 L 215.5 274.6 L 214.3 279.4 L 213.4 284.4 L 212.6 289.6 L 211.8 294.9 L 211.0 300.0 L 209.9 304.9 L 208.6 309.5 L 206.8 313.7 L 204.7 317.5 L 202.1 320.9 L 199.0 323.8 L 195.7 326.3 L 192.0 328.6 L 188.1 330.6 L 184.1 332.5 L 180.2 334.5 L 176.3 336.5 L 172.6 338.7 L 169.2 341.2 L 166.0 344.0" fill="none" stroke="url(#onda8)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sinal -->
+  <circle cx="434" cy="256" r="17" fill="#22D3EE"/>
+  <path d="M 454 224 A 42 42 0 0 1 454 288" fill="none" stroke="#22D3EE" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg><text x="600" y="70" text-anchor="middle" font-size="34" font-weight="600" fill="#E5EDF8">A · Dipolo</text><svg x="470" y="100" width="260" height="260" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo9" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal9" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo9)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal9)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="440" y="430" width="64" height="64" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo10" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal10" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo10)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal10)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="532" y="462" width="32" height="32" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo11" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal11" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo11)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal11)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="592" y="470" width="24" height="24" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo12" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal12" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo12)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal12)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="644" y="478" width="16" height="16" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo13" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal13" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo13)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal13)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="440" y="600" width="64" height="64" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo14" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal14" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo14)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal14)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="532" y="632" width="32" height="32" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo15" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal15" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo15)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal15)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="592" y="640" width="24" height="24" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo16" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal16" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo16)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal16)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><svg x="644" y="648" width="16" height="16" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo17" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="sinal17" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo17)"/>
+  <polygon points="112,152 352,152 352,208 190,344 352,344 352,400 112,400 112,344 274,208 112,208" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#sinal17)" stroke-width="26" stroke-linecap="round">
+    <path d="M 364.9 91.4 A 62 62 0 0 1 413.4 160.6"/>
+    <path d="M 374.5 46.4 A 108 108 0 0 1 458.9 167.0"/>
+  </g>
+  <circle cx="352" cy="152" r="22" fill="#22D3EE"/>
+</svg><text x="1000" y="70" text-anchor="middle" font-size="34" font-weight="600" fill="#E5EDF8">B · Globo</text><svg x="870" y="100" width="260" height="260" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo18" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro18" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo18)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro18)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="840" y="430" width="64" height="64" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo19" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro19" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo19)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro19)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="932" y="462" width="32" height="32" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo20" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro20" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo20)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro20)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="992" y="470" width="24" height="24" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo21" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro21" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo21)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro21)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="1044" y="478" width="16" height="16" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo22" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro22" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo22)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro22)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="840" y="600" width="64" height="64" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo23" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro23" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo23)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro23)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="932" y="632" width="32" height="32" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo24" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro24" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo24)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro24)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="992" y="640" width="24" height="24" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo25" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro25" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo25)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro25)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><svg x="1044" y="648" width="16" height="16" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo26" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="aro26" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo26)"/>
+  <g fill="none" stroke="#2C5A9A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro26)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFFFFF" stroke="#0A1A33" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg><text x="1400" y="70" text-anchor="middle" font-size="34" font-weight="600" fill="#E5EDF8">C · Faísca</text><svg x="1270" y="100" width="260" height="260" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo27" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio27" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo27)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio27)" stroke="url(#raio27)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1240" y="430" width="64" height="64" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo28" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio28" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo28)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio28)" stroke="url(#raio28)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1332" y="462" width="32" height="32" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo29" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio29" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo29)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio29)" stroke="url(#raio29)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1392" y="470" width="24" height="24" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo30" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio30" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo30)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio30)" stroke="url(#raio30)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1444" y="478" width="16" height="16" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo31" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio31" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo31)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio31)" stroke="url(#raio31)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1240" y="600" width="64" height="64" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo32" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio32" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo32)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio32)" stroke="url(#raio32)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1332" y="632" width="32" height="32" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo33" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio33" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo33)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio33)" stroke="url(#raio33)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1392" y="640" width="24" height="24" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo34" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio34" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo34)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio34)" stroke="url(#raio34)" stroke-width="10" stroke-linejoin="round"/>
+</svg><svg x="1444" y="648" width="16" height="16" viewBox="0 0 512 512">
+  <defs><linearGradient id="fundo35" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123063"/><stop offset="1" stop-color="#071226"/></linearGradient>
+    <linearGradient id="raio35" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo35)"/>
+  <polygon points="128,120 384,120 384,176 296,246 356,246 248,336 384,336 384,392 128,392 128,336 216,266 156,266 264,176 128,176" fill="url(#raio35)" stroke="url(#raio35)" stroke-width="10" stroke-linejoin="round"/>
+</svg>
+  <text x="40" y="860" font-size="22" fill="#374151">ZuluLog — propostas de ícone (09/12/2026)</text>
+</svg>
