@@ -345,7 +345,9 @@
     align-items: center;
   }
   .cl-call {
-    flex: 1;
+    /* largura de um indicativo longo (PY2ABC/MM), não da linha toda */
+    flex: 0 0 auto;
+    width: 14ch;
     font-size: 22px;
     font-weight: 800;
     letter-spacing: 0.05em;
