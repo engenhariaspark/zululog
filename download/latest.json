@@ -1,11 +1,11 @@
 {
-  "version": "0.12.0",
-  "notes": "## Novidades (0.12.0)\n\n- **Ícone novo**: um Z sobre o globo (Zulu = hora UTC = o mundo todo). Mais legível na barra de tarefas e no atalho, e também na logo e na capa do projeto.\n\n## Correção\n\n- **Distância 0 km / rumo 0° na ficha do QRZ**: ao trocar de indicativo (digitando, clicando num spot do cluster ou num decode do FT8), o nome, o QTH e o grid preenchidos sozinhos para o indicativo anterior continuavam no QSO. A distância e o rumo eram calculados com esse grid antigo e davam 0 km / 0° quando o anterior era o seu próprio indicativo ou alguém da sua cidade. Agora o que foi preenchido sozinho sai ao trocar o indicativo; o que você digitou à mão fica.\n",
-  "pub_date": "2026-12-09T16:59:03Z",
+  "version": "0.12.2",
+  "notes": "## Novidades (0.12.1)\n\n- **Janela \"Sobre o ZuluLog\"**: abre pelo botão **ⓘ** ao lado do **?**, pelo clique na logo do cabeçalho ou pelo menu Utilitários. Mostra a versão, o autor (Edimilson Pereira de Lucena, PR8EP), links para o código e para relatar problemas, e o botão de procurar atualização.\n- **Licença explicada em palavras simples** (GNU GPL versão 3 ou posterior) e o **texto completo da licença** dentro do programa, sem precisar de internet.\n- **Créditos** dos dados e serviços usados: Big CTY (AD1C), Natural Earth, hamqsl.com (N0NBH), Open-Meteo, QRZ.com, HamQTH, LoTW/ARRL, eQSL, Club Log, WSJT-X, e do software livre que forma o programa (Tauri, Svelte, SQLite e outros).\n- Nas Configurações, a aba \"Base e sobre\" virou \"Base de países e versão\", com atalho para a janela Sobre.\n\n## Ficha do QRZ (0.12.2)\n\n- **A ficha aproveita o espaço da tela clássica**: quando o painel é largo, os dados (grid, lat/lon, distância, rumo, zonas CQ/ITU, classe, idade) vão num quadro de 4 colunas à direita, e o nome fica numa linha só.\n- **A foto aparece inteira**, no formato dela (o QRZ tem muita foto larga, que antes era cortada numa caixa estreita e alta).\n- Em painel estreito a ficha não fica mais minúscula: o ajuste de tamanho, que pulava entre dois valores e acabava em 50%, agora assenta no tamanho certo.\n",
+  "pub_date": "2026-12-09T17:20:00Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2NlN0pib3FvamZRV2RaUWt5dE5vaDNhSmZkVWo4TU13cW9RYVlObGQ5UkRYeW5FSU5saGJtVXRZVEFjQzRJWU5OWGFSV2NSbmh1M2xhYVRPZ3kvRFFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM1NTQzCWZpbGU6WnVsdUxvZ18wLjEyLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuMAp5THA4TnZpMEVZMTI1czlTSll1aUkzeXlZVldsNWlqb013MzhpZ3dreDIzMFNvODBSSVdoMU9Rejl3Z0pweVdwc0NucUY4end1c25nelZOeTFrektCUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.0/ZuluLog_0.12.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dva1VLbXAyUkV4S1VpWlFSTU1Ra25SaDlpZjRWeEJ5V0YxaGlXV01vTGs5YmNuL1BaRGljMTRhWWVpQnBMeTRpbzZ0WHd4ZEtxc0NlcWk3TjRsNnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM2Nzk5CWZpbGU6WnVsdUxvZ18wLjEyLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuMgo3NEJjRzR4eHpIcC9UVVlFU2swdXE2OE1FZXlXb1I5V1VoS3kwVkl2dlRvNFY0RUdFeHIvVEZaZHVid2NyUGU5eDBOajFKUzdueDRvVzlLYnRqMTFBQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.2/ZuluLog_0.12.2_x64-setup.exe"
     }
   }
 }
