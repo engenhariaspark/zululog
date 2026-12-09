@@ -1,11 +1,11 @@
 {
-  "version": "0.11.0",
-  "notes": "## Novidades (0.11.0) — atualização e segurança do log\n\n- **Atualização automática**: o aviso de versão nova agora tem o botão **Atualizar agora**. O ZuluLog faz backup do log, baixa a versão nova, confere a assinatura digital (arquivo adulterado é recusado) e instala sozinho. Vale a partir desta versão: a 0.11.0 ainda precisa ser instalada à mão uma vez.\n- **Cópia extra do backup**: em Configurações → Banco de dados, escolha uma pasta do Google Drive, do OneDrive ou de um pendrive e cada backup vai também para lá. Se a pasta não estiver disponível, o backup normal é feito do mesmo jeito e aparece um aviso.\n- **Lixeira de QSOs**: QSO excluído vai para a lixeira (Configurações → Banco de dados) e pode ser restaurado por 365 dias, com o mesmo número.\n- **Histórico de alterações**: a janela Editar QSO mostra o que mudou em cada alteração e volta a versão antiga com um clique. As confirmações automáticas (LoTW, eQSL, ClubLog, QRZ) não entram no histórico.\n- Ajuda: assuntos \"Backup, lixeira e histórico\" e \"Atualizar o ZuluLog\".\n",
-  "pub_date": "2026-12-09T11:31:08Z",
+  "version": "0.11.1",
+  "notes": "## Novidades (0.11.1)\n\n- **Janela \"Confirmações recebidas\"**: depois de baixar do LoTW, do eQSL ou do logbook do QRZ, abre a lista dos QSOs que confirmaram agora (data, indicativo, banda, modo e país).\n- No LoTW e no QRZ, cada linha mostra se trouxe **país novo**, **banda nova** ou **modo novo** confirmado para o DXCC, com o total no topo. Há um filtro para ver só esses.\n- Também lista as confirmações que não acharam QSO no log, para conferir.\n- Duplo clique abre o QSO. O botão **Ver os últimos confirmados** (QSL Manager → LoTW · eQSL · ClubLog · QRZ) abre a lista de novo.\n- Primeira versão entregue pelo botão **Atualizar agora** de quem já está na 0.11.0.\n",
+  "pub_date": "2026-12-09T12:23:24Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1V0M3VFTTR3S1dCUjdHaVdoZEJHb1NBZWt6eTA4cGlZblY1UTNKNW92RkJWVmJFNFkzSlVqWlE0eVFnR2pWdkUwUHdyL3Q5b1BKcm1PTWdJekY3Qmc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODE1ODY3CWZpbGU6WnVsdUxvZ18wLjExLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuMApRTktOaG5RSjNCMDUrajNoYkY3MGpjanQ5Vk5WYTFyeWN3bGpYRkZYY3V5SU5FOUNLVng5cHpnZjRCdUdqaUZza0daTi9WWlFNTkRaZWw5cmNqM3lDQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.0/ZuluLog_0.11.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2V2bWl2R3ErNjNtRHBLWkFrdnhUZVJORGpFd0NnY2N5elJ4NEcrem12dnFzRHJnd2wxSmFwMUpVdkNJUGFubUVqK2paaFJoTE9vb3BOZXBwTUpNT3c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODE5MDAzCWZpbGU6WnVsdUxvZ18wLjExLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTEuMQpQNTdaWWNyRlQ1djVoRnVRaGVHV2VCdW55bmxES0tacU9CcGdpVHh0cGRYRTNQcTVCV1pESlRjZVJNLzJyb0xzeHVWUHFXUStzc3Y3anhrcWlad3lEUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.11.1/ZuluLog_0.11.1_x64-setup.exe"
     }
   }
 }
