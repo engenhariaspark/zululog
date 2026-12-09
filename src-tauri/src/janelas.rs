@@ -57,3 +57,33 @@ mod tests {
         assert_eq!(marca("imprimir"), "window.__ZULU_JANELA__ = \"imprimir\";");
     }
 }
+
+/// Abre a janela de impressão do próprio Windows (escolher impressora, cópias, PDF…).
+/// O window.print() do WebView2 manda direto para a impressora padrão, sem perguntar.
+#[tauri::command]
+pub async fn imprimir_dialogo(webview: tauri::Webview) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_16, COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM};
+        use windows::core::Interface;
+        let (tx, rx) = std::sync::mpsc::channel();
+        webview
+            .with_webview(move |w| {
+                let r = unsafe {
+                    (|| -> windows::core::Result<()> {
+                        let core = w.controller().CoreWebView2()?;
+                        let c16: ICoreWebView2_16 = core.cast()?;
+                        c16.ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM)
+                    })()
+                };
+                let _ = tx.send(r.map_err(|e| e.to_string()));
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv_timeout(std::time::Duration::from_secs(10)).map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = webview;
+        Err("a janela de impressão do sistema só existe no Windows".into())
+    }
+}

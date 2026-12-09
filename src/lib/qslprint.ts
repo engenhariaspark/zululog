@@ -392,15 +392,24 @@ export function showPrintPage(): void {
   bar.className = 'zl-bar';
   bar.innerHTML = `<button class="p" id="zl-print">${t('Imprimir / PDF')}</button><button id="zl-close">${t('Fechar')}</button><span>${t('Para PDF, escolha "Microsoft Print to PDF" como impressora. Margens: Nenhuma; escala 100%.')}</span>`;
   document.body.appendChild(bar);
-  const doPrint = () => window.print();
-  document.getElementById('zl-print')!.addEventListener('click', doPrint);
+  // janela de impressão do Windows (escolher impressora); se não der, a do navegador
+  const doPrint = async () => {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('imprimir_dialogo');
+    } catch (e) {
+      console.warn('imprimir_dialogo', e);
+      window.print();
+    }
+  };
+  document.getElementById('zl-print')!.addEventListener('click', () => void doPrint());
   document.getElementById('zl-close')!.addEventListener('click', async () => {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     await getCurrentWindow().close();
   });
   // abre a impressão sozinho quando as imagens carregarem
   const imgs = [...document.images];
-  void Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => (i.onload = i.onerror = r))))).then(() => setTimeout(doPrint, 400));
+  void Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => (i.onload = i.onerror = r))))).then(() => setTimeout(() => void doPrint(), 400));
 }
 
 /** Lê uma imagem e reduz para no máximo 1654 × 1063 px (140 × 90 mm a 300 dpi), em JPEG. */

@@ -11,6 +11,14 @@ mod wsjtx;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // um ZuluLog só: abrir de novo traz o que já está aberto (um segundo ficava com a tela escura)
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -23,6 +31,7 @@ pub fn run() {
         .manage(cluster::ClusterManager::default())
         .invoke_handler(tauri::generate_handler![
             janelas::abrir_janela,
+            janelas::imprimir_dialogo,
             rig::list_serial_ports,
             rig::rig_connect,
             rig::rig_disconnect,

@@ -1,6 +1,6 @@
 [package]
 name = "zululog"
-version = "0.11.3"
+version = "0.11.4"
 description = "ZuluLog â€” lightweight ham radio logger"
 authors = ["Edimilson Pereira de Lucena PR8EP"]
 license = "GPL-3.0-or-later"
@@ -25,6 +25,7 @@ serialport = "4"
 socket2 = "0.5"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
 
 [profile.release]
 codegen-units = 1
@@ -32,3 +33,7 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+[target."cfg(windows)".dependencies]
+webview2-com = "0.39"
+windows = "0.62"
