@@ -10,6 +10,7 @@
   import CwTrainer from './tools/CwTrainer.svelte';
   import UtcClock from './UtcClock.svelte';
   import Help from './tools/Help.svelte';
+  import About from './tools/About.svelte';
 
   /** Janela grande das ferramentas do menu Utilitários. */
   const TITLES: Record<ToolId, string> = {
@@ -22,6 +23,7 @@
     cw: t('Treino de CW'),
     clock: t('Relógio UTC'),
     help: t('Ajuda do ZuluLog'),
+    about: t('Sobre o ZuluLog'),
   };
   const close = () => (tools.open = null);
   function onKey(e: KeyboardEvent) {
@@ -33,7 +35,7 @@
 
 {#if tools.open}
   <div class="backdrop" role="presentation">
-    <div class="dlg panel" class:small={tools.open === 'clock'} role="dialog" aria-modal="true" aria-label={TITLES[tools.open]}>
+    <div class="dlg panel" class:small={tools.open === 'clock'} class:medium={tools.open === 'about'} role="dialog" aria-modal="true" aria-label={TITLES[tools.open]}>
       <div class="panel-title">
         {TITLES[tools.open]}
         <button class="ghost x" onclick={close} aria-label={t('Fechar')}>✕</button>
@@ -48,6 +50,7 @@
         {:else if tools.open === 'cw'}<CwTrainer />
         {:else if tools.open === 'clock'}<UtcClock />
         {:else if tools.open === 'help'}<Help />
+        {:else if tools.open === 'about'}<About />
         {/if}
       </div>
     </div>
@@ -69,6 +72,10 @@
     display: flex;
     flex-direction: column;
     box-shadow: 0 20px 60px #000a;
+  }
+  .dlg.medium {
+    width: min(900px, 96vw);
+    height: min(820px, 92vh);
   }
   .dlg.small {
     width: 460px;

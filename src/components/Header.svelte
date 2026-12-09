@@ -17,13 +17,14 @@
   const utcDate = $derived(
     now.toLocaleDateString(LOCALE, { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }),
   );
+  import { tools } from '../lib/tools.svelte';
 </script>
 
 <header>
-  <div class="brand">
+  <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o ZuluLog')}>
     <img src="/icone.svg" alt="" width="34" height="34" />
     <span class="name">{t('Zulu')}<b>Log</b><small>Ham Radio Logger</small></span>
-  </div>
+  </button>
 
   {#if app.station.call}
     <button class="station ghost" onclick={() => app.openSettings()} title={t('Configurar a estação')}>
@@ -110,6 +111,16 @@
 </header>
 
 <style>
+  button.brand {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
   header {
     display: flex;
     align-items: center;

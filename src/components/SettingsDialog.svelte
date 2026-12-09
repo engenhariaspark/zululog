@@ -14,6 +14,7 @@
   import RigForm from './RigForm.svelte';
   import RotorForm from './RotorForm.svelte';
   import { updater } from '../lib/update.svelte';
+  import { tools } from '../lib/tools.svelte';
   import { rotor, isSerialRotor, type RotorSettings } from '../lib/rotor.svelte';
 
   type Tab = SettingsTab;
@@ -25,7 +26,7 @@
     ['cluster', t('DX Cluster')],
     ['qrz', t('QRZ / HamQTH')],
     ['banco', t('Banco de dados')],
-    ['sobre', t('Base e sobre')],
+    ['sobre', t('Base de países e versão')],
   ];
 
   let tab = $state<Tab>(app.settingsTab);
@@ -263,8 +264,8 @@
       {t('Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona: atualize de vez em quando.')}
     </p>
 
-    <h3>{t('Sobre')}</h3>
-    <p class="author">By <b>{t('Edimilson Pereira de Lucena')}</b> <span class="mono">{t('PR8EP')}</span></p>
+    <h3>{t('Versão')}</h3>
+    <p class="author">By <b>{t('Edimilson Pereira de Lucena')}</b> <span class="mono">{t('PR8EP')}</span> · <button class="ghost" onclick={() => { close(); tools.run('about'); }}>{t('Sobre o ZuluLog, licença e créditos…')}</button></p>
     <p class="note">
       {t('ZuluLog {0} · software livre (GPL-3.0) · log guardado {1}.', VERSION, app.storeKind === 'sqlite'
         ? t('no arquivo zululog.db, na pasta de dados do programa')

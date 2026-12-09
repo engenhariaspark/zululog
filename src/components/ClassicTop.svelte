@@ -41,12 +41,13 @@
 
   const s = $derived(prop.solar);
   const kpCls = $derived(s?.k === undefined ? '' : s.k < 3 ? 'ok' : s.k < 5 ? 'warn' : 'bad');
+  import { tools } from '../lib/tools.svelte';
 </script>
 
 <header class="ctop">
-  <div class="brand" title="ZuluLog Ham Radio Logger">
+  <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o ZuluLog')}>
     <img src="/icone.svg" alt="" width="30" height="30" />
-  </div>
+  </button>
 
   <button class="led" class:live onclick={() => (rig.active ? app.openSettings('radio') : app.openWizard(1))} title={rig.live.error ?? t('Rádio (clique para configurar)')}>
     <span class="lbl">{#if split}<i>RX</i><i class="split">SPLIT</i>{:else}<i>VFO</i>{/if}</span>
@@ -126,6 +127,16 @@
 </header>
 
 <style>
+  button.brand {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
   .ctop {
     display: flex;
     align-items: center;
