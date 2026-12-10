@@ -1,11 +1,11 @@
 {
-  "version": "0.14.0",
-  "notes": "## Novidades (0.14.0) — entrada do QSO como no Log4OM\n\n- **Cadeados** 🔒 em Banda, Modo, Freq, RX Freq, Potência, Comentário, Nota, Início e Fim: o campo travado fica para o próximo QSO, e Banda/Modo/Freq travados não seguem o rádio.\n- **Início e Fim** do QSO separados. Fim vazio = hora de gravar; QSO antigo digitado à mão fica com o fim igual ao início.\n- **RX Freq / banda de RX** (FREQ_RX e BAND_RX no ADIF), para split e satélite. Com o rádio em split, a Freq passa a ser a de **transmissão** e o RX Freq a de recepção, sozinhos.\n- Campo **Nota** (NOTES no ADIF), separado do comentário.\n- Botão **Compacta**: mostra só indicativo, RST, nome, banda, modo, comentário e frequência.\n",
-  "pub_date": "2026-12-10T12:19:57Z",
+  "version": "0.15.0",
+  "notes": "## Novidade (0.15.0) — manipulador de CW\n\n- **Barra de CW** com 8 memórias: **Ctrl+F1…F8** manda, **Esc** para, **Ctrl+PgUp/PgDn** muda a velocidade, e caixa de texto livre (Enter manda).\n- Quatro jeitos de mandar (Configurações → **CW**):\n  - **WinKeyer** (K1EL WK2/WK3) numa porta COM.\n  - **Linha DTR/RTS de outra porta COM** — FT-710/FTDX10/FT-991: porta Standard COM com o menu PC KEYING em DTR ou RTS.\n  - **Pelo rádio (CAT)** — Kenwood/Elecraft (KY), Icom (CI-V), Hamlib rigctld.\n  - **Linha DTR/RTS da porta do CAT** — quando o cabo do CAT também chaveia.\n- **Macros**: {MYCALL} {CALL} {RST} {NAME} {MYNAME} {MYQTH} {MYGRID} {NR} e **{LOG}** (grava o QSO quando termina de mandar). Números cortados (599 → 5NN) e prossinais &lt;SK&gt; &lt;AR&gt; &lt;BK&gt;.\n- Ajuda nova: \"Manipulador de CW\".\n",
+  "pub_date": "2026-12-10T12:32:50Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1NqYzJldnc2R1dzUk9PZGUxcUJPYnFaZng4OTA5ZGtXRUhpVmZlMjU1L2o2VE5ZaUY3R0Q4L0VlTStXaW91V0tLaktwdW1LWXFQMjlRdk40aFhLYlF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA1MTk3CWZpbGU6WnVsdUxvZ18wLjE0LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTQuMAo0WlBoVnllZE1OVEhmU3dId3lBeDVZL0k2cytqNUo3U1ZEWE1qU21GU25PTEpJSGc4R3RDandBYXBocERhYWdva2JkbC9WWGY4enhUQ2V0QXlIT0ZDdz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.14.0/ZuluLog_0.14.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1ZTRmRWZVNBSUxmRUZ0ZjFnYjBNSDdaT2ZSMjBOV0VCWXB1bHFMbHFudFAzdFpUTmlIUzRZQmxtaU9oZXVZQ3loT1poMkZwM3JnSy9OZXltdnJpa2dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA1OTY5CWZpbGU6WnVsdUxvZ18wLjE1LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTUuMApMSEdUTThKdG4vbU5VcFZFVVZVNkJtOFBGK1lZM1prZ3BQZXNVZUVucWpWbkdKVW9mSE10V1MxNHF2NDlieURBcHlqZ1lCRkxvbXZwKzZqb3ZNN1JBdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.15.0/ZuluLog_0.15.0_x64-setup.exe"
     }
   }
 }
