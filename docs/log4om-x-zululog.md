@@ -45,7 +45,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **Cluster Alert**: regras de alerta (país/banda/modo novo, indicativo vigiado) com som, janela e e-mail/Telegram.
 - Spot enviado pelo próprio ZuluLog (DX de PR8EP) (conferir se já existe).
 
-### 5. Envio automático e agenda
+### 5. Envio automático e agenda — ✅ feito na 0.17.0 (ao gravar e na agenda; Wavelog/Cloudlog e HRDlog novos)
 - **Agendador** (Program Scheduler): mandar ao LoTW/eQSL/ClubLog/QRZ sozinho de tempos em tempos e baixar confirmações.
 - **Envio na hora** do QSO (ClubLog em tempo real, QRZ, HRDlog, Cloudlog/Wavelog).
 

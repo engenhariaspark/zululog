@@ -141,14 +141,17 @@ export const HELP: HelpTopic[] = [
   {
     id: 'lotw',
     group: 'QSL e diplomas',
-    title: 'LoTW, eQSL, ClubLog e logbook do QRZ',
+    title: 'LoTW, eQSL, ClubLog, QRZ, Wavelog e envio automático',
     body: `<p>Em <b>QSL Manager → LoTW · eQSL · ClubLog · QRZ</b>:</p>
 <ul><li><b>LoTW</b>: o envio usa o <b>TQSL</b> instalado, com o seu certificado e o Station Location. A senha pedida é a do <i>site</i> do LoTW, para baixar as confirmações.</li>
 <li><b>eQSL</b>: usuário e senha do eQSL.cc.</li>
 <li><b>ClubLog</b>: e-mail, senha do aplicativo e a chave de API.</li>
-<li><b>QRZ.com logbook</b>: a chave de API do seu logbook (Settings do logbook no site).</li></ul>
+<li><b>QRZ.com logbook</b>: a chave de API do seu logbook (Settings do logbook no site).</li>
+<li><b>Wavelog / Cloudlog</b>: o endereço do seu servidor, a chave de API (leitura e escrita) e o número da estação (Station Locations).</li>
+<li><b>HRDlog.net</b>: indicativo e o código de envio que chega por e-mail.</li></ul>
 <p>Cada um tem <b>Enviar</b> (só o que falta) e <b>Baixar confirmações</b>.</p>
-<p>Depois de baixar, abre a janela <b>Confirmações recebidas</b> com os QSOs que confirmaram agora. No LoTW e no QRZ, cada linha mostra se trouxe <b>país novo</b>, <b>banda nova</b> ou <b>modo novo</b> confirmado para o DXCC. Embaixo ficam as confirmações que não acharam QSO no log. Duplo clique numa linha abre o QSO. Fechou sem querer? O botão <b>Ver os últimos confirmados</b>, ao lado de Atividade, abre de novo.</p>`,
+<p>Depois de baixar, abre a janela <b>Confirmações recebidas</b> com os QSOs que confirmaram agora. No LoTW e no QRZ, cada linha mostra se trouxe <b>país novo</b>, <b>banda nova</b> ou <b>modo novo</b> confirmado para o DXCC. Embaixo ficam as confirmações que não acharam QSO no log. Duplo clique numa linha abre o QSO. Fechou sem querer? O botão <b>Ver os últimos confirmados</b>, ao lado de Atividade, abre de novo.</p>
+<p><b>Envio automático e agenda</b> (no mesmo lugar): marque <b>Ao gravar</b> para mandar uns 20 segundos depois de cada QSO (vários QSOs seguidos vão juntos) e <b>Na agenda</b> para mandar o que estiver pendente a cada 15 min… 24 h. Também dá para buscar as confirmações do LoTW, eQSL e QRZ de tempos em tempos. O automático só manda QSOs a partir da data escolhida (ao ligar, fica a data de hoje), para não mandar o log antigo inteiro sozinho. Funciona com o ZuluLog aberto; um serviço por vez; o resultado aparece em Atividade.</p>`,
   },
   {
     id: 'papel',

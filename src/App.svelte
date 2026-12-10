@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { keyer } from './lib/keyer.svelte';
   import { alerts } from './lib/alerts.svelte';
+  import { autosync } from './lib/autosync.svelte';
   import CwBar from './components/CwBar.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
@@ -46,6 +47,7 @@
     app.init();
     void keyer.init();
     alerts.init();
+    autosync.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
   });

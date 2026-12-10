@@ -22,6 +22,13 @@ export interface QslSettings {
   /** chave de API do logbook do QRZ.com (não é a senha) */
   qrzlogKey: string;
   qrzlogSince: string;
+  /** Wavelog/Cloudlog no servidor do próprio radioamador */
+  wavelogUrl: string;
+  wavelogKey: string;
+  wavelogStation: string;
+  /** HRDlog.net: indicativo e código de envio (upload code) */
+  hrdlogCall: string;
+  hrdlogCode: string;
 }
 
 export const emptyQsl: QslSettings = {
@@ -40,6 +47,11 @@ export const emptyQsl: QslSettings = {
   clublogApiKey: '',
   qrzlogKey: '',
   qrzlogSince: '',
+  wavelogUrl: '',
+  wavelogKey: '',
+  wavelogStation: '1',
+  hrdlogCall: '',
+  hrdlogCode: '',
 };
 
 export type QslService = 'lotw' | 'eqsl' | 'qrz';

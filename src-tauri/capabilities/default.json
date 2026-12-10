@@ -48,6 +48,9 @@
         },
         {
           "url": "https://api.telegram.org/*"
+        },
+        {
+          "url": "https://robot.hrdlog.net/*"
         }
       ]
     },

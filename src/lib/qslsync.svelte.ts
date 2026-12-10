@@ -24,7 +24,14 @@ import {
   qrzlogReason,
   qrzlogReply,
   qrzlogSent,
+  weblogSent,
+  hrdlogSent,
+  weblogApiUrl,
+  weblogBody,
+  weblogReply,
+  hrdlogReply,
 } from './online';
+import type { UpSvc } from './autosync';
 import { t } from './i18n';
 
 const KEY = 'zululog.qsl';
@@ -62,7 +69,7 @@ const ymd = () => today().replace(/-/g, '');
 class QslSync {
   cfg = $state<QslSettings>(load());
   tqsl = $state<{ path: string | null; locations: string[] }>({ path: null, locations: [] });
-  busy = $state<'' | 'lotw-up' | 'lotw-down' | 'eqsl-up' | 'eqsl-down' | 'clublog-up' | 'qrz-up' | 'qrz-down'>('');
+  busy = $state<'' | 'lotw-up' | 'lotw-down' | 'eqsl-up' | 'eqsl-down' | 'clublog-up' | 'qrz-up' | 'qrz-down' | 'wavelog-up' | 'hrdlog-up'>('');
   /** progresso do envio ao QRZ (um QSO por vez) */
   progress = $state('');
   private stop = false;
@@ -109,11 +116,57 @@ class QslSync {
   pendingQrz(): Qso[] {
     return app.log.filter((q) => !qrzlogSent(q));
   }
+  pendingWavelog(): Qso[] {
+    return app.log.filter((q) => !weblogSent(q));
+  }
+  pendingHrdlog(): Qso[] {
+    return app.log.filter((q) => !hrdlogSent(q));
+  }
 
-  private async markSent(qs: Qso[], which: 'lotw' | 'eqsl' | 'clublog' | 'qrz') {
+  /** QSOs que faltam mandar a um serviço. */
+  pending(s: UpSvc): Qso[] {
+    return s === 'lotw' ? this.pendingLotw() : s === 'eqsl' ? this.pendingEqsl() : s === 'clublog' ? this.pendingClublog() : s === 'qrz' ? this.pendingQrz() : s === 'wavelog' ? this.pendingWavelog() : this.pendingHrdlog();
+  }
+
+  /** O serviço tem os dados de acesso preenchidos? */
+  ready(s: UpSvc | 'lotw-down'): boolean {
+    const c = this.cfg;
+    switch (s) {
+      case 'lotw':
+        return !!this.tqsl.path;
+      case 'lotw-down':
+        return !!(c.lotwUser && c.lotwPassword);
+      case 'eqsl':
+        return !!(c.eqslUser && c.eqslPassword);
+      case 'clublog':
+        return !!(c.clublogEmail && c.clublogPassword && c.clublogApiKey.trim());
+      case 'qrz':
+        return !!c.qrzlogKey.trim();
+      case 'wavelog':
+        return !!(c.wavelogUrl.trim() && c.wavelogKey.trim());
+      case 'hrdlog':
+        return !!(c.hrdlogCall.trim() || app.station.call) && !!c.hrdlogCode.trim();
+    }
+  }
+
+  /** Manda o que falta (filtrado) a um serviço. */
+  async upload(s: UpSvc, only: (q: Qso) => boolean = () => true) {
+    if (s === 'lotw') return this.uploadLotw(only);
+    if (s === 'eqsl') return this.uploadEqsl(only);
+    if (s === 'clublog') return this.uploadClublog(only);
+    if (s === 'qrz') return this.uploadQrz(only);
+    if (s === 'wavelog') return this.uploadWavelog(only);
+    return this.uploadHrdlog(only);
+  }
+
+  private async markSent(qs: Qso[], which: UpSvc) {
     const d = ymd();
     const upd = qs.map((q) =>
-      which === 'lotw'
+      which === 'wavelog'
+        ? { ...q, extra: { ...q.extra, APP_ZULULOG_WAVELOG: 'Y' } }
+        : which === 'hrdlog'
+          ? { ...q, extra: { ...q.extra, HRDLOG_QSO_UPLOAD_STATUS: 'Y', HRDLOG_QSO_UPLOAD_DATE: d } }
+          : which === 'lotw'
         ? { ...q, lotwSent: 'Y', extra: { ...q.extra, LOTW_QSLSDATE: d } }
         : which === 'eqsl'
           ? { ...q, eqslSent: 'Y', extra: { ...q.extra, EQSL_QSLSDATE: d } }
@@ -129,8 +182,8 @@ class QslSync {
     this.stop = true;
   }
 
-  async uploadClublog() {
-    const qs = this.pendingClublog();
+  async uploadClublog(only: (q: Qso) => boolean = () => true) {
+    const qs = this.pendingClublog().filter(only);
     if (!qs.length) return this.say(t('ClubLog: nenhum QSO pendente de envio.'), 'ok');
     const c = this.cfg;
     const call = (c.clublogCall.trim() || app.station.call).toUpperCase();
@@ -163,6 +216,75 @@ class QslSync {
     }
   }
 
+  /** Um QSO por vez (Wavelog/Cloudlog e HRDlog), marcando os enviados de 25 em 25. */
+  private async oneByOne(
+    name: string,
+    busy: 'wavelog-up' | 'hrdlog-up',
+    which: UpSvc,
+    qs: Qso[],
+    send: (q: Qso) => Promise<{ res: 'ok' | 'dup' | 'erro'; message: string }>,
+    fatal: RegExp,
+  ) {
+    this.busy = busy;
+    this.stop = false;
+    let ok = 0;
+    let dup = 0;
+    let fail = 0;
+    let lastErr = '';
+    try {
+      this.say(t('{0}: enviando {1} QSOs…', name, qs.length));
+      const done: Qso[] = [];
+      for (let i = 0; i < qs.length && !this.stop; i++) {
+        const r = await send(qs[i]);
+        if (r.res === 'erro') {
+          fail++;
+          lastErr = r.message;
+          if (fatal.test(lastErr)) break;
+        } else {
+          r.res === 'ok' ? ok++ : dup++;
+          done.push(qs[i]);
+        }
+        if (done.length >= 25) await this.markSent(done.splice(0), which);
+        this.progress = `${i + 1}/${qs.length}`;
+      }
+      if (done.length) await this.markSent(done, which);
+      const msg = t('{0}: {1} QSOs enviados{2}{3}{4}.', name, ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? t(', {0} recusados ({1})', fail, lastErr) : '', this.stop ? t(' — parado por você') : '');
+      this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
+    } catch (e) {
+      this.say(name + ': ' + (e instanceof Error ? e.message : String(e)), 'erro');
+    } finally {
+      this.busy = '';
+      this.progress = '';
+    }
+  }
+
+  async uploadWavelog(only: (q: Qso) => boolean = () => true) {
+    const qs = this.pendingWavelog().filter(only);
+    const name = 'Wavelog/Cloudlog';
+    if (!qs.length) return this.say(t('{0}: nenhum QSO pendente de envio.', name), 'ok');
+    const url = weblogApiUrl(this.cfg.wavelogUrl);
+    if (!url || !this.cfg.wavelogKey.trim()) return this.say(t('{0}: informe o endereço e a chave de API.', name), 'erro');
+    if (!isTauri()) return this.say(t('{0}: só no programa instalado.', name), 'erro');
+    await this.oneByOne(name, 'wavelog-up', 'wavelog', qs, async (q) => {
+      const r = await invoke<{ status: number; text: string }>('weblog_post', { url, body: weblogBody(this.cfg.wavelogKey, this.cfg.wavelogStation || '1', adifLine(q, app.station.call)) });
+      return weblogReply(r.status, r.text);
+    }, /chave|endereço|conectou/);
+  }
+
+  async uploadHrdlog(only: (q: Qso) => boolean = () => true) {
+    const qs = this.pendingHrdlog().filter(only);
+    const name = 'HRDlog';
+    if (!qs.length) return this.say(t('{0}: nenhum QSO pendente de envio.', name), 'ok');
+    const call = (this.cfg.hrdlogCall.trim() || app.station.call).toUpperCase();
+    if (!call || !this.cfg.hrdlogCode.trim()) return this.say(t('HRDlog: informe o indicativo e o código de envio.'), 'erro');
+    await this.oneByOne(name, 'hrdlog-up', 'hrdlog', qs, async (q) => {
+      const body = new URLSearchParams({ Callsign: call, Code: this.cfg.hrdlogCode.trim(), App: `ZuluLog ${VERSION}`, ADIFData: adifLine(q, app.station.call) }).toString();
+      const r = await httpRaw('https://robot.hrdlog.net/NewEntry.aspx', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (r.status !== 200) return { res: 'erro' as const, message: t('o HRDlog respondeu {0}', r.status) };
+      return hrdlogReply(r.text);
+    }, /não aceitos/);
+  }
+
   private async qrzApi(params: Record<string, string>) {
     const body = new URLSearchParams({ KEY: this.cfg.qrzlogKey.trim(), ...params }).toString();
     const r = await httpRaw('https://logbook.qrz.com/api', {
@@ -174,8 +296,8 @@ class QslSync {
     return qrzlogReply(r.text);
   }
 
-  async uploadQrz() {
-    const qs = this.pendingQrz();
+  async uploadQrz(only: (q: Qso) => boolean = () => true) {
+    const qs = this.pendingQrz().filter(only);
     if (!qs.length) return this.say(t('QRZ: nenhum QSO pendente de envio.'), 'ok');
     if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-up';
@@ -255,8 +377,8 @@ class QslSync {
     }
   }
 
-  async uploadLotw() {
-    const qs = this.pendingLotw();
+  async uploadLotw(only: (q: Qso) => boolean = () => true) {
+    const qs = this.pendingLotw().filter(only);
     if (!qs.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
     const path = this.tqsl.path;
     if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
@@ -312,8 +434,8 @@ class QslSync {
     }
   }
 
-  async uploadEqsl() {
-    const qs = this.pendingEqsl();
+  async uploadEqsl(only: (q: Qso) => boolean = () => true) {
+    const qs = this.pendingEqsl().filter(only);
     if (!qs.length) return this.say(t('eQSL: nenhum QSO pendente de envio.'), 'ok');
     if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-up';

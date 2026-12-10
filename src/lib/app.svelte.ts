@@ -272,6 +272,7 @@ class AppState {
       const saved = await this.store.add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
       this.notify(t('{0}: QSO com {1} gravado pelo WSJT-X', q.mode, q.call));
+      this.onQsoAdded?.(saved);
       if (this.draft.call === q.call && this.wsjtxDraft === q.call) {
         this.clearDraft();
         this.wsjtxDraft = '';
@@ -304,10 +305,14 @@ class AppState {
     };
   }
 
+  /** Chamado depois de gravar um QSO novo (envio automático). */
+  onQsoAdded: ((q: Qso) => void) | null = null;
+
   async addQso(q: Qso) {
     const saved = await this.store.add(this.fillEntity(q));
     this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
     this.notify(t('QSO com {0} gravado', q.call));
+    this.onQsoAdded?.(saved);
   }
 
   async updateQso(q: Qso) {

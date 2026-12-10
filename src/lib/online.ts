@@ -103,3 +103,54 @@ export function clublogReply(status: number, text: string): { ok: boolean; messa
   }
   return { ok: false, message: t('{0} (código {1})', txt || 'erro', status) };
 }
+
+// ---------------------------------------------------------------- Wavelog / Cloudlog e HRDlog
+
+/** Já foi para o Wavelog/Cloudlog? (marca própria do ZuluLog, não existe campo ADIF oficial) */
+export const weblogSent = (q: Qso) => (q.extra.APP_ZULULOG_WAVELOG ?? '').toUpperCase() === 'Y';
+/** Já foi para o HRDlog.net? (campo ADIF 3.1) */
+export const hrdlogSent = (q: Qso) => (q.extra.HRDLOG_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
+
+/** "log.exemplo.com/index.php/dashboard" → "https://log.exemplo.com/index.php/api/qso" */
+export function weblogApiUrl(base: string): string {
+  let u = base.trim().replace(/\/+$/, '');
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  u = u.replace(/\/index\.php(\/.*)?$/i, '').replace(/\/+$/, '');
+  return u + '/index.php/api/qso';
+}
+
+/** Corpo do pedido ao Wavelog/Cloudlog (um QSO). */
+export function weblogBody(key: string, stationId: string, adif: string): string {
+  return JSON.stringify({ key: key.trim(), station_profile_id: stationId.trim(), type: 'adif', string: adif });
+}
+
+/** Resposta do Wavelog/Cloudlog. */
+export function weblogReply(status: number, text: string): { res: 'ok' | 'dup' | 'erro'; message: string } {
+  let j: { status?: string; reason?: string; messages?: unknown } = {};
+  try {
+    j = JSON.parse(text);
+  } catch {
+    /* página de erro em HTML */
+  }
+  const msgs = Array.isArray(j.messages) ? j.messages.map(String).join(' ') : '';
+  const why = (j.reason ?? '') + ' ' + msgs;
+  if (/duplicate|dupe|already/i.test(why)) return { res: 'dup', message: t('já estava lá') };
+  if (status === 401 || /key|auth/i.test(j.reason ?? '')) return { res: 'erro', message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
+  if ((status === 200 || status === 201) && (j.status === 'created' || j.status === 'success' || j.status === 'ok')) return { res: 'ok', message: '' };
+  if (status === 404) return { res: 'erro', message: t('endereço não achado (confira o endereço do Wavelog/Cloudlog)') };
+  const txt = why.trim() || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return { res: 'erro', message: t('{0} (código {1})', txt || 'erro', status) };
+}
+
+/** Resposta do NewEntry.aspx do HRDlog (XML curto). */
+export function hrdlogReply(text: string): { res: 'ok' | 'dup' | 'erro'; message: string } {
+  const err = /<error>([^<]*)<\/error>/i.exec(text)?.[1]?.trim();
+  if (err) {
+    if (/dup/i.test(err)) return { res: 'dup', message: err };
+    return { res: 'erro', message: /code|invalid user|callsign/i.test(err) ? t('indicativo ou código de envio do HRDlog não aceitos') : err };
+  }
+  const ins = /<insert>\s*(\d+)\s*<\/insert>/i.exec(text)?.[1];
+  if (ins !== undefined) return Number(ins) > 0 ? { res: 'ok', message: '' } : { res: 'dup', message: t('já estava lá') };
+  return { res: 'erro', message: t('resposta inesperada do HRDlog') };
+}

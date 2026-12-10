@@ -3,7 +3,36 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
-  import { clublogSent, qrzlogConfirmed, qrzlogSent } from '../lib/online';
+  import { clublogSent, hrdlogSent, qrzlogConfirmed, qrzlogSent, weblogSent } from '../lib/online';
+  import { autosync } from '../lib/autosync.svelte';
+  import { UP_LABEL, type DownSvc, type UpSvc } from '../lib/autosync';
+
+  const UPS = Object.keys(UP_LABEL) as UpSvc[];
+  const DOWNS: [DownSvc, string][] = [['lotw', 'LoTW'], ['eqsl', 'eQSL'], ['qrz', 'QRZ.com']];
+  const wl = $derived({ pend: app.log.filter((q) => !weblogSent(q)).length, sent: app.log.filter(weblogSent).length });
+  const hl = $derived({ pend: app.log.filter((q) => !hrdlogSent(q)).length, sent: app.log.filter(hrdlogSent).length });
+  function flip<T>(list: T[], v: T, on: boolean): T[] {
+    return on ? [...new Set([...list, v])] : list.filter((x) => x !== v);
+  }
+  function setAuto(key: 'onSave' | 'every', s: UpSvc, on: boolean) {
+    autosync.cfg[key] = flip(autosync.cfg[key], s, on);
+    // primeira vez ligando: só QSOs de hoje em diante (não manda o log antigo inteiro sozinho)
+    if (on && !autosync.cfg.since) autosync.cfg.since = new Date().toISOString().slice(0, 10);
+    if (key === 'every' && on && !autosync.cfg.lastUp) autosync.cfg.lastUp = Date.now();
+    autosync.save();
+  }
+  function setDown(s: DownSvc, on: boolean) {
+    autosync.cfg.down = flip(autosync.cfg.down, s, on);
+    if (on && !autosync.cfg.lastDown) autosync.cfg.lastDown = Date.now();
+    autosync.save();
+  }
+  const nextTxt = $derived.by(() => {
+    const n = autosync.next;
+    if (n === null) return '';
+    const min = Math.max(0, Math.round((n - Date.now()) / 60000));
+    return min < 1 ? t('em instantes') : min < 120 ? t('em {0} min', min) : t('em {0} h', Math.round(min / 60));
+  });
+  const ready = (s: UpSvc) => qsl.ready(s);
 
   /** LoTW, eQSL, ClubLog e QRZ: dados de acesso, pendências e botões de enviar/baixar. */
   onMount(() => qsl.findTqsl().catch(() => undefined));
@@ -160,6 +189,83 @@
       </p>
     </div>
 
+    <div class="col">
+      <div class="h"><b>{t('Wavelog / Cloudlog')}</b> <span>{t('no seu servidor')}</span></div>
+      <div class="nums">
+        <span><b class="mono warn">{wl.pend}</b>{t('a enviar')}</span>
+        <span><b class="mono">{wl.sent}</b>{t('enviados')}</span>
+      </div>
+      <label>{t('Endereço')} <input class="mono" bind:value={qsl.cfg.wavelogUrl} onchange={() => qsl.save()} placeholder="https://log.exemplo.com" autocomplete="off" /></label>
+      <div class="grid">
+        <label>{t('Chave de API (leitura e escrita)')} <input class="mono" type="password" bind:value={qsl.cfg.wavelogKey} onchange={() => qsl.save()} autocomplete="off" /></label>
+        <label>{t('Nº da estação')} <input class="mono" bind:value={qsl.cfg.wavelogStation} onchange={() => qsl.save()} placeholder="1" autocomplete="off" /></label>
+      </div>
+      <div class="btns">
+        {#if qsl.busy === 'wavelog-up'}
+          <button class="primary" disabled>{t('Enviando {0}…', qsl.progress)}</button>
+          <button onclick={() => qsl.cancel()}>{t('Parar')}</button>
+        {:else}
+          <button class="primary" onclick={() => qsl.uploadWavelog()} disabled={!!qsl.busy || !wl.pend}>{t('Enviar {0} QSOs', wl.pend)}</button>
+        {/if}
+      </div>
+      <p class="note">{t('A chave fica no Wavelog/Cloudlog em')} <b>{t('Conta → API Keys')}</b>; {t('o número da estação aparece em Station Locations (coluna ID).')}</p>
+    </div>
+
+    <div class="col">
+      <div class="h"><b>{t('HRDlog')}</b> <span>{t('hrdlog.net')}</span></div>
+      <div class="nums">
+        <span><b class="mono warn">{hl.pend}</b>{t('a enviar')}</span>
+        <span><b class="mono">{hl.sent}</b>{t('enviados')}</span>
+      </div>
+      <div class="grid">
+        <label>{t('Indicativo')} <input class="mono" bind:value={qsl.cfg.hrdlogCall} onchange={() => qsl.save()} placeholder={app.station.call} autocomplete="off" /></label>
+        <label>{t('Código de envio')} <input class="mono" type="password" bind:value={qsl.cfg.hrdlogCode} onchange={() => qsl.save()} autocomplete="off" /></label>
+      </div>
+      <div class="btns">
+        {#if qsl.busy === 'hrdlog-up'}
+          <button class="primary" disabled>{t('Enviando {0}…', qsl.progress)}</button>
+          <button onclick={() => qsl.cancel()}>{t('Parar')}</button>
+        {:else}
+          <button class="primary" onclick={() => qsl.uploadHrdlog()} disabled={!!qsl.busy || !hl.pend}>{t('Enviar {0} QSOs', hl.pend)}</button>
+        {/if}
+      </div>
+      <p class="note">{t('O código de envio (Upload Code) chega por e-mail ao se cadastrar no HRDlog.net.')}</p>
+    </div>
+
+    <div class="col auto">
+      <div class="h"><b>{t('Envio automático e agenda')}</b> {#if autosync.running}<span class="run">{t('trabalhando…')}</span>{:else if nextTxt}<span>{t('próxima: {0}', nextTxt)}</span>{/if}</div>
+      <table>
+        <thead><tr><th></th><th title={t('Manda uns 20 segundos depois de gravar o QSO')}>{t('Ao gravar')}</th><th>{t('Na agenda')}</th></tr></thead>
+        <tbody>
+          {#each UPS as s (s)}
+            <tr class:off={!ready(s)}>
+              <td>{UP_LABEL[s]}{#if !ready(s)} <i title={t('Faltam os dados de acesso')}>⚠</i>{/if}</td>
+              <td><input type="checkbox" checked={autosync.cfg.onSave.includes(s)} onchange={(e) => setAuto('onSave', s, e.currentTarget.checked)} /></td>
+              <td><input type="checkbox" checked={autosync.cfg.every.includes(s)} onchange={(e) => setAuto('every', s, e.currentTarget.checked)} /></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <div class="inline">
+        <label>{t('Agenda: mandar a cada')}
+          <select bind:value={autosync.cfg.everyMin} onchange={() => autosync.save()}>
+            {#each [15, 30, 60, 120, 360, 720, 1440] as m (m)}<option value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>{/each}
+          </select>
+        </label>
+        <label>{t('Só QSOs desde')} <input type="date" bind:value={autosync.cfg.since} onchange={() => autosync.save()} /></label>
+      </div>
+      <div class="inline">
+        <span class="lbl">{t('Buscar confirmações:')}</span>
+        {#each DOWNS as [s, label] (s)}
+          <label class="ck"><input type="checkbox" checked={autosync.cfg.down.includes(s)} onchange={(e) => setDown(s, e.currentTarget.checked)} /> {label}</label>
+        {/each}
+        <select bind:value={autosync.cfg.downHours} onchange={() => autosync.save()}>
+          {#each [1, 3, 6, 12, 24] as h (h)}<option value={h}>{t('a cada {0} h', h)}</option>{/each}
+        </select>
+      </div>
+      <p class="note">{t('Só funciona com o ZuluLog aberto. Um serviço por vez, e nunca junto com um envio que você mandou. O que der certo ou errado aparece em Atividade. O LoTW precisa do TQSL com o certificado sem senha (ou com a senha guardada no TQSL).')}</p>
+    </div>
+
     <div class="col act">
       <div class="h">
         <b>{t('Atividade')}</b>
@@ -244,6 +350,52 @@
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
+  }
+  .auto table {
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .auto th {
+    font-weight: 500;
+    color: var(--muted);
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .auto td {
+    padding: 1px 10px 1px 0;
+  }
+  .auto td + td {
+    text-align: center;
+  }
+  .auto tr.off td:first-child {
+    color: var(--dim);
+  }
+  .auto input[type='checkbox'] {
+    width: auto;
+  }
+  .auto .inline {
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .auto .ck {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .auto select,
+  .auto input[type='date'] {
+    width: auto;
+  }
+  .lbl {
+    color: var(--muted);
+  }
+  .run {
+    color: #f59e0b !important;
   }
   .small {
     padding: 3px 8px;

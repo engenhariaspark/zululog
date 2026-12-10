@@ -2,6 +2,7 @@
 
 mod backup;
 mod cluster;
+mod weblog;
 mod janelas;
 mod keyer;
 mod rig;
@@ -59,6 +60,7 @@ pub fn run() {
             cluster::cluster_disconnect,
             cluster::cluster_send,
             cluster::cluster_sources,
+            weblog::weblog_post,
             backup::db_info,
             backup::backup_default_dir,
             backup::backup_prune,
