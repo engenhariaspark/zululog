@@ -1,6 +1,7 @@
 /** DX Cluster, consulta QRZ/HamQTH e backup do banco: estado e configurações. */
 import { isTauri } from './store';
 import { addSpot, CLUSTERS, toSpotItem, type SpotItem } from './spots';
+import { backupSubdir, currentLogFile } from './logfile';
 import { CallLookup, type CallData, type LookupSettings } from './qrz';
 
 function load<T>(key: string, def: T): T {
@@ -256,13 +257,17 @@ class DbStore {
 
   async refresh() {
     if (!isTauri()) return;
-    this.info = await invoke('db_info');
+    this.info = await invoke('db_info', { path: currentLogFile() || null });
     this.defaultDir = await invoke<string>('backup_default_dir');
+    if (currentLogFile()) await invoke('ensure_dir', { path: this.dir() });
     this.files = await invoke<BackupFile[]>('backup_prune', { dir: this.dir(), keep: 10_000 });
   }
 
+  /** Pasta do backup; um log que não é o principal vai numa subpasta com o nome dele. */
   dir() {
-    return this.cfg.dir.trim() || this.defaultDir;
+    const base = (this.cfg.dir.trim() || this.defaultDir).replace(/[\\/]+$/, '');
+    const f = currentLogFile();
+    return f && base ? `${base}\\${backupSubdir(f)}` : base;
   }
 
   /** Faz a cópia e apaga as mais antigas. Devolve o caminho do arquivo. */
@@ -275,11 +280,12 @@ class DbStore {
       const pad = (n: number) => String(n).padStart(2, '0');
       const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
       const dir = this.dir().replace(/[\\/]+$/, '');
+      if (currentLogFile()) await invoke('ensure_dir', { path: dir });
       const path = `${dir}\\zululog-${stamp}.db`;
       await backupTo(path);
       const keep = Math.max(1, Number(this.cfg.keep) || 10);
       this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep });
-      this.info = await invoke('db_info');
+      this.info = await invoke('db_info', { path: currentLogFile() || null });
       await this.copyMirror(path, keep);
       return path;
     } finally {
@@ -308,10 +314,16 @@ class DbStore {
   async autoBackup(backupTo: ((p: string) => Promise<void>) | undefined): Promise<string | undefined> {
     if (!isTauri() || !this.cfg.auto || !backupTo) return undefined;
     const today = new Date().toISOString().slice(0, 10);
-    if (this.cfg.last === today) return undefined;
+    // outro arquivo de log tem a sua própria data de backup
+    const f = currentLogFile();
+    const key = f ? `zululog.backup.ultimo.${backupSubdir(f)}` : '';
+    if ((key ? localStorage.getItem(key) : this.cfg.last) === today) return undefined;
     const p = await this.backupNow(backupTo);
-    this.cfg.last = today;
-    this.save();
+    if (key) localStorage.setItem(key, today);
+    else {
+      this.cfg.last = today;
+      this.save();
+    }
     return p;
   }
 

@@ -116,7 +116,7 @@
         {/if}
       </span>
     {/if}
-    <span class="r">{t('By Edimilson Pereira de Lucena PR8EP · {0} · v{1}', app.storeKind === 'sqlite' ? 'zululog.db' : t('modo navegador'), VERSION)}</span>
+    <span class="r">{t('By Edimilson Pereira de Lucena PR8EP · {0} · v{1}', app.storeKind === 'sqlite' ? app.logLabel : t('modo navegador'), VERSION)}</span>
   </footer>
 </div>
 

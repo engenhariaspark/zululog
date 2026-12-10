@@ -24,6 +24,10 @@ export const VERSION: string = __APP_VERSION__;
 
 export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
 import { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
+import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
+import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
+
+const RECENT_KEY = 'zululog.arquivos.recentes';
 
 const LOCKS_KEY = 'zululog.cadeados';
 const COMPACT_KEY = 'zululog.compacto';
@@ -85,6 +89,13 @@ class AppState {
   }
   log = $state<Qso[]>([]);
   station = $state<Station>(loadStation());
+  /** Perfis de estação; `station` é sempre a do perfil ativo. */
+  profiles = $state<ProfileSet>(loadProfiles(localStorage.getItem(PROFILES_KEY), loadStation()));
+  /** Station Location do TQSL: quem guarda é o QSL Manager (ligado por ele). */
+  lotwLocation: { get: () => string; set: (v: string) => void } = { get: () => '', set: () => undefined };
+  /** Arquivo de log aberto ('' = o principal). */
+  logFile = currentLogFile();
+  recentLogs = $state<string[]>((() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); } catch { return []; } })());
   cty = $state<CtyDb>(new CtyDb());
   /** Data da base de países em uso (AAAA-MM-DD). */
   ctyDate = $state(BUNDLED_CTY_DATE);
@@ -149,7 +160,19 @@ class AppState {
       this.storeKind = this.store.kind;
       this.log = await this.store.all();
     } catch (e) {
-      this.notify(t('Não consegui abrir o log: ') + String(e), 'erro');
+      if (this.logFile) {
+        // o outro arquivo não abriu: volta ao log principal
+        localStorage.removeItem(LOGFILE_KEY);
+        this.logFile = '';
+        try {
+          this.store = await openStore();
+          this.storeKind = this.store.kind;
+          this.log = await this.store.all();
+        } catch {
+          /* o aviso abaixo basta */
+        }
+        this.notify(t('Não consegui abrir aquele log ({0}). Voltei ao log principal.', String(e)), 'erro');
+      } else this.notify(t('Não consegui abrir o log: ') + String(e), 'erro');
     }
     this.ready = true;
     if (!this.station.call) this.openWizard(0);
@@ -399,6 +422,85 @@ class AppState {
   saveStation(s: Station) {
     this.station = s;
     saveStation(s);
+    this.profiles = updateProfile(this.profiles, this.profiles.active, { station: { ...s } });
+    this.saveProfiles();
+  }
+
+  private saveProfiles() {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(this.profiles));
+  }
+
+  get profile() {
+    return activeProfile(this.profiles);
+  }
+
+  /** Troca o perfil ativo: estação e Station Location do LoTW. */
+  switchProfile(id: string) {
+    if (id === this.profiles.active || !this.profiles.list.some((p) => p.id === id)) return;
+    // o Station Location em uso fica guardado no perfil que sai
+    this.profiles = updateProfile(this.profiles, this.profiles.active, { lotwLocation: this.lotwLocation.get() });
+    this.profiles = { ...this.profiles, active: id };
+    const p = activeProfile(this.profiles);
+    this.station = { ...p.station };
+    saveStation(this.station);
+    if (p.lotwLocation) this.lotwLocation.set(p.lotwLocation);
+    this.saveProfiles();
+    this.notify(t('Perfil: {0} ({1})', p.name, p.station.call || '—'));
+  }
+
+  /** Novo perfil copiando a estação dada; fica ativo. */
+  newProfile(name: string, from: Station) {
+    this.profiles = updateProfile(this.profiles, this.profiles.active, { lotwLocation: this.lotwLocation.get() });
+    this.profiles = addProfile(this.profiles, name, from, this.lotwLocation.get());
+    this.station = { ...from };
+    saveStation(this.station);
+    this.saveProfiles();
+  }
+
+  renameProfile(name: string) {
+    this.profiles = updateProfile(this.profiles, this.profiles.active, { name });
+    this.saveProfiles();
+  }
+
+  deleteProfile(id: string) {
+    const wasActive = id === this.profiles.active;
+    this.profiles = removeProfile(this.profiles, id);
+    if (wasActive) {
+      const p = activeProfile(this.profiles);
+      this.station = { ...p.station };
+      saveStation(this.station);
+      if (p.lotwLocation) this.lotwLocation.set(p.lotwLocation);
+    }
+    this.saveProfiles();
+  }
+
+  /** Nome do log aberto para o rodapé. */
+  get logLabel(): string {
+    return this.logFile ? logName(this.logFile) : 'zululog.db';
+  }
+
+  /** Abre outro arquivo de log (recarrega o programa com ele). */
+  switchLog(path: string) {
+    const p = path.trim();
+    if (p === this.logFile) return;
+    if (this.logFile) this.recentLogs = pushRecent(this.recentLogs, this.logFile);
+    if (p) this.recentLogs = pushRecent(this.recentLogs, p);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(this.recentLogs));
+    if (p) localStorage.setItem(LOGFILE_KEY, p);
+    else localStorage.removeItem(LOGFILE_KEY);
+    location.reload();
+  }
+
+  async openLogFile() {
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    const f = await open({ title: t('Abrir outro arquivo de log'), multiple: false, filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db', 'sqlite'] }] });
+    if (typeof f === 'string') this.switchLog(f);
+  }
+
+  async newLogFile() {
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const f = await save({ title: t('Novo arquivo de log'), defaultPath: 'novo-log.db', filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db'] }] });
+    if (f) this.switchLog(/\.db$/i.test(f) ? f : f + '.db');
   }
 
   async importAdif() {

@@ -62,6 +62,7 @@ pub fn run() {
             cluster::cluster_sources,
             weblog::weblog_post,
             backup::db_info,
+            backup::ensure_dir,
             backup::backup_default_dir,
             backup::backup_prune,
             backup::backup_copy,

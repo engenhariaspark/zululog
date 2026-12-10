@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../lib/ask.svelte';
   import { t, lang, LANGS, setLang } from '../lib/i18n';
   import { fillFromCall } from '../lib/station';
   import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
@@ -37,6 +38,22 @@
 
   let tab = $state<Tab>(app.settingsTab);
   let s = $state({ ...app.station });
+  let profName = $state(app.profile.name);
+  function pickProfile(id: string) {
+    app.switchProfile(id);
+    s = { ...app.station };
+    profName = app.profile.name;
+  }
+  function addProf() {
+    app.newProfile(t('Perfil {0}', app.profiles.list.length + 1), { ...s, txPwr: Number(s.txPwr) || 100 });
+    profName = app.profile.name;
+  }
+  async function delProf() {
+    if (!(await ask(t('Apagar o perfil "{0}"? Os QSOs já gravados não mudam.', app.profile.name), true))) return;
+    app.deleteProfile(app.profiles.active);
+    s = { ...app.station };
+    profName = app.profile.name;
+  }
   let profiles = $state<RigProfile[]>($state.snapshot(rig.rigs.profiles) as RigProfile[]);
   let active = $state(rig.rigs.active);
   let editId = $state(rig.rigs.active || rig.rigs.profiles[0]?.id || '');
@@ -122,6 +139,7 @@
     else s.grid = s.grid.toUpperCase();
     s = fillFromCall(s, app.lookup(s.call));
     app.saveStation({ ...s, txPwr: Number(s.txPwr) || 100 });
+    app.renameProfile(profName);
 
     const rigChanged = JSON.stringify(rig.rigs) !== JSON.stringify({ profiles, active });
     rig.rigs = { profiles: $state.snapshot(profiles) as RigProfile[], active };
@@ -169,6 +187,18 @@
   </div>
 
   {#if tab === 'estacao'}
+    <div class="profbar">
+      <label
+        >{t('Perfil')}
+        <select value={app.profiles.active} onchange={(e) => pickProfile(e.currentTarget.value)}>
+          {#each app.profiles.list as p (p.id)}<option value={p.id}>{p.name} · {p.station.call || '—'}</option>{/each}
+        </select>
+      </label>
+      <label>{t('Nome do perfil')} <input bind:value={profName} placeholder={t('Casa, Portátil, POTA…')} /></label>
+      <button class="small" onclick={addProf} title={t('Novo perfil com os dados abaixo; depois mude o que for diferente')}>+ {t('Novo perfil')}</button>
+      <button class="small ghost" onclick={delProf} disabled={app.profiles.list.length < 2}>{t('Apagar')}</button>
+    </div>
+    <p class="muted hint">{t('Cada perfil tem a sua estação (indicativo, local, grid, equipamento, POTA/SOTA) e lembra o Station Location do LoTW. Trocar de perfil descarta o que não foi salvo nesta aba.')}</p>
     <div class="grid">
       <label>{t('Indicativo')} <input class="mono" bind:value={s.call} placeholder={t('PR8EP')} /></label>
       <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder={t('GI85ma')} /></label>
@@ -359,6 +389,18 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+  .profbar {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    padding: 8px;
+    border: 1px solid #f59e0b55;
+    border-radius: 8px;
+    margin-bottom: 4px;
+  }
+  .profbar label {
+    flex: 1;
   }
   .grid.g3 {
     grid-template-columns: 1fr 1fr 1fr;

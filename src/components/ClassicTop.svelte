@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProfileSwitch from './ProfileSwitch.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
@@ -110,6 +111,7 @@
   <div class="clock">
     <span class="mono utc">{utc}<small>Z</small></span>
     {#if app.station.call}<button class="ghost st mono" onclick={() => app.openSettings()} title={t('Configurar a estação')}>{app.station.call} · {app.station.grid || '—'}</button>{/if}
+    <ProfileSwitch />
   </div>
 
   <ToolsMenu />

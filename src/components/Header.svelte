@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProfileSwitch from './ProfileSwitch.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
@@ -32,6 +33,7 @@
       {#if app.station.grid}<span class="mono grid">{app.station.grid}</span>{/if}
     </button>
   {/if}
+  <ProfileSwitch />
 
   <div class="clock" title={t('Hora UTC (Zulu)')}>
     <span class="mono time">{utcTime}<small>Z</small></span>

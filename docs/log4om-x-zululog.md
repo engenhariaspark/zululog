@@ -49,7 +49,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **Agendador** (Program Scheduler): mandar ao LoTW/eQSL/ClubLog/QRZ sozinho de tempos em tempos e baixar confirmações.
 - **Envio na hora** do QSO (ClubLog em tempo real, QRZ, HRDlog, Cloudlog/Wavelog).
 
-### 6. Vários perfis de estação
+### 6. Vários perfis de estação — ✅ feito na 0.18.0 (perfis + outro arquivo de log)
 - **My References / várias configurações**: casa, portátil, POTA/SOTA, outro indicativo — trocar com um clique (o Log4OM mostra "Profile: New config" no título).
 - Abrir **outro arquivo de log** (o Log4OM mostra o .SQLite em uso no rodapé).
 

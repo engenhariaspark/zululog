@@ -82,6 +82,13 @@ export const HELP: HelpTopic[] = [
   },
   // ---------- rádio
   {
+    id: 'perfis',
+    group: 'Começando',
+    title: 'Perfis de estação e outro arquivo de log',
+    body: `<p><b>Perfis</b>: em <b>Configurações → Estação</b>, <b>+ Novo perfil</b> copia a estação atual; dê um nome (Casa, Portátil, POTA, outro indicativo) e mude o que for diferente — indicativo, grid, local, equipamento, POTA/SOTA/IOTA. Com mais de um perfil aparece um seletor na barra de cima para trocar com um clique. Cada perfil lembra o <b>Station Location</b> do TQSL usado no LoTW. Os QSOs novos levam os dados do perfil ativo; os já gravados não mudam.</p>
+<p><b>Outro arquivo de log</b>: em <b>Configurações → Banco de dados</b>, <b>Novo log…</b> cria um arquivo separado (expedição, concurso, outro indicativo) e <b>Abrir outro log…</b> abre um existente. O ZuluLog recarrega com ele; o nome aparece no rodapé, e o backup dele vai numa subpasta com o mesmo nome. <b>Voltar ao log principal</b> volta ao <code>zululog.db</code>. Banco de outro programa (como o do Log4OM) não é aberto: exporte um ADIF nele e importe aqui.</p>`,
+  },
+  {
     id: 'radio',
     group: 'Rádio e programas',
     title: 'Ligar o rádio (CAT)',

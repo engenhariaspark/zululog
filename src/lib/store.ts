@@ -4,6 +4,8 @@
  * - No navegador (só para desenvolver a tela): localStorage.
  * O log inteiro também fica em memória: 100 mil QSOs cabem com folga.
  */
+import { currentLogFile, sqliteUrl } from './logfile';
+import { t } from './i18n';
 import type { Qso } from './types';
 
 /** QSO apagado que ainda pode voltar. */
@@ -61,7 +63,16 @@ class SqliteStore implements LogStore {
 
   static async open(): Promise<SqliteStore> {
     const { default: Database } = await import('@tauri-apps/plugin-sql');
-    const db = await Database.load('sqlite:zululog.db');
+    const file = currentLogFile();
+    const db = await Database.load(sqliteUrl(file));
+    if (file) {
+      // não mexer num banco de outro programa (ex.: o .SQLite do Log4OM)
+      const tabs = await db.select<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+      if (tabs.length && !tabs.some((x) => x.name === 'qso')) {
+        await db.close().catch(() => undefined);
+        throw new Error(t('{0} não é um log do ZuluLog (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file));
+      }
+    }
     await db.execute(`CREATE TABLE IF NOT EXISTS qso (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       call TEXT NOT NULL,

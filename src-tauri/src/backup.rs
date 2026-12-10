@@ -28,15 +28,25 @@ fn db_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("zululog.db"))
 }
 
+/// `path` = outro arquivo de log aberto (vazio = o principal).
 #[tauri::command]
-pub fn db_info(app: AppHandle) -> Result<DbInfo, String> {
-    let p = db_path(&app)?;
+pub fn db_info(app: AppHandle, path: Option<String>) -> Result<DbInfo, String> {
+    let p = match path.filter(|p| !p.trim().is_empty()) {
+        Some(p) => PathBuf::from(p),
+        None => db_path(&app)?,
+    };
     let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
     Ok(DbInfo {
         dir: p.parent().map(|d| d.display().to_string()).unwrap_or_default(),
         path: p.display().to_string(),
         size,
     })
+}
+
+/// Cria a pasta (backup de um log que não é o principal vai numa subpasta).
+#[tauri::command]
+pub fn ensure_dir(path: String) -> Result<(), String> {
+    std::fs::create_dir_all(&path).map_err(|e| format!("não criei {path}: {e}"))
 }
 
 /// Documentos\ZuluLog\backup (cria se não existir).

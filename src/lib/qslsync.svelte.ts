@@ -510,5 +510,14 @@ class QslSync {
 
 export const qsl = new QslSync();
 
+// cada perfil de estação lembra o seu Station Location do TQSL
+app.lotwLocation = {
+  get: () => qsl.cfg.location,
+  set: (v: string) => {
+    qsl.cfg.location = v;
+    qsl.save();
+  },
+};
+
 // só no modo de desenvolvimento: abrir a janela de confirmações pelo console para testar a tela
 if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__zuluQsl = { qsl, confirmationReport };

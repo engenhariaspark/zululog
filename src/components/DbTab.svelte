@@ -85,6 +85,26 @@
     <button class="ghost" onclick={() => app.exportAdif()}>{t('Exportar ADIF…')}</button>
   </div>
 
+  <h3>{t('Outro arquivo de log')}</h3>
+  <p class="note">
+    {#if app.logFile}{t('Aberto agora: {0}. O backup dele vai numa subpasta com esse nome.', app.logLabel)}
+    {:else}{t('Aberto agora: o log principal (zululog.db).')}{/if}
+    {t('Um log separado serve para expedição, concurso ou outro indicativo sem misturar com o principal. O ZuluLog recarrega ao trocar.')}
+  </p>
+  <div class="btns">
+    <button class="ghost" onclick={() => app.openLogFile()}>{t('Abrir outro log…')}</button>
+    <button class="ghost" onclick={() => app.newLogFile()}>{t('Novo log…')}</button>
+    {#if app.logFile}<button class="primary" onclick={() => app.switchLog('')}>{t('Voltar ao log principal')}</button>{/if}
+  </div>
+  {#if app.recentLogs.filter((p) => p !== app.logFile).length}
+    <div class="recent">
+      <i>{t('Recentes:')}</i>
+      {#each app.recentLogs.filter((p) => p !== app.logFile) as p (p)}
+        <button class="ghost small mono" onclick={() => app.switchLog(p)} title={p}>{p.split(/[\\/]/).pop()}</button>
+      {/each}
+    </div>
+  {/if}
+
   <h3>{t('Backup')}</h3>
   <label class="ck big"
     ><input type="checkbox" bind:checked={db.cfg.auto} onchange={() => db.save()} /> {t('Backup automático uma vez por dia, ao abrir o programa')}</label
@@ -172,6 +192,17 @@
     font-size: 13px;
     color: var(--accent);
     font-weight: 600;
+  }
+  .recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .recent i {
+    color: var(--muted);
   }
   .facts {
     display: flex;
