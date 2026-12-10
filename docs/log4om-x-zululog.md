@@ -26,19 +26,17 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 
 ## O que falta (sugestão de ordem)
 
-### 1. Entrada do QSO (pequeno, uso diário)
+### 1. Entrada do QSO — ✅ feito na 0.14.0
 - **Cadeado nos campos** (banda, modo, comentário, nota, potência): o valor fica preso entre QSOs.
 - **Início e Fim** do QSO separados (TIME_ON / TIME_OFF) com botão de travar.
 - **RX Freq / RX Band** (FREQ_RX, BAND_RX): grava o split e a frequência de recepção do satélite.
 - Campo **Nota** separado do Comentário (NOTES).
 - **Entrada compacta** (só a linha do QSO, para concurso e expedição).
 
-### 2. Concurso (Contest)
-- Modo concurso: número de série automático, troca (exchange) por concurso, aviso de **dupe**.
-- Lista de concursos (CQ WW, WPX, ARRL DX, IARU, CQMM, Field Day…) com as regras de troca.
-- Exportar **Cabrillo**; placar de pontos/multiplicadores.
+### 2. Concurso — NÃO vai ter (decisão do PR8EP, 10/12/2026)
+- Para concurso o operador usa o **N1MM Logger+**. No ZuluLog fica só receber os QSOs do N1MM (ver item 8, UDP) e importar o ADIF dele.
 
-### 3. Manipulador de CW e voz
+### 3. Manipulador de CW — ✅ feito na 0.15.0 (falta o voice keyer)
 - **WinKeyer** (porta COM) e CW pelo CAT (KY; do Yaesu/Kenwood) com **memórias F1–F8** (CQ, 5NN, TU…) e macros (indicativo, série, nome).
 - **Voice keyer**: tocar WAV gravado pela placa de som com PTT pelo CAT.
 
