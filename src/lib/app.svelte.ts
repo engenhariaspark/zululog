@@ -22,40 +22,18 @@ import { clearAuto, fillEmpty, type AutoValues } from './autofill';
 /** Versão do package.json (o vite põe no lugar na hora de montar). */
 export const VERSION: string = __APP_VERSION__;
 
-/** O QSO sendo digitado. */
-export interface Draft {
-  call: string;
-  band: string;
-  mode: string;
-  freq: string;
-  rstSent: string;
-  rstRcvd: string;
-  name: string;
-  qth: string;
-  grid: string;
-  comment: string;
-  /** Data e hora UTC do início; vazio = segue o relógio. */
-  date: string;
-  time: string;
-  txPwr: string;
-}
+export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
+import { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
 
-export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr' | 'rstSent' | 'rstRcvd'>): Draft {
-  return {
-    call: '',
-    band: prev?.band ?? '20m',
-    mode: prev?.mode ?? 'SSB',
-    freq: prev?.freq ?? '',
-    rstSent: prev?.rstSent ?? '59',
-    rstRcvd: prev?.rstRcvd ?? '59',
-    name: '',
-    qth: '',
-    grid: '',
-    comment: '',
-    date: '',
-    time: '',
-    txPwr: prev?.txPwr ?? '',
-  };
+const LOCKS_KEY = 'zululog.cadeados';
+const COMPACT_KEY = 'zululog.compacto';
+
+function loadLocks(): Partial<Record<LockField, boolean>> {
+  try {
+    return JSON.parse(localStorage.getItem(LOCKS_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
 }
 
 export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel' | 'ft8';
@@ -68,6 +46,25 @@ export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
+  /** Cadeados dos campos do QSO (guardados entre aberturas). */
+  locks = $state<Partial<Record<LockField, boolean>>>(loadLocks());
+  /** Entrada compacta: só indicativo, RST, nome, comentário e frequência. */
+  compact = $state(typeof localStorage !== 'undefined' && localStorage.getItem(COMPACT_KEY) === '1');
+
+  toggleLock(f: LockField) {
+    this.locks[f] = !this.locks[f];
+    localStorage.setItem(LOCKS_KEY, JSON.stringify(this.locks));
+  }
+
+  toggleCompact() {
+    this.compact = !this.compact;
+    localStorage.setItem(COMPACT_KEY, this.compact ? '1' : '0');
+  }
+
+  /** Limpa o QSO digitado, mantendo os campos travados. */
+  clearDraft() {
+    Object.assign(this.draft, nextDraft(this.draft, this.locks));
+  }
   /** O que foi preenchido sozinho no QSO sendo digitado (sai ao trocar o indicativo). */
   private autoVals: AutoValues = {};
 
@@ -274,7 +271,7 @@ class AppState {
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
       this.notify(t('{0}: QSO com {1} gravado pelo WSJT-X', q.mode, q.call));
       if (this.draft.call === q.call && this.wsjtxDraft === q.call) {
-        Object.assign(this.draft, emptyDraft(this.draft));
+        this.clearDraft();
         this.wsjtxDraft = '';
       }
     }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
   import { onMount } from 'svelte';
-  import { app, emptyDraft } from '../lib/app.svelte';
+  import { app, type LockField } from '../lib/app.svelte';
+  import { endIso, entryExtra, parseUtc } from '../lib/qsoentry';
   import { BANDS, MODES, bandOf, defaultRst } from '../lib/bands';
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
@@ -40,17 +41,31 @@
   onMount(() => callEl?.focus());
 
   // Com o rádio ligado, frequência, banda e modo seguem o rádio.
-  let lastHz = 0;
+  let lastHz = '';
+  /** RX Freq segue o rádio em split (a não ser que esteja travada). */
+  function rxFromRig() {
+    const { connected, freqHz, txHz } = rig.live;
+    if (app.locks.rxFreq || !connected || !freqHz) return;
+    const split = !!txHz && txHz !== freqHz;
+    app.draft.rxFreq = split ? mhzTxt(freqHz) : '';
+    app.draft.rxBand = split ? (bandOf(freqHz / 1e6) ?? '') : '';
+  }
+  const mhzTxt = (hz: number) => (hz / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
   let lastRigMode = '';
   $effect(() => {
-    const { connected, freqHz, mode } = rig.live;
+    const { connected, freqHz, mode, txHz } = rig.live;
     if (!connected || !freqHz) return;
-    if (freqHz !== lastHz) {
-      lastHz = freqHz;
-      const mhz = freqHz / 1e6;
-      app.draft.freq = mhz.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    // Em split o ADIF quer FREQ = transmissão e FREQ_RX = recepção.
+    const split = !!txHz && txHz !== freqHz;
+    const tx = split ? txHz! : freqHz;
+    const fkey = tx + "|" + (split ? freqHz : 0);
+    if (fkey !== lastHz) {
+      lastHz = fkey;
+      const mhz = tx / 1e6;
+      if (!app.locks.freq) app.draft.freq = mhzTxt(tx);
       const b = bandOf(mhz);
-      if (b) app.draft.band = b;
+      if (b && !app.locks.band) app.draft.band = b;
+      rxFromRig();
     }
     // modo do WSJT-X vale mais que o do rádio (o rádio só diz "DATA")
     const wmode = rig.wsjtx && Date.now() - rig.wsjtxSeen < 30_000 ? rig.wsjtx.mode : '';
@@ -58,7 +73,7 @@
     if (key !== lastRigMode) {
       lastRigMode = key;
       const m = wmode && ['DATA-U', 'DATA-L', 'DATA-FM', ''].includes(mode) ? wmode.toUpperCase() : logModeFromRig(mode, app.draft.mode);
-      if (m && m !== app.draft.mode) {
+      if (m && m !== app.draft.mode && !app.locks.mode) {
         app.draft.mode = m;
         onMode();
       }
@@ -92,6 +107,11 @@
     if (b) app.draft.band = b;
   }
 
+  function onRxFreq() {
+    const mhz = Number(app.draft.rxFreq.replace(',', '.'));
+    app.draft.rxBand = app.draft.rxFreq && mhz > 0 ? (bandOf(mhz) ?? '') : '';
+  }
+
   function onBand() {
     const mhz = Number(app.draft.freq.replace(',', '.'));
     if (app.draft.freq && bandOf(mhz) !== app.draft.band) app.draft.freq = '';
@@ -112,13 +132,7 @@
 
   function startIso(): string | null {
     const dr = app.draft;
-    if (dr.date || dr.time) {
-      const date = dr.date || new Date().toISOString().slice(0, 10);
-      const hhmm = dr.time.replace(/\D/g, '').padEnd(4, '0').slice(0, 6).padEnd(6, '0');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-      const iso = `${date}T${hhmm.slice(0, 2)}:${hhmm.slice(2, 4)}:${hhmm.slice(4, 6)}Z`;
-      return isNaN(Date.parse(iso)) ? null : iso;
-    }
+    if (dr.date || dr.time) return parseUtc(dr.date, dr.time);
     return (startedAt ?? new Date()).toISOString().slice(0, 19) + 'Z';
   }
 
@@ -134,6 +148,11 @@
       error = t('Data ou hora inválida (use AAAA-MM-DD e HHMM)');
       return;
     }
+    const end = endIso(start, dr.endDate, dr.endTime, !!(dr.date || dr.time));
+    if (end === null) {
+      error = t('Fim do QSO inválido (use AAAA-MM-DD e HHMM)');
+      return;
+    }
     if (dr.grid && !isGrid(dr.grid)) {
       error = t('Grid inválido (ex.: GI85 ou GI85ma)');
       return;
@@ -142,7 +161,7 @@
     const q: Qso = {
       call: dr.call,
       start,
-      end: new Date().toISOString().slice(0, 19) + 'Z',
+      end,
       band: dr.band,
       mode: dr.mode,
       freq: freq && isFinite(freq) ? freq : undefined,
@@ -155,15 +174,15 @@
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
       txPwr: Number(dr.txPwr) || app.station.txPwr || undefined,
-      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call) },
+      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand) },
     };
-    if (q.end! < q.start) q.end = undefined;
     await app.addQso(q);
     clear();
   }
 
   function clear() {
-    Object.assign(app.draft, emptyDraft(app.draft));
+    app.clearDraft();
+    rxFromRig();
     app.draft.rstSent = defaultRst(app.draft.mode);
     app.draft.rstRcvd = defaultRst(app.draft.mode);
     startedAt = null;
@@ -183,9 +202,21 @@
   }
 </script>
 
+{#snippet lk(f: LockField)}
+  <button
+    type="button"
+    class="lock"
+    class:on={app.locks[f]}
+    tabindex="-1"
+    onclick={() => app.toggleLock(f)}
+    title={app.locks[f] ? t('Travado: fica para o próximo QSO e o rádio não muda (clique para soltar)') : t('Travar este campo')}
+    aria-pressed={!!app.locks[f]}
+  >{app.locks[f] ? '🔒' : '🔓'}</button>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 {#if variant === 'classica'}
-<section class="cl-entry" onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
+<section class="cl-entry" class:compact={app.compact} onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
   <div class="cl-row top">
     <input
       bind:this={callEl}
@@ -200,39 +231,46 @@
     />
     <label class="in">S<input class="mono" bind:value={app.draft.rstSent} title={t('RST enviado')} /></label>
     <label class="in">R<input class="mono" bind:value={app.draft.rstRcvd} title={t('RST recebido')} /></label>
-  </div>
-  <div class="cl-grid">
-    <span class="k">{t('Nome')}</span><input bind:value={app.draft.name} placeholder={t('Nome do operador')} />
-    <span class="k">{t('Grid')}</span><input class="mono grid" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" />
-
-    <span class="k">QTH</span><input bind:value={app.draft.qth} />
-    <span class="k">{t('Início')}</span>
-    <span class="pair"><input class="mono" bind:value={app.draft.date} placeholder={t('data agora')} title={t('Data UTC (AAAA-MM-DD)')} /><input class="mono" bind:value={app.draft.time} placeholder={t('hora agora')} title={t('Hora UTC (HHMM)')} /></span>
-
-    <span class="k">{t('Banda')}</span>
-    <select bind:value={app.draft.band} onchange={onBand}>
-      {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
-    </select>
-    <span class="k">{t('Potência')}</span><input class="mono" bind:value={app.draft.txPwr} placeholder={String(app.station.txPwr || '')} title={t('Potência (W)')} />
-
-    <span class="k">{t('Modo')}</span>
-    <select bind:value={app.draft.mode} onchange={onMode}>
-      {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
-    </select>
-    <span class="k">{t('Comentário')}</span><input bind:value={app.draft.comment} />
-
-    <span class="k">{t('País')}</span><input readonly tabindex="-1" class="ro" value={info?.name ?? ''} />
-    <span class="k">ITU / CQ</span>
-    <span class="pair"><input readonly tabindex="-1" class="ro mono" value={info?.ituz ?? ''} /><input readonly tabindex="-1" class="ro mono" value={info?.cqz ?? ''} /></span>
-
-    <span class="k">{t('Freq')}</span>
-    <input class="mono" bind:value={app.draft.freq} onchange={onFreq} placeholder="14.074" inputmode="decimal" title={t('Frequência (MHz)')} />
-    <span class="k"></span>
     <span class="acts">
       {#if dupe}<span class="dupe" title={t('Já tem QSO com ele hoje nesta banda e modo')}>!</span>{/if}
+      <button class="ghost small" onclick={() => app.toggleCompact()} title={app.compact ? t('Mostrar todos os campos') : t('Entrada compacta: só o essencial')}>{app.compact ? t('Completa') : t('Compacta')}</button>
       <button class="ghost" onclick={clear} title="Esc">{t('Limpar')}</button>
       <button class="primary" onclick={save} title="Enter">{t('Gravar')}</button>
     </span>
+  </div>
+  <div class="cl-grid">
+    <span class="k">{t('Nome')}</span><input bind:value={app.draft.name} placeholder={t('Nome do operador')} />
+    <span class="k full">{t('Grid')}</span><input class="mono grid full" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" />
+
+    <span class="k full">QTH</span><input class="full" bind:value={app.draft.qth} />
+    <span class="k full">{t('Início')}</span>
+    <span class="w full"><span class="pair"><input class="mono" bind:value={app.draft.date} placeholder={t('data agora')} title={t('Data UTC (AAAA-MM-DD)')} /><input class="mono" bind:value={app.draft.time} placeholder={t('hora agora')} title={t('Hora UTC (HHMM)')} /></span>{@render lk('start')}</span>
+
+    <span class="k">{t('Banda')}</span>
+    <span class="w"><select bind:value={app.draft.band} onchange={onBand}>
+      {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
+    </select>{@render lk('band')}</span>
+    <span class="k full">{t('Fim')}</span>
+    <span class="w full"><span class="pair"><input class="mono" bind:value={app.draft.endDate} placeholder={t('data')} title={t('Data UTC do fim (AAAA-MM-DD); vazio = a do início')} /><input class="mono" bind:value={app.draft.endTime} placeholder={t('ao gravar')} title={t('Hora UTC do fim (HHMM); vazio = hora de gravar')} /></span>{@render lk('end')}</span>
+
+    <span class="k">{t('Modo')}</span>
+    <span class="w"><select bind:value={app.draft.mode} onchange={onMode}>
+      {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
+    </select>{@render lk('mode')}</span>
+    <span class="k full">{t('Potência')}</span><span class="w full"><input class="mono" bind:value={app.draft.txPwr} placeholder={String(app.station.txPwr || '')} title={t('Potência (W)')} />{@render lk('txPwr')}</span>
+
+    <span class="k">{t('Comentário')}</span><span class="w"><input bind:value={app.draft.comment} />{@render lk('comment')}</span>
+    <span class="k full">{t('Nota')}</span><span class="w full"><input bind:value={app.draft.note} title={t('Nota (NOTES no ADIF), separada do comentário')} />{@render lk('note')}</span>
+
+    <span class="k full">{t('País')}</span><input readonly tabindex="-1" class="ro full" value={info?.name ?? ''} />
+    <span class="k full">ITU / CQ</span>
+    <span class="pair full"><input readonly tabindex="-1" class="ro mono" value={info?.ituz ?? ''} /><input readonly tabindex="-1" class="ro mono" value={info?.cqz ?? ''} /></span>
+
+    <span class="k">{t('Freq')}</span>
+    <span class="w"><input class="mono" bind:value={app.draft.freq} onchange={onFreq} placeholder="14.074" inputmode="decimal" title={t('Frequência de TX (MHz)')} />{@render lk('freq')}</span>
+    <span class="k full">{t('RX Freq')}</span>
+    <span class="w full"><span class="pair"><input class="mono" bind:value={app.draft.rxFreq} onchange={onRxFreq} placeholder={t('split/sat')} inputmode="decimal" title={t('Frequência de recepção (MHz): split ou satélite. Com o rádio em split vem sozinha.')} /><input readonly tabindex="-1" class="ro mono" value={app.draft.rxBand} title={t('Banda de RX')} /></span>{@render lk('rxFreq')}</span>
+
   </div>
   {#if error}<div class="error">{error}</div>{/if}
 </section>
@@ -314,10 +352,16 @@
       </label>
     </div>
 
-    <label>
-      {t('Comentário')}
-      <input bind:value={app.draft.comment} />
-    </label>
+    <div class="row r2">
+      <label>
+        {t('Comentário')}
+        <input bind:value={app.draft.comment} />
+      </label>
+      <label>
+        {t('Nota')}
+        <input bind:value={app.draft.note} />
+      </label>
+    </div>
 
     {#if error}<div class="error">{error}</div>{/if}
 
@@ -396,7 +440,48 @@
     grid-template-columns: 1fr 1fr;
     gap: 4px;
   }
+  .w {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    min-width: 0;
+  }
+  .w > input,
+  .w > select,
+  .w > .pair {
+    flex: 1;
+    min-width: 0;
+  }
+  .lock {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 11px;
+    line-height: 1;
+    border-radius: 3px;
+    background: transparent;
+    border: 1px solid transparent;
+    opacity: 0.6;
+    filter: grayscale(1) brightness(1.6);
+  }
+  .lock:hover {
+    opacity: 0.8;
+  }
+  .lock.on {
+    opacity: 1;
+    filter: none;
+    background: #f59e0b22;
+    border-color: #f59e0b88;
+  }
+  .compact .full {
+    display: none;
+  }
+  .small {
+    font-size: 11px;
+  }
   .acts {
+    margin-left: auto;
     display: flex;
     gap: 6px;
     justify-content: flex-end;
