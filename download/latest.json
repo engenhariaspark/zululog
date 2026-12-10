@@ -1,11 +1,11 @@
 {
-  "version": "0.17.0",
-  "notes": "ZuluLog 0.17.0 — Envio automático e agenda\n\n- Envio automático no QSL Manager → LoTW · eQSL · ClubLog · QRZ: \"Ao gravar\" manda uns 20 segundos depois de cada QSO (vários seguidos vão juntos); \"Na agenda\" manda o que estiver pendente a cada 15 min até 24 h.\n- Busca automática das confirmações do LoTW, eQSL e QRZ (a cada 1 a 24 h).\n- O automático só manda QSOs a partir da data escolhida (ao ligar, fica a de hoje), para não mandar o log antigo inteiro.\n- Novo: envio ao Wavelog / Cloudlog (no seu servidor) e ao HRDlog.net.\n- QSOs gravados pelo WSJT-X também entram no envio automático.\n",
-  "pub_date": "2026-12-10T13:00:03Z",
+  "version": "0.18.0",
+  "notes": "ZuluLog 0.18.0 — Perfis de estação e outro arquivo de log\n\n- Perfis de estação (Configurações → Estação): Casa, Portátil, POTA, outro indicativo… cada um com indicativo, grid, local, endereço, zonas, equipamento e POTA/SOTA/IOTA. \"+ Novo perfil\" copia a estação atual.\n- Com mais de um perfil, um seletor na barra de cima troca o perfil com um clique.\n- Cada perfil lembra o Station Location do TQSL usado no LoTW.\n- Outro arquivo de log (Configurações → Banco de dados): Novo log…, Abrir outro log… e Voltar ao log principal, com lista dos recentes. O nome do log aberto aparece no rodapé.\n- O backup de um log separado vai numa subpasta com o nome dele, com o seu próprio backup diário.\n- Banco de outro programa (como o do Log4OM) não é aberto, para não ser alterado.\n",
+  "pub_date": "2026-12-10T13:13:55Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1IzSk96a1hLdk50eGJTb0Z1N2ZaZGIrMFhuY1VvZnlhaGNudU9hSXVtTEs2T3BqclVyMmdwSjl5TWVLVEtvVUhKK3FkdUVXVUhzbjdnNS80cGFHNVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA3NjAzCWZpbGU6WnVsdUxvZ18wLjE3LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTcuMApzSzljS0ZGazlOb1RBRXVsRTNaMUJycHpYS2dLTXJJWjNpUVJqQzJLNjlpdWtqd1JFN0dXR3hLdml6Q0N6MjV3VXl4Mms3NGJuZWEzT08vUW42YlZBQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.17.0/ZuluLog_0.17.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1lVR2ZYOWI0WlhSQWgzQUJlcTVVREFRTTROaHFyZEJORy9oSjBNblFtS1JHUWhmbDMwSHhQVE1MaGltUEVJYm1Ia3pRcThhdzRYWXE0eUhCWXUwUlFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA4NDM1CWZpbGU6WnVsdUxvZ18wLjE4LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTguMApxUGttYldaSW1tZ0ZhSUNhanVjaXNzL2djVEtqZFJRMWRJcmxIS2NVWGp3RVlwN0tOREdPSHFFZXJrcFV3T0tKZmdTb0pnbUxtbTFZNXB5cWZNRVhDQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.18.0/ZuluLog_0.18.0_x64-setup.exe"
     }
   }
 }
