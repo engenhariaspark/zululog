@@ -1,11 +1,11 @@
 {
-  "version": "0.23.2",
-  "notes": "ZuluLog 0.23.2 — Placa de som do Decodificador de CW (direto pelo Windows)\n\n- O Decodificador de CW agora lista e abre as placas de som direto pelo Windows, com os mesmos nomes de Som → Gravação: a placa USB do rádio (USB Audio CODEC) ou a interface externa (SignaLink, Digirig, RigBlaster…). Na 0.23.0/0.23.1 só aparecia \"Padrão do Windows\" no programa instalado.\n- Se nenhuma entrada aparecer, ligue o rádio ou a interface no USB e clique em 🔄.\n",
-  "pub_date": "2026-12-10T21:27:50Z",
+  "version": "0.23.3",
+  "notes": "ZuluLog 0.23.3 — Envio ao HRDlog\n\n- Corrigido o envio ao HRDlog (\"error sending request for url\"): o servidor do HRDlog só aceita cifras TLS antigas, que a conexão do ZuluLog recusava. Agora o envio vai pelo TLS do próprio Windows, continua criptografado e funciona.\n- Indicativo ou código de envio do HRDlog errados (\"Unknown user\") param o envio no primeiro QSO, com aviso, em vez de tentar o log inteiro.\n",
+  "pub_date": "2026-12-10T22:30:57Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2VVVytnNUhDL3gzU2RLWlBRK1NwVUNINmcvRGUzSldvd0R0QjZETHF4TXlVUHhZNkg0dWNSSE5HV0NPT3pnUDFtT0FkSmpBSW9zM0p0b2ZQY2dxcnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTM4MDcwCWZpbGU6WnVsdUxvZ18wLjIzLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjMuMgo1U2g5YmZxdjBLR1c5VVBJc0wrZkJvbmZXYmt2UlJzZ2tzYXB1RjlJRlNhSHVVZFFLZzN5RzdUdmppMWZjT3IzQmppNUlYU05HakJnOTdNVGtkNmhEUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.23.2/ZuluLog_0.23.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2M5STFSOVRtSzgybi9adytvTlF2c2xUbG1KdEhGUVF0Z0RKTGRKbDN3UFVtbTBvbFVQbXdKaURQUnpSUTNyTHIxS202SDdtc2NaTWhIc3RhMnczY0F3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTQxODU3CWZpbGU6WnVsdUxvZ18wLjIzLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjMuMwpPK3ZZQ3ZUcE9waEFGSGUwNW1DbzI1azQyYjVYZTNac2hSeUNiWmFNS29Ta0g3ZWJsRU5VNW9KQUVGWWVRdVJ2ajBPWXI0bUtlQjFza21lVmM2ZFdBZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.23.3/ZuluLog_0.23.3_x64-setup.exe"
     }
   }
 }
