@@ -1,11 +1,11 @@
 {
-  "version": "0.23.3",
-  "notes": "ZuluLog 0.23.3 — Envio ao HRDlog\n\n- Corrigido o envio ao HRDlog (\"error sending request for url\"): o servidor do HRDlog só aceita cifras TLS antigas, que a conexão do ZuluLog recusava. Agora o envio vai pelo TLS do próprio Windows, continua criptografado e funciona.\n- Indicativo ou código de envio do HRDlog errados (\"Unknown user\") param o envio no primeiro QSO, com aviso, em vez de tentar o log inteiro.\n",
-  "pub_date": "2026-12-10T22:30:57Z",
+  "version": "0.24.0",
+  "notes": "ZuluLog 0.24.0 — Club Log pela API nova\n\n- O envio ao Club Log passou para a API nova do Club Log (REST v1, lançada em novembro de 2026). A API antiga (putlogs.php) não aceita mais programas novos e o ZuluLog não conseguia enviar.\n- Agora basta o **token** pessoal do Club Log (começa com cl_): no site do Club Log, Settings → API → Create token, e cole em QSL Manager → LoTW · eQSL · ClubLog · QRZ. Não precisa mais de e-mail, senha de aplicativo nem chave de API.\n- Até 500 QSOs vão em lotes de 100, com resposta QSO a QSO; mais que isso vai num arquivo ADIF que o Club Log processa na fila.\n- Se o Club Log recusar o token ou o indicativo, o ZuluLog para de enviar (também no envio automático) até você trocar; no limite de pedidos, espera o tempo que o Club Log pedir. Assim o seu IP não é bloqueado.\n- Token criado com \"Test mode\": o Club Log confere os QSOs e não grava nada (bom para testar).\n",
+  "pub_date": "2026-12-10T23:11:22Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2M5STFSOVRtSzgybi9adytvTlF2c2xUbG1KdEhGUVF0Z0RKTGRKbDN3UFVtbTBvbFVQbXdKaURQUnpSUTNyTHIxS202SDdtc2NaTWhIc3RhMnczY0F3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTQxODU3CWZpbGU6WnVsdUxvZ18wLjIzLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjMuMwpPK3ZZQ3ZUcE9waEFGSGUwNW1DbzI1azQyYjVYZTNac2hSeUNiWmFNS29Ta0g3ZWJsRU5VNW9KQUVGWWVRdVJ2ajBPWXI0bUtlQjFza21lVmM2ZFdBZz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.23.3/ZuluLog_0.23.3_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1VocTU2UmFaZGp3WDRoQ2Znb3V1amwzN2hRL2d0akp6aTRnQnZma0JYWnlZZmhnazcxaTJFemErL3pGVUhzZndmY1BCS1FSSEFTemUvVTlweHpSNGcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTQ0MjgyCWZpbGU6WnVsdUxvZ18wLjI0LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjQuMApZMmdtd0ZwNUs2MnFyUWtmcUNPTUZGbEJvclF3dDQ3S2NoMS9CNHFwUlpsT1pEU3dGdy9wdDZraGZ6MFVvaVI0dy8xazdoOGZ4NjFHWVEyN0JKZEJEdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.24.0/ZuluLog_0.24.0_x64-setup.exe"
     }
   }
 }
