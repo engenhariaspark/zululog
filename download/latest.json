@@ -1,11 +1,11 @@
 {
-  "version": "0.12.4",
-  "notes": "## Ajuste (0.12.4)\n\n- **NET Control agora fala \"rodada\"**, como se diz no radioamadorismo brasileiro (antes estava \"roda\"): título da janela, menu Utilitários, campos, avisos, lista impressa e ajuda.\n- A ajuda aponta para o lugar novo da atualização: **Configurações → Base de países e versão** ou a janela **ⓘ Sobre**.\n",
-  "pub_date": "2026-12-09T21:15:03Z",
+  "version": "0.13.0",
+  "notes": "## Novidade (0.13.0)\n\n- **VFO A e VFO B em mostradores separados**, como no rádio. O VFO que recebe aparece com **RX** e em âmbar; o que transmite com **TX**; em split, o VFO de TX fica em vermelho e aparece **SPLIT**.\n- Lê os dois VFOs pelo CAT nos Yaesu novos (FT-710, FT-991, FTDX10…), Kenwood/Elecraft e Icom (IC-7300, IC-705, IC-9700…).\n- Kenwood recebendo no VFO B: a frequência gravada no QSO agora é a do VFO B.\n- FT-817/857/897 e WSJT-X não informam o VFO B pelo CAT: o mostrador B fica apagado.\n",
+  "pub_date": "2026-12-10T12:05:22Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dNU2VDVjB6YTZCOFhhT0lTNE1CZzdtMFJEbVpBSFhXOG9uSGNKNTBjdENON2VrNGI2bXgrdUxPTDlvVjIvYmhSSG15Uk44bTk4QTJtY0RBR08yNHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODUwOTAyCWZpbGU6WnVsdUxvZ18wLjEyLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTIuNApzUkE4d1dTby94V01VOGYwR1BMcTZWWnd1SDA0UkhtSFNCbGIvbTFqMkhPNG5BVGJqWjF4bXRJRGZra1dzMDdLUkdKbzF0SlE5VVlyQW55cjkyVVlCUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.12.4/ZuluLog_0.12.4_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1IyWkhyOTR6WHZIMlQyNDJNcEFPTG8zL0N6bVZqdm5CVFY0bWM0Y3Z1L2RpbnVxUzQrYlhxUlpsVStncXIvY0Z4T1FhYnh5T1JLdWZEZUVJKzAwZEF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA0MzIxCWZpbGU6WnVsdUxvZ18wLjEzLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTMuMAo0YTI3T0Jza1Y1RG1tZThsZkFoYnYxTTRlOCsxNEtGaHh4MVNSQm9qeTNkajVidzZZREoySTJ5bDNNNzJKMko3NVhIZEJVbStJbmhZdUpnamNMMlBDZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.13.0/ZuluLog_0.13.0_x64-setup.exe"
     }
   }
 }
