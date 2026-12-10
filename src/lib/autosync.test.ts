@@ -48,5 +48,9 @@ describe('Wavelog/Cloudlog e HRDlog', () => {
     expect(hrdlogReply('<NewEntry><insert>0</insert></NewEntry>').res).toBe('dup');
     expect(hrdlogReply('<NewEntry><error>Invalid upload code</error></NewEntry>').res).toBe('erro');
     expect(hrdlogReply('xyz').res).toBe('erro');
+    // resposta real do servidor com indicativo/código errado (10/12/2026): para o envio na hora
+    const bad = hrdlogReply('<?xml version="1.0" ?> <HrdLog xmlns="http://xml.hrdlog.com"> <NewEntry> <error>Unknown user</error></NewEntry> </HrdLog>');
+    expect(bad.res).toBe('erro');
+    expect(bad.message).toMatch(/não aceitos/);
   });
 });

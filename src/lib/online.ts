@@ -148,7 +148,7 @@ export function hrdlogReply(text: string): { res: 'ok' | 'dup' | 'erro'; message
   const err = /<error>([^<]*)<\/error>/i.exec(text)?.[1]?.trim();
   if (err) {
     if (/dup/i.test(err)) return { res: 'dup', message: err };
-    return { res: 'erro', message: /code|invalid user|callsign/i.test(err) ? t('indicativo ou código de envio do HRDlog não aceitos') : err };
+    return { res: 'erro', message: /code|invalid user|unknown user|callsign/i.test(err) ? t('indicativo ou código de envio do HRDlog não aceitos') : err };
   }
   const ins = /<insert>\s*(\d+)\s*<\/insert>/i.exec(text)?.[1];
   if (ins !== undefined) return Number(ins) > 0 ? { res: 'ok', message: '' } : { res: 'dup', message: t('já estava lá') };

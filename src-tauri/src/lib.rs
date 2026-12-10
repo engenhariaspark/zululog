@@ -69,6 +69,7 @@ pub fn run() {
             cluster::cluster_send,
             cluster::cluster_sources,
             weblog::weblog_post,
+            weblog::hrdlog_post,
             links::links_start,
             links::links_stop,
             links::link_forward,
