@@ -1,11 +1,11 @@
 {
-  "version": "0.22.0",
-  "notes": "ZuluLog 0.22.0 — Mensagens de voz, PSK Reporter e mandar spot\n\n- Mensagens de voz gravadas (Configurações → Voz): grave pelo microfone ou carregue um arquivo de áudio em F1 a F8. Em SSB, AM e FM, Ctrl+F1–F8 tocam a mensagem na placa de som do rádio e apertam o PTT (pelo CAT, pela linha DTR/RTS ou pelo VOX do rádio). Esc para e solta o PTT.\n- Quem me ouve (Utilitários): mapa e lista das estações que ouviram o seu sinal no PSK Reporter, por banda, com distância e SNR.\n- Mandar spot: botão 📣 no painel do DX Cluster, já com o indicativo e a frequência do QSO.\n",
-  "pub_date": "2026-12-10T14:51:05Z",
+  "version": "0.23.0",
+  "notes": "ZuluLog 0.23.0 — Decodificador de CW\n\n- Decodificador de CW (Utilitários): ouve o áudio do rádio e decodifica vários sinais de CW ao mesmo tempo, com cascata, uma linha de texto por estação, velocidade (PPM) e força do sinal. Abra o filtro do rádio (2,4–3 kHz) para ver mais sinais.\n- Indicativos achados (depois de CQ, DE ou repetidos) vão para a lista do DX Cluster como \"Decod. CW\", com os seus alertas. Clique para sintonizar e preencher o QSO.\n- Abrir gravação: decodifica um arquivo WAV/MP3 gravado do rádio, para testar sem o rádio.\n- Cluster \"Neste computador\" (127.0.0.1:7300) na lista de clusters.\n",
+  "pub_date": "2026-12-10T20:22:52Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2RPUFcrdUtxU01WSUFLalhPbGh5YWhHV2JId0JHU1psL1d1amtPaFowSHdGWlFpNUJFMHNYTG1iSktqaWdaM0U0R0Y4ZkVZZkt5eSt5TFZsZlVkNFFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTE0MjY1CWZpbGU6WnVsdUxvZ18wLjIyLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjIuMAo5VTBjQ3NWQUEzaURWUDMyTGVHeE12ajhWUmJMMHNKQWZxRTBSOXo3citSTW41TXcyYWZXcittVTkrWm5QS0haZkdvN2w4TVlJb2JCYTdZRFE0Z2hEQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.22.0/ZuluLog_0.22.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2FMQTkwMU1GSXhBK0g3TW1HUTNWZlg3OGV4ZUpUY2s1MEZGWXBQRWNKa1c2Und1Q0k2dVQwSlU4UlBkVzNNNUZoTjdHYlpabHllc0pCRnRUbUlCeFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTM0MTcxCWZpbGU6WnVsdUxvZ18wLjIzLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjMuMApkam1qSHJCZ2cyQ2hrQnorelAvTWl4RlVxanZJOFNPMHBRV2liZGlnZWw3bUk3cTQwVEduNGdGTVNIV283Q3ZkV0tIclh3ckVGTzdkRXRQaWdJZjFCZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.23.0/ZuluLog_0.23.0_x64-setup.exe"
     }
   }
 }
