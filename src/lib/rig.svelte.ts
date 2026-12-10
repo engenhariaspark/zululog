@@ -40,6 +40,12 @@ export interface RigLive {
   mode: string;
   /** Frequência de TX quando o rádio está em split; 0 = sem split. */
   txHz?: number;
+  /** Mostradores separados dos VFOs A e B; 0 = o rádio não informa. */
+  vfoAHz?: number;
+  vfoBHz?: number;
+  /** VFO que recebe / que transmite: 'A' ou 'B'. */
+  rxVfo?: string;
+  txVfo?: string;
   error: string | null;
 }
 

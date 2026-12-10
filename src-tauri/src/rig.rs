@@ -87,7 +87,42 @@ pub struct RigState {
     pub mode: String,
     /// Frequência de transmissão quando o rádio está em split; 0 = sem split.
     pub tx_hz: u64,
+    /// Mostradores separados dos dois VFOs; 0 = o rádio não informa esse VFO.
+    pub vfo_a_hz: u64,
+    pub vfo_b_hz: u64,
+    /// VFO que recebe e VFO que transmite: "A" ou "B" ("" quando desconectado).
+    pub rx_vfo: String,
+    pub tx_vfo: String,
     pub error: Option<String>,
+}
+
+/// Os dois VFOs lidos do rádio. `b = 0` = o rádio não informou o VFO B.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(crate) struct Vfos {
+    pub a: u64,
+    pub b: u64,
+    pub rx_b: bool,
+    pub tx_b: bool,
+}
+
+impl Vfos {
+    /// Estado para a tela: frequência de recepção e a de TX (só com split).
+    pub(crate) fn into_state(self, mode: String) -> RigState {
+        let rx = if self.rx_b && self.b > 0 { self.b } else { self.a };
+        let tx = if self.tx_b { self.b } else { self.a };
+        let split = self.tx_b != self.rx_b && tx > 0;
+        RigState {
+            connected: true,
+            freq_hz: rx,
+            mode,
+            tx_hz: if split { tx } else { 0 },
+            vfo_a_hz: self.a,
+            vfo_b_hz: self.b,
+            rx_vfo: if self.rx_b { "B" } else { "A" }.into(),
+            tx_vfo: if self.tx_b { "B" } else { "A" }.into(),
+            error: None,
+        }
+    }
 }
 
 trait Rig: Send {
@@ -97,6 +132,12 @@ trait Rig: Send {
     /// `Err` = o rádio/protocolo não informa o split (o laço para de perguntar).
     fn read_split(&mut self) -> Result<Option<u64>, String> {
         Err("split não suportado".into())
+    }
+    /// Lê os dois VFOs (A e B) e qual recebe/transmite. `cur` = frequência que
+    /// `read` acabou de ler. `Err` = o rádio não informa o VFO B (o laço passa a
+    /// usar só `read_split`).
+    fn read_vfos(&mut self, _cur: u64) -> Result<Vfos, String> {
+        Err("VFO B não suportado".into())
     }
 }
 
@@ -249,6 +290,19 @@ impl Rig for AsciiRig {
         let (cmd, pre) = if tx_b { ("FB;", "FB") } else { ("FA;", "FA") };
         let r = self.ask(cmd, pre)?;
         Ok(parse_fa(&r).filter(|&hz| hz > 0))
+    }
+
+    /// FA = VFO A, FB = VFO B. FT diz quem transmite; FR (só Kenwood) quem recebe.
+    /// Na Yaesu nova (FT-710, FTDX10, FT-991) o VFO A é sempre o que recebe: a tecla
+    /// A/B troca o conteúdo dos dois.
+    fn read_vfos(&mut self, cur: u64) -> Result<Vfos, String> {
+        let b = parse_fa(&self.ask("FB;", "FB")?).ok_or("resposta do VFO B inválida")?;
+        let rx_b = match self.kind {
+            Ascii::Kenwood => self.ask("FR;", "FR").and_then(|r| ascii_vfo(&r, "FR")).unwrap_or(false),
+            Ascii::Yaesu => false,
+        };
+        let tx_b = self.ask("FT;", "FT").and_then(|r| ascii_vfo(&r, "FT")).unwrap_or(rx_b);
+        Ok(Vfos { a: cur, b, rx_b, tx_b })
     }
 }
 
@@ -476,6 +530,18 @@ impl Rig for IcomRig {
             _ => Ok(None),
         }
     }
+
+    /// 0x25 01 = o VFO que não está selecionado (IC-7300, IC-705, IC-9700…).
+    /// O CI-V não diz se o selecionado é o A ou o B: o selecionado aparece como A.
+    fn read_vfos(&mut self, cur: u64) -> Result<Vfos, String> {
+        let f = self.ask(0x25, &[0x01])?;
+        if f.len() < 6 {
+            return Err("resposta do VFO B curta".into());
+        }
+        let b = bcd_to_hz(&f[1..6]);
+        let split = self.ask(0x0F, &[]).map(|s| s.first().copied() == Some(0x01)).unwrap_or(false);
+        Ok(Vfos { a: cur, b, rx_b: false, tx_b: split })
+    }
 }
 
 // ---------------------------------------------------------------- Hamlib rigctld
@@ -642,6 +708,7 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
         // Se o rádio não responde ao split uma vez, não perguntamos de novo
         // (evita esperar a resposta que não vem a cada leitura).
         let mut split_ok = true;
+        let mut vfos_ok = true;
         while !stop.load(Ordering::Relaxed) {
             while let Ok(cmd) = rx.try_recv() {
                 match cmd {
@@ -655,6 +722,16 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             match rig.read() {
                 Ok((hz, mode)) => {
                     fails = 0;
+                    if vfos_ok {
+                        match rig.read_vfos(hz) {
+                            Ok(v) => {
+                                emit(v.into_state(mode), false);
+                                sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
+                                continue;
+                            }
+                            Err(_) => vfos_ok = false,
+                        }
+                    }
                     let mut tx_hz = 0;
                     if split_ok {
                         match rig.read_split() {
@@ -662,7 +739,8 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
                             Err(_) => split_ok = false,
                         }
                     }
-                    emit(RigState { connected: true, freq_hz: hz, mode, tx_hz, error: None }, false);
+                    // Sem leitura do VFO B: o B só aparece quando o split diz onde transmite.
+                    emit(Vfos { a: hz, b: tx_hz, rx_b: false, tx_b: tx_hz > 0 }.into_state(mode), false);
                 }
                 Err(e) => {
                     fails += 1;
@@ -745,7 +823,7 @@ pub async fn rig_test(mgr: State<'_, RigManager>, config: RigConfig) -> Result<R
         let mut last = String::new();
         for _ in 0..3 {
             match rig.read() {
-                Ok((hz, mode)) => return Ok(RigState { connected: true, freq_hz: hz, mode, tx_hz: 0, error: None }),
+                Ok((hz, mode)) => return Ok(Vfos { a: hz, ..Default::default() }.into_state(mode)),
                 Err(e) => last = e,
             }
             std::thread::sleep(Duration::from_millis(200));
@@ -809,6 +887,23 @@ mod tests {
         assert_eq!(ascii_vfo("FT1;", "FT"), Ok(true));
         assert!(ascii_vfo("FT2;", "FT").is_err());
         assert_eq!(parse_fa("FB014077000;"), Some(14_077_000));
+    }
+
+    #[test]
+    fn dois_vfos() {
+        // sem split: recebe e transmite no A
+        let s = Vfos { a: 14_074_000, b: 7_074_000, rx_b: false, tx_b: false }.into_state("USB".into());
+        assert_eq!((s.freq_hz, s.tx_hz, s.vfo_a_hz, s.vfo_b_hz), (14_074_000, 0, 14_074_000, 7_074_000));
+        assert_eq!((s.rx_vfo.as_str(), s.tx_vfo.as_str()), ("A", "A"));
+        // split: recebe no A, transmite no B
+        let s = Vfos { a: 14_195_000, b: 14_200_000, rx_b: false, tx_b: true }.into_state("USB".into());
+        assert_eq!((s.freq_hz, s.tx_hz), (14_195_000, 14_200_000));
+        // Kenwood recebendo no B
+        let s = Vfos { a: 14_074_000, b: 21_074_000, rx_b: true, tx_b: true }.into_state("USB".into());
+        assert_eq!((s.freq_hz, s.tx_hz, s.rx_vfo.as_str()), (21_074_000, 0, "B"));
+        // rádio sem VFO B (FT-897): B = 0, sem split
+        let s = Vfos { a: 7_074_000, ..Default::default() }.into_state("USB".into());
+        assert_eq!((s.freq_hz, s.tx_hz, s.vfo_b_hz), (7_074_000, 0, 0));
     }
 
     #[test]

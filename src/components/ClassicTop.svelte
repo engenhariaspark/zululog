@@ -29,9 +29,24 @@
   });
   const rx = $derived(rig.live.connected && rig.live.freqHz ? ledFreq(rig.live.freqHz) : typedHz ? ledFreq(typedHz) : 'OFFLINE');
   const live = $derived(rig.live.connected && !!rig.live.freqHz);
-  /** Split: o segundo mostrador só aparece quando o rádio transmite em outra frequência. */
+  /** Split: o rádio transmite num VFO e recebe no outro. */
   const split = $derived(live && !!rig.live.txHz && rig.live.txHz !== rig.live.freqHz);
-  const tx = $derived(split ? ledFreq(rig.live.txHz!) : '');
+  /** VFO A e VFO B em mostradores separados, como no rádio. */
+  const rxV = $derived(live ? (rig.live.rxVfo ?? 'A') : 'A');
+  const txV = $derived(live ? (rig.live.txVfo ?? 'A') : 'A');
+  const aHz = $derived(live ? (rig.live.vfoAHz ?? rig.live.freqHz) : 0);
+  const bHz = $derived(live ? (rig.live.vfoBHz ?? (split ? rig.live.txHz! : 0)) : 0);
+  const aTxt = $derived(live ? (aHz ? ledFreq(aHz) : '--.---.---') : rx);
+  const bTxt = $derived(bHz ? ledFreq(bHz) : '--.---.---');
+  const bTip = $derived(
+    live && !bHz ? t('VFO B: este rádio não informa o VFO B pelo CAT (FT-817/857/897 e WSJT-X só mostram o VFO em uso)') : t('VFO B'),
+  );
+  function vfoColor(v: 'A' | 'B', hz: number): string {
+    if (!live) return v === 'A' && typedHz ? '#c98b2b' : v === 'A' ? '#ffa726' : '#3a3a3a';
+    if (!hz) return '#3a3a3a';
+    if (txV === v && split) return '#f87171';
+    return rxV === v ? '#ffa726' : '#8a6a3a';
+  }
   const modeTxt = $derived(rig.live.connected && rig.live.mode ? rig.live.mode : app.draft.mode);
   const wsjtxOn = $derived(now.getTime() - rig.wsjtxSeen < 30_000);
   const utc = $derived(now.toISOString().slice(11, 19));
@@ -50,15 +65,21 @@
   </button>
 
   <button class="led" class:live onclick={() => (rig.active ? app.openSettings('radio') : app.openWizard(1))} title={rig.live.error ?? t('Rádio (clique para configurar)')}>
-    <span class="lbl">{#if split}<i>RX</i><i class="split">SPLIT</i>{:else}<i>VFO</i>{/if}</span>
     <span class="digits">
-      <SevenSeg text={rx} digits={10} height={30} color={live || !typedHz ? '#ffa726' : '#c98b2b'} />
-      {#if split}
-        <span class="txled" title={t('Split: transmite nesta frequência')}>
-          <i>TX</i>
-          <SevenSeg text={tx} digits={10} height={30} color="#f87171" />
+      {#each ['A', 'B'] as const as v (v)}
+        {@const hz = v === 'A' ? aHz : bHz}
+        <span class="vfo" class:cur={live && rxV === v} title={v === 'B' ? bTip : t('VFO A')}>
+          <span class="vlbl">
+            <b>VFO {v}</b>
+            <span class="tags">
+              {#if live && rxV === v}<i class="rx">RX</i>{/if}
+              {#if live && txV === v && hz}<i class="tx">TX</i>{/if}
+            </span>
+          </span>
+          <SevenSeg text={v === 'A' ? aTxt : bTxt} digits={10} height={30} color={vfoColor(v, hz)} />
         </span>
-      {/if}
+      {/each}
+      {#if split}<i class="splitTag">SPLIT</i>{/if}
     </span>
     <span class="lbl r"><i class="mode">{modeTxt}</i><i class:on={rig.wsjtxCfg.enabled && wsjtxOn} title="WSJT-X">{rig.wsjtx?.transmitting && wsjtxOn ? 'TX' : 'RX'}</i></span>
   </button>
@@ -180,15 +201,44 @@
     font-style: normal;
     font-weight: 700;
   }
-  .lbl .split {
-    color: #f87171;
-  }
-  .txled {
+  .vfo {
     display: flex;
     align-items: center;
     gap: 6px;
+    padding: 1px 4px;
+    border-radius: 3px;
   }
-  .txled i {
+  .vfo.cur {
+    background: #ffa72610;
+  }
+  .vlbl {
+    display: flex;
+    flex-direction: column;
+    font-size: 10px;
+    line-height: 1.4;
+    color: #9aa4b2;
+    min-width: 38px;
+  }
+  .vlbl b {
+    font-weight: 700;
+  }
+  .tags {
+    display: flex;
+    gap: 3px;
+    min-height: 14px;
+  }
+  .tags i {
+    font-style: normal;
+    font-weight: 700;
+  }
+  .tags .rx {
+    color: #22c55e;
+  }
+  .tags .tx {
+    color: #f87171;
+  }
+  .splitTag {
+    align-self: center;
     font-style: normal;
     font-size: 10px;
     font-weight: 700;
