@@ -1,0 +1,403 @@
+//! Ligação com outros programas (além do WSJT-X):
+//! - N1MM Logger+ (e o FLDigi, que manda no mesmo formato): XML `<contactinfo>` por UDP
+//!   (porta 12060 por padrão) → evento `link-qso` com o QSO em ADIF.
+//! - JS8Call: API UDP em JSON (porta 2242 por padrão); `LOG.QSO` traz o ADIF → `link-qso`.
+//! - FLDigi por XML-RPC (porta 7362): indicativo, frequência e modo na tela dele.
+//! - Repasse: cada QSO gravado vai para outro programa (GridTracker…) como "Logged ADIF" do WSJT-X.
+//! - Abrir programas junto com o ZuluLog.
+
+use serde::{Deserialize, Serialize};
+use std::net::UdpSocket;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, State};
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LinksConfig {
+    #[serde(default)]
+    pub n1mm: bool,
+    #[serde(default = "default_n1mm")]
+    pub n1mm_port: u16,
+    #[serde(default)]
+    pub js8: bool,
+    #[serde(default = "default_js8")]
+    pub js8_port: u16,
+}
+fn default_n1mm() -> u16 {
+    12060
+}
+fn default_js8() -> u16 {
+    2242
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct LinkQso {
+    /// "N1MM", "FLDigi" ou "JS8Call"
+    pub source: String,
+    pub adif: String,
+}
+
+fn field(k: &str, v: &str) -> String {
+    let v = v.trim();
+    if v.is_empty() {
+        String::new()
+    } else {
+        format!("<{}:{}>{} ", k, v.chars().count(), v)
+    }
+}
+
+/// Valor de uma tag XML simples (`<call>PY2X</call>`), sem diferença de maiúscula.
+fn tag(xml: &str, name: &str) -> String {
+    let low = xml.to_ascii_lowercase();
+    let open = format!("<{}>", name.to_ascii_lowercase());
+    let close = format!("</{}>", name.to_ascii_lowercase());
+    match (low.find(&open), low.find(&close)) {
+        (Some(i), Some(j)) if j > i => xml[i + open.len()..j].trim().replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"),
+        _ => String::new(),
+    }
+}
+
+/// N1MM manda a frequência em dezenas de Hz ("1407400" = 14,074 MHz).
+fn n1mm_mhz(v: &str) -> Option<f64> {
+    let n: f64 = v.trim().parse().ok()?;
+    if n <= 0.0 {
+        return None;
+    }
+    Some(n / 100_000.0)
+}
+
+/// `<contactinfo>` do N1MM/FLDigi → (programa, registro ADIF). None se não for um QSO novo.
+pub fn parse_contactinfo(xml: &str) -> Option<(String, String)> {
+    let low = xml.to_ascii_lowercase();
+    if !low.contains("<contactinfo") {
+        return None;
+    }
+    // em rede de vários micros do N1MM, cada um repete o QSO: só o original vale
+    if tag(xml, "IsOriginal").eq_ignore_ascii_case("false") {
+        return None;
+    }
+    let call = tag(xml, "call").to_uppercase();
+    let ts = tag(xml, "timestamp"); // "2026-12-10 13:45:07"
+    if call.is_empty() || ts.len() < 16 {
+        return None;
+    }
+    let date: String = ts[..10].chars().filter(|c| c.is_ascii_digit()).collect();
+    let time: String = ts[11..].chars().filter(|c| c.is_ascii_digit()).take(6).collect();
+    if date.len() != 8 || time.len() < 4 {
+        return None;
+    }
+    let app = tag(xml, "app");
+    let source = if app.to_ascii_lowercase().contains("fldigi") { "FLDigi" } else { "N1MM" }.to_string();
+    let mut mode = tag(xml, "mode").to_uppercase();
+    let mut submode = String::new();
+    match mode.as_str() {
+        "USB" | "LSB" => {
+            submode = mode.clone();
+            mode = "SSB".into();
+        }
+        m if m.starts_with("BPSK") || m.starts_with("QPSK") || m.starts_with("PSK") => {
+            submode = m.replace("BPSK", "PSK");
+            mode = "PSK".into();
+        }
+        _ => {}
+    }
+    let tx = n1mm_mhz(&tag(xml, "txfreq"));
+    let rx = n1mm_mhz(&tag(xml, "rxfreq"));
+    let freq = tx.or(rx);
+    let mut a = String::new();
+    a += &field("CALL", &call);
+    a += &field("QSO_DATE", &date);
+    a += &field("TIME_ON", &format!("{:0<6}", time));
+    if let Some(f) = freq {
+        a += &field("FREQ", &format!("{f:.6}"));
+    }
+    if let (Some(t), Some(r)) = (tx, rx) {
+        if (t - r).abs() > 0.0005 {
+            a += &field("FREQ_RX", &format!("{r:.6}"));
+        }
+    }
+    a += &field("MODE", &mode);
+    a += &field("SUBMODE", &submode);
+    a += &field("RST_SENT", &tag(xml, "snt"));
+    a += &field("RST_RCVD", &tag(xml, "rcv"));
+    let nz = |s: String| if s == "0" { String::new() } else { s };
+    a += &field("STX", &nz(tag(xml, "sntnr")));
+    a += &field("SRX", &nz(tag(xml, "rcvnr")));
+    a += &field("SRX_STRING", &tag(xml, "exchange1"));
+    a += &field("GRIDSQUARE", &tag(xml, "gridsquare"));
+    a += &field("NAME", &tag(xml, "name"));
+    a += &field("QTH", &tag(xml, "qth"));
+    a += &field("TX_PWR", &tag(xml, "power"));
+    a += &field("COMMENT", &tag(xml, "comment"));
+    a += &field("OPERATOR", &tag(xml, "operator"));
+    a += &field("STATION_CALLSIGN", &tag(xml, "mycall"));
+    let contest = tag(xml, "contestname");
+    if !contest.eq_ignore_ascii_case("DXSTANDARD") && !contest.eq_ignore_ascii_case("DX") {
+        a += &field("CONTEST_ID", &contest);
+    }
+    a += "<EOR>";
+    Some((source, a))
+}
+
+/// Mensagem da API do JS8Call; só `LOG.QSO` interessa (traz o ADIF em `value`).
+pub fn parse_js8(json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(json.trim()).ok()?;
+    if v.get("type")?.as_str()? != "LOG.QSO" {
+        return None;
+    }
+    let adif = v.get("value")?.as_str()?.trim().to_string();
+    if adif.to_ascii_uppercase().contains("<CALL:") {
+        Some(if adif.to_ascii_uppercase().contains("<EOR>") { adif } else { adif + " <EOR>" })
+    } else {
+        None
+    }
+}
+
+// ---------------------------------------------------------------- escuta
+
+struct Running {
+    stop: Arc<AtomicBool>,
+    joins: Vec<JoinHandle<()>>,
+}
+
+#[derive(Default)]
+pub struct LinksManager(Mutex<Option<Running>>);
+
+fn listen(app: AppHandle, port: u16, stop: Arc<AtomicBool>, what: &'static str) -> Result<JoinHandle<()>, String> {
+    let sock = UdpSocket::bind(("0.0.0.0", port)).map_err(|e| format!("porta UDP {port} ({what}): {e}"))?;
+    sock.set_read_timeout(Some(Duration::from_millis(400))).ok();
+    std::thread::Builder::new()
+        .name(format!("link-{what}"))
+        .spawn(move || {
+            let mut buf = vec![0u8; 65536];
+            while !stop.load(Ordering::Relaxed) {
+                let n = match sock.recv_from(&mut buf) {
+                    Ok((n, _)) => n,
+                    Err(_) => continue,
+                };
+                let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                let q = if what == "js8" {
+                    parse_js8(&text).map(|adif| LinkQso { source: "JS8Call".into(), adif })
+                } else {
+                    parse_contactinfo(&text).map(|(source, adif)| LinkQso { source, adif })
+                };
+                if let Some(q) = q {
+                    let _ = app.emit("link-qso", &q);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+fn stop_running(mgr: &LinksManager) {
+    if let Some(r) = mgr.0.lock().unwrap().take() {
+        r.stop.store(true, Ordering::Relaxed);
+        for j in r.joins {
+            let _ = j.join();
+        }
+    }
+}
+
+/// Liga (ou religa) as escutas. Devolve os erros de porta, se houver.
+#[tauri::command]
+pub fn links_start(app: AppHandle, mgr: State<'_, LinksManager>, config: LinksConfig) -> Vec<String> {
+    stop_running(&mgr);
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut joins = Vec::new();
+    let mut errs = Vec::new();
+    if config.n1mm {
+        match listen(app.clone(), config.n1mm_port, stop.clone(), "n1mm") {
+            Ok(j) => joins.push(j),
+            Err(e) => errs.push(e),
+        }
+    }
+    if config.js8 {
+        match listen(app.clone(), config.js8_port, stop.clone(), "js8") {
+            Ok(j) => joins.push(j),
+            Err(e) => errs.push(e),
+        }
+    }
+    *mgr.0.lock().unwrap() = Some(Running { stop, joins });
+    errs
+}
+
+#[tauri::command]
+pub fn links_stop(mgr: State<'_, LinksManager>) {
+    stop_running(&mgr);
+}
+
+// ---------------------------------------------------------------- repasse
+
+/// Manda o QSO (ADIF) como "Logged ADIF" do WSJT-X para outro programa (GridTracker…).
+#[tauri::command]
+pub fn link_forward(host: String, port: u16, adif: String) -> Result<(), String> {
+    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+    let msg = crate::wsjtx::encode_logged_adif("ZuluLog", &adif);
+    sock.send_to(&msg, (host.trim(), port)).map(|_| ()).map_err(|e| format!("não mandei para {host}:{port}: {e}"))
+}
+
+// ---------------------------------------------------------------- FLDigi (XML-RPC)
+
+/// Pedido XML-RPC sem parâmetros.
+pub fn xmlrpc_body(method: &str) -> String {
+    format!("<?xml version=\"1.0\"?><methodCall><methodName>{method}</methodName><params></params></methodCall>")
+}
+
+/// Primeiro valor da resposta (string, double ou int) como texto.
+pub fn xmlrpc_value(xml: &str) -> Option<String> {
+    let i = xml.find("<value>")? + 7;
+    let rest = &xml[i..];
+    let j = rest.find("</value>")?;
+    let inner = rest[..j].trim();
+    for t in ["string", "double", "int", "i4"] {
+        let v = tag(inner, t);
+        if !v.is_empty() || inner.to_ascii_lowercase().starts_with(&format!("<{t}>")) {
+            return Some(v);
+        }
+    }
+    Some(inner.to_string())
+}
+
+#[derive(Serialize, Default)]
+pub struct FldigiState {
+    pub call: String,
+    pub freq_hz: f64,
+    pub modem: String,
+    pub name: String,
+}
+
+#[tauri::command]
+pub async fn fldigi_poll(host: String, port: u16) -> Result<FldigiState, String> {
+    let url = format!("http://{}:{}/RPC2", host.trim(), port);
+    let client = tauri_plugin_http::reqwest::Client::builder().timeout(Duration::from_secs(2)).build().map_err(|e| e.to_string())?;
+    let call = |m: &'static str| {
+        let c = client.clone();
+        let u = url.clone();
+        async move {
+            let r = c.post(&u).header("Content-Type", "text/xml").body(xmlrpc_body(m)).send().await.map_err(|_| "o FLDigi não respondeu (está aberto?)".to_string())?;
+            let t = r.text().await.map_err(|e| e.to_string())?;
+            Ok::<String, String>(xmlrpc_value(&t).unwrap_or_default())
+        }
+    };
+    Ok(FldigiState {
+        call: call("log.get_call").await?,
+        freq_hz: call("main.get_frequency").await?.parse().unwrap_or(0.0),
+        modem: call("modem.get_name").await.unwrap_or_default(),
+        name: call("log.get_name").await.unwrap_or_default(),
+    })
+}
+
+// ---------------------------------------------------------------- abrir programas
+
+/// Abre o programa, se ainda não estiver aberto. Devolve true se abriu agora.
+#[tauri::command]
+pub fn launch_program(path: String, args: String) -> Result<bool, String> {
+    let p = std::path::Path::new(path.trim());
+    if !p.is_file() {
+        return Err(format!("não achei {}", p.display()));
+    }
+    let exe = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        if let Ok(out) = std::process::Command::new("tasklist").args(["/FI", &format!("IMAGENAME eq {exe}"), "/NH"]).creation_flags(NO_WINDOW).output() {
+            if String::from_utf8_lossy(&out.stdout).to_ascii_lowercase().contains(&exe.to_ascii_lowercase()) {
+                return Ok(false);
+            }
+        }
+    }
+    let mut cmd = std::process::Command::new(p);
+    if let Some(dir) = p.parent() {
+        cmd.current_dir(dir);
+    }
+    cmd.args(args.split_whitespace());
+    cmd.spawn().map(|_| true).map_err(|e| format!("não abri {exe}: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const N1MM: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<contactinfo>
+  <app>N1MM</app>
+  <contestname>CQWWSSB</contestname>
+  <timestamp>2026-11-28 13:45:07</timestamp>
+  <mycall>PR8EP</mycall>
+  <band>14</band>
+  <rxfreq>1420050</rxfreq>
+  <txfreq>1420050</txfreq>
+  <operator></operator>
+  <mode>USB</mode>
+  <call>ea4xyz</call>
+  <snt>59</snt>
+  <sntnr>0</sntnr>
+  <rcv>59</rcv>
+  <rcvnr>0</rcvnr>
+  <gridsquare></gridsquare>
+  <exchange1>14</exchange1>
+  <name></name>
+  <power>100</power>
+  <IsOriginal>True</IsOriginal>
+</contactinfo>"#;
+
+    #[test]
+    fn n1mm_contactinfo() {
+        let (src, a) = parse_contactinfo(N1MM).unwrap();
+        assert_eq!(src, "N1MM");
+        assert!(a.contains("<CALL:6>EA4XYZ"));
+        assert!(a.contains("<QSO_DATE:8>20261128"));
+        assert!(a.contains("<TIME_ON:6>134507"));
+        assert!(a.contains("<FREQ:9>14.200500"));
+        assert!(a.contains("<MODE:3>SSB"));
+        assert!(a.contains("<SUBMODE:3>USB"));
+        assert!(a.contains("<SRX_STRING:2>14"));
+        assert!(a.contains("<CONTEST_ID:7>CQWWSSB"));
+        assert!(!a.contains("<STX:"));
+        assert!(a.ends_with("<EOR>"));
+        // cópia de outro micro da rede do N1MM: ignora
+        assert!(parse_contactinfo(&N1MM.replace("True", "False")).is_none());
+        assert!(parse_contactinfo("<RadioInfo><Freq>1420000</Freq></RadioInfo>").is_none());
+    }
+
+    #[test]
+    fn fldigi_contactinfo() {
+        let x = N1MM.replace("<app>N1MM</app>", "<app>fldigi</app>").replace("<mode>USB</mode>", "<mode>BPSK31</mode>").replace("CQWWSSB", "");
+        let (src, a) = parse_contactinfo(&x).unwrap();
+        assert_eq!(src, "FLDigi");
+        assert!(a.contains("<MODE:3>PSK"));
+        assert!(a.contains("<SUBMODE:5>PSK31"));
+        assert!(!a.contains("CONTEST_ID"));
+    }
+
+    #[test]
+    fn js8call() {
+        let j = r#"{"type":"LOG.QSO","value":"<call:5>PY2XX <gridsquare:4>GG66 <mode:3>MFSK <submode:3>JS8 <qso_date:8>20261210 <time_on:6>120000 <freq:8>7.078000 <eor>","params":{}}"#;
+        let a = parse_js8(j).unwrap();
+        assert!(a.contains("PY2XX"));
+        assert!(parse_js8(r#"{"type":"RIG.FREQ","value":"","params":{"DIAL":7078000}}"#).is_none());
+        assert!(parse_js8("lixo").is_none());
+    }
+
+    #[test]
+    fn xmlrpc() {
+        assert!(xmlrpc_body("log.get_call").contains("<methodName>log.get_call</methodName>"));
+        let r = "<?xml version=\"1.0\"?><methodResponse><params><param><value><double>14070150.5</double></value></param></params></methodResponse>";
+        assert_eq!(xmlrpc_value(r).unwrap(), "14070150.5");
+        let r2 = "<methodResponse><params><param><value>PY2XX</value></param></params></methodResponse>";
+        assert_eq!(xmlrpc_value(r2).unwrap(), "PY2XX");
+        let r3 = "<methodResponse><params><param><value><string></string></value></param></params></methodResponse>";
+        assert_eq!(xmlrpc_value(r3).unwrap(), "");
+    }
+
+    #[test]
+    fn repasse_logged_adif() {
+        let m = crate::wsjtx::encode_logged_adif("ZuluLog", "<CALL:4>PY2X <EOR>");
+        assert_eq!(&m[0..4], &[0xAD, 0xBC, 0xCB, 0xDA]);
+        assert_eq!(u32::from_be_bytes([m[8], m[9], m[10], m[11]]), 12);
+    }
+}

@@ -32,7 +32,7 @@ class AutoSync {
   init() {
     if (this.started) return;
     this.started = true;
-    app.onQsoAdded = (q) => this.qsoAdded(q);
+    app.qsoAddedHooks.push((q) => this.qsoAdded(q));
     setInterval(() => void this.tick(), 60_000);
     // primeira verificação um pouco depois de abrir (dá tempo de achar o TQSL)
     setTimeout(() => void qsl.findTqsl().catch(() => undefined).then(() => this.tick()), 30_000);

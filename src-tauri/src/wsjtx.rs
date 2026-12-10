@@ -324,6 +324,13 @@ impl Wr {
     }
 }
 
+/// Mensagem 12 (Logged ADIF): para repassar um QSO a outro programa (GridTracker…).
+pub fn encode_logged_adif(id: &str, adif: &str) -> Vec<u8> {
+    let mut w = Wr::head(12, id);
+    w.utf8(&format!("<ADIF_VER:5>3.1.4\n<PROGRAMID:7>ZuluLog\n<EOH>\n{adif}"));
+    w.0
+}
+
 /// Mensagem 4 (Reply): o WSJT-X age como se o operador desse dois cliques na linha.
 pub fn encode_reply(d: &Decode, modifiers: u8) -> Vec<u8> {
     let mut w = Wr::head(4, &d.id);

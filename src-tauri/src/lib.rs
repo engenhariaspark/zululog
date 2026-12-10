@@ -3,6 +3,7 @@
 mod backup;
 mod cluster;
 mod weblog;
+mod links;
 mod janelas;
 mod keyer;
 mod rig;
@@ -32,6 +33,7 @@ pub fn run() {
         .manage(wsjtx::WsjtxManager::default())
         .manage(cluster::ClusterManager::default())
         .manage(keyer::KeyerManager::default())
+        .manage(links::LinksManager::default())
         .invoke_handler(tauri::generate_handler![
             janelas::abrir_janela,
             janelas::imprimir_dialogo,
@@ -61,6 +63,11 @@ pub fn run() {
             cluster::cluster_send,
             cluster::cluster_sources,
             weblog::weblog_post,
+            links::links_start,
+            links::links_stop,
+            links::link_forward,
+            links::fldigi_poll,
+            links::launch_program,
             backup::db_info,
             backup::ensure_dir,
             backup::backup_default_dir,

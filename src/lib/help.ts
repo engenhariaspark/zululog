@@ -119,6 +119,16 @@ export const HELP: HelpTopic[] = [
 <p><b>Satélite</b>: marque <i>O rotor também tem elevação</i> para rotor az/el (a elevação aparece na rosa dos ventos). Marcando <i>Deixar o Gpredict apontar a antena</i>, o ZuluLog abre um servidor rotctld (porta 4535): no Gpredict cadastre um rotor em localhost e essa porta, tipo AZ/EL. O ZuluLog repassa ao rotor de verdade; o Doppler do rádio continua com o Gpredict.</p>`,
   },
   {
+    id: 'programas',
+    group: 'Rádio e programas',
+    title: 'N1MM, FLDigi, JS8Call e outros programas',
+    body: `<p>Em <b>Configurações → Programas</b>:</p>
+<p><b>Receber QSOs</b>: marque <i>N1MM Logger+ e FLDigi</i> (porta UDP 12060) e/ou <i>JS8Call</i> (porta 2242). No N1MM, em Config → Configure Ports → Broadcast Data, marque Contact para 127.0.0.1:12060. No FLDigi, em Configure → Logging → N1MM, ligue o UDP na mesma porta. No JS8Call, em Settings → Reporting, ligue o UDP Server API na 2242. Cada QSO gravado nesses programas entra no ZuluLog na hora, com nome/QTH do QRZ; o QSO repetido não entra de novo.</p>
+<p><b>Seguir o FLDigi</b>: o indicativo que você clica no FLDigi aparece no QSO do ZuluLog. Sem rádio ligado no ZuluLog, a frequência e o modo também vêm do FLDigi.</p>
+<p><b>Repassar QSOs</b>: cada QSO gravado no ZuluLog vai para outro programa (GridTracker, JTAlert…) no formato do WSJT-X, pela porta escolhida (2238 por padrão).</p>
+<p><b>Abrir programas junto</b>: cadastre WSJT-X, JS8Call, FLDigi, PstRotator… Os marcados abrem quando o ZuluLog abre; o que já estiver aberto não abre de novo.</p>`,
+  },
+  {
     id: 'previsao',
     group: 'Rádio e programas',
     title: 'Previsão de propagação e satélite no QSO',

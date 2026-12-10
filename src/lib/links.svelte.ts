@@ -1,0 +1,119 @@
+/** Ligação com outros programas: N1MM, FLDigi, JS8Call, repasse a outro programa e abrir programas junto. */
+import { app } from './app.svelte';
+import { rig } from './rig.svelte';
+import { isTauri } from './store';
+import { bandOf, MODES } from './bands';
+import { adifLine } from './online';
+import { t } from './i18n';
+import { emptyLinks, fldigiMode, type LinkSettings } from './linkcfg';
+
+export type { LinkSettings } from './linkcfg';
+
+const KEY = 'zululog.programas';
+
+function load(): LinkSettings {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<LinkSettings>;
+    return { ...emptyLinks, ...v, programs: Array.isArray(v.programs) ? v.programs : [] };
+  } catch {
+    return { ...emptyLinks, programs: [] };
+  }
+}
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd, args);
+}
+
+class Links {
+  cfg = $state<LinkSettings>(load());
+  /** erros de porta das escutas */
+  errors = $state<string[]>([]);
+  fldigi = $state<{ ok: boolean; call: string; freqHz: number; modem: string; error: string }>({ ok: false, call: '', freqHz: 0, modem: '', error: '' });
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private lastCall = '';
+  private started = false;
+  private polling = false;
+
+  save() {
+    localStorage.setItem(KEY, JSON.stringify(this.cfg));
+  }
+
+  async init() {
+    if (this.started || !isTauri()) return;
+    this.started = true;
+    const { listen } = await import('@tauri-apps/api/event');
+    await listen<{ source: string; adif: string }>('link-qso', (e) => app.queueExternal(e.payload.source, e.payload.adif));
+    app.qsoAddedHooks.push((q) => void this.forward(adifLine(q, app.station.call)));
+    await this.apply();
+    await this.launchAll(false);
+  }
+
+  /** Liga/desliga as escutas e a consulta ao FLDigi conforme a configuração. */
+  async apply() {
+    if (!isTauri()) return;
+    this.errors = await invoke<string[]>('links_start', {
+      config: { n1mm: this.cfg.n1mm, n1mmPort: Number(this.cfg.n1mmPort) || 12060, js8: this.cfg.js8, js8Port: Number(this.cfg.js8Port) || 2242 },
+    }).catch((e) => [String(e)]);
+    clearInterval(this.timer);
+    this.fldigi = { ok: false, call: '', freqHz: 0, modem: '', error: '' };
+    if (this.cfg.fldigi) this.timer = setInterval(() => void this.pollFldigi(), 2000);
+  }
+
+  private async pollFldigi() {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      const s = await invoke<{ call: string; freq_hz: number; modem: string; name: string }>('fldigi_poll', {
+        host: this.cfg.fldigiHost || '127.0.0.1',
+        port: Number(this.cfg.fldigiPort) || 7362,
+      });
+      this.fldigi = { ok: true, call: s.call, freqHz: s.freq_hz, modem: s.modem, error: '' };
+      const call = s.call.trim().toUpperCase();
+      // indicativo novo na tela do FLDigi: vai para o QSO (sem atropelar o que o operador digitou)
+      if (call && call !== this.lastCall && (!app.draft.call || app.draft.call === this.lastCall)) {
+        app.draft.call = call;
+        if (s.name.trim() && !app.draft.name) app.draft.name = s.name.trim();
+      }
+      this.lastCall = call;
+      // sem CAT no ZuluLog, a frequência e o modo vêm do FLDigi
+      if (!rig.live.connected && s.freq_hz > 0) {
+        const mhz = s.freq_hz / 1e6;
+        if (!app.locks.freq) app.draft.freq = mhz.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+        const b = bandOf(mhz);
+        if (b && !app.locks.band) app.draft.band = b;
+        const m = fldigiMode(s.modem);
+        if (m && MODES.some((x) => x.mode === m) && !app.locks.mode) app.draft.mode = m;
+      }
+    } catch (e) {
+      this.fldigi = { ...this.fldigi, ok: false, error: String(e) };
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  /** Repassa o QSO gravado a outro programa (GridTracker…). */
+  async forward(adif: string) {
+    if (!this.cfg.forward || !isTauri() || !this.cfg.fwdHost.trim()) return;
+    await invoke('link_forward', { host: this.cfg.fwdHost, port: Number(this.cfg.fwdPort) || 2238, adif }).catch((e) =>
+      app.notify(t('Repasse do QSO falhou: {0}', String(e)), 'erro'),
+    );
+  }
+
+  /** Abre os programas marcados (`all` = também os desmarcados, pelo botão "Abrir todos agora"). */
+  async launchAll(all: boolean) {
+    if (!isTauri()) return;
+    const opened: string[] = [];
+    for (const p of this.cfg.programs) {
+      if (!p.path.trim() || (!all && !p.auto)) continue;
+      try {
+        if (await invoke<boolean>('launch_program', { path: p.path, args: p.args ?? '' })) opened.push(p.name || p.path.split(/[\\/]/).pop() || p.path);
+      } catch (e) {
+        app.notify(String(e), 'erro');
+      }
+    }
+    if (opened.length) app.notify(t('Abri: {0}', opened.join(', ')));
+  }
+}
+
+export const links = new Links();

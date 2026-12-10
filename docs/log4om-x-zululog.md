@@ -57,7 +57,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **VOACAP**: previsão por hora e banda para o país do DX.
 - **Elevação do rotor** (rotor az/el) e satélites: SAT_NAME, PROP_MODE, integração com SatPC32/Gpredict (Doppler).
 
-### 8. Outros programas
+### 8. Outros programas — ✅ feito na 0.20.0 (N1MM, FLDigi, JS8Call, repasse de QSOs, abrir programas junto; sem servidor web e sem chat ON4KST)
 - **FLDigi** (modos digitais por XML-RPC) e **JS8Call**.
 - **Conexões UDP** de entrada/saída (receber QSO de N1MM, mandar ADIF para outro programa) e servidor web/remoto.
 - **Iniciar programas junto** (Auto Start: WSJT-X, TQSL, rotor…).

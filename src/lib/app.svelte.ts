@@ -46,7 +46,7 @@ export type Layout = 'classica' | 'moderna';
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
 export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'diplomas' | 'qsl' | 'papel';
 
-export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'wsjtx' | 'cluster' | 'alertas' | 'qrz' | 'banco' | 'sobre';
+export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
@@ -236,13 +236,18 @@ class AppState {
   private wsjtxChain: Promise<void> = Promise.resolve();
 
   /** Grava em fila: o WSJT-X manda o mesmo QSO duas vezes (campos e ADIF). */
-  private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null) {
+  private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null, source = 'WSJT-X') {
     this.wsjtxChain = this.wsjtxChain
-      .then(() => this.logFromWsjtx(adif, qso))
-      .catch((e) => this.notify(t('Não consegui gravar o QSO do WSJT-X: ') + String(e), 'erro'));
+      .then(() => this.logFromWsjtx(adif, qso, source))
+      .catch((e) => this.notify(t('Não consegui gravar o QSO do {0}: ', source) + String(e), 'erro'));
   }
 
-  private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null) {
+  /** QSO que chegou de outro programa (N1MM, FLDigi, JS8Call), em ADIF. */
+  queueExternal(source: string, adif: string) {
+    this.queueWsjtx(adif, null, source);
+  }
+
+  private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null, source = 'WSJT-X') {
     const list: Qso[] = [];
     if (adif) {
       for (const r of parseAdif(adif).records) {
@@ -294,8 +299,8 @@ class AppState {
       seen.add(dupKey(q));
       const saved = await this.store.add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
-      this.notify(t('{0}: QSO com {1} gravado pelo WSJT-X', q.mode, q.call));
-      this.onQsoAdded?.(saved);
+      this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
+      for (const h of this.qsoAddedHooks) h(saved);
       if (this.draft.call === q.call && this.wsjtxDraft === q.call) {
         this.clearDraft();
         this.wsjtxDraft = '';
@@ -328,14 +333,14 @@ class AppState {
     };
   }
 
-  /** Chamado depois de gravar um QSO novo (envio automático). */
-  onQsoAdded: ((q: Qso) => void) | null = null;
+  /** Chamados depois de gravar um QSO novo (envio automático, repasse a outro programa). */
+  qsoAddedHooks: ((q: Qso) => void)[] = [];
 
   async addQso(q: Qso) {
     const saved = await this.store.add(this.fillEntity(q));
     this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
     this.notify(t('QSO com {0} gravado', q.call));
-    this.onQsoAdded?.(saved);
+    for (const h of this.qsoAddedHooks) h(saved);
   }
 
   async updateQso(q: Qso) {

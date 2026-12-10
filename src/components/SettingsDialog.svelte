@@ -20,6 +20,9 @@
   import { keyer, type KeyerSettings } from '../lib/keyer.svelte';
   import KeyerForm from './KeyerForm.svelte';
   import AlertForm from './AlertForm.svelte';
+  import LinksForm from './LinksForm.svelte';
+  import { links } from '../lib/links.svelte';
+  import { portClash, type LinkSettings } from '../lib/linkcfg';
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
 
   type Tab = SettingsTab;
@@ -31,6 +34,7 @@
     ['wsjtx', 'WSJT-X'],
     ['cluster', t('DX Cluster')],
     ['alertas', t('Alertas')],
+    ['programas', t('Programas')],
     ['qrz', t('QRZ / HamQTH')],
     ['banco', t('Banco de dados')],
     ['sobre', t('Base de países e versão')],
@@ -64,6 +68,7 @@
   let ro = $state<RotorSettings>({ ...rotor.cfg });
   let al = $state<AlertSettings>($state.snapshot(alerts.cfg) as AlertSettings);
   let kc = $state<KeyerSettings>($state.snapshot(keyer.cfg) as KeyerSettings);
+  let lk = $state<LinkSettings>($state.snapshot(links.cfg) as LinkSettings);
   let error = $state('');
 
   const editing = $derived(profiles.find((p) => p.id === editId));
@@ -125,6 +130,12 @@
       error = `A ${ro.port} já é do rádio; o rotor precisa de outra porta.`;
       return;
     }
+    const clash = portClash(lk, w.enabled ? Number(w.port) || 2237 : null);
+    if (clash) {
+      tab = 'programas';
+      error = t('Duas escutas na mesma porta: {0}. Mude uma delas.', clash);
+      return;
+    }
     if (ro.enabled && ro.server && ro.kind === 'rotctld' && Number(ro.tcpPort) === Number(ro.serverPort) && /^(127\.|localhost$)/.test(ro.host.trim())) {
       tab = 'rotor';
       error = t('A porta do servidor para o Gpredict ({0}) é a mesma do rotctld do rotor: use outra (ex.: 4535).', ro.serverPort);
@@ -165,6 +176,13 @@
 
     alerts.cfg = $state.snapshot(al) as AlertSettings;
     alerts.save();
+
+    const lkNew = $state.snapshot(lk) as LinkSettings;
+    lkNew.programs = lkNew.programs.filter((p) => p.path.trim());
+    const lkChanged = JSON.stringify({ ...links.cfg, programs: [] }) !== JSON.stringify({ ...lkNew, programs: [] });
+    links.cfg = lkNew;
+    links.save();
+    if (lkChanged) await links.apply();
 
     const wChanged = JSON.stringify(rig.wsjtxCfg) !== JSON.stringify(w);
     rig.wsjtxCfg = { ...w, port: Number(w.port) || 2237 };
@@ -312,6 +330,8 @@
     <ClusterForm {c} />
   {:else if tab === 'alertas'}
     <AlertForm a={al} />
+  {:else if tab === 'programas'}
+    <LinksForm k={lk} />
   {:else if tab === 'qrz'}
     <LookupForm {l} />
   {:else if tab === 'banco'}
