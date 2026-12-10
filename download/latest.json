@@ -1,11 +1,11 @@
 {
-  "version": "0.16.0",
-  "notes": "ZuluLog 0.16.0 — Super Cluster e alertas\n\n- Super Cluster: além do cluster principal, ligue outras fontes ao mesmo tempo (RBN, RBN FT8 e os outros nós da lista). O mesmo spot de duas fontes vira um só e a fonte aparece numa etiqueta.\n- Das fontes extras, o ZuluLog pode guardar só os spots que interessam (país/banda/modo novo ou indicativo vigiado).\n- Alertas do cluster por regra: país novo, banda nova, modo novo, indicativos vigiados (com * e ?), bandas e modos.\n- Cada alerta toca um bipe, pisca o ZuluLog na barra de tarefas e entra na lista 🔔 do painel do cluster; o mesmo alerta não repete por 30 minutos.\n- Alertas também pelo Telegram (bot próprio), com botão de teste.\n",
-  "pub_date": "2026-12-10T12:47:15Z",
+  "version": "0.17.0",
+  "notes": "ZuluLog 0.17.0 — Envio automático e agenda\n\n- Envio automático no QSL Manager → LoTW · eQSL · ClubLog · QRZ: \"Ao gravar\" manda uns 20 segundos depois de cada QSO (vários seguidos vão juntos); \"Na agenda\" manda o que estiver pendente a cada 15 min até 24 h.\n- Busca automática das confirmações do LoTW, eQSL e QRZ (a cada 1 a 24 h).\n- O automático só manda QSOs a partir da data escolhida (ao ligar, fica a de hoje), para não mandar o log antigo inteiro.\n- Novo: envio ao Wavelog / Cloudlog (no seu servidor) e ao HRDlog.net.\n- QSOs gravados pelo WSJT-X também entram no envio automático.\n",
+  "pub_date": "2026-12-10T13:00:03Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2VNUTJKRldPcWVCVDZlWmUwTG1ZRGpLbXdSZ1JYenlVYnA4VnloSXVlaC84Uzk3ajZ4ZFFtbjU5dVVod1RFZGtSajVDZWNXK3dpOXpCRG1ySlpOSkFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2ODM1CWZpbGU6WnVsdUxvZ18wLjE2LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTYuMApZS3YvTGs3bkxVRjFIS1JwTGhZOFRIVU40UEZBTmhnR2lGbjZEakZtRy80ZWlQVnFRQWRVV3RDb3lkbWlBS3hVWWZoOE9ET25DZXZHT284dmh6RlZDQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.16.0/ZuluLog_0.16.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1IzSk96a1hLdk50eGJTb0Z1N2ZaZGIrMFhuY1VvZnlhaGNudU9hSXVtTEs2T3BqclVyMmdwSjl5TWVLVEtvVUhKK3FkdUVXVUhzbjdnNS80cGFHNVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA3NjAzCWZpbGU6WnVsdUxvZ18wLjE3LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTcuMApzSzljS0ZGazlOb1RBRXVsRTNaMUJycHpYS2dLTXJJWjNpUVJqQzJLNjlpdWtqd1JFN0dXR3hLdml6Q0N6MjV3VXl4Mms3NGJuZWEzT08vUW42YlZBQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.17.0/ZuluLog_0.17.0_x64-setup.exe"
     }
   }
 }
