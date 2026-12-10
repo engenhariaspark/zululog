@@ -93,15 +93,114 @@ export function qrzlogConfirmedAdif(adif: string): { adif: string; total: number
   return { adif: '<EOH>\n' + keep.join('\n'), total: recs.length, maxLogId };
 }
 
-/** Resposta do putlogs.php do ClubLog. */
-export function clublogReply(status: number, text: string): { ok: boolean; message: string } {
-  const txt = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (status === 200) return { ok: true, message: txt || t('arquivo recebido') };
-  if (status === 403) {
-    if (/api/i.test(txt)) return { ok: false, message: t('chave de API do ClubLog não aceita') };
-    return { ok: false, message: t('e-mail ou senha do ClubLog não aceitos (use a senha de aplicativo do ClubLog)') };
+// ---------------------------------------------------------------- Club Log (REST API v1, nov/2026)
+
+/** Endereço da API do Club Log. O putlogs.php/realtime.php antigos não aceitam programas novos. */
+export const CLUBLOG_API = 'https://clublog.org/api/v1';
+
+/** Número do QSO no Club Log, guardado quando ele responde (serve para apagar ou corrigir depois). */
+export const clublogQsoId = (q: Qso) => q.extra.APP_CLUBLOG_QSOID ?? '';
+
+/** O token pessoal do Club Log começa com cl_ (Settings → API → Create token). */
+export const clublogTokenOk = (token: string) => /^cl_\S+$/.test(token.trim());
+
+/** O Club Log exige programa, versão e o indicativo do dono do token: "ZuluLog/0.24.0 (PR8EP)". */
+export const clublogUserAgent = (version: string, call: string) => `ZuluLog/${version} (${call.trim().toUpperCase()})`;
+
+/** Caminho do log no endereço: o indicativo vai como está, com a barra (VP8/G7VJR), sem %2F. */
+export const clublogLogPath = (call: string) => `/logs/${call.trim().toUpperCase()}`;
+
+/** Texto da resposta de erro do Club Log: {"error":{"code":"…","message":"…","details":…}}. */
+function clublogMessage(text: string): { code: string; message: string; retry: number } {
+  try {
+    const e = (JSON.parse(text) as { error?: { code?: string; message?: string; details?: { retry_after?: number } | null } }).error;
+    if (e) return { code: e.code ?? '', message: e.message ?? '', retry: Number(e.details?.retry_after) || 0 };
+  } catch {
+    /* não é JSON */
   }
-  return { ok: false, message: t('{0} (código {1})', txt || 'erro', status) };
+  return { code: '', message: text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200), retry: 0 };
+}
+
+/**
+ * O que fazer quando o Club Log recusa um pedido. Ele bane quem insiste, então:
+ * - `token`: parar até o usuário trocar o token ou o indicativo (401, 403, 404);
+ * - `wait`: não mandar nada até `until` (429 com Retry-After, 444, 5xx);
+ * - `run`: parar só este envio (422 e outros).
+ */
+export interface ClublogFail {
+  stop: 'token' | 'wait' | 'run';
+  /** quando pode tentar de novo (ms desde 1970), só em `wait` */
+  until: number;
+  message: string;
+}
+
+export function clublogFail(status: number, text: string, retryAfter: string | null, now = Date.now()): ClublogFail {
+  const m = clublogMessage(text);
+  const said = (fallback: string) => (m.message ? `${m.message} (${status})` : `${fallback} (${status})`);
+  if (status === 401) return { stop: 'token', until: 0, message: t('token do Club Log não aceito: crie outro em Settings → API e cole aqui') + ` (${status})` };
+  if (status === 403) return { stop: 'token', until: 0, message: said(t('o Club Log recusou: confira se o indicativo do log é desta conta')) };
+  if (status === 404) return { stop: 'token', until: 0, message: said(t('o Club Log não conhece este indicativo')) };
+  if (status === 429) {
+    const sec = Number(retryAfter) || m.retry || 60;
+    return { stop: 'wait', until: now + sec * 1000, message: t('limite de pedidos do Club Log; o ZuluLog espera {0} min', Math.ceil(sec / 60)) };
+  }
+  if (status === 444 || status === 0) {
+    const midnight = new Date(now);
+    midnight.setUTCHours(24, 0, 0, 0);
+    return { stop: 'wait', until: midnight.getTime(), message: t('o Club Log fechou a conexão por excesso de pedidos; o ZuluLog só tenta de novo depois de 00:00 UTC') };
+  }
+  if (status >= 500) return { stop: 'wait', until: now + 15 * 60_000, message: said(t('erro no servidor do Club Log; o ZuluLog tenta de novo em 15 min')) };
+  return { stop: 'run', until: 0, message: said(t('o Club Log recusou o pedido')) };
+}
+
+/** Resultado de um QSO em POST /qso/batch. */
+export interface ClublogItem {
+  ok: boolean;
+  /** token de teste: conferiu e não gravou */
+  test: boolean;
+  qsoid: string;
+  message: string;
+}
+
+/** Lê a resposta de POST /qso/batch: {"results":[{status, qsoid, message, test_mode}, …]} na ordem enviada. */
+export function clublogBatchItems(text: string): ClublogItem[] {
+  let results: unknown[] = [];
+  try {
+    const j = JSON.parse(text) as { results?: unknown[] };
+    results = Array.isArray(j.results) ? j.results : [];
+  } catch {
+    return [];
+  }
+  return results.map((r) => {
+    const o = (r ?? {}) as { status?: string; qsoid?: number | string | null; message?: string; warning?: string; test_mode?: boolean };
+    const status = String(o.status ?? '').toLowerCase();
+    const message = String(o.message ?? o.warning ?? '');
+    // "dropped" na mensagem: o Club Log não guardou o QSO
+    const ok = ['created', 'duplicate', 'updated'].includes(status) && !/dropped/i.test(message);
+    return { ok, test: !!o.test_mode, qsoid: o.qsoid == null ? '' : String(o.qsoid), message: message || status };
+  });
+}
+
+/** Situação de um arquivo enviado (GET /logs/{call}/uploads/{id}). */
+export interface ClublogUpload {
+  id: string;
+  status: string;
+  finished: boolean;
+  accepted: number;
+  duplicates: number;
+  faults: number;
+}
+
+export function clublogUpload(text: string): ClublogUpload {
+  let o: Record<string, unknown> = {};
+  try {
+    o = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    /* fica vazio */
+  }
+  const status = String(o.status ?? '').toLowerCase();
+  const n = (k: string) => Number(o[k]) || 0;
+  return { id: o.upload_id == null ? '' : String(o.upload_id), status, finished: status === 'finished', accepted: n('accepted'), duplicates: n('duplicates'), faults: n('faults') };
 }
 
 // ---------------------------------------------------------------- Wavelog / Cloudlog e HRDlog

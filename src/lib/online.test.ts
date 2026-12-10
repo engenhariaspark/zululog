@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAdif } from './adif';
 import { applyConfirmations, parseConfirmations } from './qsl';
-import { adifLine, clublogReply, clublogSent, qrzlogConfirmedAdif, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
+import { adifLine, clublogBatchItems, clublogFail, clublogLogPath, clublogSent, clublogTokenOk, clublogUpload, clublogUserAgent, qrzlogConfirmedAdif, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
 import type { Qso } from './types';
 
 const qso = (over: Partial<Qso> = {}): Qso => ({
@@ -87,10 +87,48 @@ describe('ClubLog', () => {
     expect(clublogSent(qso({ extra: { CLUBLOG_QSO_UPLOAD_STATUS: 'M' } }))).toBe(false);
     expect(clublogSent(qso())).toBe(false);
   });
-  it('traduz as respostas do putlogs', () => {
-    expect(clublogReply(200, 'OK').ok).toBe(true);
-    expect(clublogReply(403, 'Login rejected').message).toMatch(/senha/);
-    expect(clublogReply(403, 'Invalid API key').message).toMatch(/API/);
-    expect(clublogReply(400, 'Callsign not found in your account').message).toMatch(/Callsign not found.*400/);
+  it('confere o token e monta o User-Agent com o indicativo', () => {
+    expect(clublogTokenOk(' cl_abc123 ')).toBe(true);
+    expect(clublogTokenOk('0beec7b5ea3f0fdbc95d0dd47f3c5bc275da8a33')).toBe(false);
+    expect(clublogTokenOk('cl_')).toBe(false);
+    expect(clublogUserAgent('0.24.0', 'pr8ep')).toBe('ZuluLog/0.24.0 (PR8EP)');
+    expect(clublogLogPath('vp8/g7vjr')).toBe('/logs/VP8/G7VJR');
+  });
+  it('para de vez em 401/403/404 e espera no 429', () => {
+    const now = Date.UTC(2026, 11, 10, 12, 0, 0);
+    expect(clublogFail(401, '{"error":{"code":"unauthorized","message":"x","details":null}}', null, now).stop).toBe('token');
+    const f403 = clublogFail(403, '{"error":{"code":"forbidden","message":"Callsign not on this account","details":null}}', null, now);
+    expect(f403.stop).toBe('token');
+    expect(f403.message).toBe('Callsign not on this account (403)');
+    expect(clublogFail(404, '', null, now).stop).toBe('token');
+    const w = clublogFail(429, '{"error":{"code":"rate_limited","message":"","details":{"retry_after":120}}}', null, now);
+    expect(w).toMatchObject({ stop: 'wait', until: now + 120_000 });
+    expect(clublogFail(429, '', '300', now).until).toBe(now + 300_000);
+    expect(clublogFail(444, '', null, now).until).toBe(Date.UTC(2026, 11, 11));
+    expect(clublogFail(0, '', null, now).stop).toBe('wait');
+    expect(clublogFail(500, '', null, now)).toMatchObject({ stop: 'wait', until: now + 15 * 60_000 });
+    expect(clublogFail(422, '{"error":{"code":"unprocessable","message":"Bad band","details":null}}', null, now)).toMatchObject({ stop: 'run', message: 'Bad band (422)' });
+  });
+  it('lê o resultado de cada QSO do lote', () => {
+    const items = clublogBatchItems(
+      JSON.stringify({
+        results: [
+          { status: 'created', qsoid: 123, message: 'OK' },
+          { status: 'duplicate', qsoid: 456, message: 'Duplicate' },
+          { status: 'rejected', qsoid: null, message: 'Invalid callsign' },
+          { status: 'created', qsoid: null, message: 'QSO dropped' },
+        ],
+      }),
+    );
+    expect(items.map((i) => i.ok)).toEqual([true, true, false, false]);
+    expect(items[0].qsoid).toBe('123');
+    expect(items[2]).toMatchObject({ qsoid: '', message: 'Invalid callsign' });
+    expect(clublogBatchItems('{"results":[{"status":"created","qsoid":null,"test_mode":true}]}')[0].test).toBe(true);
+    expect(clublogBatchItems('não é json')).toEqual([]);
+  });
+  it('lê a situação do arquivo na fila', () => {
+    expect(clublogUpload('{"upload_id":77,"status":"queued"}')).toMatchObject({ id: '77', finished: false });
+    expect(clublogUpload('{"upload_id":77,"status":"finished","accepted":10,"duplicates":2,"faults":1}')).toMatchObject({ finished: true, accepted: 10, duplicates: 2, faults: 1 });
+    expect(clublogUpload('{"upload_id":null,"status":"test"}')).toMatchObject({ id: '', status: 'test' });
   });
 });

@@ -189,7 +189,7 @@ export const HELP: HelpTopic[] = [
     body: `<p>Em <b>QSL Manager → LoTW · eQSL · ClubLog · QRZ</b>:</p>
 <ul><li><b>LoTW</b>: o envio usa o <b>TQSL</b> instalado, com o seu certificado e o Station Location. A senha pedida é a do <i>site</i> do LoTW, para baixar as confirmações.</li>
 <li><b>eQSL</b>: usuário e senha do eQSL.cc.</li>
-<li><b>ClubLog</b>: e-mail, senha do aplicativo e a chave de API.</li>
+<li><b>ClubLog</b>: o <b>token</b> pessoal (começa com <code>cl_</code>), criado no site do Club Log em Settings → API → Create token. Ele aparece uma vez só: copie na hora. Até 500 QSOs vão em lotes de 100; mais que isso vai num arquivo ADIF que o Club Log processa na fila. Se o Club Log recusar o token ou o indicativo, o ZuluLog para de mandar até você trocar; no limite de pedidos, espera o tempo que ele pedir.</li>
 <li><b>QRZ.com logbook</b>: a chave de API do seu logbook (Settings do logbook no site).</li>
 <li><b>Wavelog / Cloudlog</b>: o endereço do seu servidor, a chave de API (leitura e escrita) e o número da estação (Station Locations).</li>
 <li><b>HRDlog.net</b>: indicativo e o código de envio que chega por e-mail.</li></ul>

@@ -17,8 +17,15 @@ import {
 } from './qsl';
 import {
   adifLine,
-  clublogReply,
+  CLUBLOG_API,
+  clublogBatchItems,
+  clublogFail,
+  clublogLogPath,
   clublogSent,
+  clublogTokenOk,
+  clublogUpload,
+  clublogUserAgent,
+  type ClublogFail,
   qrzlogConfirmedAdif,
   qrzlogInsertOk,
   qrzlogReason,
@@ -38,7 +45,10 @@ const KEY = 'zululog.qsl';
 
 function load(): QslSettings {
   try {
-    return { ...emptyQsl, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<QslSettings>) };
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    // e-mail, senha de aplicativo e chave de API eram da API antiga do Club Log (até a 0.23): não guardar mais
+    for (const k of ['clublogEmail', 'clublogPassword', 'clublogApiKey']) delete saved[k];
+    return { ...emptyQsl, ...(saved as Partial<QslSettings>) };
   } catch {
     return { ...emptyQsl };
   }
@@ -62,6 +72,26 @@ async function httpRaw(url: string, init: { method: string; body: string | FormD
   const r = await fetch(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init.headers ?? {}) } });
   return { status: r.status, text: await r.text() };
 }
+
+/** Pedido à API do Club Log com o token e o User-Agent que ela exige. */
+async function clublogHttp(call: string, token: string, path: string, init: { method: string; json?: unknown; form?: FormData }) {
+  const { fetch } = await import('@tauri-apps/plugin-http');
+  const headers: Record<string, string> = { Authorization: `Bearer ${token.trim()}`, 'User-Agent': clublogUserAgent(VERSION, call), Accept: 'application/json' };
+  if (init.json !== undefined) headers['Content-Type'] = 'application/json';
+  try {
+    const r = await fetch(CLUBLOG_API + path, { method: init.method, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.form });
+    return { status: r.status, text: await r.text(), retryAfter: r.headers.get('Retry-After') };
+  } catch {
+    // conexão fechada sem resposta (o Club Log faz isso com quem passou muito do limite)
+    return { status: 0, text: '', retryAfter: null };
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** até 500 QSOs vão em lotes de 100 (um pedido cada); mais que isso vai em arquivo ADIF */
+const CLUBLOG_BATCH = 100;
+const CLUBLOG_FILE_FROM = 500;
+const CLUBLOG_FILE_SIZE = 5000;
 
 const today = () => new Date().toISOString().slice(0, 10);
 const ymd = () => today().replace(/-/g, '');
@@ -139,7 +169,7 @@ class QslSync {
       case 'eqsl':
         return !!(c.eqslUser && c.eqslPassword);
       case 'clublog':
-        return !!(c.clublogEmail && c.clublogPassword && c.clublogApiKey.trim());
+        return clublogTokenOk(c.clublogToken) && !!(c.clublogCall.trim() || app.station.call) && !c.clublogStop && Date.now() >= (c.clublogWait || 0);
       case 'qrz':
         return !!c.qrzlogKey.trim();
       case 'wavelog':
@@ -159,9 +189,23 @@ class QslSync {
     return this.uploadHrdlog(only);
   }
 
-  private async markSent(qs: Qso[], which: UpSvc) {
+  /** Token ou indicativo do Club Log trocado: libera o envio que tinha parado por erro. */
+  clublogChanged() {
+    // a espera do limite (429) fica: ele é da conta, não do token
+    this.cfg.clublogStop = '';
+    this.save();
+  }
+
+  /** Guarda o motivo de parar, para o envio automático não insistir (o Club Log bane quem insiste). */
+  private clublogStopFor(f: ClublogFail) {
+    if (f.stop === 'token') this.cfg.clublogStop = f.message;
+    if (f.stop === 'wait') this.cfg.clublogWait = f.until;
+    this.save();
+  }
+
+  private async markSent(qs: Qso[], which: UpSvc, ids?: string[]) {
     const d = ymd();
-    const upd = qs.map((q) =>
+    const upd = qs.map((q, i) =>
       which === 'wavelog'
         ? { ...q, extra: { ...q.extra, APP_ZULULOG_WAVELOG: 'Y' } }
         : which === 'hrdlog'
@@ -171,7 +215,7 @@ class QslSync {
         : which === 'eqsl'
           ? { ...q, eqslSent: 'Y', extra: { ...q.extra, EQSL_QSLSDATE: d } }
           : which === 'clublog'
-            ? { ...q, extra: { ...q.extra, CLUBLOG_QSO_UPLOAD_STATUS: 'Y', CLUBLOG_QSO_UPLOAD_DATE: d } }
+            ? { ...q, extra: { ...q.extra, CLUBLOG_QSO_UPLOAD_STATUS: 'Y', CLUBLOG_QSO_UPLOAD_DATE: d, ...(ids?.[i] ? { APP_CLUBLOG_QSOID: ids[i] } : {}) } }
             : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } },
     );
     await app.updateMany(upd, false);
@@ -182,37 +226,114 @@ class QslSync {
     this.stop = true;
   }
 
+  /**
+   * Club Log pela REST API v1 (https://clublog.org/api/v1), com o token pessoal do usuário.
+   * Até 500 QSOs: lotes de 100 em POST /qso/batch (resposta QSO a QSO, com o número no Club Log).
+   * Mais que isso: arquivo ADIF em POST /logs/{call}/uploads, conferido a cada 6 s até terminar.
+   * Qualquer recusa para o envio na hora; 401/403/404 param até trocar o token ou o indicativo.
+   */
   async uploadClublog(only: (q: Qso) => boolean = () => true) {
     const qs = this.pendingClublog().filter(only);
     if (!qs.length) return this.say(t('ClubLog: nenhum QSO pendente de envio.'), 'ok');
     const c = this.cfg;
     const call = (c.clublogCall.trim() || app.station.call).toUpperCase();
-    if (!c.clublogEmail || !c.clublogPassword) return this.say(t('ClubLog: informe e-mail e senha do ClubLog.'), 'erro');
-    if (!c.clublogApiKey.trim()) return this.say(t('ClubLog: falta a chave de API do ClubLog.'), 'erro');
+    const token = c.clublogToken.trim();
+    if (!clublogTokenOk(token)) return this.say(t('ClubLog: cole o token do Club Log (começa com cl_; crie em Settings → API).'), 'erro');
     if (!call) return this.say(t('ClubLog: informe o indicativo do log.'), 'erro');
+    if (c.clublogStop) return this.say(t('ClubLog: parado — {0}. Troque o token ou o indicativo para tentar de novo.', c.clublogStop), 'erro');
+    if (Date.now() < (c.clublogWait || 0)) return this.say(t('ClubLog: esperando o limite do Club Log até {0}Z.', new Date(c.clublogWait).toISOString().slice(11, 16)), 'erro');
+    if (!isTauri()) return this.say(t('{0}: só no programa instalado.', 'ClubLog'), 'erro');
     this.busy = 'clublog-up';
     try {
-      // o ClubLog recebe arquivos de até alguns MB; mandamos em partes de 2000 QSOs
-      for (let i = 0; i < qs.length; i += 2000) {
-        const part = qs.slice(i, i + 2000);
-        const form = new FormData();
-        form.set('email', c.clublogEmail.trim());
-        form.set('password', c.clublogPassword);
-        form.set('callsign', call);
-        form.set('api', c.clublogApiKey.trim());
-        form.set('clear', '0');
-        form.set('file', new Blob([writeAdif(part, VERSION)], { type: 'text/plain' }), 'zululog.adi');
-        this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', part.length, call));
-        const r = await httpRaw('https://clublog.org/putlogs.php', { method: 'POST', body: form });
-        const res = clublogReply(r.status, r.text);
-        if (!res.ok) throw new Error(res.message);
-        await this.markSent(part, 'clublog');
-      }
-      this.say(t('ClubLog: {0} QSOs enviados. O ClubLog processa o arquivo em alguns minutos.', qs.length), 'ok');
+      if (qs.length <= CLUBLOG_FILE_FROM) await this.clublogBatches(call, token, qs);
+      else await this.clublogFiles(call, token, qs);
     } catch (e) {
       this.say(t('ClubLog: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.busy = '';
+      this.progress = '';
+    }
+  }
+
+  private async clublogBatches(call: string, token: string, qs: Qso[]) {
+    let ok = 0;
+    let fail = 0;
+    let test = 0;
+    let lastErr = '';
+    this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', qs.length, call));
+    for (let i = 0; i < qs.length; i += CLUBLOG_BATCH) {
+      if (i) await sleep(2000);
+      const part = qs.slice(i, i + CLUBLOG_BATCH);
+      const r = await clublogHttp(call, token, '/qso/batch', { method: 'POST', json: { qsos: part.map((q) => ({ call, adif: adifLine(q, call) })) } });
+      if (r.status !== 200) {
+        const f = clublogFail(r.status, r.text, r.retryAfter);
+        this.clublogStopFor(f);
+        throw new Error(f.message);
+      }
+      const items = clublogBatchItems(r.text);
+      const done: Qso[] = [];
+      const ids: string[] = [];
+      part.forEach((q, k) => {
+        const it = items[k];
+        if (!it) return;
+        if (it.test) test++;
+        else if (it.ok) {
+          done.push(q);
+          ids.push(it.qsoid);
+        } else {
+          fail++;
+          lastErr = `${q.call}: ${it.message}`;
+        }
+      });
+      ok += done.length;
+      if (done.length) await this.markSent(done, 'clublog', ids);
+      this.progress = `${Math.min(i + CLUBLOG_BATCH, qs.length)}/${qs.length}`;
+    }
+    if (test) return this.say(t('ClubLog: token de teste — o Club Log conferiu {0} QSOs e não gravou nada.', test), 'ok');
+    this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, fail ? t(', {0} recusados ({1})', fail, lastErr) : ''), fail && !ok ? 'erro' : 'ok');
+  }
+
+  private async clublogFiles(call: string, token: string, qs: Qso[]) {
+    for (let i = 0; i < qs.length; i += CLUBLOG_FILE_SIZE) {
+      const part = qs.slice(i, i + CLUBLOG_FILE_SIZE);
+      const form = new FormData();
+      // nunca clear=1: apagaria o log inteiro no Club Log antes de importar
+      form.set('file', new Blob([writeAdif(part, VERSION)], { type: 'text/plain' }), 'zululog.adi');
+      this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', part.length, call));
+      const r = await clublogHttp(call, token, `${clublogLogPath(call)}/uploads`, { method: 'POST', form });
+      if (r.status === 409) {
+        // o mesmo arquivo já foi processado nos últimos 3 dias: os QSOs já estão lá
+        await this.markSent(part, 'clublog');
+        continue;
+      }
+      if (r.status !== 202 && r.status !== 200) {
+        const f = clublogFail(r.status, r.text, r.retryAfter);
+        this.clublogStopFor(f);
+        throw new Error(f.message);
+      }
+      const up = clublogUpload(r.text);
+      if (up.status === 'test') return this.say(t('ClubLog: token de teste — o Club Log conferiu o arquivo e não gravou nada.'), 'ok');
+      if (!up.id) throw new Error(t('o Club Log não devolveu o número do envio'));
+      // conferir no máximo a cada 5 s (regra do Club Log); desiste depois de ~15 min
+      let st = up;
+      for (let k = 0; k < 150 && !st.finished; k++) {
+        await sleep(6000);
+        this.progress = t('{0} na fila do Club Log', `${i + part.length}/${qs.length}`);
+        const g = await clublogHttp(call, token, `${clublogLogPath(call)}/uploads/${encodeURIComponent(up.id)}?limit=1`, { method: 'GET' });
+        if (g.status !== 200) {
+          const f = clublogFail(g.status, g.text, g.retryAfter);
+          this.clublogStopFor(f);
+          throw new Error(f.message);
+        }
+        st = clublogUpload(g.text);
+      }
+      if (!st.finished) throw new Error(t('o Club Log ainda não processou o arquivo; veja o relatório de envio no site antes de mandar de novo'));
+      await this.markSent(part, 'clublog');
+      this.say(
+        t('ClubLog: arquivo processado — {0} aceitos, {1} já estavam lá, {2} com problema.', st.accepted, st.duplicates, st.faults) +
+          (st.faults ? ' ' + t('Veja os recusados no relatório de envio do Club Log.') : ''),
+        'ok',
+      );
     }
   }
 

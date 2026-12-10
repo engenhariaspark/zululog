@@ -14,11 +14,14 @@ export interface QslSettings {
   eqslPassword: string;
   eqslNick: string;
   eqslSince: string;
-  clublogEmail: string;
-  clublogPassword: string;
+  /** token pessoal do Club Log (cl_…), criado em Settings → API */
+  clublogToken: string;
   /** indicativo do log no ClubLog (vazio = o da estação) */
   clublogCall: string;
-  clublogApiKey: string;
+  /** o Club Log recusou o token ou o indicativo: não manda mais até trocar (texto do erro) */
+  clublogStop: string;
+  /** limite de pedidos: não manda nada antes deste instante (ms) */
+  clublogWait: number;
   /** chave de API do logbook do QRZ.com (não é a senha) */
   qrzlogKey: string;
   qrzlogSince: string;
@@ -41,10 +44,10 @@ export const emptyQsl: QslSettings = {
   eqslPassword: '',
   eqslNick: '',
   eqslSince: '',
-  clublogEmail: '',
-  clublogPassword: '',
+  clublogToken: '',
   clublogCall: '',
-  clublogApiKey: '',
+  clublogStop: '',
+  clublogWait: 0,
   qrzlogKey: '',
   qrzlogSince: '',
   wavelogUrl: '',

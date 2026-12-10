@@ -143,23 +143,31 @@
         <span><b class="mono">{club.sent}</b>{t('enviados')}</span>
       </div>
       <div class="grid">
-        <label>{t('E-mail')} <input bind:value={qsl.cfg.clublogEmail} onchange={() => qsl.save()} autocomplete="off" /></label>
-        <label>{t('Senha de aplicativo')} <input type="password" bind:value={qsl.cfg.clublogPassword} onchange={() => qsl.save()} autocomplete="off" /></label>
-      </div>
-      <div class="grid">
+        <label
+          >{t('Token do Club Log')}
+          <input type="password" bind:value={qsl.cfg.clublogToken} onchange={() => qsl.clublogChanged()} placeholder="cl_…" autocomplete="off" />
+        </label>
         <label
           >{t('Indicativo do log')}
-          <input class="mono" bind:value={qsl.cfg.clublogCall} onchange={() => qsl.save()} placeholder={app.station.call} autocomplete="off" />
+          <input class="mono" bind:value={qsl.cfg.clublogCall} onchange={() => qsl.clublogChanged()} placeholder={app.station.call} autocomplete="off" />
         </label>
-        <label>{t('Chave de API')} <input type="password" bind:value={qsl.cfg.clublogApiKey} onchange={() => qsl.save()} autocomplete="off" /></label>
       </div>
       <div class="btns">
-        <button class="primary" onclick={() => qsl.uploadClublog()} disabled={!!qsl.busy || !club.pend}>
-          {qsl.busy === 'clublog-up' ? t('Enviando…') : t('Enviar {0} QSOs', club.pend)}
-        </button>
+        {#if qsl.busy === 'clublog-up' && qsl.progress}
+          <button class="primary" disabled>{t('Enviando {0}…', qsl.progress)}</button>
+        {:else}
+          <button class="primary" onclick={() => qsl.uploadClublog()} disabled={!!qsl.busy || !club.pend}>
+            {qsl.busy === 'clublog-up' ? t('Enviando…') : t('Enviar {0} QSOs', club.pend)}
+          </button>
+        {/if}
       </div>
+      {#if qsl.cfg.clublogStop}
+        <p class="note stop">{t('Parado: {0}. Troque o token ou o indicativo para tentar de novo.', qsl.cfg.clublogStop)}</p>
+      {:else if qsl.cfg.clublogWait > Date.now()}
+        <p class="note stop">{t('Esperando o limite do Club Log até {0}Z.', new Date(qsl.cfg.clublogWait).toISOString().slice(11, 16))}</p>
+      {/if}
       <p class="note">
-        {t('Use a')} <b>{t('senha de aplicativo')}</b> {t('criada no ClubLog (Settings → App Passwords), não a senha de entrar no site. O ClubLog serve para OQRS de expedições e para as listas Most Wanted; ele não confirma QSO para diploma.')}
+        {t('Crie o')} <b>{t('token')}</b> {t('no Club Log em Settings → API → Create token e cole aqui (ele só aparece uma vez). Não é a senha do site nem a senha de aplicativo. O ClubLog serve para OQRS de expedições e para as listas Most Wanted; ele não confirma QSO para diploma.')}
       </p>
     </div>
 
@@ -409,6 +417,9 @@
   }
   .note b {
     color: var(--text);
+  }
+  .note.stop {
+    color: #fca5a5;
   }
   .acts {
     flex: 1;
