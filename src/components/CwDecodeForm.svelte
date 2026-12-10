@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t } from '../lib/i18n';
   import { cwdec } from '../lib/cwdec.svelte';
+  import { isTauri } from '../lib/store';
 
   /** Ajustes do Decodificador de CW: placa de som (interna ou interface externa), tom e sensibilidade. */
   let { compact = false }: { compact?: boolean } = $props();
@@ -41,7 +42,9 @@
   <label class="chk"><input type="checkbox" bind:checked={c.toCluster} onchange={() => cwdec.save()} />{t('Indicativos no cluster')}</label>
   <label class="chk"><input type="checkbox" bind:checked={c.autoStart} onchange={() => cwdec.save()} />{t('Ligar ao abrir o ZuluLog')}</label>
 </div>
-{#if !named}
+{#if isTauri() && !cwdec.inputs.length}
+  <p class="note warn">{t('O Windows não mostrou nenhuma entrada de áudio. Ligue o rádio ou a interface no USB e clique em 🔄.')}</p>
+{:else if !named && !isTauri()}
   <p class="note">
     <button class="ghost small" onclick={() => cwdec.refreshDevices(true)}>{t('Mostrar os nomes das placas de som')}</button>
     {t('O Windows só mostra os nomes depois de liberar o áudio uma vez.')}
@@ -82,6 +85,9 @@
   .dev select {
     min-width: 260px;
     max-width: 380px;
+  }
+  .note.warn {
+    color: var(--warn);
   }
   .note {
     font-size: 12px;

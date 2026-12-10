@@ -889,5 +889,7 @@
  "Escolha a entrada onde chega o áudio do receptor: a placa USB do próprio rádio (ex.: \"USB Audio CODEC\" do FT-710, IC-7300) ou a interface externa (SignaLink, Digirig, RigBlaster ou outra placa USB). Ligue a interface antes de abrir a lista e clique em 🔄 se ela não aparecer.": "Choose the input that carries the receiver audio: the radio's own USB sound card (e.g. \"USB Audio CODEC\" on the FT-710, IC-7300) or an external interface (SignaLink, Digirig, RigBlaster or another USB sound card). Plug the interface in before opening the list and click 🔄 if it does not show up.",
  "Decodificador de CW (recepção)": "CW decoder (receive)",
  "Entrada de áudio {0}": "Audio input {0}",
- "Não consegui listar as placas de som: {0}": "Could not list the sound cards: {0}"
+ "Não consegui listar as placas de som: {0}": "Could not list the sound cards: {0}",
+ "O Windows não mostrou nenhuma entrada de áudio. Ligue o rádio ou a interface no USB e clique em 🔄.": "Windows did not show any audio input. Plug the radio or the interface into USB and click 🔄.",
+ "{0} (padrão)": "{0} (default)"
 }

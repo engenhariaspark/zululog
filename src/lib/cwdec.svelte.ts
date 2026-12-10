@@ -8,6 +8,7 @@ import { toSpotItem } from './spots';
 import { cluster } from './net.svelte';
 import { rig } from './rig.svelte';
 import { t } from './i18n';
+import { isTauri } from './store';
 
 export interface CwDecSettings {
   /** placa de som de entrada (áudio do rádio); '' = a padrão */
@@ -136,9 +137,33 @@ class CwDec {
     cluster.takeSpot(item);
   }
 
+  /** No programa instalado o áudio vem direto do Windows (WASAPI), sem o navegador interno. */
+  private async startNative() {
+    const { invoke, Channel } = await import('@tauri-apps/api/core');
+    let dec: CwDecoder | null = null;
+    const ch = new Channel<ArrayBuffer | Uint8Array | number[]>();
+    ch.onmessage = (m) => {
+      if (!dec) return;
+      if (m instanceof ArrayBuffer) dec.feed(new Float32Array(m));
+      else if (m instanceof Uint8Array) dec.feed(new Float32Array(m.buffer.slice(m.byteOffset, m.byteOffset + m.byteLength)));
+      else if (Array.isArray(m)) dec.feed(new Float32Array(new Uint8Array(m).buffer));
+    };
+    const rate = await invoke<number>('audio_start', { name: this.cfg.inputId, onData: ch });
+    dec = this.makeDecoder(rate);
+    this.running = true;
+  }
+
   async start() {
     if (this.running) return;
     this.error = '';
+    if (isTauri()) {
+      try {
+        await this.startNative();
+      } catch (e) {
+        this.error = t('Não consegui abrir a placa de som: {0}', e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -170,6 +195,11 @@ class CwDec {
 
   async stop() {
     this.running = false;
+    if (isTauri()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('audio_stop').catch(() => undefined);
+      return;
+    }
     this.stream?.getTracks().forEach((tr) => tr.stop());
     this.stream = null;
     await this.ctx?.close().catch(() => undefined);
@@ -181,6 +211,22 @@ class CwDec {
    * programa pede o áudio uma vez: com `ask`, pede e já solta.
    */
   async refreshDevices(ask = false) {
+    if (isTauri()) {
+      // nomes iguais aos de Som → Gravação do Windows; o id é o próprio nome
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const list = await invoke<{ name: string; default: boolean }[]>('audio_inputs');
+        this.inputs = list.map((d) => ({ id: d.name, label: d.default ? t('{0} (padrão)', d.name) : d.name, named: true }));
+        // escolha antiga da 0.23.0/0.23.1 (id do navegador, não o nome): volta para a padrão
+        if (/^[0-9a-f]{40,}$/i.test(this.cfg.inputId)) {
+          this.cfg.inputId = '';
+          this.save();
+        }
+      } catch (e) {
+        this.error = t('Não consegui listar as placas de som: {0}', e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     try {
       let list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
       if (ask && !list.some((d) => d.label)) {
