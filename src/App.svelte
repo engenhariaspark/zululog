@@ -1,6 +1,8 @@
 <script lang="ts">
   import { LOCALE, t } from './lib/i18n';
   import { onMount } from 'svelte';
+  import { keyer } from './lib/keyer.svelte';
+  import CwBar from './components/CwBar.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
   import Header from './components/Header.svelte';
@@ -41,6 +43,7 @@
 
   onMount(() => {
     app.init();
+    void keyer.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
   });
@@ -62,7 +65,7 @@
 
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
-  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header />{/if}
+  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><CwBar /></div>{/if}
 
   {#if app.ready && app.layout === 'classica'}
     <ClassicMain />
@@ -128,6 +131,9 @@
 {/if}
 
 <style>
+  .cwwrap:not(:empty) {
+    padding: 4px 8px 0;
+  }
   .shell {
     height: 100%;
     display: flex;

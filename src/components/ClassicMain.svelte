@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CwBar from './CwBar.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { app, type BottomTab, type TopTab } from '../lib/app.svelte';
@@ -90,6 +91,8 @@
     <div class="frame entry"><QsoEntry variant="classica" /></div>
     <div class="frame stats"><ClassicStats /></div>
   </div>
+
+  <CwBar />
 
   <nav class="btabs">
     {#each TABS as [id, label] (id)}

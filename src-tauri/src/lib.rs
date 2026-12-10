@@ -3,6 +3,7 @@
 mod backup;
 mod cluster;
 mod janelas;
+mod keyer;
 mod rig;
 mod rotor;
 mod tqsl;
@@ -29,6 +30,7 @@ pub fn run() {
         .manage(rotor::RotorManager::default())
         .manage(wsjtx::WsjtxManager::default())
         .manage(cluster::ClusterManager::default())
+        .manage(keyer::KeyerManager::default())
         .invoke_handler(tauri::generate_handler![
             janelas::abrir_janela,
             janelas::imprimir_dialogo,
@@ -37,6 +39,13 @@ pub fn run() {
             rig::rig_disconnect,
             rig::rig_set_freq,
             rig::rig_test,
+            rig::rig_send_cw,
+            rig::rig_stop_cw,
+            keyer::keyer_connect,
+            keyer::keyer_disconnect,
+            keyer::keyer_send,
+            keyer::keyer_stop,
+            keyer::keyer_wpm,
             rotor::rotor_test,
             rotor::rotor_connect,
             rotor::rotor_disconnect,

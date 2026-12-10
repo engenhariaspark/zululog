@@ -16,12 +16,15 @@
   import { updater } from '../lib/update.svelte';
   import { tools } from '../lib/tools.svelte';
   import { rotor, isSerialRotor, type RotorSettings } from '../lib/rotor.svelte';
+  import { keyer, type KeyerSettings } from '../lib/keyer.svelte';
+  import KeyerForm from './KeyerForm.svelte';
 
   type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
     ['estacao', t('Estação')],
     ['radio', t('Rádio')],
     ['rotor', t('Rotor')],
+    ['cw', 'CW'],
     ['wsjtx', 'WSJT-X'],
     ['cluster', t('DX Cluster')],
     ['qrz', t('QRZ / HamQTH')],
@@ -39,6 +42,7 @@
   let c = $state<ClusterSettings>({ ...cluster.cfg });
   let l = $state<LookupSettings>({ ...lookup.cfg });
   let ro = $state<RotorSettings>({ ...rotor.cfg });
+  let kc = $state<KeyerSettings>($state.snapshot(keyer.cfg) as KeyerSettings);
   let error = $state('');
 
   const editing = $derived(profiles.find((p) => p.id === editId));
@@ -100,6 +104,16 @@
       error = `A ${ro.port} já é do rádio; o rotor precisa de outra porta.`;
       return;
     }
+    if ((kc.kind === 'winkeyer' || kc.kind === 'serial') && !kc.port) {
+      tab = 'cw';
+      error = t('Escolha a porta COM do manipulador de CW.');
+      return;
+    }
+    if ((kc.kind === 'winkeyer' || kc.kind === 'serial') && ((act && isSerial(act) && act.port === kc.port) || (ro.enabled && isSerialRotor(ro.kind) && ro.port === kc.port))) {
+      tab = 'cw';
+      error = t('A {0} já é do rádio ou do rotor: para chavear pela porta do CAT escolha "Linha DTR/RTS da porta do CAT".', kc.port);
+      return;
+    }
     if (s.grid.length >= 6) s.grid = s.grid.slice(0, 4).toUpperCase() + s.grid.slice(4).toLowerCase();
     else s.grid = s.grid.toUpperCase();
     s = fillFromCall(s, app.lookup(s.call));
@@ -115,6 +129,12 @@
     rotor.save({ ...ro, baud: Number(ro.baud) || 9600, tcpPort: Number(ro.tcpPort) || 4533 });
     await rotor.afterTest();
     if (roChanged) await rotor.apply();
+
+    const kChanged = JSON.stringify({ ...keyer.cfg, wpm: 0, memories: [] }) !== JSON.stringify({ ...kc, wpm: 0, memories: [] });
+    keyer.cfg = { ...(kc as KeyerSettings), wpm: Math.max(5, Math.min(60, Number(kc.wpm) || 22)) };
+    keyer.save();
+    if (kChanged) await keyer.apply();
+    else await keyer.setWpm(keyer.cfg.wpm);
 
     const wChanged = JSON.stringify(rig.wsjtxCfg) !== JSON.stringify(w);
     rig.wsjtxCfg = { ...w, port: Number(w.port) || 2237 };
@@ -228,6 +248,9 @@
   {:else if tab === 'rotor'}
     <RotorForm r={ro} />
     {#if rotor.live.error && rotor.cfg.enabled}<p class="error">{t('Rotor: {0}', rotor.live.error)}</p>{/if}
+  {:else if tab === 'cw'}
+    <KeyerForm k={kc} />
+    {#if keyer.error && keyer.on}<p class="error">CW: {keyer.error}</p>{/if}
   {:else if tab === 'wsjtx'}
     <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> {t('Receber dados do WSJT-X / JTDX')}</label>
     <div class="grid">

@@ -139,6 +139,31 @@ trait Rig: Send {
     fn read_vfos(&mut self, _cur: u64) -> Result<Vfos, String> {
         Err("VFO B não suportado".into())
     }
+    /// Quantos caracteres de CW o rádio aceita por vez pelo CAT (0 = não manda CW pelo CAT).
+    fn cw_max(&self) -> usize {
+        0
+    }
+    /// Manda um pedaço de texto para o manipulador interno do rádio tocar.
+    fn send_cw(&mut self, _text: &str, _wpm: u32) -> Result<(), String> {
+        Err("este rádio não manda CW pelo CAT: use a linha DTR/RTS ou um WinKeyer".into())
+    }
+    fn stop_cw(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    /// Liga/desliga a linha DTR (ou RTS) da porta do CAT, para chavear CW.
+    fn key_line(&mut self, _rts: bool, _on: bool) -> Result<(), String> {
+        Err("o rádio não está numa porta COM".into())
+    }
+}
+
+fn serial_line(port: &mut Box<dyn serialport::SerialPort>, rts: bool, on: bool) -> Result<(), String> {
+    if rts { port.write_request_to_send(on) } else { port.write_data_terminal_ready(on) }.map_err(|e| e.to_string())
+}
+
+/// Velocidade do CW no Icom (0x14 0x0C): 0000–0255 em BCD para 6–48 WPM.
+pub(crate) fn icom_wpm(wpm: u32) -> [u8; 2] {
+    let v = ((wpm.clamp(6, 48) - 6) * 255 + 21) / 42;
+    [(v / 100) as u8, (((v / 10) % 10) << 4 | (v % 10)) as u8]
 }
 
 // ---------------------------------------------------------------- texto (Kenwood / Yaesu)
@@ -304,6 +329,28 @@ impl Rig for AsciiRig {
         let tx_b = self.ask("FT;", "FT").and_then(|r| ascii_vfo(&r, "FT")).unwrap_or(rx_b);
         Ok(Vfos { a: cur, b, rx_b, tx_b })
     }
+
+    /// Kenwood/Elecraft: "KY texto;" (até 24 letras) e velocidade "KSnnn;".
+    /// A Yaesu nova não aceita texto livre pelo CAT.
+    fn cw_max(&self) -> usize {
+        if self.kind == Ascii::Kenwood { 24 } else { 0 }
+    }
+
+    fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
+        if self.kind != Ascii::Kenwood {
+            return Err("a Yaesu não manda CW digitado pelo CAT: ligue o menu PC KEYING em DTR ou RTS e escolha 'linha DTR/RTS'".into());
+        }
+        let cmd = format!("KS{:03};KY {};", wpm.clamp(5, 60), text.to_uppercase());
+        self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    fn stop_cw(&mut self) -> Result<(), String> {
+        self.port.write_all(b"RX;").map_err(|e| e.to_string())
+    }
+
+    fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
+        serial_line(&mut self.port, rts, on)
+    }
 }
 
 /// "FT1;" → true (VFO B). Só 0 e 1 valem; outro valor = não sabemos.
@@ -392,6 +439,10 @@ impl Rig for YaesuOld {
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
         let b = yaesu_old_hz_to_bcd(hz);
         self.cmd([b[0], b[1], b[2], b[3], 0x01], 1).map(|_| ())
+    }
+
+    fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
+        serial_line(&mut self.port, rts, on)
     }
 }
 
@@ -542,6 +593,24 @@ impl Rig for IcomRig {
         let split = self.ask(0x0F, &[]).map(|s| s.first().copied() == Some(0x01)).unwrap_or(false);
         Ok(Vfos { a: cur, b, rx_b: false, tx_b: split })
     }
+
+    /// 0x17 = mandar CW (até 30 letras); 0x17 0xFF para. Velocidade em 0x14 0x0C.
+    fn cw_max(&self) -> usize {
+        30
+    }
+
+    fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
+        let _ = self.ask(0x14, &[0x0C, icom_wpm(wpm)[0], icom_wpm(wpm)[1]]);
+        self.ask(0x17, text.to_uppercase().as_bytes()).map(|_| ())
+    }
+
+    fn stop_cw(&mut self) -> Result<(), String> {
+        self.ask(0x17, &[0xFF]).map(|_| ())
+    }
+
+    fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
+        serial_line(&mut self.port, rts, on)
+    }
 }
 
 // ---------------------------------------------------------------- Hamlib rigctld
@@ -614,6 +683,23 @@ impl Rig for Rigctld {
         let f = self.line()?;
         Ok(f.trim().parse::<f64>().ok().map(|v| v as u64).filter(|&hz| hz > 0))
     }
+
+    /// "b texto" = send_morse; "L KEYSPD n" = velocidade.
+    fn cw_max(&self) -> usize {
+        60
+    }
+
+    fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
+        self.writer.write_all(format!("L KEYSPD {}\n", wpm.clamp(5, 60)).as_bytes()).map_err(|e| e.to_string())?;
+        let _ = self.line();
+        self.writer.write_all(format!("b {}\n", text.to_uppercase()).as_bytes()).map_err(|e| e.to_string())?;
+        self.line().map(|_| ())
+    }
+
+    fn stop_cw(&mut self) -> Result<(), String> {
+        self.writer.write_all(b"\\stop_morse\n").map_err(|e| e.to_string())?;
+        self.line().map(|_| ())
+    }
 }
 
 // ---------------------------------------------------------------- abrir
@@ -674,6 +760,74 @@ fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
 
 enum Cmd {
     SetFreq(u64),
+    /// CW pelo rádio: `line` vazio = texto pelo CAT; "dtr"/"rts" = chaveia a linha da porta do CAT.
+    SendCw { text: String, wpm: u32, line: String },
+    StopCw,
+}
+
+/// Toca o CW pelo rádio, no laço do CAT (que tem a porta aberta). Para com StopCw.
+fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, text: &str, wpm: u32, line: &str) {
+    use crate::keyer::{duration_ms, play, KeyerState};
+    let emit = |busy: bool, error: Option<String>| {
+        let _ = app.emit("keyer-state", KeyerState { connected: true, busy, wpm, version: 0, error });
+    };
+    emit(true, None);
+    let mut stopped = false;
+    let mut abort = || {
+        if !stopped && matches!(rx.try_recv(), Ok(Cmd::StopCw)) {
+            stopped = true;
+        }
+        stopped
+    };
+    let result: Result<(), String> = if line == "dtr" || line == "rts" {
+        let rts = line == "rts";
+        let mut err = None;
+        let mut key = |on: bool| {
+            if let Err(e) = rig.key_line(rts, on) {
+                err.get_or_insert(e);
+            }
+        };
+        play(text, wpm, &mut key, &mut abort);
+        err.map_or(Ok(()), Err)
+    } else {
+        let max = rig.cw_max();
+        if max == 0 {
+            rig.send_cw(text, wpm)
+        } else {
+            let mut r = Ok(());
+            let words: Vec<&str> = text.split_whitespace().collect();
+            let mut chunk = String::new();
+            let mut chunks = Vec::new();
+            for w in words {
+                if !chunk.is_empty() && chunk.len() + 1 + w.len() > max {
+                    chunks.push(std::mem::take(&mut chunk));
+                }
+                if !chunk.is_empty() {
+                    chunk.push(' ');
+                }
+                chunk.push_str(&w.chars().take(max).collect::<String>());
+            }
+            if !chunk.is_empty() {
+                chunks.push(chunk);
+            }
+            'all: for c in chunks {
+                if let Err(e) = rig.send_cw(&format!("{c} "), wpm) {
+                    r = Err(e);
+                    break;
+                }
+                let end = Instant::now() + Duration::from_millis(duration_ms(&c, wpm));
+                while Instant::now() < end {
+                    if abort() {
+                        let _ = rig.stop_cw();
+                        break 'all;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            }
+            r
+        }
+    };
+    emit(false, result.err());
 }
 
 struct Running {
@@ -716,6 +870,10 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
                         if let Err(e) = rig.set_freq(hz) {
                             emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
                         }
+                    }
+                    Cmd::SendCw { text, wpm, line } => rig_cw(&app, &mut rig, &rx, &text, wpm, &line),
+                    Cmd::StopCw => {
+                        let _ = rig.stop_cw();
                     }
                 }
             }
@@ -861,9 +1019,33 @@ pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
     }
 }
 
+/// CW pelo rádio do CAT (texto pelo CAT ou linha DTR/RTS da mesma porta).
+#[tauri::command]
+pub fn rig_send_cw(mgr: State<'_, RigManager>, text: String, wpm: u32, line: String) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::SendCw { text, wpm, line }).map_err(|e| e.to_string()),
+        None => Err("rádio não conectado: o CW pelo CAT precisa do rádio ligado".into()),
+    }
+}
+
+#[tauri::command]
+pub fn rig_stop_cw(mgr: State<'_, RigManager>) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::StopCw).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn velocidade_cw_icom() {
+        assert_eq!(icom_wpm(6), [0x00, 0x00]);
+        assert_eq!(icom_wpm(48), [0x02, 0x55]);
+        assert_eq!(icom_wpm(27), [0x01, 0x28]);
+    }
 
     #[test]
     fn frequencia_kenwood_e_yaesu() {

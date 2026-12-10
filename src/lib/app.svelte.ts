@@ -42,12 +42,14 @@ export type Layout = 'classica' | 'moderna';
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
 export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'diplomas' | 'qsl' | 'papel';
 
-export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
+export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'wsjtx' | 'cluster' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
   /** Cadeados dos campos do QSO (guardados entre aberturas). */
   locks = $state<Partial<Record<LockField, boolean>>>(loadLocks());
+  /** Pedido de gravar o QSO digitado (macro {LOG} do CW): a entrada do QSO observa. */
+  saveSignal = $state(0);
   /** Entrada compacta: só indicativo, RST, nome, comentário e frequência. */
   compact = $state(typeof localStorage !== 'undefined' && localStorage.getItem(COMPACT_KEY) === '1');
 

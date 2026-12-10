@@ -41,6 +41,7 @@ export const HELP: HelpTopic[] = [
 <tr><td>${k('F6')}–${k('F12')}</td><td>abas de baixo (Principal, Recentes, Cluster, Propagação, Já trabalhado, Tempo, Alertas FT8)</td></tr>
 <tr><td>${k('Ctrl')}+${k('R')}</td><td>vira o rotor para o rumo curto do indicativo</td></tr>
 <tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>rumo longo</td></tr>
+<tr><td>${k('Ctrl')}+${k('F1')}…${k('F8')}</td><td>memórias do CW (Esc para; Ctrl+PgUp/PgDn velocidade)</td></tr>
 <tr><td>${k('Alt')}+${k('H')}</td><td>esta ajuda</td></tr></table>`,
   },
   // ---------- QSO
@@ -51,7 +52,8 @@ export const HELP: HelpTopic[] = [
     body: `<p>Digite o indicativo: o ZuluLog mostra o país, as zonas, o rumo e se é <b>país novo</b>, <b>banda nova</b> ou <b>modo novo</b>. Com o QRZ.com/HamQTH ligado, nome, QTH e grid vêm sozinhos.</p>
 <p>Data e hora ficam em branco = <b>agora (UTC)</b>. Para lançar um QSO antigo, preencha data (AAAA-MM-DD) e hora (HHMM).</p>
 <p>Com o rádio ligado pelo CAT, banda, frequência e modo acompanham o rádio. Sem rádio, escolha à mão.</p>
-<p>Para corrigir um QSO, dê dois cliques nele na lista.</p>`,
+<p>Para corrigir um QSO, dê dois cliques nele na lista.</p>
+<p><b>Cadeado</b> 🔒 ao lado do campo: o valor fica para o próximo QSO (ex.: comentário "POTA"), e Banda/Modo/Freq travados não seguem o rádio. <b>Fim</b> vazio = hora de gravar. <b>RX Freq</b> = frequência de recepção (split e satélite; em split vem sozinha). O botão <b>Compacta</b> deixa só o essencial.</p>`,
   },
   {
     id: 'adif',
@@ -107,6 +109,17 @@ export const HELP: HelpTopic[] = [
     title: 'Rotor de antena',
     body: `<p>Em <b>Configurações → Rotor</b>: GS-232 (Yaesu), SPID Rot2Prog/MD, rotctld (Hamlib) ou PstRotator. O azimute aparece no topo; clique nele para a rosa dos ventos.</p>
 <p>${k('Ctrl')}+${k('R')} vira para o rumo curto do indicativo digitado; ${k('Ctrl')}+${k('Shift')}+${k('R')} para o longo. No mapa azimutal, clique no ponto para virar a antena.</p>`,
+  },
+  {
+    id: 'manipulador',
+    group: 'Rádio e programas',
+    title: 'Manipulador de CW (memórias F1–F8)',
+    body: `<p>Em <b>Configurações → CW</b> escolha como o CW sai:</p>
+<ul><li><b>WinKeyer</b> (K1EL) numa porta COM própria.</li>
+<li><b>Linha DTR/RTS de outra porta COM</b> — FT-710/FTDX10/FT-991: porta <i>Standard COM</i> e menu <b>PC KEYING</b> em DTR ou RTS.</li>
+<li><b>Pelo rádio (CAT)</b> — Kenwood/Elecraft, Icom e Hamlib rigctld (o manipulador do rádio toca o texto). A Yaesu não aceita texto livre pelo CAT.</li>
+<li><b>Linha DTR/RTS da porta do CAT</b> — quando o cabo do CAT também chaveia (FT-897 com interface).</li></ul>
+<p>A barra de CW aparece acima das abas de baixo: ${k('Ctrl')}+${k('F1')}…${k('F8')} mandam as memórias, ${k('Esc')} para o CW, ${k('Ctrl')}+${k('PgUp')}/${k('PgDn')} muda a velocidade. Macros: {MYCALL} {CALL} {RST} {NAME} {MYNAME} {MYQTH} {MYGRID} {NR} e {LOG} (grava o QSO quando termina de mandar). Prossinais entre &lt; &gt;: &lt;SK&gt; &lt;AR&gt; &lt;BK&gt;.</p>`,
   },
   {
     id: 'cluster',

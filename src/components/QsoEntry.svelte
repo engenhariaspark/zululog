@@ -40,6 +40,15 @@
 
   onMount(() => callEl?.focus());
 
+  // macro {LOG} do CW: grava o QSO quando o manipulador termina de mandar
+  let lastSave = app.saveSignal;
+  $effect(() => {
+    const n = app.saveSignal;
+    if (n === lastSave) return;
+    lastSave = n;
+    if (app.draft.call) void save();
+  });
+
   // Com o rádio ligado, frequência, banda e modo seguem o rádio.
   let lastHz = '';
   /** RX Freq segue o rádio em split (a não ser que esteja travada). */
