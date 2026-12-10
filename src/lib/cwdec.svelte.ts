@@ -75,6 +75,8 @@ class CwDec {
   error = $state('');
   channels = $state<ChannelInfo[]>([]);
   found = $state<DecodedSpot[]>([]);
+  /** placas de som de entrada (com nome depois de liberar o áudio uma vez) */
+  inputs = $state<{ id: string; label: string; named: boolean }[]>([]);
   /** cascata: chamado com cada linha de espectro */
   onSpectrum: ((db: Float32Array, binHz: number, firstHz: number) => void) | null = null;
   private dec: CwDecoder | null = null;
@@ -159,6 +161,7 @@ class CwDec {
       tap.port.onmessage = (e: MessageEvent<Float32Array>) => dec.feed(e.data);
       src.connect(tap);
       this.running = true;
+      void this.refreshDevices();
     } catch (e) {
       await this.stop();
       this.error = t('Não consegui abrir a placa de som: {0}', e instanceof Error ? e.message : String(e));
@@ -171,6 +174,36 @@ class CwDec {
     this.stream = null;
     await this.ctx?.close().catch(() => undefined);
     this.ctx = null;
+  }
+
+  /**
+   * Lista as entradas de áudio. O Windows só dá o nome (e o id) das placas depois que o
+   * programa pede o áudio uma vez: com `ask`, pede e já solta.
+   */
+  async refreshDevices(ask = false) {
+    try {
+      let list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+      if (ask && !list.some((d) => d.label)) {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach((tr) => tr.stop());
+        list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+      }
+      this.inputs = list
+        .filter((d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+        .map((d, i) => ({ id: d.deviceId, label: d.label || t('Entrada de áudio {0}', i + 1), named: !!d.label }));
+    } catch (e) {
+      this.error = t('Não consegui listar as placas de som: {0}', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** troca a placa (se estiver ouvindo, reinicia nela) */
+  async setInput(id: string) {
+    this.cfg.inputId = id;
+    this.save();
+    if (this.running) {
+      await this.stop();
+      await this.start();
+    }
   }
 
   /** Decodifica um arquivo de áudio gravado (WAV, MP3…), para testar sem o rádio. */

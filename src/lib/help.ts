@@ -261,7 +261,7 @@ day +              (dia seguinte)</pre>
     group: 'Utilitários',
     title: 'Decodificador de CW (vários sinais)',
     body: `<p>Em <b>Utilitários → Decodificador de CW</b> o ZuluLog ouve o áudio do rádio e decodifica <b>vários sinais de CW ao mesmo tempo</b>: uma linha de texto por estação, com a velocidade (PPM) e a força do sinal.</p>
-<ol><li>Escolha em <b>Áudio do rádio</b> a placa de som ligada ao rádio (no FT-710 e em outros rádios com USB, é o "USB Audio CODEC").</li>
+<ol><li>Escolha em <b>Placa de som do rádio (entrada)</b> onde chega o áudio do receptor: a placa USB do próprio rádio (no FT-710, IC-7300 e outros, é o "USB Audio CODEC") ou a <b>interface externa</b> (SignaLink, Digirig, RigBlaster…). A mesma escolha fica em <b>Configurações → CW</b>. Se a lista só mostrar "Padrão do Windows", clique em <b>Mostrar os nomes das placas de som</b>; se a interface não aparecer, ligue-a e clique em 🔄.</li>
 <li>No rádio, use CW (ou USB) com o <b>filtro largo</b>, 2,4–3 kHz: quanto mais larga a faixa, mais sinais aparecem.</li>
 <li>Ponha em <b>Tom do CW</b> o mesmo tom (pitch) configurado no rádio, para a frequência sair certa.</li>
 <li>Clique em <b>▶ Ligar</b>.</li></ol>

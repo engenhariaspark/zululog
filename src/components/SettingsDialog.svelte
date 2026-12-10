@@ -23,6 +23,7 @@
   import LinksForm from './LinksForm.svelte';
   import ClubForm from './ClubForm.svelte';
   import VoiceForm from './VoiceForm.svelte';
+  import CwDecodeForm from './CwDecodeForm.svelte';
   import { links } from '../lib/links.svelte';
   import { portClash, type LinkSettings } from '../lib/linkcfg';
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
@@ -315,6 +316,8 @@
   {:else if tab === 'cw'}
     <KeyerForm k={kc} />
     {#if keyer.error && keyer.on}<p class="error">CW: {keyer.error}</p>{/if}
+    <h4>{t('Decodificador de CW (recepção)')}</h4>
+    <CwDecodeForm />
   {:else if tab === 'wsjtx'}
     <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> {t('Receber dados do WSJT-X / JTDX')}</label>
     <div class="grid">

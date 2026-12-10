@@ -795,5 +795,16 @@
  "Não consegui abrir a placa de som: {0}": "No pude abrir la tarjeta de sonido: {0}",
  "Não consegui ler o arquivo de áudio: {0}": "No pude leer el archivo de audio: {0}",
  "PPM": "PPM",
- "{0} min": "{0} min"
+ "{0} min": "{0} min",
+ "Placa de som do rádio (entrada)": "Tarjeta de sonido de la radio (entrada)",
+ "(placa escolhida antes, não encontrada agora)": "(tarjeta elegida antes, no encontrada ahora)",
+ "Procurar de novo (liga a interface antes)": "Buscar de nuevo (conecte la interfaz antes)",
+ "Mais para a direita pega sinais mais fracos (e mais lixo)": "Más a la derecha capta señales más débiles (y más basura)",
+ "Faixa do áudio (Hz)": "Rango de audio (Hz)",
+ "Mostrar os nomes das placas de som": "Mostrar los nombres de las tarjetas de sonido",
+ "O Windows só mostra os nomes depois de liberar o áudio uma vez.": "Windows solo muestra los nombres después de permitir el audio una vez.",
+ "Escolha a entrada onde chega o áudio do receptor: a placa USB do próprio rádio (ex.: \"USB Audio CODEC\" do FT-710, IC-7300) ou a interface externa (SignaLink, Digirig, RigBlaster ou outra placa USB). Ligue a interface antes de abrir a lista e clique em 🔄 se ela não aparecer.": "Elija la entrada por donde llega el audio del receptor: la tarjeta USB de la propia radio (ej.: \"USB Audio CODEC\" del FT-710, IC-7300) o la interfaz externa (SignaLink, Digirig, RigBlaster u otra tarjeta USB). Conecte la interfaz antes de abrir la lista y haga clic en 🔄 si no aparece.",
+ "Decodificador de CW (recepção)": "Decodificador de CW (recepción)",
+ "Entrada de áudio {0}": "Entrada de audio {0}",
+ "Não consegui listar as placas de som: {0}": "No pude listar las tarjetas de sonido: {0}"
 }

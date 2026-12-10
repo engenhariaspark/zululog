@@ -2,22 +2,17 @@
   import { onDestroy, onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { cwdec } from '../../lib/cwdec.svelte';
-  import { audioDevices } from '../../lib/voice.svelte';
+  import CwDecodeForm from '../CwDecodeForm.svelte';
   import { rig } from '../../lib/rig.svelte';
   import { app } from '../../lib/app.svelte';
   import { toSpotItem } from '../../lib/spots';
 
   /** Decodificador de CW: cascata do áudio + uma linha de texto por sinal + indicativos achados. */
-  const c = cwdec.cfg;
-  let inputs = $state<MediaDeviceInfo[]>([]);
   let canvas: HTMLCanvasElement | undefined = $state();
   let span = $state({ first: 0, bin: 1, n: 1 });
   let fileInput: HTMLInputElement | undefined = $state();
   const H = 180;
 
-  async function loadDevices() {
-    inputs = (await audioDevices().catch(() => ({ inputs: [] as MediaDeviceInfo[] }))).inputs;
-  }
 
   /** dB acima do ruído → cor (azul escuro → ciano → amarelo → vermelho) */
   function color(db: number): [number, number, number] {
@@ -50,7 +45,6 @@
 
   onMount(() => {
     cwdec.onSpectrum = draw;
-    void loadDevices();
   });
   onDestroy(() => (cwdec.onSpectrum = null));
 
@@ -106,25 +100,8 @@
     {#if cwdec.running}
       <button class="primary" onclick={() => cwdec.stop()}>{t('■ Parar')}</button>
     {:else}
-      <button class="primary" onclick={() => cwdec.start().then(loadDevices)} disabled={cwdec.fileBusy}>{t('▶ Ligar')}</button>
+      <button class="primary" onclick={() => cwdec.start()} disabled={cwdec.fileBusy}>{t('▶ Ligar')}</button>
     {/if}
-    <label
-      >{t('Áudio do rádio')}
-      <select bind:value={c.inputId} onchange={() => cwdec.save()} disabled={cwdec.running}>
-        <option value="">{t('Padrão do Windows')}</option>
-        {#each inputs as d (d.deviceId)}
-          {#if d.deviceId && d.deviceId !== 'default'}<option value={d.deviceId}>{d.label || d.deviceId.slice(0, 8)}</option>{/if}
-        {/each}
-      </select>
-    </label>
-    <label title={t('O tom do CW configurado no rádio. Em CW o rádio mostra a frequência que soa neste tom.')}
-      >{t('Tom do CW (Hz)')}<input type="number" min="300" max="1200" step="10" style="width:80px" bind:value={c.pitch} onchange={() => cwdec.save()} /></label
-    >
-    <label title={t('Quanto menor, mais sinais fracos (e mais lixo)')}
-      >{t('Sensibilidade')}<input type="range" min="3" max="15" step="1" style="direction:rtl" bind:value={c.thresholdDb} onchange={() => cwdec.save()} /></label
-    >
-    <label class="chk"><input type="checkbox" bind:checked={c.toCluster} onchange={() => cwdec.save()} />{t('Indicativos no cluster')}</label>
-    <label class="chk"><input type="checkbox" bind:checked={c.autoStart} onchange={() => cwdec.save()} />{t('Ligar ao abrir o ZuluLog')}</label>
     <span class="sp"></span>
     {#if cwdec.fileBusy}
       <button onclick={() => cwdec.cancelFile()}>{t('Parar arquivo')}</button>
@@ -134,6 +111,8 @@
     <button onclick={() => cwdec.clear()}>{t('Limpar')}</button>
     <input bind:this={fileInput} type="file" accept="audio/*,.wav,.mp3,.ogg,.flac" hidden onchange={pickFile} />
   </div>
+
+  <CwDecodeForm compact />
 
   <div class="status">
     {#if cwdec.error}<span class="err">{cwdec.error}</span>
@@ -199,20 +178,6 @@
     flex-wrap: wrap;
     gap: 10px;
     align-items: flex-end;
-  }
-  .row label {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .row label.chk {
-    white-space: nowrap;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    padding-bottom: 6px;
   }
   .sp {
     flex: 1;
