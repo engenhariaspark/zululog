@@ -1,11 +1,11 @@
 {
-  "version": "0.13.0",
-  "notes": "## Novidade (0.13.0)\n\n- **VFO A e VFO B em mostradores separados**, como no rádio. O VFO que recebe aparece com **RX** e em âmbar; o que transmite com **TX**; em split, o VFO de TX fica em vermelho e aparece **SPLIT**.\n- Lê os dois VFOs pelo CAT nos Yaesu novos (FT-710, FT-991, FTDX10…), Kenwood/Elecraft e Icom (IC-7300, IC-705, IC-9700…).\n- Kenwood recebendo no VFO B: a frequência gravada no QSO agora é a do VFO B.\n- FT-817/857/897 e WSJT-X não informam o VFO B pelo CAT: o mostrador B fica apagado.\n",
-  "pub_date": "2026-12-10T12:05:22Z",
+  "version": "0.14.0",
+  "notes": "## Novidades (0.14.0) — entrada do QSO como no Log4OM\n\n- **Cadeados** 🔒 em Banda, Modo, Freq, RX Freq, Potência, Comentário, Nota, Início e Fim: o campo travado fica para o próximo QSO, e Banda/Modo/Freq travados não seguem o rádio.\n- **Início e Fim** do QSO separados. Fim vazio = hora de gravar; QSO antigo digitado à mão fica com o fim igual ao início.\n- **RX Freq / banda de RX** (FREQ_RX e BAND_RX no ADIF), para split e satélite. Com o rádio em split, a Freq passa a ser a de **transmissão** e o RX Freq a de recepção, sozinhos.\n- Campo **Nota** (NOTES no ADIF), separado do comentário.\n- Botão **Compacta**: mostra só indicativo, RST, nome, banda, modo, comentário e frequência.\n",
+  "pub_date": "2026-12-10T12:19:57Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1IyWkhyOTR6WHZIMlQyNDJNcEFPTG8zL0N6bVZqdm5CVFY0bWM0Y3Z1L2RpbnVxUzQrYlhxUlpsVStncXIvY0Z4T1FhYnh5T1JLdWZEZUVJKzAwZEF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA0MzIxCWZpbGU6WnVsdUxvZ18wLjEzLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTMuMAo0YTI3T0Jza1Y1RG1tZThsZkFoYnYxTTRlOCsxNEtGaHh4MVNSQm9qeTNkajVidzZZREoySTJ5bDNNNzJKMko3NVhIZEJVbStJbmhZdUpnamNMMlBDZz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.13.0/ZuluLog_0.13.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1NqYzJldnc2R1dzUk9PZGUxcUJPYnFaZng4OTA5ZGtXRUhpVmZlMjU1L2o2VE5ZaUY3R0Q4L0VlTStXaW91V0tLaktwdW1LWXFQMjlRdk40aFhLYlF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA1MTk3CWZpbGU6WnVsdUxvZ18wLjE0LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTQuMAo0WlBoVnllZE1OVEhmU3dId3lBeDVZL0k2cytqNUo3U1ZEWE1qU21GU25PTEpJSGc4R3RDandBYXBocERhYWdva2JkbC9WWGY4enhUQ2V0QXlIT0ZDdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.14.0/ZuluLog_0.14.0_x64-setup.exe"
     }
   }
 }
