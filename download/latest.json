@@ -1,11 +1,11 @@
 {
-  "version": "0.18.0",
-  "notes": "ZuluLog 0.18.0 — Perfis de estação e outro arquivo de log\n\n- Perfis de estação (Configurações → Estação): Casa, Portátil, POTA, outro indicativo… cada um com indicativo, grid, local, endereço, zonas, equipamento e POTA/SOTA/IOTA. \"+ Novo perfil\" copia a estação atual.\n- Com mais de um perfil, um seletor na barra de cima troca o perfil com um clique.\n- Cada perfil lembra o Station Location do TQSL usado no LoTW.\n- Outro arquivo de log (Configurações → Banco de dados): Novo log…, Abrir outro log… e Voltar ao log principal, com lista dos recentes. O nome do log aberto aparece no rodapé.\n- O backup de um log separado vai numa subpasta com o nome dele, com o seu próprio backup diário.\n- Banco de outro programa (como o do Log4OM) não é aberto, para não ser alterado.\n",
-  "pub_date": "2026-12-10T13:13:55Z",
+  "version": "0.19.0",
+  "notes": "ZuluLog 0.19.0 — Propagação e satélite\n\n- Previsão por hora e banda (aba Propagação, F9): com um indicativo digitado, uma tabela de hora UTC × banda (160 m a 6 m) mostra o que é provável, possível ou difícil, com a MUF estimada e as melhores horas de cada banda. É uma estimativa simplificada feita no próprio ZuluLog (fluxo solar, índice K, distância e Sol em cada ponta), não o VOACAP.\n- Satélite no QSO: campos Propagação (SAT, EME, Es, Tropo…) e Satélite (nome e modo, com a lista dos satélites mais usados), gravados no ADIF (PROP_MODE, SAT_NAME, SAT_MODE) e enviados ao LoTW. Tem cadeado para a sessão inteira.\n- Rotor com elevação (az/el) para GS-232, SPID, rotctld e PstRotator; a elevação aparece na rosa dos ventos.\n- O Gpredict (ou outro programa de satélite) pode apontar a antena pelo ZuluLog: servidor rotctld na porta 4535.\n",
+  "pub_date": "2026-12-10T13:34:40Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1lVR2ZYOWI0WlhSQWgzQUJlcTVVREFRTTROaHFyZEJORy9oSjBNblFtS1JHUWhmbDMwSHhQVE1MaGltUEVJYm1Ia3pRcThhdzRYWXE0eUhCWXUwUlFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA4NDM1CWZpbGU6WnVsdUxvZ18wLjE4LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTguMApxUGttYldaSW1tZ0ZhSUNhanVjaXNzL2djVEtqZFJRMWRJcmxIS2NVWGp3RVlwN0tOREdPSHFFZXJrcFV3T0tKZmdTb0pnbUxtbTFZNXB5cWZNRVhDQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.18.0/ZuluLog_0.18.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1FQR0FJamRHb2dEbUI5cm9yQm9DYnZETXk5MWZvTS94ZWpySjUzU1YxSU9pWHpoQVZweHZ2bG9lNkh6SlBtaThCcHNzM1NSNDg4YmFFRVdrRXlXVHdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA5NjgwCWZpbGU6WnVsdUxvZ18wLjE5LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTkuMAp5ajEwT0FKUmg4bVJON2NKQlpNbm0vSVlnaFJKQmJBaWZmZzg2NzJKdW9xRFMwR1liSlJudmNiUStqVW1UTEFjeExrdDJIYnQ4VWNvWHVmUWJWeFFBZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.19.0/ZuluLog_0.19.0_x64-setup.exe"
     }
   }
 }
