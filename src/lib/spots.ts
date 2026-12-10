@@ -27,6 +27,8 @@ export const CLUSTERS: ClusterNode[] = [
   { id: 'hamqth', label: 'HamQTH (Rep. Tcheca)', host: 'hamqth.com', port: 7300, region: 'Europa' },
   { id: 'rbn', label: 'RBN — Skimmers CW/RTTY', host: 'telnet.reversebeacon.net', port: 7000, region: 'Reverse Beacon Network' },
   { id: 'rbn-ft', label: 'RBN — FT8/FT4', host: 'telnet.reversebeacon.net', port: 7001, region: 'Reverse Beacon Network' },
+  // programa de decodificação/cluster rodando neste PC (porta telnet mais comum)
+  { id: 'local', label: 'Neste computador (outro programa)', host: '127.0.0.1', port: 7300, region: 'Local' },
 ];
 
 export interface SpotItem {

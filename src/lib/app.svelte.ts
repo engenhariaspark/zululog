@@ -28,6 +28,7 @@ export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
 import { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
 import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
+import { cwdec } from './cwdec.svelte';
 
 const RECENT_KEY = 'zululog.arquivos.recentes';
 
@@ -183,6 +184,7 @@ class AppState {
     await rig.init();
     await rotor.init();
     await cluster.init(() => this.station.call);
+    cwdec.init(() => this.station.call, (c) => !!this.cty.lookup(c));
     try {
       const p = await db.autoBackup(this.store?.backupTo?.bind(this.store));
       if (p) console.info('backup automático:', p);

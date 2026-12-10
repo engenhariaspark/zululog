@@ -39,7 +39,7 @@
   }
 
   let showAlerts = $state(false);
-  const srcLabel = (id?: string) => (id && id !== 'main' ? (CLUSTERS.find((c) => c.id === id)?.label.split(' — ')[0].split(' (')[0] ?? id) : '');
+  const srcLabel = (id?: string) => (id === 'cwdec' ? t('Decod. CW') : id && id !== 'main' ? (CLUSTERS.find((c) => c.id === id)?.label.split(' — ')[0].split(' (')[0] ?? id) : '');
   const extras = $derived(Object.entries(cluster.sources));
 
   /** Spots ao vivo, coloridos pelo que valem para o seu log. */

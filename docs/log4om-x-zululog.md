@@ -73,3 +73,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - Mensagens de voz gravadas (F1–F8 em fonia, PTT por CAT, DTR/RTS ou VOX).
 - PSK Reporter: quem ouve o meu sinal, em mapa e lista.
 - Mandar spot para o cluster pelo ZuluLog.
+
+### 11. Além da lista — ✅ feito na 0.23.0
+- **Decodificador de CW** com vários sinais ao mesmo tempo (cascata do áudio, uma linha por estação, PPM e dB), indicativos achados indo para a lista do cluster e para os alertas. Ouve a faixa do filtro do rádio (~3 kHz), não a banda inteira (isso exigiria um SDR).
+- Cluster "Neste computador" (127.0.0.1:7300) na lista, para ligar em outro programa que sirva spots pela porta telnet.
