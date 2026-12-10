@@ -5,6 +5,7 @@
   import { db, fmtBytes } from '../lib/net.svelte';
   import { isTauri, KEEP_DAYS, type TrashItem } from '../lib/store';
   import { ask } from '../lib/ask.svelte';
+  import LockForm from './LockForm.svelte';
 
   let trash = $state<TrashItem[]>([]);
   let trashAll = $state(false);
@@ -157,6 +158,8 @@
     {t('Para voltar um backup: feche o ZuluLog, copie o arquivo')} <span class="mono">{t('zululog-….db')}</span> {t('para a pasta do log e renomeie para')} <span class="mono">{t('zululog.db')}</span>{t('. Guarde também uma cópia fora deste computador (pendrive ou nuvem).')}
   </p>
 {/if}
+
+<LockForm />
 
 <h3>{t('Lixeira')}</h3>
 {#if trash.length}

@@ -18,7 +18,7 @@ export const HELP: HelpTopic[] = [
     group: 'Começando',
     title: 'Primeiros passos',
     body: `<p>Na primeira vez o assistente pede o seu <b>indicativo</b> e o <b>grid</b> (locator). Depois dá para configurar o rádio, o DX Cluster e a consulta no QRZ.com — tudo opcional e tudo pode ser feito depois em <b>Configurações</b> (engrenagem no topo).</p>
-<ol><li>Importe o seu log antigo em <b>Importar ADIF</b> (seta para baixo no topo). QSOs repetidos são ignorados.</li>
+<ol><li>Importe o seu log antigo em <b>Importar log</b> (seta para baixo no topo). QSOs repetidos são ignorados.</li>
 <li>Configure o rádio em <b>Configurações → Rádio</b> para a frequência e o modo virem sozinhos.</li>
 <li>Digite um indicativo e aperte ${k('Enter')} para gravar o QSO.</li></ol>
 <p>O log fica no arquivo <code>zululog.db</code> e é copiado todo dia para <code>Documentos\\ZuluLog\\backup</code>.</p>`,
@@ -59,7 +59,8 @@ export const HELP: HelpTopic[] = [
     id: 'adif',
     group: 'Log',
     title: 'Importar e exportar ADIF',
-    body: `<p><b>Importar ADIF</b> junta o arquivo ao log, sem duplicar (mesmo indicativo, data/hora até o minuto, banda e modo). As confirmações (LoTW, eQSL, cartão) que vierem no arquivo são mantidas.</p>
+    body: `<p><b>Importar log</b> junta o arquivo ao log, sem duplicar (mesmo indicativo, data/hora até o minuto, banda e modo). As confirmações (LoTW, eQSL, cartão) que vierem no arquivo são mantidas.</p>
+<p>Aceita <b>ADIF</b>, <b>CSV</b> (planilha do Excel: a primeira linha diz as colunas — Indicativo/Call, Data, Hora, Frequência ou Banda, Modo, RST, Nome… em português ou inglês, com vírgula ou ponto e vírgula; data como 10/12/2026 ou 2026-12-10) e <b>Cabrillo</b> (log de concurso: a troca vai em STX/SRX e o nome do concurso em CONTEST_ID). Colunas que o ZuluLog não reconhece são avisadas no fim.</p>
 <p><b>Exportar ADIF</b> grava o log inteiro. Para exportar só uma parte, use <b>Utilitários → Gerenciador de QSOs</b>, filtre e clique em <b>Exportar ADIF</b>.</p>`,
   },
   {
@@ -127,6 +128,14 @@ export const HELP: HelpTopic[] = [
 <p><b>Seguir o FLDigi</b>: o indicativo que você clica no FLDigi aparece no QSO do ZuluLog. Sem rádio ligado no ZuluLog, a frequência e o modo também vêm do FLDigi.</p>
 <p><b>Repassar QSOs</b>: cada QSO gravado no ZuluLog vai para outro programa (GridTracker, JTAlert…) no formato do WSJT-X, pela porta escolhida (2238 por padrão).</p>
 <p><b>Abrir programas junto</b>: cadastre WSJT-X, JS8Call, FLDigi, PstRotator… Os marcados abrem quando o ZuluLog abre; o que já estiver aberto não abre de novo.</p>`,
+  },
+  {
+    id: 'clubes',
+    group: 'Log',
+    title: 'Clubes, tempo do QTH e senha',
+    body: `<p><b>Clubes</b> (Configurações → Clubes): adicione SKCC, CWops, FOC, FISTS, 10-10, LABRE ou um clube seu e carregue a lista de sócios (arquivo de texto/CSV ou colando os indicativos). Quando você digitar o indicativo de um sócio, aparece o selo do clube com o número. SKCC, FISTS e 10-10 têm campo no ADIF: o número vai junto no QSO (também nos QSOs do WSJT-X, N1MM etc.).</p>
+<p><b>Tempo do seu QTH</b>: na aba <b>Tempo (F11)</b>, abaixo do tempo do DX, e em <b>Minha estação (F4)</b>. Vem do open-meteo.com pelo grid da estação.</p>
+<p><b>Senha para abrir</b> (Configurações → Banco de dados): o ZuluLog pede a senha antes de abrir o log, ligar o rádio ou mandar QSOs. Ao criar a senha, anote o <b>código de recuperação</b> (XXXX-XXXX-XXXX): ele abre o ZuluLog se a senha for esquecida. A senha não cifra o arquivo do log.</p>`,
   },
   {
     id: 'previsao',

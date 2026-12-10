@@ -5,6 +5,8 @@
   import { alerts } from './lib/alerts.svelte';
   import { autosync } from './lib/autosync.svelte';
   import { links } from './lib/links.svelte';
+  import { readLock } from './lib/lock';
+  import LockScreen from './components/LockScreen.svelte';
   import CwBar from './components/CwBar.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
@@ -44,7 +46,20 @@
     ['ft8', t('Alertas FT8')],
   ];
 
+  /** Com senha, nada abre (log, rádio, envios) antes de digitar a senha. */
+  const lockData = readLock();
+  let unlocked = $state(!lockData);
+  let started = false;
   onMount(() => {
+    if (unlocked) start();
+  });
+  function unlock() {
+    unlocked = true;
+    start();
+  }
+  function start() {
+    if (started) return;
+    started = true;
     app.init();
     void keyer.init();
     alerts.init();
@@ -52,11 +67,12 @@
     void links.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
-  });
+  }
   const tot = $derived(totals(app.log));
 
   /** Ctrl+R vira o rotor para o rumo curto do indicativo; Ctrl+Shift+R para o longo. */
   function keys(e: KeyboardEvent) {
+    if (!unlocked) return;
     if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'h') {
       e.preventDefault();
       tools.run('help');
@@ -69,6 +85,7 @@
   }
 </script>
 
+{#if !unlocked && lockData}<LockScreen lock={lockData} onunlock={unlock} />{:else}
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
   {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><CwBar /></div>{/if}
@@ -122,8 +139,10 @@
   </footer>
 </div>
 
+{/if}
 <svelte:window onkeydown={keys} />
 
+{#if unlocked}
 {#if rotor.open && rotor.cfg.enabled}<RotorCompass />{/if}
 {#if app.settingsOpen}<SettingsDialog />{/if}
 {#if app.wizardOpen}<SetupWizard />{/if}
@@ -131,6 +150,7 @@
 <ConfReport />
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
 <AskDialog />
+{/if}
 
 {#if app.toast}
   <div class="toast {app.toast.kind}" role="status">{app.toast.text}</div>

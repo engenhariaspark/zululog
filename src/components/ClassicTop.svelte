@@ -116,7 +116,7 @@
 
   <ToolsMenu />
   <nav class="tools">
-    <button class="ico" onclick={() => app.importAdif()} title={t('Importar ADIF')} aria-label={t('Importar ADIF')}>
+    <button class="ico" onclick={() => app.importAdif()} title={t('Importar log (ADIF, CSV ou Cabrillo)')} aria-label={t('Importar log (ADIF, CSV ou Cabrillo)')}>
       <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" /></svg>
     </button>
     <button class="ico" onclick={() => app.exportAdif()} disabled={!app.log.length} title={t('Exportar ADIF')} aria-label={t('Exportar ADIF')}>

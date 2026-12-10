@@ -7,7 +7,9 @@ import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
-import { dupKey, parseAdif, recordToQso, writeAdif } from './adif';
+import { dupKey, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { detectFormat, parseCabrillo, parseCsv } from './importers';
+import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
@@ -46,7 +48,7 @@ export type Layout = 'classica' | 'moderna';
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
 export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'diplomas' | 'qsl' | 'papel';
 
-export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'qrz' | 'banco' | 'sobre';
+export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
@@ -292,7 +294,7 @@ class AppState {
         const d = lookup.data?.call.toUpperCase() === q.call ? lookup.data : await lookup.lookup(q.call).catch(() => undefined);
         q = fillQsoFromLookup(q, d);
       }
-      q.extra = { ...stationExtra(this.station), ...q.extra };
+      q.extra = { ...stationExtra(this.station), ...clubs.extraFor(q.call), ...q.extra };
       q.stationCall ||= this.station.call || undefined;
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;
@@ -508,10 +510,16 @@ class AppState {
     if (f) this.switchLog(/\.db$/i.test(f) ? f : f + '.db');
   }
 
+  /** Importa ADIF, CSV (planilha) ou Cabrillo (concurso); o formato sai do conteúdo. */
   async importAdif() {
-    const f = await pickTextFile(t('Importar ADIF'), ['adi', 'adif']);
+    const f = await pickTextFile(t('Importar log (ADIF, CSV ou Cabrillo)'), ['adi', 'adif', 'csv', 'txt', 'cbr', 'log']);
     if (!f) return;
-    const { records } = parseAdif(f.text);
+    const fmt = detectFormat(f.name, f.text);
+    let records: AdifRecord[];
+    let ignored: string[] = [];
+    if (fmt === 'csv') ({ records, ignored } = parseCsv(f.text));
+    else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
+    else records = parseAdif(f.text).records;
     const seen = new Set(this.log.map(dupKey));
     const fresh: Qso[] = [];
     let dups = 0;
@@ -534,6 +542,8 @@ class AppState {
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (dups) parts.push(t('{0} já estavam no log', dups));
     if (bad) parts.push(t('{0} sem indicativo, data, banda ou modo', bad));
+    if (ignored.length) parts.push(t('colunas ignoradas: {0}', ignored.join(', ')));
+    if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
     this.notify(parts.join(' · '), fresh.length || !bad ? 'ok' : 'erro');
   }
 

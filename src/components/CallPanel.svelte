@@ -8,6 +8,7 @@
   import { alertFor, entityMatrix, GROUPS, totals, type Alert } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
   import StationCard from './StationCard.svelte';
+  import ClubBadges from './ClubBadges.svelte';
   import { autoLookup } from '../lib/autolookup.svelte';
 
   let now = $state(Date.now());
@@ -70,7 +71,7 @@
           {/each}
         </div>
       {:else}
-        <p class="empty">{t('Nenhum QSO ainda. Digite um indicativo ao lado ou importe o seu ADIF em')} <b>{t('Importar ADIF')}</b>.</p>
+        <p class="empty">{t('Nenhum QSO ainda. Digite um indicativo ao lado ou importe o seu log (ADIF, CSV ou Cabrillo) em')} <b>{t('Importar log')}</b>.</p>
       {/if}
 
 
@@ -79,6 +80,7 @@
     <div class="panel-title">
       <span class="mono callsign">{call}</span>
       {#if alert}<span class="badge {alert}">{ALERT_TEXT[alert]}</span>{/if}
+      <ClubBadges {call} />
     </div>
 
     <div class="detail">

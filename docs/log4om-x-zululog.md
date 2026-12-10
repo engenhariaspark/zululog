@@ -63,7 +63,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **Iniciar programas junto** (Auto Start: WSJT-X, TQSL, rotor…).
 - **Chat ON4KST** (VHF/UHF) (conferir no menu View).
 
-### 9. Detalhes
+### 9. Detalhes — ✅ feito na 0.21.0 (clubes, CSV e Cabrillo, tempo do QTH, senha para abrir; e-mail ficou de fora: os avisos vão pelo Telegram)
 - **Club membership**: marcar membros de SKCC, FOC, CWops, 10-10 e listas próprias (LABRE, clubes locais).
 - Importar **CSV** e **Cabrillo**.
 - Tempo local da estação (Local weather) — já temos o do DX.

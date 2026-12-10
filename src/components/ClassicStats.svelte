@@ -13,6 +13,9 @@
   import CallPanel from './CallPanel.svelte';
   import { addressLines } from '../lib/station';
   import StationCard from './StationCard.svelte';
+  import ClubBadges from './ClubBadges.svelte';
+  import { prop } from '../lib/propagation.svelte';
+  import { weatherText } from '../lib/propagation';
 
   const TABS: [TopTab, string][] = [
     ['stats', t('Estatística (F1)')],
@@ -65,6 +68,9 @@
   const tot = $derived(totals(app.log));
   const my = $derived(isGrid(app.station.grid) ? gridToLatLon(app.station.grid) : undefined);
   const sun = $derived(my ? sunTimes(my.lat, my.lon, new Date()) : null);
+  $effect(() => {
+    if (app.topTab === 'my' && my) void prop.my.at(my.lat, my.lon);
+  });
   const perBand = $derived.by(() => {
     if (app.topTab !== 'my') return [];
     const m = new Map<string, number>();
@@ -88,6 +94,7 @@
           <div class="lamps">
             {#each lamps as l (l.id)}<span class="lamp {l.id}" class:on={l.on}>{l.label}</span>{/each}
           </div>
+          {#if call}<ClubBadges {call} />{/if}
 
           <div class="qsl">
             {#each SCOPES as [k, label] (k)}
@@ -172,6 +179,7 @@
           <dt>{t('Potência')}</dt><dd class="mono">{app.station.txPwr || '—'} W</dd>
           <dt>{t('Rádio')}</dt><dd>{rig.active?.name ?? '—'} {rig.live.connected ? '●' : ''}</dd>
           <dt>{t('Rotor')}</dt><dd>{rotor.cfg.enabled ? (rotor.live.connected ? t('ligado') : t('sem resposta')) : '—'}</dd>
+          {#if prop.my.data}<dt>{t('Tempo')}</dt><dd><span class="mono">{prop.my.data.temp?.toFixed(1) ?? '—'}°C</span> · {t(weatherText(prop.my.data.code))} · <span class="mono">{prop.my.data.humidity ?? '—'}%</span> · <span class="mono">{Math.round(prop.my.data.wind ?? 0)} km/h</span></dd>{/if}
           {#if sun}<dt>{t('Sol')}</dt><dd class="mono">☀ {fmtMinutes(sun.rise)}Z · ☾ {fmtMinutes(sun.set)}Z</dd>{/if}
           <dt>{t('Log')}</dt><dd class="mono">{t('{0} QSOs · DXCC {1}/{2}', tot.qsos.toLocaleString(LOCALE), tot.dxccConfirmed, tot.dxccWorked)}</dd>
         </dl>

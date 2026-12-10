@@ -21,6 +21,7 @@
   import KeyerForm from './KeyerForm.svelte';
   import AlertForm from './AlertForm.svelte';
   import LinksForm from './LinksForm.svelte';
+  import ClubForm from './ClubForm.svelte';
   import { links } from '../lib/links.svelte';
   import { portClash, type LinkSettings } from '../lib/linkcfg';
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
@@ -35,6 +36,7 @@
     ['cluster', t('DX Cluster')],
     ['alertas', t('Alertas')],
     ['programas', t('Programas')],
+    ['clubes', t('Clubes')],
     ['qrz', t('QRZ / HamQTH')],
     ['banco', t('Banco de dados')],
     ['sobre', t('Base de países e versão')],
@@ -332,6 +334,8 @@
     <AlertForm a={al} />
   {:else if tab === 'programas'}
     <LinksForm k={lk} />
+  {:else if tab === 'clubes'}
+    <ClubForm />
   {:else if tab === 'qrz'}
     <LookupForm {l} />
   {:else if tab === 'banco'}

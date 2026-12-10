@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
   import { endIso, entryExtra, parseUtc } from '../lib/qsoentry';
+  import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
   import { BANDS, MODES, bandOf, defaultRst } from '../lib/bands';
   import { isGrid } from '../lib/geo';
@@ -184,7 +185,7 @@
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
       txPwr: Number(dr.txPwr) || app.station.txPwr || undefined,
-      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...satExtra(dr.propMode, dr.satName, dr.satMode) },
+      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...satExtra(dr.propMode, dr.satName, dr.satMode), ...clubs.extraFor(dr.call) },
     };
     await app.addQso(q);
     clear();

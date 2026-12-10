@@ -16,7 +16,32 @@ async function get(url: string): Promise<string> {
   return r.text();
 }
 
+/** Tempo num lugar fixo (o QTH da estação), buscado no máximo a cada 15 min. */
+class WeatherSlot {
+  data = $state<Weather | null>(null);
+  error = $state('');
+  private key = '';
+  private time = 0;
+
+  async at(lat: number, lon: number) {
+    const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+    if (key === this.key && Date.now() - this.time < 15 * 60_000) return;
+    this.key = key;
+    this.time = Date.now();
+    try {
+      const w = parseWeather(await get(weatherUrl(lat, lon)));
+      this.data = w;
+      this.error = w ? '' : 'resposta estranha';
+    } catch (e) {
+      this.data = null;
+      this.error = String(e instanceof Error ? e.message : e);
+    }
+  }
+}
+
 class PropStore {
+  /** Tempo no QTH da estação. */
+  my = new WeatherSlot();
   solar = $state<Solar | null>(null);
   solarError = $state('');
   weather = $state<Weather | null>(null);

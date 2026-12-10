@@ -80,6 +80,7 @@
     if (app.bottomTab !== 'tempo') return;
     const p = dx.dxPos ?? dx.myPos;
     if (p) void prop.weatherAt(p.lat, p.lon);
+    if (dx.myPos) void prop.my.at(dx.myPos.lat, dx.myPos.lon);
   });
   const where = $derived(dx.dxPos && dx.info ? `${call} · ${dx.info.name}` : app.station.call ? t('{0} (sua estação)', app.station.call) : '');
   const fmtN = (n: number | undefined, d = 0) => (n === undefined ? '—' : n.toLocaleString(LOCALE, { maximumFractionDigits: d }));
@@ -185,6 +186,12 @@
             <div><b class="mono">{fmtN(w.clouds)}%</b><span>{t('Nuvens')}</span></div>
           </div>
           <div class="note">{t('Hora local de lá: {0} · fonte open-meteo.com', w.time.slice(11, 16))}</div>
+          {#if dx.dxPos && prop.my.data}
+            {@const m = prop.my.data}
+            <div class="note mine">
+              <b>{t('No seu QTH')}:</b> <span class="mono">{fmtN(m.temp, 1)}°C</span> · {t(weatherText(m.code))} · {t('umidade')} <span class="mono">{fmtN(m.humidity)}%</span> · {t('vento')} <span class="mono">{fmtN(m.wind)} km/h</span> · <span class="mono">{fmtN(m.pressure)} hPa</span>
+            </div>
+          {/if}
         {:else if prop.weatherError}
           <div class="note">{t('Não consegui buscar o tempo: {0}', prop.weatherError)}</div>
         {:else}
@@ -411,6 +418,9 @@
     color: var(--muted);
     font-size: 12px;
     padding: 8px;
+  }
+  .note.mine {
+    border-top: 1px solid var(--line-2);
   }
   .small {
     padding: 1px 8px;
