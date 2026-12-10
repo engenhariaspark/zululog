@@ -1,0 +1,72 @@
+# Log4OM 2 × ZuluLog — o que falta trazer
+
+Levantado em 10/12/2026 no Log4OM 2.42.1.0 aberto no PC (janela principal + árvore de Configuração).
+Os menus suspensos (File, Connect, Contest, View, Utilities…) não foram abertos um a um; o conteúdo
+deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser vistos na tela dele.
+
+## Já temos no ZuluLog
+
+| Log4OM | ZuluLog |
+|---|---|
+| Log, importar/exportar ADIF, país pela Big CTY | ✅ |
+| CAT (Yaesu, Kenwood, Icom, Hamlib) | ✅ — 0.13.0: VFO A e VFO B separados |
+| WSJT-X/JTDX por UDP + alertas tipo JTAlert | ✅ (aba F12) |
+| DX Cluster (telnet, RBN) e mapa de banda | ✅ |
+| QRZ.com e HamQTH (ficha do indicativo) | ✅ |
+| LoTW (TQSL), eQSL, ClubLog, logbook do QRZ | ✅ |
+| QSL Manager, etiquetas e cartão | ✅ |
+| Diplomas DXCC/WAZ/WAS/WAC/WPX/IOTA | ✅ |
+| Estatística F1–F5 (país/banda/modo/grid novo) | ✅ |
+| Abas F6–F11 (Principal, Recentes, Cluster, Propagação, Trabalhados antes, Tempo) | ✅ |
+| Mapa com linha cinza, mapa azimutal, rumo curto/longo | ✅ |
+| Rotor (azimute) | ✅ |
+| Utilitários: Gerenciador de QSOs, LazyLog, NET Control, página web, treino de CW, relógio UTC, impressão | ✅ |
+| Backup automático, Minha estação (MY_*) | ✅ |
+| Propagação (SFI, K, A, nascer/pôr do sol) | ✅ |
+
+## O que falta (sugestão de ordem)
+
+### 1. Entrada do QSO (pequeno, uso diário)
+- **Cadeado nos campos** (banda, modo, comentário, nota, potência): o valor fica preso entre QSOs.
+- **Início e Fim** do QSO separados (TIME_ON / TIME_OFF) com botão de travar.
+- **RX Freq / RX Band** (FREQ_RX, BAND_RX): grava o split e a frequência de recepção do satélite.
+- Campo **Nota** separado do Comentário (NOTES).
+- **Entrada compacta** (só a linha do QSO, para concurso e expedição).
+
+### 2. Concurso (Contest)
+- Modo concurso: número de série automático, troca (exchange) por concurso, aviso de **dupe**.
+- Lista de concursos (CQ WW, WPX, ARRL DX, IARU, CQMM, Field Day…) com as regras de troca.
+- Exportar **Cabrillo**; placar de pontos/multiplicadores.
+
+### 3. Manipulador de CW e voz
+- **WinKeyer** (porta COM) e CW pelo CAT (KY; do Yaesu/Kenwood) com **memórias F1–F8** (CQ, 5NN, TU…) e macros (indicativo, série, nome).
+- **Voice keyer**: tocar WAV gravado pela placa de som com PTT pelo CAT.
+
+### 4. Cluster mais forte
+- **Super Cluster**: vários clusters + RBN + PSK Reporter juntos, sem repetição.
+- **Cluster Alert**: regras de alerta (país/banda/modo novo, indicativo vigiado) com som, janela e e-mail/Telegram.
+- Spot enviado pelo próprio ZuluLog (DX de PR8EP) (conferir se já existe).
+
+### 5. Envio automático e agenda
+- **Agendador** (Program Scheduler): mandar ao LoTW/eQSL/ClubLog/QRZ sozinho de tempos em tempos e baixar confirmações.
+- **Envio na hora** do QSO (ClubLog em tempo real, QRZ, HRDlog, Cloudlog/Wavelog).
+
+### 6. Vários perfis de estação
+- **My References / várias configurações**: casa, portátil, POTA/SOTA, outro indicativo — trocar com um clique (o Log4OM mostra "Profile: New config" no título).
+- Abrir **outro arquivo de log** (o Log4OM mostra o .SQLite em uso no rodapé).
+
+### 7. Propagação e satélite
+- **VOACAP**: previsão por hora e banda para o país do DX.
+- **Elevação do rotor** (rotor az/el) e satélites: SAT_NAME, PROP_MODE, integração com SatPC32/Gpredict (Doppler).
+
+### 8. Outros programas
+- **FLDigi** (modos digitais por XML-RPC) e **JS8Call**.
+- **Conexões UDP** de entrada/saída (receber QSO de N1MM, mandar ADIF para outro programa) e servidor web/remoto.
+- **Iniciar programas junto** (Auto Start: WSJT-X, TQSL, rotor…).
+- **Chat ON4KST** (VHF/UHF) (conferir no menu View).
+
+### 9. Detalhes
+- **Club membership**: marcar membros de SKCC, FOC, CWops, 10-10 e listas próprias (LABRE, clubes locais).
+- Importar **CSV** e **Cabrillo**.
+- Tempo local da estação (Local weather) — já temos o do DX.
+- Configurações de e-mail e de segurança (senha para abrir o log).
