@@ -1,11 +1,11 @@
 {
-  "version": "0.15.0",
-  "notes": "## Novidade (0.15.0) — manipulador de CW\n\n- **Barra de CW** com 8 memórias: **Ctrl+F1…F8** manda, **Esc** para, **Ctrl+PgUp/PgDn** muda a velocidade, e caixa de texto livre (Enter manda).\n- Quatro jeitos de mandar (Configurações → **CW**):\n  - **WinKeyer** (K1EL WK2/WK3) numa porta COM.\n  - **Linha DTR/RTS de outra porta COM** — FT-710/FTDX10/FT-991: porta Standard COM com o menu PC KEYING em DTR ou RTS.\n  - **Pelo rádio (CAT)** — Kenwood/Elecraft (KY), Icom (CI-V), Hamlib rigctld.\n  - **Linha DTR/RTS da porta do CAT** — quando o cabo do CAT também chaveia.\n- **Macros**: {MYCALL} {CALL} {RST} {NAME} {MYNAME} {MYQTH} {MYGRID} {NR} e **{LOG}** (grava o QSO quando termina de mandar). Números cortados (599 → 5NN) e prossinais &lt;SK&gt; &lt;AR&gt; &lt;BK&gt;.\n- Ajuda nova: \"Manipulador de CW\".\n",
-  "pub_date": "2026-12-10T12:32:50Z",
+  "version": "0.16.0",
+  "notes": "ZuluLog 0.16.0 — Super Cluster e alertas\n\n- Super Cluster: além do cluster principal, ligue outras fontes ao mesmo tempo (RBN, RBN FT8 e os outros nós da lista). O mesmo spot de duas fontes vira um só e a fonte aparece numa etiqueta.\n- Das fontes extras, o ZuluLog pode guardar só os spots que interessam (país/banda/modo novo ou indicativo vigiado).\n- Alertas do cluster por regra: país novo, banda nova, modo novo, indicativos vigiados (com * e ?), bandas e modos.\n- Cada alerta toca um bipe, pisca o ZuluLog na barra de tarefas e entra na lista 🔔 do painel do cluster; o mesmo alerta não repete por 30 minutos.\n- Alertas também pelo Telegram (bot próprio), com botão de teste.\n",
+  "pub_date": "2026-12-10T12:47:15Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1ZTRmRWZVNBSUxmRUZ0ZjFnYjBNSDdaT2ZSMjBOV0VCWXB1bHFMbHFudFAzdFpUTmlIUzRZQmxtaU9oZXVZQ3loT1poMkZwM3JnSy9OZXltdnJpa2dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA1OTY5CWZpbGU6WnVsdUxvZ18wLjE1LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTUuMApMSEdUTThKdG4vbU5VcFZFVVZVNkJtOFBGK1lZM1prZ3BQZXNVZUVucWpWbkdKVW9mSE10V1MxNHF2NDlieURBcHlqZ1lCRkxvbXZwKzZqb3ZNN1JBdz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.15.0/ZuluLog_0.15.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2VNUTJKRldPcWVCVDZlWmUwTG1ZRGpLbXdSZ1JYenlVYnA4VnloSXVlaC84Uzk3ajZ4ZFFtbjU5dVVod1RFZGtSajVDZWNXK3dpOXpCRG1ySlpOSkFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTA2ODM1CWZpbGU6WnVsdUxvZ18wLjE2LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTYuMApZS3YvTGs3bkxVRjFIS1JwTGhZOFRIVU40UEZBTmhnR2lGbjZEakZtRy80ZWlQVnFRQWRVV3RDb3lkbWlBS3hVWWZoOE9ET25DZXZHT284dmh6RlZDQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.16.0/ZuluLog_0.16.0_x64-setup.exe"
     }
   }
 }
