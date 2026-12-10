@@ -44,6 +44,7 @@ pub fn run() {
             rig::rig_test,
             rig::rig_send_cw,
             rig::rig_stop_cw,
+            rig::rig_ptt,
             keyer::keyer_connect,
             keyer::keyer_disconnect,
             keyer::keyer_send,

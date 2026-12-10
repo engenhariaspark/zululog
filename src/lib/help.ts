@@ -138,6 +138,15 @@ export const HELP: HelpTopic[] = [
 <p><b>Senha para abrir</b> (Configurações → Banco de dados): o ZuluLog pede a senha antes de abrir o log, ligar o rádio ou mandar QSOs. Ao criar a senha, anote o <b>código de recuperação</b> (XXXX-XXXX-XXXX): ele abre o ZuluLog se a senha for esquecida. A senha não cifra o arquivo do log.</p>`,
   },
   {
+    id: 'voz',
+    group: 'Rádio e programas',
+    title: 'Mensagens de voz, spot e PSK Reporter',
+    body: `<p><b>Mensagens de voz</b> (Configurações → Voz): grave pelo microfone ou carregue um arquivo (WAV, MP3…) em F1 a F8. Em SSB, AM e FM, ${k('Ctrl')}+${k('F1')}…${k('F8')} tocam a mensagem na placa de som do rádio e apertam o PTT (pelo CAT, pela linha DTR/RTS ou deixando o VOX do rádio agir). ${k('Esc')} para e solta o PTT. Em CW as mesmas teclas continuam mandando o CW.</p>
+<p>No rádio, escolha a entrada de áudio da USB/ACC para fonia (IC-7300: DATA OFF MOD = USB; FT-991: SSB MOD SOURCE = REAR; TS-590: menu de áudio da USB no SEND).</p>
+<p><b>Mandar spot</b>: no painel do DX Cluster (ligado), o botão 📣 abre o indicativo e a frequência do QSO de agora (ou do último gravado) e um comentário de até 30 letras.</p>
+<p><b>Quem me ouve</b> (Utilitários → Quem me ouve): consulta o PSK Reporter e mostra no mapa e na lista as estações que ouviram o seu indicativo, por banda, com a distância e o SNR. O site pede no máximo uma consulta a cada 5 minutos.</p>`,
+  },
+  {
     id: 'previsao',
     group: 'Rádio e programas',
     title: 'Previsão de propagação e satélite no QSO',

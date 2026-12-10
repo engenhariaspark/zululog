@@ -18,6 +18,7 @@
     ['qslprint', '🖨', t('Imprimir etiquetas / QSL')],
     null,
     ['net', '📻', t('NET Control (rodada)')],
+    ['psk', '📡', t('Quem me ouve (PSK Reporter)')],
     null,
     ['web', '🌐', t('Gerar página web agora')],
     null,

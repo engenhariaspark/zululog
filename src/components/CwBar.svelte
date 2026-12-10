@@ -2,12 +2,16 @@
   import { t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { keyer } from '../lib/keyer.svelte';
+  import { voice } from '../lib/voice.svelte';
+  import { modeGroup } from '../lib/bands';
 
   /** Barra do manipulador de CW: memórias F1–F8 (Ctrl+F1–F8), texto livre, velocidade e parar (Esc). */
   let free = $state('');
 
   function onKey(e: KeyboardEvent) {
     if (!keyer.on) return;
+    // em fonia, com a voz ligada, Ctrl+F1–F8 são as mensagens de voz
+    if (voice.on && modeGroup(app.draft.mode) === 'PHONE' && /^F[1-8]$/.test(e.key)) return;
     const m = /^F([1-8])$/.exec(e.key);
     if (m && e.ctrlKey && !e.altKey) {
       e.preventDefault();

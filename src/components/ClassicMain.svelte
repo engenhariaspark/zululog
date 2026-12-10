@@ -1,5 +1,6 @@
 <script lang="ts">
   import CwBar from './CwBar.svelte';
+  import VoiceBar from './VoiceBar.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { app, type BottomTab, type TopTab } from '../lib/app.svelte';
@@ -95,6 +96,7 @@
   </div>
 
   <CwBar />
+  <VoiceBar />
 
   <nav class="btabs">
     {#each TABS as [id, label] (id)}

@@ -6,6 +6,7 @@
   import LogPrint from './tools/LogPrint.svelte';
   import AwardReport from './tools/AwardReport.svelte';
   import NetControl from './tools/NetControl.svelte';
+  import PskReporter from './tools/PskReporter.svelte';
   import WebGen from './tools/WebGen.svelte';
   import CwTrainer from './tools/CwTrainer.svelte';
   import UtcClock from './UtcClock.svelte';
@@ -19,6 +20,7 @@
     logprint: t('Imprimir o logbook'),
     awardrep: t('Relatório de diplomas'),
     net: t('NET Control — rodada'),
+    psk: t('Quem me ouve (PSK Reporter)'),
     web: t('Gerar página web'),
     cw: t('Treino de CW'),
     clock: t('Relógio UTC'),
@@ -46,6 +48,7 @@
         {:else if tools.open === 'logprint'}<LogPrint />
         {:else if tools.open === 'awardrep'}<AwardReport />
         {:else if tools.open === 'net'}<NetControl />
+        {:else if tools.open === 'psk'}<PskReporter />
         {:else if tools.open === 'web'}<WebGen />
         {:else if tools.open === 'cw'}<CwTrainer />
         {:else if tools.open === 'clock'}<UtcClock />

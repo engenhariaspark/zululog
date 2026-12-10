@@ -8,6 +8,8 @@
   import { readLock } from './lib/lock';
   import LockScreen from './components/LockScreen.svelte';
   import CwBar from './components/CwBar.svelte';
+  import VoiceBar from './components/VoiceBar.svelte';
+  import { voice } from './lib/voice.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
   import Header from './components/Header.svelte';
@@ -65,6 +67,7 @@
     alerts.init();
     autosync.init();
     void links.init();
+    void voice.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
   }
@@ -88,7 +91,7 @@
 {#if !unlocked && lockData}<LockScreen lock={lockData} onunlock={unlock} />{:else}
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
-  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><CwBar /></div>{/if}
+  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><CwBar /><VoiceBar /></div>{/if}
 
   {#if app.ready && app.layout === 'classica'}
     <ClassicMain />

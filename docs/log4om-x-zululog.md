@@ -68,3 +68,8 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - Importar **CSV** e **Cabrillo**.
 - Tempo local da estação (Local weather) — já temos o do DX.
 - Configurações de e-mail e de segurança (senha para abrir o log).
+
+### 10. Extras — ✅ feito na 0.22.0
+- Mensagens de voz gravadas (F1–F8 em fonia, PTT por CAT, DTR/RTS ou VOX).
+- PSK Reporter: quem ouve o meu sinal, em mapa e lista.
+- Mandar spot para o cluster pelo ZuluLog.

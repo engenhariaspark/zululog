@@ -154,6 +154,10 @@ trait Rig: Send {
     fn key_line(&mut self, _rts: bool, _on: bool) -> Result<(), String> {
         Err("o rádio não está numa porta COM".into())
     }
+    /// Transmitir (PTT) pelo CAT.
+    fn ptt(&mut self, _on: bool) -> Result<(), String> {
+        Err("este rádio não aceita PTT pelo CAT: use DTR/RTS ou o VOX".into())
+    }
 }
 
 fn serial_line(port: &mut Box<dyn serialport::SerialPort>, rts: bool, on: bool) -> Result<(), String> {
@@ -351,6 +355,20 @@ impl Rig for AsciiRig {
     fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
         serial_line(&mut self.port, rts, on)
     }
+
+    /// Kenwood/Elecraft "TX;"/"RX;"; Yaesu nova "TX1;"/"TX0;".
+    fn ptt(&mut self, on: bool) -> Result<(), String> {
+        self.port.write_all(ascii_ptt(self.kind == Ascii::Kenwood, on).as_bytes()).map_err(|e| e.to_string())
+    }
+}
+
+pub(crate) fn ascii_ptt(kenwood: bool, on: bool) -> &'static str {
+    match (kenwood, on) {
+        (true, true) => "TX;",
+        (true, false) => "RX;",
+        (false, true) => "TX1;",
+        (false, false) => "TX0;",
+    }
 }
 
 /// "FT1;" → true (VFO B). Só 0 e 1 valem; outro valor = não sabemos.
@@ -443,6 +461,11 @@ impl Rig for YaesuOld {
 
     fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
         serial_line(&mut self.port, rts, on)
+    }
+
+    /// FT-817/857/897: 0x08 = PTT ligado, 0x88 = desligado.
+    fn ptt(&mut self, on: bool) -> Result<(), String> {
+        self.port.write_all(&[0, 0, 0, 0, if on { 0x08 } else { 0x88 }]).map_err(|e| e.to_string())
     }
 }
 
@@ -611,6 +634,11 @@ impl Rig for IcomRig {
     fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
         serial_line(&mut self.port, rts, on)
     }
+
+    /// 0x1C 0x00 = transmitir (01) / receber (00).
+    fn ptt(&mut self, on: bool) -> Result<(), String> {
+        self.ask(0x1C, &[0x00, on as u8]).map(|_| ())
+    }
 }
 
 // ---------------------------------------------------------------- Hamlib rigctld
@@ -682,6 +710,11 @@ impl Rig for Rigctld {
         self.writer.write_all(b"i\n").map_err(|e| e.to_string())?;
         let f = self.line()?;
         Ok(f.trim().parse::<f64>().ok().map(|v| v as u64).filter(|&hz| hz > 0))
+    }
+
+    fn ptt(&mut self, on: bool) -> Result<(), String> {
+        self.writer.write_all(if on { b"T 1\n" } else { b"T 0\n" }).map_err(|e| e.to_string())?;
+        self.line().map(|_| ())
     }
 
     /// "b texto" = send_morse; "L KEYSPD n" = velocidade.
@@ -763,6 +796,8 @@ enum Cmd {
     /// CW pelo rádio: `line` vazio = texto pelo CAT; "dtr"/"rts" = chaveia a linha da porta do CAT.
     SendCw { text: String, wpm: u32, line: String },
     StopCw,
+    /// PTT: `line` "cat", "dtr" ou "rts".
+    Ptt { on: bool, line: String },
 }
 
 /// Toca o CW pelo rádio, no laço do CAT (que tem a porta aberta). Para com StopCw.
@@ -874,6 +909,14 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
                     Cmd::SendCw { text, wpm, line } => rig_cw(&app, &mut rig, &rx, &text, wpm, &line),
                     Cmd::StopCw => {
                         let _ = rig.stop_cw();
+                    }
+                    Cmd::Ptt { on, line } => {
+                        let r = match line.as_str() {
+                            "dtr" => rig.key_line(false, on),
+                            "rts" => rig.key_line(true, on),
+                            _ => rig.ptt(on),
+                        };
+                        let _ = app.emit("rig-ptt", PttState { on: on && r.is_ok(), error: r.err() });
                     }
                 }
             }
@@ -1028,6 +1071,22 @@ pub fn rig_send_cw(mgr: State<'_, RigManager>, text: String, wpm: u32, line: Str
     }
 }
 
+#[derive(Serialize, Clone)]
+pub struct PttState {
+    pub on: bool,
+    pub error: Option<String>,
+}
+
+/// Transmitir/receber (mensagens de voz). `line`: "cat", "dtr" ou "rts" da porta do CAT.
+#[tauri::command]
+pub fn rig_ptt(mgr: State<'_, RigManager>, on: bool, line: String) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::Ptt { on, line }).map_err(|e| e.to_string()),
+        None if !on => Ok(()),
+        None => Err("rádio não conectado: o PTT precisa do rádio ligado pelo CAT".into()),
+    }
+}
+
 #[tauri::command]
 pub fn rig_stop_cw(mgr: State<'_, RigManager>) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
@@ -1039,6 +1098,14 @@ pub fn rig_stop_cw(mgr: State<'_, RigManager>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ptt_ascii() {
+        assert_eq!(ascii_ptt(true, true), "TX;");
+        assert_eq!(ascii_ptt(true, false), "RX;");
+        assert_eq!(ascii_ptt(false, true), "TX1;");
+        assert_eq!(ascii_ptt(false, false), "TX0;");
+    }
 
     #[test]
     fn velocidade_cw_icom() {

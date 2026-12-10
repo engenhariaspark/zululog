@@ -7,6 +7,36 @@
   import { alertFor, matrixIndex, type Alert } from '../lib/worked';
   import BandMap from './BandMap.svelte';
   import { alerts } from '../lib/alerts.svelte';
+  import { rig } from '../lib/rig.svelte';
+  import { spotCommand } from '../lib/spotout';
+
+  // mandar spot: o indicativo e a frequência do QSO de agora (ou do último gravado)
+  let spotOpen = $state(false);
+  let spCall = $state('');
+  let spFreq = $state('');
+  let spText = $state('');
+  let spMsg = $state('');
+  function openSpot() {
+    const last = app.log[app.log.length - 1];
+    const call = app.draft.call || last?.call || '';
+    const mhz = Number(app.draft.freq) || (rig.live.connected && rig.live.freqHz ? rig.live.freqHz / 1e6 : 0) || (app.draft.call ? 0 : last?.freq ?? 0);
+    spCall = call;
+    spFreq = mhz ? (mhz * 1000).toFixed(1) : '';
+    spText = app.draft.call ? app.draft.mode : last?.mode ?? '';
+    spMsg = '';
+    spotOpen = true;
+  }
+  async function sendSpot(e: Event) {
+    e.preventDefault();
+    const line = spotCommand(Number(spFreq.replace(',', '.')) / 1000, spCall, spText);
+    if (!line) {
+      spMsg = t('Confira o indicativo e a frequência (em kHz).');
+      return;
+    }
+    await cluster.send(line);
+    spMsg = t('Mandado: {0}', line);
+    spotOpen = false;
+  }
 
   let showAlerts = $state(false);
   const srcLabel = (id?: string) => (id && id !== 'main' ? (CLUSTERS.find((c) => c.id === id)?.label.split(' — ')[0].split(' (')[0] ?? id) : '');
@@ -83,6 +113,7 @@
       <span class="dot" class:on={st.connected} class:err={!!st.error} title={`${srcLabel(id)}${st.error ? ': ' + st.error : st.connected ? t(' · conectado') : ''}`}></span>
     {/each}
     <span class="sp"></span>
+    {#if cluster.state.connected}<button class="ghost small" onclick={() => (spotOpen ? (spotOpen = false) : openSpot())} title={t('Mandar spot para o cluster')}>📣</button>{/if}
     <button class="ghost small bell" class:has={alerts.unseen > 0} onclick={() => { showAlerts = !showAlerts; alerts.seen(); }} title={t('Alertas do cluster')}>🔔{#if alerts.unseen}<b>{alerts.unseen}</b>{/if}</button>
     {#if cluster.cfg.enabled}
       <button class="ghost small" onclick={() => (showConsole = !showConsole)} title={t('Console do cluster (comandos)')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></button>
@@ -129,6 +160,16 @@
         {/each}
       </div>
     {/if}
+
+    {#if spotOpen}
+      <form class="spot" onsubmit={sendSpot}>
+        <input class="mono c" bind:value={spCall} placeholder={t('Indicativo')} aria-label={t('Indicativo')} />
+        <input class="mono f" bind:value={spFreq} placeholder="kHz" aria-label={t('Frequência em kHz')} />
+        <input class="txt" bind:value={spText} placeholder={t('comentário (até 30 letras)')} maxlength="30" aria-label={t('Comentário')} />
+        <button class="small" type="submit">{t('Mandar spot')}</button>
+      </form>
+    {/if}
+    {#if spMsg}<div class="spmsg mono">{spMsg}</div>{/if}
 
     {#if showConsole}
       <div class="console mono" bind:this={consoleEl}>
@@ -180,6 +221,25 @@
 </section>
 
 <style>
+  .spot {
+    display: flex;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .spot .c {
+    width: 100px;
+  }
+  .spot .f {
+    width: 80px;
+  }
+  .spot .txt {
+    flex: 1;
+  }
+  .spmsg {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 8px 4px;
+  }
   .cluster {
     display: flex;
     flex-direction: column;

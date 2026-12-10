@@ -48,7 +48,7 @@ export type Layout = 'classica' | 'moderna';
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
 export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'diplomas' | 'qsl' | 'papel';
 
-export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
+export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'voz' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
   draft = $state<Draft>(emptyDraft());

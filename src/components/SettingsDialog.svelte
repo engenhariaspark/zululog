@@ -22,6 +22,7 @@
   import AlertForm from './AlertForm.svelte';
   import LinksForm from './LinksForm.svelte';
   import ClubForm from './ClubForm.svelte';
+  import VoiceForm from './VoiceForm.svelte';
   import { links } from '../lib/links.svelte';
   import { portClash, type LinkSettings } from '../lib/linkcfg';
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
@@ -32,6 +33,7 @@
     ['radio', t('Rádio')],
     ['rotor', t('Rotor')],
     ['cw', 'CW'],
+    ['voz', t('Voz')],
     ['wsjtx', 'WSJT-X'],
     ['cluster', t('DX Cluster')],
     ['alertas', t('Alertas')],
@@ -336,6 +338,8 @@
     <LinksForm k={lk} />
   {:else if tab === 'clubes'}
     <ClubForm />
+  {:else if tab === 'voz'}
+    <VoiceForm />
   {:else if tab === 'qrz'}
     <LookupForm {l} />
   {:else if tab === 'banco'}
