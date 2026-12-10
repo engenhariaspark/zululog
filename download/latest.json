@@ -1,11 +1,11 @@
 {
-  "version": "0.23.0",
-  "notes": "ZuluLog 0.23.0 — Decodificador de CW\n\n- Decodificador de CW (Utilitários): ouve o áudio do rádio e decodifica vários sinais de CW ao mesmo tempo, com cascata, uma linha de texto por estação, velocidade (PPM) e força do sinal. Abra o filtro do rádio (2,4–3 kHz) para ver mais sinais.\n- Indicativos achados (depois de CQ, DE ou repetidos) vão para a lista do DX Cluster como \"Decod. CW\", com os seus alertas. Clique para sintonizar e preencher o QSO.\n- Abrir gravação: decodifica um arquivo WAV/MP3 gravado do rádio, para testar sem o rádio.\n- Cluster \"Neste computador\" (127.0.0.1:7300) na lista de clusters.\n",
-  "pub_date": "2026-12-10T20:22:52Z",
+  "version": "0.23.1",
+  "notes": "ZuluLog 0.23.1 — Placa de som do Decodificador de CW\n\n- A lista de placas de som do Decodificador de CW agora mostra todas as entradas, inclusive interfaces externas (SignaLink, Digirig, RigBlaster, USB Audio CODEC). Antes de o Windows liberar o áudio, só aparecia \"Padrão do Windows\": agora há o botão \"Mostrar os nomes das placas de som\" e o 🔄 para procurar de novo.\n- A configuração do decodificador também fica em Configurações → CW (placa de som, tom, sensibilidade e faixa do áudio).\n- Trocar a placa com o decodificador ligado já passa a ouvir na placa nova.\n",
+  "pub_date": "2026-12-10T20:49:49Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2FMQTkwMU1GSXhBK0g3TW1HUTNWZlg3OGV4ZUpUY2s1MEZGWXBQRWNKa1c2Und1Q0k2dVQwSlU4UlBkVzNNNUZoTjdHYlpabHllc0pCRnRUbUlCeFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTM0MTcxCWZpbGU6WnVsdUxvZ18wLjIzLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjMuMApkam1qSHJCZ2cyQ2hrQnorelAvTWl4RlVxanZJOFNPMHBRV2liZGlnZWw3bUk3cTQwVEduNGdGTVNIV283Q3ZkV0tIclh3ckVGTzdkRXRQaWdJZjFCZz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.23.0/ZuluLog_0.23.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2FuWUs4RXdoK3RmeGJXOWJ4T2lmaUt5M3g0bUlMUG5hdS9KU0dZdVpTYTRTcThHazRSV2diSE9IdjVVT0NWUDdWNWdSMUdaWFU0Vmo5dG9rVmN4Q0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTM1Nzg4CWZpbGU6WnVsdUxvZ18wLjIzLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjMuMQpPUkFVMFRhZEhCcjJQbDFMU1hqUUhwVmgyaHZEcFpUZTEzeXl2d0Q4RXpxQ3FzVThqeHZoMHJFS2tPaTYzTDRzNjJDYzgrQmtMYnFCd2hrWkd2Vm1DZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.23.1/ZuluLog_0.23.1_x64-setup.exe"
     }
   }
 }
