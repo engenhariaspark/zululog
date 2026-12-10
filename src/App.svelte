@@ -2,6 +2,7 @@
   import { LOCALE, t } from './lib/i18n';
   import { onMount } from 'svelte';
   import { keyer } from './lib/keyer.svelte';
+  import { alerts } from './lib/alerts.svelte';
   import CwBar from './components/CwBar.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
@@ -44,6 +45,7 @@
   onMount(() => {
     app.init();
     void keyer.init();
+    alerts.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
   });

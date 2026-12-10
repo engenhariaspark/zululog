@@ -39,6 +39,8 @@ export interface SpotItem {
   at: number;
   band: string;
   mode: string;
+  /** Fonte do Super Cluster ("main" = o cluster principal). */
+  source?: string;
 }
 
 /** Faixas digitais mais comuns (kHz): FT8, FT4 e similares. */

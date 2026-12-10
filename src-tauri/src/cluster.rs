@@ -5,6 +5,9 @@
 //! - `cluster-line`  para as outras linhas (para o console do painel)
 //! - `cluster-state` quando conecta, cai ou dá erro
 //! Se a conexão cai, tenta de novo sozinho.
+//!
+//! Super Cluster: várias conexões ao mesmo tempo, cada uma com um `id` (o principal é "main").
+//! Os spots e o estado levam o `source`; as linhas de texto só saem do principal.
 
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
@@ -19,6 +22,9 @@ use tauri::{AppHandle, Emitter, State};
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ClusterConfig {
+    /// "main" = o cluster do console; as outras fontes só mandam spots.
+    #[serde(default = "main_id")]
+    pub id: String,
     pub host: String,
     pub port: u16,
     pub call: String,
@@ -27,9 +33,15 @@ pub struct ClusterConfig {
     pub init: String,
 }
 
+fn main_id() -> String {
+    "main".into()
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Spot {
+    /// De qual conexão veio (id da fonte).
+    pub source: String,
     pub spotter: String,
     pub freq_khz: f64,
     pub call: String,
@@ -41,6 +53,7 @@ pub struct Spot {
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ClusterState {
+    pub source: String,
     pub connected: bool,
     pub host: String,
     pub error: Option<String>,
@@ -70,7 +83,7 @@ pub fn parse_spot(line: &str) -> Option<Spot> {
     if freq_khz < 100.0 || call.len() < 3 {
         return None;
     }
-    Some(Spot { spotter, freq_khz, call, comment, time })
+    Some(Spot { source: String::new(), spotter, freq_khz, call, comment, time })
 }
 
 /// O servidor está pedindo o indicativo?
@@ -91,15 +104,18 @@ struct Running {
 }
 
 #[derive(Default)]
-pub struct ClusterManager(Mutex<Option<Running>>);
+pub struct ClusterManager(Mutex<std::collections::HashMap<String, Running>>);
 
 fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
     let host = format!("{}:{}", cfg.host, cfg.port);
+    let src = cfg.id.clone();
+    let main = src == "main";
+    let state = |connected: bool, error: Option<String>| ClusterState { source: src.clone(), connected, host: host.clone(), error };
     while !stop.load(Ordering::Relaxed) {
         let addr = match host.to_socket_addrs().ok().and_then(|mut a| a.next()) {
             Some(a) => a,
             None => {
-                let _ = app.emit("cluster-state", ClusterState { host: host.clone(), error: Some(format!("não achei o endereço {host}")), ..Default::default() });
+                let _ = app.emit("cluster-state", state(false, Some(format!("não achei o endereço {host}"))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
@@ -107,13 +123,13 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
         let mut sock = match TcpStream::connect_timeout(&addr, Duration::from_secs(8)) {
             Ok(s) => s,
             Err(e) => {
-                let _ = app.emit("cluster-state", ClusterState { host: host.clone(), error: Some(format!("não conectou em {host}: {e}")), ..Default::default() });
+                let _ = app.emit("cluster-state", state(false, Some(format!("não conectou em {host}: {e}"))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
         };
         sock.set_read_timeout(Some(Duration::from_millis(300))).ok();
-        let _ = app.emit("cluster-state", ClusterState { connected: true, host: host.clone(), error: None });
+        let _ = app.emit("cluster-state", state(true, None));
 
         let mut logged = false;
         let mut sent_init = false;
@@ -153,17 +169,21 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
                             continue;
                         }
                         match parse_spot(&line) {
-                            Some(sp) => {
+                            Some(mut sp) => {
+                                sp.source = src.clone();
                                 let _ = app.emit("cluster-spot", &sp);
                             }
-                            None => {
+                            None if main => {
                                 let _ = app.emit("cluster-line", &line);
                             }
+                            None => {}
                         }
                     }
                     // o pedido de login vem sem quebra de linha
                     if !logged && asks_login(pending.trim()) {
-                        let _ = app.emit("cluster-line", pending.trim().to_string());
+                        if main {
+                            let _ = app.emit("cluster-line", pending.trim().to_string());
+                        }
                         pending.clear();
                         let _ = sock.write_all(format!("{}\r\n", cfg.call).as_bytes());
                         logged = true;
@@ -192,10 +212,10 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
         if stop.load(Ordering::Relaxed) {
             break;
         }
-        let _ = app.emit("cluster-state", ClusterState { host: host.clone(), error: err, ..Default::default() });
+        let _ = app.emit("cluster-state", state(false, err));
         wait(&stop, Duration::from_secs(10));
     }
-    let _ = app.emit("cluster-state", ClusterState::default());
+    let _ = app.emit("cluster-state", ClusterState { source: src, ..Default::default() });
 }
 
 fn wait(stop: &AtomicBool, d: Duration) {
@@ -205,10 +225,19 @@ fn wait(stop: &AtomicBool, d: Duration) {
     }
 }
 
-fn stop_running(mgr: &ClusterManager) {
-    let old = mgr.0.lock().unwrap().take();
-    if let Some(mut r) = old {
+/// Desliga uma fonte (`Some(id)`) ou todas (`None`).
+fn stop_running(mgr: &ClusterManager, id: Option<&str>) {
+    let old: Vec<Running> = {
+        let mut m = mgr.0.lock().unwrap();
+        match id {
+            Some(i) => m.remove(i).into_iter().collect(),
+            None => m.drain().map(|(_, r)| r).collect(),
+        }
+    };
+    for r in &old {
         r.stop.store(true, Ordering::Relaxed);
+    }
+    for mut r in old {
         if let Some(j) = r.join.take() {
             let _ = j.join();
         }
@@ -220,26 +249,34 @@ pub fn cluster_connect(app: AppHandle, mgr: State<'_, ClusterManager>, config: C
     if config.call.trim().is_empty() {
         return Err("configure o seu indicativo antes".into());
     }
-    stop_running(&mgr);
+    let id = config.id.clone();
+    stop_running(&mgr, Some(&id));
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel();
     let s2 = stop.clone();
     let join = std::thread::Builder::new()
-        .name("cluster".into())
+        .name(format!("cluster-{id}"))
         .spawn(move || run(app, config, s2, rx))
         .map_err(|e| e.to_string())?;
-    *mgr.0.lock().unwrap() = Some(Running { stop, tx, join: Some(join) });
+    mgr.0.lock().unwrap().insert(id, Running { stop, tx, join: Some(join) });
     Ok(())
 }
 
+/// Sem `id` desliga todas as fontes.
 #[tauri::command]
-pub fn cluster_disconnect(mgr: State<'_, ClusterManager>) {
-    stop_running(&mgr);
+pub fn cluster_disconnect(mgr: State<'_, ClusterManager>, id: Option<String>) {
+    stop_running(&mgr, id.as_deref());
+}
+
+/// Fontes ligadas agora.
+#[tauri::command]
+pub fn cluster_sources(mgr: State<'_, ClusterManager>) -> Vec<String> {
+    mgr.0.lock().unwrap().keys().cloned().collect()
 }
 
 #[tauri::command]
 pub fn cluster_send(mgr: State<'_, ClusterManager>, text: String) -> Result<(), String> {
-    match mgr.0.lock().unwrap().as_ref() {
+    match mgr.0.lock().unwrap().get("main") {
         Some(r) => r.tx.send(Cmd::Send(text)).map_err(|e| e.to_string()),
         None => Err("cluster desligado".into()),
     }

@@ -45,6 +45,9 @@
         },
         {
           "url": "https://api.open-meteo.com/*"
+        },
+        {
+          "url": "https://api.telegram.org/*"
         }
       ]
     },

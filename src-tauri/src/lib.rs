@@ -58,6 +58,7 @@ pub fn run() {
             cluster::cluster_connect,
             cluster::cluster_disconnect,
             cluster::cluster_send,
+            cluster::cluster_sources,
             backup::db_info,
             backup::backup_default_dir,
             backup::backup_prune,

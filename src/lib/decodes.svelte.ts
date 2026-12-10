@@ -234,7 +234,7 @@ export function beep(w: Worth) {
 }
 
 /** Pisca o ZuluLog na barra de tarefas quando ele está atrás do WSJT-X. */
-async function flash() {
+export async function flash() {
   if (!isTauri() || document.hasFocus()) return;
   try {
     const { getCurrentWindow, UserAttentionType } = await import('@tauri-apps/api/window');

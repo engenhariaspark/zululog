@@ -126,7 +126,9 @@ export const HELP: HelpTopic[] = [
     group: 'Rádio e programas',
     title: 'DX Cluster e banda-mapa',
     body: `<p>Em <b>Configurações → DX Cluster</b> escolha um nó da lista (ou digite endereço e porta). O login é o seu indicativo.</p>
-<p>Os spots aparecem em cores conforme o seu log: <b>país novo</b>, <b>banda nova</b>, <b>modo novo</b> ou já confirmado. Clique num spot para pôr indicativo, banda e modo no QSO; com CAT, o rádio vai para a frequência.</p>`,
+<p>Os spots aparecem em cores conforme o seu log: <b>país novo</b>, <b>banda nova</b>, <b>modo novo</b> ou já confirmado. Clique num spot para pôr indicativo, banda e modo no QSO; com CAT, o rádio vai para a frequência.</p>
+<p><b>Super Cluster:</b> na mesma tela marque outras fontes (por exemplo o <b>RBN</b>) para ligar junto. O mesmo spot de duas fontes vira um só, e a fonte aparece numa etiqueta. Como o RBN manda muitos spots, deixe marcado <i>só guardar spots que interessam</i>.</p>
+<p><b>Alertas:</b> em <b>Configurações → Alertas</b> ficam as regras (país novo, banda/modo novo, indicativos vigiados com * e ?, bandas e modos). Quando um spot bate, toca um bipe, o ZuluLog pisca na barra de tarefas e o spot entra na lista 🔔 do painel do cluster. Cada regra pode mandar também para o Telegram (token do bot e id do chat; há um botão de teste).</p>`,
   },
   {
     id: 'qrz',

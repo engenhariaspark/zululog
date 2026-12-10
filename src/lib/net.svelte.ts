@@ -27,6 +27,15 @@ export interface ClusterSettings {
   port: number;
   /** comandos mandados depois do login, um por linha */
   init: string;
+  /** Super Cluster: outras fontes (ids de CLUSTERS) ligadas junto com a principal. */
+  extra: string[];
+  /** Das fontes extras, só guardar os spots que interessam (país/banda/modo novo ou alerta). */
+  extraOnlyNeeded: boolean;
+}
+
+export interface SourceState {
+  connected: boolean;
+  error: string | null;
 }
 
 const CLUSTER_KEY = 'zululog.cluster';
@@ -37,7 +46,13 @@ export function clusterAddress(c: ClusterSettings): { host: string; port: number
 }
 
 class ClusterStore {
-  cfg = $state<ClusterSettings>(load(CLUSTER_KEY, { enabled: false, nodeId: 've7cc', host: '', port: 23, init: '' }));
+  cfg = $state<ClusterSettings>(load(CLUSTER_KEY, { enabled: false, nodeId: 've7cc', host: '', port: 23, init: '', extra: [], extraOnlyNeeded: true }));
+  /** Estado de cada fonte extra do Super Cluster. */
+  sources = $state<Record<string, SourceState>>({});
+  /** Chamado com cada spot novo (alertas). */
+  onSpot: ((s: SpotItem) => void) | null = null;
+  /** O spot interessa? (para filtrar as fontes extras) */
+  wanted: ((s: SpotItem) => boolean) | null = null;
   spots = $state<SpotItem[]>([]);
   lines = $state<string[]>([]);
   state = $state<{ connected: boolean; host: string; error: string | null }>({ connected: false, host: '', error: null });
@@ -48,12 +63,19 @@ class ClusterStore {
     this.started = true;
     this.myCall = myCall;
     const { listen } = await import('@tauri-apps/api/event');
-    await listen<{ spotter: string; freqKhz: number; call: string; comment: string; time: string }>('cluster-spot', (e) => {
+    await listen<{ source?: string; spotter: string; freqKhz: number; call: string; comment: string; time: string }>('cluster-spot', (e) => {
       const s = toSpotItem(e.payload);
-      if (s) this.spots = addSpot(this.spots, s);
+      if (!s) return;
+      s.source = e.payload.source || 'main';
+      this.takeSpot(s);
     });
     await listen<string>('cluster-line', (e) => this.addLine(e.payload));
-    await listen<{ connected: boolean; host: string; error: string | null }>('cluster-state', (e) => {
+    await listen<{ source?: string; connected: boolean; host: string; error: string | null }>('cluster-state', (e) => {
+      const src = e.payload.source || 'main';
+      if (src !== 'main') {
+        this.sources = { ...this.sources, [src]: { connected: e.payload.connected, error: e.payload.error } };
+        return;
+      }
       this.state = e.payload;
       if (e.payload.error) this.addLine('⚠ ' + e.payload.error);
     });
@@ -61,6 +83,14 @@ class ClusterStore {
   }
 
   private myCall: () => string = () => '';
+
+  /** Junta o spot na lista (o mesmo spot de duas fontes vira um só) e avisa os alertas. */
+  takeSpot(s: SpotItem) {
+    if (s.source && s.source !== 'main' && this.cfg.extraOnlyNeeded && this.wanted && !this.wanted(s)) return;
+    const dup = this.spots.some((x) => x.call === s.call && x.band === s.band && Math.abs(x.freqKhz - s.freqKhz) <= 1 && s.at - x.at < 120_000);
+    this.spots = addSpot(this.spots, s);
+    if (!dup) this.onSpot?.(s);
+  }
 
   private addLine(l: string) {
     this.lines = [...this.lines.slice(-199), l];
@@ -72,17 +102,27 @@ class ClusterStore {
 
   async apply() {
     if (!isTauri()) return;
-    await invoke('cluster_disconnect');
+    await invoke('cluster_disconnect', {});
     this.state = { connected: false, host: '', error: null };
+    this.sources = {};
     if (!this.cfg.enabled) return;
     const a = clusterAddress(this.cfg);
     if (!a.host) return;
     this.addLine(t('Conectando em {0}:{1}…', a.host, a.port));
     try {
-      await invoke('cluster_connect', { config: { host: a.host, port: a.port, call: this.myCall(), init: this.cfg.init } });
+      await invoke('cluster_connect', { config: { id: 'main', host: a.host, port: a.port, call: this.myCall(), init: this.cfg.init } });
     } catch (e) {
       this.state = { connected: false, host: '', error: String(e) };
       this.addLine('⚠ ' + String(e));
+    }
+    // Super Cluster: as outras fontes só mandam spots
+    for (const id of this.cfg.extra ?? []) {
+      const n = CLUSTERS.find((c) => c.id === id);
+      if (!n || (n.host === a.host && n.port === a.port)) continue;
+      this.sources = { ...this.sources, [id]: { connected: false, error: null } };
+      await invoke('cluster_connect', { config: { id, host: n.host, port: n.port, call: this.myCall(), init: '' } }).catch((e) => {
+        this.sources = { ...this.sources, [id]: { connected: false, error: String(e) } };
+      });
     }
   }
 

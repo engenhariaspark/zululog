@@ -40,7 +40,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **WinKeyer** (porta COM) e CW pelo CAT (KY; do Yaesu/Kenwood) com **memórias F1–F8** (CQ, 5NN, TU…) e macros (indicativo, série, nome).
 - **Voice keyer**: tocar WAV gravado pela placa de som com PTT pelo CAT.
 
-### 4. Cluster mais forte
+### 4. Cluster mais forte — ✅ feito na 0.16.0 (Super Cluster com RBN, alertas por regra, Telegram; falta PSK Reporter e e-mail)
 - **Super Cluster**: vários clusters + RBN + PSK Reporter juntos, sem repetição.
 - **Cluster Alert**: regras de alerta (país/banda/modo novo, indicativo vigiado) com som, janela e e-mail/Telegram.
 - Spot enviado pelo próprio ZuluLog (DX de PR8EP) (conferir se já existe).

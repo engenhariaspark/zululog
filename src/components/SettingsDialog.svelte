@@ -18,6 +18,8 @@
   import { rotor, isSerialRotor, type RotorSettings } from '../lib/rotor.svelte';
   import { keyer, type KeyerSettings } from '../lib/keyer.svelte';
   import KeyerForm from './KeyerForm.svelte';
+  import AlertForm from './AlertForm.svelte';
+  import { alerts, type AlertSettings } from '../lib/alerts.svelte';
 
   type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
@@ -27,6 +29,7 @@
     ['cw', 'CW'],
     ['wsjtx', 'WSJT-X'],
     ['cluster', t('DX Cluster')],
+    ['alertas', t('Alertas')],
     ['qrz', t('QRZ / HamQTH')],
     ['banco', t('Banco de dados')],
     ['sobre', t('Base de países e versão')],
@@ -42,6 +45,7 @@
   let c = $state<ClusterSettings>({ ...cluster.cfg });
   let l = $state<LookupSettings>({ ...lookup.cfg });
   let ro = $state<RotorSettings>({ ...rotor.cfg });
+  let al = $state<AlertSettings>($state.snapshot(alerts.cfg) as AlertSettings);
   let kc = $state<KeyerSettings>($state.snapshot(keyer.cfg) as KeyerSettings);
   let error = $state('');
 
@@ -135,6 +139,9 @@
     keyer.save();
     if (kChanged) await keyer.apply();
     else await keyer.setWpm(keyer.cfg.wpm);
+
+    alerts.cfg = $state.snapshot(al) as AlertSettings;
+    alerts.save();
 
     const wChanged = JSON.stringify(rig.wsjtxCfg) !== JSON.stringify(w);
     rig.wsjtxCfg = { ...w, port: Number(w.port) || 2237 };
@@ -268,6 +275,8 @@
     {#if rig.wsjtxError}<p class="error">{rig.wsjtxError}</p>{/if}
   {:else if tab === 'cluster'}
     <ClusterForm {c} />
+  {:else if tab === 'alertas'}
+    <AlertForm a={al} />
   {:else if tab === 'qrz'}
     <LookupForm {l} />
   {:else if tab === 'banco'}

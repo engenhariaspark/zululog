@@ -1,0 +1,81 @@
+/** Regras de alerta do cluster (como o Cluster Alert do Log4OM). */
+import type { Alert } from './worked';
+import type { SpotItem } from './spots';
+import { modeGroup } from './bands';
+
+export type Level = 'NEW_ONE' | 'NEW_BAND' | 'NEW_MODE' | 'NEW_SLOT' | 'ANY';
+export type Group = 'PHONE' | 'CW' | 'DIGI';
+
+export interface AlertRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Indicativos separados por vírgula/espaço, com * (ex.: "PY0F*, 3Y0J"). Vazio = qualquer. */
+  calls: string;
+  /** O que o spot vale para o log. Vazio = qualquer. */
+  levels: Level[];
+  /** Bandas ("20m"…). Vazio = todas. */
+  bands: string[];
+  /** Grupos de modo. Vazio = todos. */
+  groups: Group[];
+  sound: boolean;
+  telegram: boolean;
+}
+
+export const LEVEL_LABEL: Record<Level, string> = {
+  NEW_ONE: 'País novo',
+  NEW_BAND: 'Banda nova',
+  NEW_MODE: 'Modo novo',
+  NEW_SLOT: 'Banda/modo novo',
+  ANY: 'Qualquer (até já trabalhado)',
+};
+
+export const DEFAULT_RULES: AlertRule[] = [
+  { id: 'novo-pais', name: 'País novo', enabled: true, calls: '', levels: ['NEW_ONE'], bands: [], groups: [], sound: true, telegram: true },
+  { id: 'banda-modo', name: 'Banda ou modo novo', enabled: true, calls: '', levels: ['NEW_BAND', 'NEW_MODE'], bands: [], groups: [], sound: true, telegram: false },
+  { id: 'vigiados', name: 'Indicativos vigiados', enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
+];
+
+/** "PY0F*, 3Y0J" contra o indicativo (sem diferença de maiúscula). */
+export function callMatches(list: string, call: string): boolean {
+  const pats = list.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+  if (!pats.length) return true;
+  const c = call.toUpperCase();
+  return pats.some((p) => {
+    // só letras, números, / e os curingas * e ? valem; o resto é tirado
+    const re = p.replace(/[^A-Z0-9/*?]/g, '').replace(/\*/g, '.*').replace(/\?/g, '.');
+    return new RegExp('^' + re + '$').test(c);
+  });
+}
+
+/** O spot dispara a regra? `alert` = o que ele vale (undefined = país desconhecido). */
+export function ruleMatches(r: AlertRule, s: Pick<SpotItem, 'call' | 'band' | 'mode'>, alert: Alert | undefined): boolean {
+  if (!r.enabled) return false;
+  if (!callMatches(r.calls, s.call)) return false;
+  if (r.bands.length && !r.bands.includes(s.band)) return false;
+  if (r.groups.length && !r.groups.includes(modeGroup(s.mode))) return false;
+  if (!r.levels.length || r.levels.includes('ANY')) return true;
+  if (!alert) return false;
+  // "banda/modo novo" também vale para banda nova e modo novo (são mais fortes)
+  if (r.levels.includes(alert as Level)) return true;
+  return r.levels.includes('NEW_SLOT') && (alert === 'NEW_BAND' || alert === 'NEW_MODE');
+}
+
+/** Não repetir o mesmo alerta (indicativo + banda + modo) dentro de `ms`. */
+export class AlertDedupe {
+  private seen = new Map<string, number>();
+  constructor(private ms = 30 * 60_000) {}
+  fresh(s: Pick<SpotItem, 'call' | 'band' | 'mode'>, now = Date.now()): boolean {
+    const k = `${s.call}|${s.band}|${modeGroup(s.mode)}`;
+    const last = this.seen.get(k);
+    if (last !== undefined && now - last < this.ms) return false;
+    this.seen.set(k, now);
+    if (this.seen.size > 2000) for (const [key, at] of this.seen) if (now - at > this.ms) this.seen.delete(key);
+    return true;
+  }
+}
+
+/** Texto da mensagem (Telegram e aviso). */
+export function alertText(rule: string, s: Pick<SpotItem, 'call' | 'band' | 'mode' | 'freqKhz' | 'spotter' | 'comment'>, country: string): string {
+  return `${rule}: ${s.call} ${s.freqKhz.toFixed(1)} kHz ${s.band} ${s.mode}${country ? ' — ' + country : ''} (de ${s.spotter}${s.comment ? ': ' + s.comment : ''})`;
+}

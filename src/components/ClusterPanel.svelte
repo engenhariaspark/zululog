@@ -6,6 +6,11 @@
   import { CLUSTERS, type SpotItem } from '../lib/spots';
   import { alertFor, matrixIndex, type Alert } from '../lib/worked';
   import BandMap from './BandMap.svelte';
+  import { alerts } from '../lib/alerts.svelte';
+
+  let showAlerts = $state(false);
+  const srcLabel = (id?: string) => (id && id !== 'main' ? (CLUSTERS.find((c) => c.id === id)?.label.split(' — ')[0].split(' (')[0] ?? id) : '');
+  const extras = $derived(Object.entries(cluster.sources));
 
   /** Spots ao vivo, coloridos pelo que valem para o seu log. */
   let band = $state('');
@@ -74,7 +79,11 @@
   <div class="panel-title head">
     <span class="dot" class:on={cluster.state.connected} class:err={!!cluster.state.error}></span>
     <span class="name" title="{addr.host}:{addr.port}">{t('DX Cluster · {0}', node?.label.split(' — ')[0].split(' (')[0] ?? addr.host ?? '—')}</span>
+    {#each extras as [id, st] (id)}
+      <span class="dot" class:on={st.connected} class:err={!!st.error} title={`${srcLabel(id)}${st.error ? ': ' + st.error : st.connected ? t(' · conectado') : ''}`}></span>
+    {/each}
     <span class="sp"></span>
+    <button class="ghost small bell" class:has={alerts.unseen > 0} onclick={() => { showAlerts = !showAlerts; alerts.seen(); }} title={t('Alertas do cluster')}>🔔{#if alerts.unseen}<b>{alerts.unseen}</b>{/if}</button>
     {#if cluster.cfg.enabled}
       <button class="ghost small" onclick={() => (showConsole = !showConsole)} title={t('Console do cluster (comandos)')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg></button>
       <button class="ghost small" onclick={() => cluster.disconnect()} title={t('Desconectar')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
@@ -99,6 +108,28 @@
       <label class="ck"><input type="checkbox" bind:checked={onlyNeeded} /> {t('Só os que preciso')}</label>
     </div>
 
+    {#if showAlerts}
+      <div class="alerts">
+        <div class="ahead">
+          <b>{t('Alertas')}</b>
+          <span class="sp"></span>
+          <button class="ghost small" onclick={() => app.openSettings('alertas')}>{t('Regras…')}</button>
+          {#if alerts.hits.length}<button class="ghost small" onclick={() => (alerts.hits = [])}>{t('Limpar')}</button>{/if}
+        </div>
+        {#each alerts.hits as h (h.at + h.spot.call)}
+          <button class="spot {h.alert ?? ''}" onclick={() => app.takeSpot(h.spot)} title={`${h.rule} · ${h.country} · ${t('por')} ${h.spot.spotter}${h.spot.comment ? ' · ' + h.spot.comment : ''}`}>
+            <span class="mono f">{h.spot.freqKhz.toFixed(1)}</span>
+            <span class="mono c">{h.spot.call}</span>
+            <span class="m">{h.spot.mode}</span>
+            <span class="co">{h.rule} · {h.country}</span>
+            <span class="mono a">{age(h.at) < 1 ? t('agora') : `${age(h.at)}m`}</span>
+          </button>
+        {:else}
+          <div class="empty">{alerts.cfg.enabled ? t('Nenhum alerta ainda.') : t('Alertas desligados (Configurações → Alertas).')}</div>
+        {/each}
+      </div>
+    {/if}
+
     {#if showConsole}
       <div class="console mono" bind:this={consoleEl}>
         {#each cluster.lines as l, i (i)}<div>{l}</div>{/each}
@@ -121,7 +152,7 @@
           <span class="mono f">{s.freqKhz.toFixed(1)}</span>
           <span class="mono c">{s.call}</span>
           <span class="m">{s.mode}</span>
-          <span class="co">{s.country || s.comment}</span>
+          <span class="co">{#if srcLabel(s.source)}<i class="src">{srcLabel(s.source)}</i>{/if}{s.country || s.comment}</span>
           <span class="mono a">{age(s.at) < 1 ? t('agora') : `${age(s.at)}m`}</span>
         </button>
       {:else}
@@ -180,6 +211,46 @@
   }
   .dot.err {
     background: #ef4444;
+  }
+  .bell {
+    position: relative;
+    filter: grayscale(1);
+    opacity: 0.7;
+  }
+  .bell.has {
+    filter: none;
+    opacity: 1;
+  }
+  .bell b {
+    font-size: 10px;
+    color: #fff;
+    background: #ef4444;
+    border-radius: 8px;
+    padding: 0 4px;
+    margin-left: 2px;
+  }
+  .alerts {
+    max-height: 40%;
+    overflow: auto;
+    border-bottom: 1px solid var(--line-2);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .ahead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .src {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--dim);
+    border: 1px solid var(--line-2);
+    border-radius: 3px;
+    padding: 0 3px;
+    margin-right: 4px;
   }
   .small {
     padding: 2px 8px;
