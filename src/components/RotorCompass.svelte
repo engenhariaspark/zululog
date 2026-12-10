@@ -71,6 +71,8 @@
   <div class="read">
     <span class="mono big" class:off={!rotor.live.connected}>{fmtAz(az)}°</span>
     <span class="muted">{cardinal(az)}{target !== null ? ` → ${fmtAz(target)}°` : ''}</span>
+    {#if rotor.cfg.elevation}<span class="mono el" title={t('Elevação')}>EL {rotor.live.el !== null && rotor.live.el !== undefined ? Math.round(rotor.live.el) + '°' : '—'}</span>{/if}
+    {#if rotor.cfg.server && rotor.live.clients}<span class="muted" title={t('Programa de satélite ligado no ZuluLog')}>🛰 {t('Gpredict ligado')}</span>{/if}
   </div>
   {#if !rotor.live.connected}
     <p class="err">{rotor.live.error ?? t('Rotor desligado.')}</p>

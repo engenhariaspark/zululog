@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
   import { endIso, entryExtra, parseUtc } from '../lib/qsoentry';
+  import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
   import { BANDS, MODES, bandOf, defaultRst } from '../lib/bands';
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
@@ -183,7 +184,7 @@
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
       txPwr: Number(dr.txPwr) || app.station.txPwr || undefined,
-      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand) },
+      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...satExtra(dr.propMode, dr.satName, dr.satMode) },
     };
     await app.addQso(q);
     clear();
@@ -279,6 +280,15 @@
     <span class="w"><input class="mono" bind:value={app.draft.freq} onchange={onFreq} placeholder="14.074" inputmode="decimal" title={t('Frequência de TX (MHz)')} />{@render lk('freq')}</span>
     <span class="k full">{t('RX Freq')}</span>
     <span class="w full"><span class="pair"><input class="mono" bind:value={app.draft.rxFreq} onchange={onRxFreq} placeholder={t('split/sat')} inputmode="decimal" title={t('Frequência de recepção (MHz): split ou satélite. Com o rádio em split vem sozinha.')} /><input readonly tabindex="-1" class="ro mono" value={app.draft.rxBand} title={t('Banda de RX')} /></span>{@render lk('rxFreq')}</span>
+
+    <span class="k full">{t('Propagação')}</span>
+    <select class="full" bind:value={app.draft.propMode} title={t('Modo de propagação (PROP_MODE no ADIF)')}>
+      {#each PROP_MODES as [v, label] (v)}<option value={v}>{v ? `${v} · ${t(label)}` : label}</option>{/each}
+    </select>
+    <span class="k full">{t('Satélite')}</span>
+    <span class="w full"><span class="pair"><input class="mono" list="zl-sats" bind:value={app.draft.satName} oninput={() => { if (app.draft.satName && !app.draft.propMode) app.draft.propMode = 'SAT'; }} placeholder="SO-50" title={t('Nome do satélite como o LoTW usa (SAT_NAME)')} /><input class="mono" list="zl-satmodes" bind:value={app.draft.satMode} placeholder="V/U" title={t('Modo do satélite (SAT_MODE): subida/descida')} /></span>{@render lk('sat')}</span>
+    <datalist id="zl-sats">{#each SATS as [n, d] (n)}<option value={n}>{d}</option>{/each}</datalist>
+    <datalist id="zl-satmodes">{#each SAT_MODES as m (m)}<option value={m}></option>{/each}</datalist>
 
   </div>
   {#if error}<div class="error">{error}</div>{/if}

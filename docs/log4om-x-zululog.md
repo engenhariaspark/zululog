@@ -53,7 +53,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **My References / várias configurações**: casa, portátil, POTA/SOTA, outro indicativo — trocar com um clique (o Log4OM mostra "Profile: New config" no título).
 - Abrir **outro arquivo de log** (o Log4OM mostra o .SQLite em uso no rodapé).
 
-### 7. Propagação e satélite
+### 7. Propagação e satélite — ✅ feito na 0.19.0 (previsão simplificada, não o VOACAP; satélite no QSO; rotor az/el e servidor para o Gpredict)
 - **VOACAP**: previsão por hora e banda para o país do DX.
 - **Elevação do rotor** (rotor az/el) e satélites: SAT_NAME, PROP_MODE, integração com SatPC32/Gpredict (Doppler).
 

@@ -7,12 +7,17 @@
 //! - `rotctld`: Hamlib rotctld pela rede (qualquer rotor que o Hamlib conheça).
 //! - `pst`:     PstRotator pela rede (UDP 12000; ele responde na porta 12001).
 //!
-//! Um laço em segundo plano lê o azimute e manda o evento `rotor-state` para a tela.
+//! Um laço em segundo plano lê o azimute (e a elevação, se o rotor tiver) e manda o evento
+//! `rotor-state` para a tela.
+//!
+//! Servidor rotctld: com `server`, o ZuluLog escuta na porta `server_port` falando o protocolo do
+//! rotctld (p / P az el / S). Assim o Gpredict (ou outro programa de satélite) aponta a antena
+//! pelo ZuluLog, que repassa ao rotor de verdade.
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::net::{TcpListener, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -35,6 +40,18 @@ pub struct RotorConfig {
     pub dtr: bool,
     #[serde(default)]
     pub rts: bool,
+    /// O rotor também tem elevação (az/el).
+    #[serde(default)]
+    pub elevation: bool,
+    /// Servidor rotctld para o Gpredict e outros programas de satélite.
+    #[serde(default)]
+    pub server: bool,
+    #[serde(default = "default_server_port")]
+    pub server_port: u16,
+}
+
+fn default_server_port() -> u16 {
+    4535
 }
 
 fn default_baud() -> u32 {
@@ -56,12 +73,24 @@ pub struct RotorState {
     /// Para onde mandamos virar (enquanto não chega).
     pub target: Option<f64>,
     pub error: Option<String>,
+    /// Elevação atual (só rotor az/el).
+    pub el: Option<f64>,
+    /// Programas ligados no servidor rotctld (Gpredict…).
+    pub clients: u32,
 }
 
 trait Rotor: Send {
     fn read(&mut self) -> Result<f64, String>;
     fn goto(&mut self, az: f64) -> Result<(), String>;
     fn stop(&mut self) -> Result<(), String>;
+    /// Azimute e elevação; quem não tem elevação devolve None.
+    fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+        self.read().map(|a| (a, None))
+    }
+    /// Vira em azimute e elevação; quem não tem elevação só vira o azimute.
+    fn goto_azel(&mut self, az: f64, _el: f64) -> Result<(), String> {
+        self.goto(az)
+    }
 }
 
 // ---------------------------------------------------------------- GS-232
@@ -74,8 +103,23 @@ pub(crate) fn parse_gs232(resp: &str) -> Option<f64> {
     d.parse().ok()
 }
 
+/// "AZ=180  EL=045" ou "+0180+0045" → (180, Some(45)).
+pub(crate) fn parse_gs232_azel(resp: &str) -> Option<(f64, Option<f64>)> {
+    let az = parse_gs232(resp)?;
+    let s = resp.trim();
+    let el = if let Some(i) = s.find("EL=") {
+        s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next().and_then(|x| x.parse().ok())
+    } else {
+        // "+0180+0045": o segundo número
+        let rest = s.strip_prefix('+').unwrap_or(s);
+        rest.find(['+', '-']).and_then(|i| rest[i + 1..].trim().parse::<f64>().ok())
+    };
+    Some((az, el))
+}
+
 struct Gs232 {
     port: Box<dyn serialport::SerialPort>,
+    el: bool,
 }
 
 impl Gs232 {
@@ -84,7 +128,47 @@ impl Gs232 {
     }
 }
 
+impl Gs232 {
+    fn query(&mut self, cmd: &str) -> Result<String, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.send(cmd)?;
+        let end = Instant::now() + Duration::from_millis(800);
+        let mut buf = Vec::new();
+        let mut b = [0u8; 64];
+        while Instant::now() < end {
+            if let Ok(n) = self.port.read(&mut b) {
+                buf.extend_from_slice(&b[..n]);
+                let text = String::from_utf8_lossy(&buf).to_string();
+                if (text.ends_with('\r') || text.ends_with('\n')) && text.split(['\r', '\n']).any(|l| parse_gs232(l).is_some()) {
+                    return Ok(text);
+                }
+            }
+        }
+        if buf.is_empty() {
+            Err("o rotor não respondeu (porta e velocidade certas?)".into())
+        } else {
+            Ok(String::from_utf8_lossy(&buf).to_string())
+        }
+    }
+}
+
 impl Rotor for Gs232 {
+    fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+        if !self.el {
+            return self.read().map(|a| (a, None));
+        }
+        let text = self.query("C2")?;
+        text.split(['\r', '\n'])
+            .rev()
+            .find_map(parse_gs232_azel)
+            .ok_or_else(|| "resposta estranha do rotor".into())
+    }
+    fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
+        if !self.el {
+            return self.goto(az);
+        }
+        self.send(&format!("W{:03} {:03}", az.round() as i64, el.clamp(0.0, 180.0).round() as i64))
+    }
     fn read(&mut self) -> Result<f64, String> {
         let _ = self.port.clear(serialport::ClearBuffer::Input);
         self.send("C")?;
@@ -124,8 +208,13 @@ impl Rotor for Gs232 {
 
 /// Pacote de 13 bytes do Rot2Prog. `k` = 0x1F lê, 0x0F para, 0x2F vira.
 pub(crate) fn spid_packet(k: u8, az: f64) -> [u8; 13] {
+    spid_packet_azel(k, az, 0.0)
+}
+
+/// Pacote com elevação (Rot2Prog az/el).
+pub(crate) fn spid_packet_azel(k: u8, az: f64, el: f64) -> [u8; 13] {
     let h = ((az + 360.0) * 10.0).round() as u32; // resolução de 0,1°
-    let v = 3600u32; // elevação 0
+    let v = ((el + 360.0) * 10.0).round() as u32;
     let d = |n: u32, i: u32| b'0' + ((n / 10u32.pow(3 - i)) % 10) as u8;
     [b'W', d(h, 0), d(h, 1), d(h, 2), d(h, 3), 10, d(v, 0), d(v, 1), d(v, 2), d(v, 3), 10, k, b' ']
 }
@@ -141,11 +230,47 @@ pub(crate) fn spid_parse(b: &[u8]) -> Option<f64> {
     Some(r[1] as f64 * 100.0 + r[2] as f64 * 10.0 + r[3] as f64 + r[4] as f64 / 10.0 - 360.0)
 }
 
+/// Elevação da resposta de 12 bytes (V1..V4).
+pub(crate) fn spid_parse_el(b: &[u8]) -> Option<f64> {
+    let i = b.iter().position(|&x| x == b'W')?;
+    let r = b.get(i..i + 12)?;
+    if r[6..10].iter().any(|&d| d > 9) {
+        return None;
+    }
+    Some(r[6] as f64 * 100.0 + r[7] as f64 * 10.0 + r[8] as f64 + r[9] as f64 / 10.0 - 360.0)
+}
+
 struct Spid {
     port: Box<dyn serialport::SerialPort>,
+    el: bool,
+}
+
+impl Spid {
+    fn raw(&mut self) -> Result<Vec<u8>, String> {
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.port.write_all(&spid_packet(0x1F, 0.0)).map_err(|e| e.to_string())?;
+        let end = Instant::now() + Duration::from_millis(800);
+        let mut buf = Vec::new();
+        let mut b = [0u8; 32];
+        while Instant::now() < end && buf.len() < 12 {
+            if let Ok(n) = self.port.read(&mut b) {
+                buf.extend_from_slice(&b[..n]);
+            }
+        }
+        Ok(buf)
+    }
 }
 
 impl Rotor for Spid {
+    fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+        let buf = self.raw()?;
+        let az = spid_parse(&buf).ok_or_else(|| if buf.is_empty() { "o rotor não respondeu".to_string() } else { "resposta estranha do rotor".to_string() })?;
+        Ok((az, if self.el { spid_parse_el(&buf) } else { None }))
+    }
+    fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
+        let el = if self.el { el.clamp(0.0, 180.0) } else { 0.0 };
+        self.port.write_all(&spid_packet_azel(0x2F, az, el)).map_err(|e| e.to_string())
+    }
     fn read(&mut self) -> Result<f64, String> {
         let _ = self.port.clear(serialport::ClearBuffer::Input);
         self.port.write_all(&spid_packet(0x1F, 0.0)).map_err(|e| e.to_string())?;
@@ -175,6 +300,7 @@ impl Rotor for Spid {
 struct Rotctld {
     w: TcpStream,
     r: BufReader<TcpStream>,
+    el: bool,
 }
 
 impl Rotctld {
@@ -197,6 +323,19 @@ impl Rotctld {
 }
 
 impl Rotor for Rotctld {
+    fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+        self.w.write_all(b"p\n").map_err(|e| e.to_string())?;
+        let az = self.line()?;
+        if az.starts_with("RPRT") {
+            return Err(format!("rotctld: {az}"));
+        }
+        let el = self.line()?;
+        Ok((az.parse().map_err(|_| format!("resposta estranha: {az}"))?, if self.el { el.parse().ok() } else { None }))
+    }
+    fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
+        let el = if self.el { el } else { 0.0 };
+        self.cmd(&format!("P {az:.1} {el:.1}"))
+    }
     fn read(&mut self) -> Result<f64, String> {
         self.w.write_all(b"p\n").map_err(|e| e.to_string())?;
         let az = self.line()?;
@@ -226,12 +365,40 @@ pub(crate) fn parse_pst(s: &str) -> Option<f64> {
     s[i..j].trim().parse().ok()
 }
 
+/// "EL:45" ou "<ELEVATION>45</ELEVATION>" → 45.
+pub(crate) fn parse_pst_el(s: &str) -> Option<f64> {
+    if let Some(i) = s.find("EL:") {
+        return s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next()?.parse().ok();
+    }
+    let i = s.find("<ELEVATION>")? + 11;
+    let j = s[i..].find('<')? + i;
+    s[i..j].trim().parse().ok()
+}
+
 struct Pst {
     sock: UdpSocket,
     to: String,
+    el: bool,
 }
 
 impl Rotor for Pst {
+    fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+        let az = self.read()?;
+        if !self.el {
+            return Ok((az, None));
+        }
+        let _ = self.sock.send_to(b"<PST>EL?</PST>", &self.to);
+        let mut b = [0u8; 256];
+        let el = self.sock.recv_from(&mut b).ok().and_then(|(n, _)| parse_pst_el(&String::from_utf8_lossy(&b[..n])));
+        Ok((az, el))
+    }
+    fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
+        if !self.el {
+            return self.goto(az);
+        }
+        let m = format!("<PST><AZIMUTH>{}</AZIMUTH><ELEVATION>{}</ELEVATION></PST>", az.round() as i64, el.clamp(0.0, 180.0).round() as i64);
+        self.sock.send_to(m.as_bytes(), &self.to).map(|_| ()).map_err(|e| e.to_string())
+    }
     fn read(&mut self) -> Result<f64, String> {
         self.sock.send_to(b"<PST>AZ?</PST>", &self.to).map_err(|e| e.to_string())?;
         let mut b = [0u8; 256];
@@ -268,8 +435,8 @@ fn open_serial(cfg: &RotorConfig, stop_bits: serialport::StopBits) -> Result<Box
 
 fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
     match cfg.kind.as_str() {
-        "gs232" => Ok(Box::new(Gs232 { port: open_serial(cfg, serialport::StopBits::One)? })),
-        "spid" => Ok(Box::new(Spid { port: open_serial(cfg, serialport::StopBits::One)? })),
+        "gs232" => Ok(Box::new(Gs232 { port: open_serial(cfg, serialport::StopBits::One)?, el: cfg.elevation })),
+        "spid" => Ok(Box::new(Spid { port: open_serial(cfg, serialport::StopBits::One)?, el: cfg.elevation })),
         "rotctld" => {
             let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
             let sa = std::net::ToSocketAddrs::to_socket_addrs(&addr)
@@ -279,12 +446,12 @@ fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
             let w = TcpStream::connect_timeout(&sa, Duration::from_secs(3)).map_err(|e| format!("rotctld em {addr}: {e}"))?;
             w.set_read_timeout(Some(Duration::from_secs(2))).ok();
             let r = BufReader::new(w.try_clone().map_err(|e| e.to_string())?);
-            Ok(Box::new(Rotctld { w, r }))
+            Ok(Box::new(Rotctld { w, r, el: cfg.elevation }))
         }
         "pst" => {
             let sock = UdpSocket::bind("0.0.0.0:12001").map_err(|e| format!("porta UDP 12001: {e}"))?;
             sock.set_read_timeout(Some(Duration::from_millis(800))).ok();
-            Ok(Box::new(Pst { sock, to: format!("{}:{}", cfg.host, if cfg.tcp_port == 4533 { 12000 } else { cfg.tcp_port }) }))
+            Ok(Box::new(Pst { sock, to: format!("{}:{}", cfg.host, if cfg.tcp_port == 4533 { 12000 } else { cfg.tcp_port }), el: cfg.elevation }))
         }
         k => Err(format!("rotor desconhecido: {k}")),
     }
@@ -294,6 +461,7 @@ fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
 
 enum Cmd {
     Goto(f64),
+    GotoAzEl(f64, f64),
     Stop,
 }
 
@@ -301,12 +469,20 @@ struct Running {
     stop: Arc<AtomicBool>,
     tx: Sender<Cmd>,
     join: Option<JoinHandle<()>>,
+    server: Option<JoinHandle<()>>,
+}
+
+/// Posição atual e quantos programas estão ligados no servidor (compartilhado com o servidor).
+#[derive(Default)]
+struct Shared {
+    pos: Mutex<(f64, f64)>,
+    clients: AtomicU32,
 }
 
 #[derive(Default)]
 pub struct RotorManager(Mutex<Option<Running>>);
 
-fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
+fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>, shared: Arc<Shared>) {
     let mut last = RotorState::default();
     let mut last_emit = Instant::now() - Duration::from_secs(10);
     let mut target: Option<f64> = None;
@@ -329,6 +505,7 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
         let mut fails = 0;
         let mut az_prev = f64::NAN;
         let mut az_now = 0.0;
+        let mut el_now: Option<f64> = None;
         let mut still = 0;
         while !stop.load(Ordering::Relaxed) {
             while let Ok(cmd) = rx.try_recv() {
@@ -338,17 +515,24 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                         still = 0;
                         rot.goto(a)
                     }
+                    Cmd::GotoAzEl(a, e) => {
+                        target = Some(a);
+                        still = 0;
+                        rot.goto_azel(a, e)
+                    }
                     Cmd::Stop => {
                         target = None;
                         rot.stop()
                     }
                 };
                 if let Err(e) = r {
-                    emit(RotorState { connected: true, az: az_now, target, error: Some(e) }, true);
+                    emit(RotorState { connected: true, az: az_now, target, error: Some(e), el: el_now, clients: shared.clients.load(Ordering::Relaxed) }, true);
                 }
             }
-            match rot.read() {
-                Ok(az) => {
+            match rot.read_azel() {
+                Ok((az, el)) => {
+                    el_now = el;
+                    *shared.pos.lock().unwrap() = (az, el.unwrap_or(0.0));
                     fails = 0;
                     // chegou (ou parou de mexer por ~3 leituras): some o alvo
                     if let Some(t) = target {
@@ -364,7 +548,7 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                     }
                     az_prev = az;
                     az_now = az;
-                    emit(RotorState { connected: true, az, target, error: None }, false);
+                    emit(RotorState { connected: true, az, target, error: None, el, clients: shared.clients.load(Ordering::Relaxed) }, false);
                 }
                 Err(e) => {
                     fails += 1;
@@ -396,6 +580,106 @@ fn stop_running(mgr: &RotorManager) {
         if let Some(j) = r.join.take() {
             let _ = j.join();
         }
+        if let Some(j) = r.server.take() {
+            let _ = j.join();
+        }
+    }
+}
+
+// ---------------------------------------------------------------- servidor rotctld
+
+/// O que o programa de satélite pediu ao servidor.
+#[derive(Debug, PartialEq)]
+pub(crate) enum ServerCmd {
+    GetPos,
+    SetPos(f64, f64),
+    Stop,
+    Info,
+    Quit,
+    Unknown,
+}
+
+/// Uma linha do protocolo do rotctld (forma curta e longa).
+pub(crate) fn parse_server_cmd(line: &str) -> ServerCmd {
+    let l = line.trim().trim_start_matches('+');
+    let mut it = l.split_whitespace();
+    let head = it.next().unwrap_or("");
+    let num = |s: Option<&str>| s.and_then(|x| x.replace(',', ".").parse::<f64>().ok());
+    match head {
+        "p" | "\\get_pos" => ServerCmd::GetPos,
+        "P" | "\\set_pos" => match (num(it.next()), num(it.next())) {
+            (Some(a), Some(e)) => ServerCmd::SetPos(a, e),
+            (Some(a), None) => ServerCmd::SetPos(a, 0.0),
+            _ => ServerCmd::Unknown,
+        },
+        "S" | "\\stop" => ServerCmd::Stop,
+        "_" | "\\get_info" | "\\dump_state" => ServerCmd::Info,
+        "q" | "Q" | "\\quit" => ServerCmd::Quit,
+        _ => ServerCmd::Unknown,
+    }
+}
+
+fn serve_client(sock: TcpStream, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc<AtomicBool>) {
+    sock.set_read_timeout(Some(Duration::from_millis(300))).ok();
+    let mut w = match sock.try_clone() {
+        Ok(w) => w,
+        Err(_) => return,
+    };
+    let mut r = BufReader::new(sock);
+    let mut line = String::new();
+    while !stop.load(Ordering::Relaxed) {
+        line.clear();
+        match r.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => continue,
+            Err(_) => break,
+        }
+        let reply = match parse_server_cmd(&line) {
+            ServerCmd::GetPos => {
+                let (a, e) = *shared.pos.lock().unwrap();
+                format!("{a:.6}\n{e:.6}\n")
+            }
+            ServerCmd::SetPos(a, e) => {
+                let _ = tx.send(Cmd::GotoAzEl(a.rem_euclid(360.0), e.clamp(0.0, 180.0)));
+                "RPRT 0\n".into()
+            }
+            ServerCmd::Stop => {
+                let _ = tx.send(Cmd::Stop);
+                "RPRT 0\n".into()
+            }
+            ServerCmd::Info => "ZuluLog\n".into(),
+            ServerCmd::Quit => break,
+            ServerCmd::Unknown => "RPRT -4\n".into(),
+        };
+        if w.write_all(reply.as_bytes()).is_err() {
+            break;
+        }
+    }
+}
+
+fn run_server(port: u16, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc<AtomicBool>, app: AppHandle) {
+    let l = match TcpListener::bind(("127.0.0.1", port)) {
+        Ok(l) => l,
+        Err(e) => {
+            let _ = app.emit("rotor-server-error", format!("porta {port}: {e}"));
+            return;
+        }
+    };
+    l.set_nonblocking(true).ok();
+    while !stop.load(Ordering::Relaxed) {
+        match l.accept() {
+            Ok((s, _)) => {
+                s.set_nonblocking(false).ok();
+                let (tx, sh, st) = (tx.clone(), shared.clone(), stop.clone());
+                std::thread::spawn(move || {
+                    sh.clients.fetch_add(1, Ordering::Relaxed);
+                    serve_client(s, tx, sh.clone(), st);
+                    sh.clients.fetch_sub(1, Ordering::Relaxed);
+                });
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(200)),
+        }
     }
 }
 
@@ -424,11 +708,18 @@ pub fn rotor_connect(app: AppHandle, mgr: State<'_, RotorManager>, config: Rotor
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel();
     let s2 = stop.clone();
+    let shared = Arc::new(Shared::default());
+    let server = if config.server {
+        let (tx2, sh, st, app2, port) = (tx.clone(), shared.clone(), stop.clone(), app.clone(), config.server_port);
+        std::thread::Builder::new().name("rotor-server".into()).spawn(move || run_server(port, tx2, sh, st, app2)).ok()
+    } else {
+        None
+    };
     let join = std::thread::Builder::new()
         .name("rotor".into())
-        .spawn(move || run_loop(app, config, s2, rx))
+        .spawn(move || run_loop(app, config, s2, rx, shared))
         .map_err(|e| e.to_string())?;
-    *mgr.0.lock().unwrap() = Some(Running { stop, tx, join: Some(join) });
+    *mgr.0.lock().unwrap() = Some(Running { stop, tx, join: Some(join), server });
     Ok(())
 }
 
@@ -518,12 +809,67 @@ mod tests {
             tcp_port: port,
             dtr: false,
             rts: false,
+            elevation: true,
+            server: false,
+            server_port: 4535,
         };
         let mut r = open_rotor(&cfg).unwrap();
         assert_eq!(r.read().unwrap(), 10.0);
         r.goto(233.0).unwrap();
         assert_eq!(r.read().unwrap(), 233.0);
         r.stop().unwrap();
+    }
+
+    #[test]
+    fn elevacao() {
+        assert_eq!(parse_gs232_azel("AZ=180  EL=045"), Some((180.0, Some(45.0))));
+        assert_eq!(parse_gs232_azel("+0180+0045"), Some((180.0, Some(45.0))));
+        assert_eq!(parse_gs232_azel("+0090"), Some((90.0, None)));
+        let p = spid_packet_azel(0x2F, 123.5, 30.0);
+        assert_eq!(&p[6..10], b"3900");
+        let r = [b'W', 4, 8, 3, 5, 10, 3, 9, 0, 0, 10, b' '];
+        assert_eq!(spid_parse_el(&r), Some(30.0));
+        assert_eq!(parse_pst_el("EL:12"), Some(12.0));
+        assert_eq!(parse_pst_el("<PST><ELEVATION>33</ELEVATION></PST>"), Some(33.0));
+    }
+
+    #[test]
+    fn servidor_rotctld() {
+        assert_eq!(parse_server_cmd("p"), ServerCmd::GetPos);
+        assert_eq!(parse_server_cmd("P 180.00 45.50"), ServerCmd::SetPos(180.0, 45.5));
+        assert_eq!(parse_server_cmd("\\set_pos 10,5 2,0"), ServerCmd::SetPos(10.5, 2.0));
+        assert_eq!(parse_server_cmd("S"), ServerCmd::Stop);
+        assert_eq!(parse_server_cmd("q"), ServerCmd::Quit);
+        assert_eq!(parse_server_cmd("X 1"), ServerCmd::Unknown);
+        // um cliente de verdade conversando com o servidor
+        let shared = Arc::new(Shared::default());
+        *shared.pos.lock().unwrap() = (123.0, 10.0);
+        let (tx, rx) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (sh, st) = (shared.clone(), stop.clone());
+        std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            serve_client(s, tx, sh, st);
+        });
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let mut r = BufReader::new(c.try_clone().unwrap());
+        c.write_all(b"p\n").unwrap();
+        let (mut a, mut e) = (String::new(), String::new());
+        r.read_line(&mut a).unwrap();
+        r.read_line(&mut e).unwrap();
+        assert_eq!(a.trim().parse::<f64>().unwrap(), 123.0);
+        assert_eq!(e.trim().parse::<f64>().unwrap(), 10.0);
+        c.write_all(b"P 200.0 35.0\n").unwrap();
+        let mut ok = String::new();
+        r.read_line(&mut ok).unwrap();
+        assert_eq!(ok.trim(), "RPRT 0");
+        match rx.recv_timeout(Duration::from_secs(2)).unwrap() {
+            Cmd::GotoAzEl(a, e) => assert_eq!((a, e), (200.0, 35.0)),
+            _ => panic!("esperava GotoAzEl"),
+        }
+        stop.store(true, Ordering::Relaxed);
     }
 
     #[test]

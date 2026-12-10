@@ -14,6 +14,11 @@ export interface RotorSettings {
   tcpPort: number;
   dtr: boolean;
   rts: boolean;
+  /** Rotor az/el (antena de satélite). */
+  elevation: boolean;
+  /** Servidor rotctld para o Gpredict e outros programas de satélite. */
+  server: boolean;
+  serverPort: number;
 }
 
 export interface RotorLive {
@@ -21,6 +26,9 @@ export interface RotorLive {
   az: number;
   target: number | null;
   error: string | null;
+  el?: number | null;
+  /** Programas ligados no servidor rotctld. */
+  clients?: number;
 }
 
 export interface RotorPreset {
@@ -60,6 +68,9 @@ export const emptyRotor: RotorSettings = {
   tcpPort: 4533,
   dtr: false,
   rts: false,
+  elevation: false,
+  server: false,
+  serverPort: 4535,
 };
 
 function load(): RotorSettings {
@@ -94,12 +105,15 @@ class RotorStore {
   live = $state<RotorLive>({ connected: false, az: 0, target: null, error: null });
   /** O painel com a rosa dos ventos está aberto? */
   open = $state(false);
+  /** Erro ao abrir o servidor rotctld (porta ocupada…). */
+  serverError = $state('');
   private tested = false;
 
   async init() {
     if (!isTauri()) return;
     const { listen } = await import('@tauri-apps/api/event');
     await listen<RotorLive>('rotor-state', (e) => (this.live = e.payload));
+    await listen<string>('rotor-server-error', (e) => (this.serverError = e.payload));
     await this.apply();
   }
 
@@ -113,6 +127,7 @@ class RotorStore {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('rotor_disconnect');
     this.live = { connected: false, az: 0, target: null, error: null };
+    this.serverError = '';
     if (!this.cfg.enabled) return;
     try {
       await invoke('rotor_connect', { config: { ...this.cfg } });

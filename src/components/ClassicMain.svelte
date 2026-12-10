@@ -17,6 +17,7 @@
   import WorldMap from './WorldMap.svelte';
   import AzimuthMap from './AzimuthMap.svelte';
   import BandMap from './BandMap.svelte';
+  import PropForecast from './PropForecast.svelte';
   import LogTable from './LogTable.svelte';
   import ClusterPanel from './ClusterPanel.svelte';
   import Awards from './Awards.svelte';
@@ -160,6 +161,7 @@
         {:else}
           <div class="note">{prop.solarError ? t('Não consegui buscar a propagação: {0}', prop.solarError) : t('Buscando a propagação…')} <button class="small" onclick={() => prop.refresh()}>{t('Tentar de novo')}</button></div>
         {/if}
+        <PropForecast />
         <div class="suns">
           <div><span>{t('Sua estação')}</span>{#if mySun}<b class="mono">☀ {fmtMinutes(mySun.rise)}Z · ☾ {fmtMinutes(mySun.set)}Z</b>{:else}<b>—</b>{/if}</div>
           {#if dx.info}<div><span>{call} · {dx.info.name}</span>{#if dxSun}<b class="mono">☀ {fmtMinutes(dxSun.rise)}Z · ☾ {fmtMinutes(dxSun.set)}Z</b>{:else}<b>—</b>{/if}</div>{/if}
@@ -212,7 +214,7 @@
     display: grid;
     grid-template-columns: minmax(520px, 0.9fr) minmax(560px, 1.3fr);
     gap: 6px;
-    height: 262px;
+    height: 300px;
     flex: none;
   }
   .frame {

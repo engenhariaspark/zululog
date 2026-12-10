@@ -125,6 +125,11 @@
       error = `A ${ro.port} já é do rádio; o rotor precisa de outra porta.`;
       return;
     }
+    if (ro.enabled && ro.server && ro.kind === 'rotctld' && Number(ro.tcpPort) === Number(ro.serverPort) && /^(127\.|localhost$)/.test(ro.host.trim())) {
+      tab = 'rotor';
+      error = t('A porta do servidor para o Gpredict ({0}) é a mesma do rotctld do rotor: use outra (ex.: 4535).', ro.serverPort);
+      return;
+    }
     if ((kc.kind === 'winkeyer' || kc.kind === 'serial') && !kc.port) {
       tab = 'cw';
       error = t('Escolha a porta COM do manipulador de CW.');

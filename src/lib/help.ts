@@ -115,7 +115,16 @@ export const HELP: HelpTopic[] = [
     group: 'Rádio e programas',
     title: 'Rotor de antena',
     body: `<p>Em <b>Configurações → Rotor</b>: GS-232 (Yaesu), SPID Rot2Prog/MD, rotctld (Hamlib) ou PstRotator. O azimute aparece no topo; clique nele para a rosa dos ventos.</p>
-<p>${k('Ctrl')}+${k('R')} vira para o rumo curto do indicativo digitado; ${k('Ctrl')}+${k('Shift')}+${k('R')} para o longo. No mapa azimutal, clique no ponto para virar a antena.</p>`,
+<p>${k('Ctrl')}+${k('R')} vira para o rumo curto do indicativo digitado; ${k('Ctrl')}+${k('Shift')}+${k('R')} para o longo. No mapa azimutal, clique no ponto para virar a antena.</p>
+<p><b>Satélite</b>: marque <i>O rotor também tem elevação</i> para rotor az/el (a elevação aparece na rosa dos ventos). Marcando <i>Deixar o Gpredict apontar a antena</i>, o ZuluLog abre um servidor rotctld (porta 4535): no Gpredict cadastre um rotor em localhost e essa porta, tipo AZ/EL. O ZuluLog repassa ao rotor de verdade; o Doppler do rádio continua com o Gpredict.</p>`,
+  },
+  {
+    id: 'previsao',
+    group: 'Rádio e programas',
+    title: 'Previsão de propagação e satélite no QSO',
+    body: `<p>Na aba <b>Propagação (F9)</b>, com um indicativo digitado, a tabela mostra hora UTC × banda: verde forte = provável, verde = possível, amarelo = difícil. Embaixo vai a MUF estimada e, à direita, as melhores horas de cada banda. A coluna com contorno é a hora de agora; a banda do QSO fica destacada.</p>
+<p>É uma estimativa simplificada feita no próprio ZuluLog, pelo fluxo solar e pelo índice K do dia, pela distância e pelo Sol em cada ponta do caminho — não é o VOACAP. Serve para saber qual banda e a que hora.</p>
+<p><b>Satélite no QSO</b>: em <b>Propagação</b> escolha o modo (SAT, EME, Es, Tropo…) e em <b>Satélite</b> o nome (SO-50, RS-44, QO-100…) e o modo do satélite (V/U, U/V…). Isso vai no ADIF (PROP_MODE, SAT_NAME, SAT_MODE) e no LoTW, que conta para o diploma de satélite. Trave com o cadeado para a sessão inteira.</p>`,
   },
   {
     id: 'manipulador',

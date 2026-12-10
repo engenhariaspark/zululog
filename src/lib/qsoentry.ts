@@ -68,10 +68,14 @@ export interface Draft {
   /** Frequência de recepção (MHz) e banda de RX: split e satélite (FREQ_RX/BAND_RX). */
   rxFreq: string;
   rxBand: string;
+  /** Propagação e satélite (PROP_MODE, SAT_NAME, SAT_MODE). */
+  propMode: string;
+  satName: string;
+  satMode: string;
 }
 
 /** Campos que podem ser travados (cadeado): ficam para o próximo QSO e o rádio não muda. */
-export type LockField = 'band' | 'mode' | 'freq' | 'rxFreq' | 'txPwr' | 'comment' | 'note' | 'start' | 'end';
+export type LockField = 'band' | 'mode' | 'freq' | 'rxFreq' | 'txPwr' | 'comment' | 'note' | 'start' | 'end' | 'sat';
 /** Rascunho limpo para o próximo QSO, mantendo o que está travado. */
 export function nextDraft(cur: Draft, locks: Partial<Record<LockField, boolean>>): Draft {
   const n = emptyDraft(cur);
@@ -80,6 +84,7 @@ export function nextDraft(cur: Draft, locks: Partial<Record<LockField, boolean>>
   if (locks.rxFreq) Object.assign(n, { rxFreq: cur.rxFreq, rxBand: cur.rxBand });
   if (locks.start) Object.assign(n, { date: cur.date, time: cur.time });
   if (locks.end) Object.assign(n, { endDate: cur.endDate, endTime: cur.endTime });
+  if (locks.sat) Object.assign(n, { propMode: cur.propMode, satName: cur.satName, satMode: cur.satMode });
   return n;
 }
 
@@ -103,6 +108,9 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
     note: '',
     rxFreq: '',
     rxBand: '',
+    propMode: '',
+    satName: '',
+    satMode: '',
   };
 }
 
