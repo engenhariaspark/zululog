@@ -1,11 +1,11 @@
 {
-  "version": "0.21.0",
-  "notes": "ZuluLog 0.21.0 — Clubes, CSV/Cabrillo, tempo do QTH e senha\n\n- Importar log aceita agora CSV (planilha do Excel, colunas em português ou inglês, vírgula ou ponto e vírgula) e Cabrillo (log de concurso, com a troca em STX/SRX e o concurso em CONTEST_ID), além do ADIF. O formato é reconhecido sozinho.\n- Clubes (Configurações → Clubes): carregue a lista de sócios do SKCC, CWops, FOC, FISTS, 10-10, LABRE ou de um clube seu. O indicativo de um sócio mostra o selo do clube com o número; SKCC, FISTS e 10-10 gravam o número no campo ADIF do QSO.\n- Tempo do seu QTH na aba Tempo (F11), junto com o do DX, e em Minha estação (F4).\n- Senha para abrir o ZuluLog (Configurações → Banco de dados), com código de recuperação para quem esquecer. Nada abre (log, rádio, envios) antes da senha. A senha não cifra o arquivo do log.\n",
-  "pub_date": "2026-12-10T14:05:25Z",
+  "version": "0.22.0",
+  "notes": "ZuluLog 0.22.0 — Mensagens de voz, PSK Reporter e mandar spot\n\n- Mensagens de voz gravadas (Configurações → Voz): grave pelo microfone ou carregue um arquivo de áudio em F1 a F8. Em SSB, AM e FM, Ctrl+F1–F8 tocam a mensagem na placa de som do rádio e apertam o PTT (pelo CAT, pela linha DTR/RTS ou pelo VOX do rádio). Esc para e solta o PTT.\n- Quem me ouve (Utilitários): mapa e lista das estações que ouviram o seu sinal no PSK Reporter, por banda, com distância e SNR.\n- Mandar spot: botão 📣 no painel do DX Cluster, já com o indicativo e a frequência do QSO.\n",
+  "pub_date": "2026-12-10T14:51:05Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1VzbFlwM0JtNkNWWGdqaVM0Q1BaVXkrejVkdUE4MW9zMmJaRzRsS29BRHRDcHBYaVN3UVlGNnhnMFpnRnB2dXZjRkYzc2drR0UzOWdIMmtrYU9wNXc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTExNTI1CWZpbGU6WnVsdUxvZ18wLjIxLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjEuMApkM1dLRyt3a1psM0ZYM2hJdnEwRUc4b3R6eUdSSFFGeGVEeVBCU1FNa1FWTXB1OEw2S2lpUFd3QmwyL2Q4L3VrWXRDdmovSGhSYU9aMmVtRGtZbjlCQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.21.0/ZuluLog_0.21.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2RPUFcrdUtxU01WSUFLalhPbGh5YWhHV2JId0JHU1psL1d1amtPaFowSHdGWlFpNUJFMHNYTG1iSktqaWdaM0U0R0Y4ZkVZZkt5eSt5TFZsZlVkNFFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTE0MjY1CWZpbGU6WnVsdUxvZ18wLjIyLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjIuMAo5VTBjQ3NWQUEzaURWUDMyTGVHeE12ajhWUmJMMHNKQWZxRTBSOXo3citSTW41TXcyYWZXcittVTkrWm5QS0haZkdvN2w4TVlJb2JCYTdZRFE0Z2hEQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.22.0/ZuluLog_0.22.0_x64-setup.exe"
     }
   }
 }
