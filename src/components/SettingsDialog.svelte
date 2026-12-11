@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { registro } from '../lib/registro.svelte';
+  import { emailOk } from '../lib/registro';
   import { ask } from '../lib/ask.svelte';
   import { t, lang, LANGS, setLang } from '../lib/i18n';
   import { fillFromCall } from '../lib/station';
@@ -44,6 +46,7 @@
     ['sobre', t('Base de países e versão')],
   ];
 
+  let regEmail = $state(registro.cfg.email);
   let tab = $state<Tab>(app.settingsTab);
   let s = $state({ ...app.station });
   let profName = $state(app.profile.name);
@@ -240,6 +243,19 @@
           {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
         </select>
       </label>
+    </div>
+
+    <div class="reg">
+      <label class="ck"
+        ><input type="checkbox" checked={registro.cfg.choice === 'yes'} onchange={(e) => registro.set(e.currentTarget.checked, regEmail)} />
+        {t('Avisar o autor (PR8EP) que uso o ZuluLog: indicativo, grid de 4 letras, versão e idioma, uma vez por versão')}</label
+      >
+      {#if registro.cfg.choice === 'yes'}
+        <label
+          >{t('E-mail para aviso de versão nova (opcional)')}
+          <input type="email" bind:value={regEmail} onchange={() => emailOk(regEmail) && registro.set(true, regEmail)} />
+        </label>
+      {/if}
     </div>
 
     <h4>{t('Endereço')}</h4>
@@ -570,5 +586,11 @@
     border-radius: 7px;
     padding: 6px 10px;
     margin: 0;
+  }
+  .reg {
+    margin: 8px 0 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 </style>

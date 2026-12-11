@@ -785,5 +785,18 @@
  "token do Club Log não aceito: crie outro em Settings → API e cole aqui": "token de Club Log no aceptado: cree otro en Settings → API y péguelo aquí",
  "token": "token",
  "{0} na fila do Club Log": "{0} en la cola de Club Log",
- "Crie o": "Cree el"
+ "Crie o": "Cree el",
+ "Você usa o ZuluLog?": "¿Usa ZuluLog?",
+ "O ZuluLog é grátis. Ajude o autor (PR8EP) a saber quantas estações usam o programa: com a sua permissão, ele avisa uma vez por versão.": "ZuluLog es gratis. Ayude al autor (PR8EP) a saber cuántas estaciones lo usan: con su permiso, avisa una vez por versión.",
+ "O que vai:": "Qué se envía:",
+ "indicativo": "indicativo",
+ "grid": "grid",
+ "versão do ZuluLog e idioma.": "versión de ZuluLog e idioma.",
+ "O que não vai:": "Qué no se envía:",
+ "nenhum QSO, senha ou outro dado do seu log.": "ningún QSO, contraseña ni otro dato de su log.",
+ "E-mail para aviso de versão nova (opcional)": "E-mail para aviso de versión nueva (opcional)",
+ "Dá para mudar a qualquer hora em Configurações → Estação.": "Puede cambiarlo cuando quiera en Configuración → Estación.",
+ "Não, obrigado": "No, gracias",
+ "Sim, avisar o PR8EP": "Sí, avisar a PR8EP",
+ "Avisar o autor (PR8EP) que uso o ZuluLog: indicativo, grid de 4 letras, versão e idioma, uma vez por versão": "Avisar al autor (PR8EP) que uso ZuluLog: indicativo, grid de 4 letras, versión e idioma, una vez por versión"
 }

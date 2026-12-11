@@ -37,6 +37,8 @@
   import { rotor } from './lib/rotor.svelte';
   import { dx } from './lib/dxpath.svelte';
   import { updater } from './lib/update.svelte';
+  import { registro } from './lib/registro.svelte';
+  import RegistroDialog from './components/RegistroDialog.svelte';
   import type { View } from './lib/app.svelte';
 
   const VIEWS: [View, string][] = [
@@ -70,6 +72,7 @@
     void voice.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
+    registro.init();
   }
   const tot = $derived(totals(app.log));
 
@@ -149,6 +152,7 @@
 {#if rotor.open && rotor.cfg.enabled}<RotorCompass />{/if}
 {#if app.settingsOpen}<SettingsDialog />{/if}
 {#if app.wizardOpen}<SetupWizard />{/if}
+{#if registro.asking && !app.wizardOpen}<RegistroDialog />{/if}
 <ToolHost />
 <ConfReport />
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
