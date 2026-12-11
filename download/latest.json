@@ -1,11 +1,11 @@
 {
-  "version": "0.26.0",
-  "notes": "ZuluLog 0.26.0 — sai o Decodificador de CW\n\n- O Decodificador de CW (Utilitários) foi retirado: no rádio de verdade ele não decodificou direito. Saem junto a tela, os ajustes em Configurações → CW, os spots \"Decod. CW\" no cluster e a captura de áudio da placa de som.\n- O manipulador de CW (transmissão), as memórias F1–F8 e o Treino de CW continuam iguais.\n",
-  "pub_date": "2026-12-11T04:04:54Z",
+  "version": "0.27.0",
+  "notes": "ZuluLog 0.27.0 — avisar o autor que você usa o ZuluLog (opcional)\n\n- Na primeira abertura, o ZuluLog pergunta uma vez se pode avisar o PR8EP que esta estação usa o programa. Vai só o indicativo, o grid de 4 letras, a versão e o idioma (e um e-mail, se você quiser receber aviso de versão nova). Nenhum QSO, senha ou dado do log.\n- Dá para ligar ou desligar em Configurações → Estação; ao desligar, o seu indicativo é apagado do servidor.\n",
+  "pub_date": "2026-12-11T13:42:29Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2FkKzdQZWVNellGRzRUT3g1ZXRQQ0VIbnZ1RXRHZ3ZUKzV0NEtRTG55RjdHZTBPQm5PVm9kSENtcHRRVEpyK1ZEZDZzcjRNVFRXeC9NUlhBcWRMckFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTYxODk0CWZpbGU6WnVsdUxvZ18wLjI2LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjYuMAo0VmVFY2RlOXkvcUNDRGRudnY2S0preHg0MlFFL1RKZDUvRGdONEorSExFYXRXY0x0dUQvbDA0SHdubnZjcG9HS3pXVGlGeVNOSUdKbWlrejhlSzRBdz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.26.0/ZuluLog_0.26.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2ROcTZmZnVaOGlyckZRb1dGZ3FpdHhGb2pLbGN4bi9JYXh5S3hkSEZENGNmMldWVmx3ZXgyMGhiS2xKckFRUUJjWHJ5TUN5NUxOcVhHdjdlSlVEc2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTk2NTQ5CWZpbGU6WnVsdUxvZ18wLjI3LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjcuMApGRERRYWoyVWNCQnhMVExyWU5XK2IzQmdOR3JQYTFDWFNkS1YrMlZKK2FBdnphU2VRd1FSVEFqNmQwdjljTFlIWk9pRHVRWkFiM3lyb0lxZ1FsMnhBUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.27.0/ZuluLog_0.27.0_x64-setup.exe"
     }
   }
 }
