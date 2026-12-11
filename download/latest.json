@@ -1,11 +1,11 @@
 {
-  "version": "0.25.0",
-  "notes": "ZuluLog 0.25.0 — Decodificador de CW refeito\n\n- O decodificador de CW foi refeito do zero para o áudio real do rádio. O da 0.23 só funcionava bem com áudio \"limpo\": com o filtro de CW de 500 Hz e o AGC do rádio ele inventava letras no ruído (\"caracteres loucos\").\n- Cada sinal agora tem o nível do tom e do ruído medidos ali mesmo (acompanha o QSB), um filtro casado com a velocidade e uma decisão estatística de tom/silêncio a cada 4 ms (Viterbi), que não deixa estalos virarem pontos.\n- As letras saem de uma busca entre as leituras possíveis: aprende os tempos de quem está mandando (CW de mão, bug de traço comprido, espaços largos), só aceita códigos Morse que existem e usa a frequência das letras no CW de radioamador.\n- Supressor de estalos (QRN), áudio mudo durante a transmissão ignorado, portadora parada ignorada, começo do sinal não se perde.\n- Só aparece a linha de um sinal que está sendo decodificado bem: ruído não vira mais \"E E T I\".\n- Medido num simulador de faixa (ruído, QSB, AGC, QRN, mão torta, concurso com 6 sinais): erro médio de letras caiu de ~11% para ~3,5%, e só com ruído caiu de ~1.900 letras inventadas por minuto (filtro de 500 Hz + AGC) para zero.\n",
-  "pub_date": "2026-12-11T03:41:52Z",
+  "version": "0.26.0",
+  "notes": "ZuluLog 0.26.0 — sai o Decodificador de CW\n\n- O Decodificador de CW (Utilitários) foi retirado: no rádio de verdade ele não decodificou direito. Saem junto a tela, os ajustes em Configurações → CW, os spots \"Decod. CW\" no cluster e a captura de áudio da placa de som.\n- O manipulador de CW (transmissão), as memórias F1–F8 e o Treino de CW continuam iguais.\n",
+  "pub_date": "2026-12-11T04:04:54Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1lFeW5zUHVFNktJbFkxaWFtNVJSeHk1NWlrRkZQY3l6d3lCUmt1TGwrZGRQVlJuMTZUVmo5VDB2SDYxcFpTMkJmVlAvTEJCdUtNKzVoTE1ZbFhMVnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTYwNTEyCWZpbGU6WnVsdUxvZ18wLjI1LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjUuMApoMkJ6MmZlaW03eEJRb0hLc1R6NVJYR0tXODVmNjk4SVhwSGREUDIvWTVBZERxYmpJdzhXSUJpTnNNMXQ3LzRLYlpHZU1oV2ZEU0FicGlCS05USm5Ddz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.25.0/ZuluLog_0.25.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2FkKzdQZWVNellGRzRUT3g1ZXRQQ0VIbnZ1RXRHZ3ZUKzV0NEtRTG55RjdHZTBPQm5PVm9kSENtcHRRVEpyK1ZEZDZzcjRNVFRXeC9NUlhBcWRMckFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTYxODk0CWZpbGU6WnVsdUxvZ18wLjI2LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjYuMAo0VmVFY2RlOXkvcUNDRGRudnY2S0preHg0MlFFL1RKZDUvRGdONEorSExFYXRXY0x0dUQvbDA0SHdubnZjcG9HS3pXVGlGeVNOSUdKbWlrejhlSzRBdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.26.0/ZuluLog_0.26.0_x64-setup.exe"
     }
   }
 }
