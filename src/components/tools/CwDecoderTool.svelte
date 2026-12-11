@@ -59,7 +59,8 @@
 
   const rows = $derived(
     [...cwdec.channels]
-      .filter((ch) => ch.confident || ch.key)
+      // só os sinais que estão saindo bem (canal em cima de ruído não aparece)
+      .filter((ch) => ch.confident)
       .sort((a, b) => a.hz - b.hz),
   );
   const fmt = (hz: number) => {

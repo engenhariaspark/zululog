@@ -266,8 +266,9 @@ day +              (dia seguinte)</pre>
 <li>Ponha em <b>Tom do CW</b> o mesmo tom (pitch) configurado no rádio, para a frequência sair certa.</li>
 <li>Clique em <b>▶ Ligar</b>.</li></ol>
 <p>Quando alguém chama <b>CQ</b>, passa <b>DE</b> ou repete o indicativo, ele vai para <b>Indicativos achados</b> e, com o rádio ligado ao ZuluLog, também para a lista do <b>Cluster</b> (marcado "Decod. CW"), com os seus alertas. Clique numa linha para sintonizar o rádio naquele sinal; clique num indicativo para sintonizar e preencher o QSO.</p>
-<p>A <b>Sensibilidade</b> mais para a direita pega sinais mais fracos, mas aparece mais lixo. O decodificador continua rodando com a janela fechada. Para testar sem o rádio, use <b>Abrir gravação…</b> com um arquivo WAV ou MP3 gravado do rádio.</p>
-<p>Ele ouve só a faixa do filtro do rádio (cerca de 3 kHz), não a banda inteira. CW de máquina sai bem melhor que CW de mão irregular.</p>`,
+<p>Como ele decide: para cada sinal mede o nível do tom e do ruído ali mesmo (acompanha o QSB), calcula a chance de "tom" ou "silêncio" a cada 4 ms e escolhe a sequência mais provável; depois aprende os tempos de quem está mandando (inclusive CW de mão e bug de traço comprido) e escolhe as letras mais prováveis, só com códigos Morse que existem. Estalos (QRN) são apagados e o áudio mudo enquanto você transmite é ignorado. <b>Só aparece a linha de um sinal que está sendo decodificado bem</b>: ruído não vira "E E T".</p>
+<p>Funciona com o filtro largo (vários sinais) ou com o filtro de CW estreito (500 Hz, um sinal), com o AGC do rádio ligado. A <b>Sensibilidade</b> mais para a direita abre canal para sinais mais fracos. O decodificador continua rodando com a janela fechada. Para testar sem o rádio, use <b>Abrir gravação…</b> com um arquivo WAV ou MP3 gravado do rádio.</p>
+<p>Ele ouve só a faixa do filtro do rádio (cerca de 3 kHz), não a banda inteira.</p>`,
   },
   {
     id: 'cw',

@@ -1,64 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { CwDecoder, MorseTimer, asCall, findCalls, rfFreqHz, splitShortLong, type CwSpot } from './cwdecode';
-import { toElements } from './cw';
+import { CwDecoder, MorseTimer, asCall, findCalls, rfFreqHz, type CwSpot } from './cwdecode';
+import { cer, keying, rng, simulate, type SimBand, type SimStation } from './cwsim';
 
-/** gerador de ruído reproduzível */
-function rng(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
-
-interface Sig {
-  text: string;
-  hz: number;
-  wpm: number;
-  amp: number;
-  /** atraso de início (s) */
-  start?: number;
-  /** variação aleatória dos tempos (0..1), como CW de mão */
-  jitter?: number;
-}
-
-/** CW sintético com bordas suaves (5 ms) + ruído branco. */
-function synth(fs: number, secs: number, sigs: Sig[], noise: number, seed = 1): Float32Array {
-  const out = new Float32Array(Math.round(fs * secs));
-  const r = rng(seed);
-  for (let i = 0; i < out.length; i++) {
-    // ruído aproximadamente gaussiano
-    out[i] = (r() + r() + r() + r() - 2) * noise * 1.7;
-  }
-  for (const s of sigs) {
-    const dot = 1.2 / s.wpm;
-    let t = s.start ?? 0.3;
-    const rise = 0.005;
-    const els = toElements(s.text);
-    for (const e of els) {
-      const d = e.units * dot * (1 + (s.jitter ?? 0) * (r() - 0.5));
-      if (e.on) {
-        const a = Math.round(t * fs);
-        const b = Math.min(out.length, Math.round((t + d) * fs));
-        for (let i = a; i < b; i++) {
-          const tt = i / fs - t;
-          const env = Math.min(1, tt / rise, (d - tt) / rise);
-          out[i] += s.amp * env * Math.sin(2 * Math.PI * s.hz * (i / fs));
-        }
-      }
-      t += d;
-    }
-  }
-  return out;
-}
-
-function run(fs: number, audio: Float32Array) {
-  const sk = new CwDecoder(fs);
+/** decodifica o áudio em pedaços, como vem da placa de som; junta o texto de cada canal pela frequência */
+function run(fs: number, audio: Float32Array, opts = {}) {
+  const sk = new CwDecoder(fs, opts);
   const spots: CwSpot[] = [];
+  const ev: { hz: number; s: string }[] = [];
   sk.onSpot = (s) => spots.push(s);
-  // em pedaços, como vem da placa de som
+  sk.onText = (_id, hz, s) => ev.push({ hz, s });
   for (let i = 0; i < audio.length; i += 1024) sk.feed(audio.subarray(i, i + 1024));
-  return { sk, spots };
+  sk.feed(new Float32Array(fs * 2));
+  const textAt = (hz: number) => ev.filter((e) => Math.abs(e.hz - hz) < 35).map((e) => e.s).join('');
+  const all = ev.map((e) => e.s).join('');
+  return { sk, spots, textAt, all };
+}
+
+function band(fs: number, secs: number, stations: SimStation[], extra: Partial<SimBand> = {}, seed = 1) {
+  return simulate({ fs, secs, stations, seed, ...extra });
 }
 
 describe('asCall / findCalls', () => {
@@ -73,23 +32,33 @@ describe('asCall / findCalls', () => {
     expect(findCalls('PY2AA 5NN')).toEqual([]);
     expect(findCalls('PY2AA DE W1AW 5NN').map((h) => h.call)).toEqual(['W1AW']);
     expect(findCalls('CQ DE ZZ9ZZ', (c) => c !== 'ZZ9ZZ')).toEqual([]);
+    expect(findCalls('CQ CQ DE PY2XB PY2X').map((h) => h.call)).toEqual(['PY2XB']);
   });
 });
 
-describe('MorseTimer', () => {
-  it('separa pontos e traços', () => {
-    expect(splitShortLong([0.06, 0.18, 0.06, 0.06, 0.18, 0.19, 0.061])).toBeGreaterThan(0.06);
-    expect(splitShortLong([0.06, 0.06, 0.061, 0.059, 0.06])).toBe(0);
-  });
-  it('acha a velocidade e decodifica a partir dos tempos', () => {
+describe('MorseTimer (tempos → letras)', () => {
+  const feed = (st: SimStation, seed = 3) => {
+    const k = keying(st, rng(seed));
     const m = new MorseTimer();
-    const dot = 1.2 / 28;
-    const els = toElements('CQ CQ DE PR8EP PR8EP K');
-    for (const e of els) (e.on ? m.mark.bind(m) : m.space.bind(m))(e.units * dot);
-    m.idle(10 * dot);
-    expect(m.out).toContain('DE PR8EP PR8EP K');
+    for (let i = 0; i < k.length; i++) {
+      m.mark(k[i][1] - k[i][0]);
+      if (i + 1 < k.length) m.space(k[i + 1][0] - k[i][1]);
+    }
+    m.idle(3);
+    return m;
+  };
+  const text = 'CQ CQ DE PR8EP PR8EP K PY2XB DE PR8EP R TNX FER CALL UR RST 599 599 NAME ED ED QTH BACABAL HW?';
+
+  it('manipulador eletrônico: texto exato e a velocidade certa', () => {
+    const m = feed({ text, hz: 700, wpm: 28, snrDb: 20 });
+    expect(m.out.trim()).toBe(text);
     expect(Math.round(m.wpm)).toBeGreaterThanOrEqual(26);
     expect(Math.round(m.wpm)).toBeLessThanOrEqual(30);
+  });
+
+  it('mão torta e bug de traço comprido', () => {
+    expect(cer(text, feed({ text, hz: 700, wpm: 18, snrDb: 20, hand: 0.7, dashRatio: 3.4 }).out)).toBeLessThan(0.04);
+    expect(cer(text, feed({ text, hz: 700, wpm: 22, snrDb: 20, hand: 0.5, dashRatio: 4.2 }).out)).toBeLessThan(0.03);
   });
 });
 
@@ -102,76 +71,84 @@ describe('rfFreqHz', () => {
   });
 });
 
-describe('CwDecoder', () => {
-  it('decodifica um sinal limpo a 48 kHz', () => {
-    const fs = 48000;
-    const audio = synth(fs, 14, [{ text: 'CQ CQ DE PR8EP PR8EP K', hz: 700, wpm: 22, amp: 0.3, start: 1 }], 0.01);
-    const { sk, spots } = run(fs, audio);
-    const ch = sk.info();
-    expect(ch.length).toBeGreaterThanOrEqual(1);
-    const best = ch.find((c) => Math.abs(c.hz - 700) < 20)!;
-    expect(best, JSON.stringify(ch)).toBeTruthy();
-    expect(best.text).toContain('CQ CQ DE PR8EP PR8EP K');
-    expect(best.wpm).toBeGreaterThanOrEqual(20);
-    expect(best.wpm).toBeLessThanOrEqual(24);
+describe('CwDecoder (áudio do rádio simulado)', () => {
+  const fs = 48000;
+  const CQ = 'CQ CQ DE PR8EP PR8EP K';
+
+  it('sinal limpo: texto inteiro, velocidade e spot', () => {
+    const { sk, spots, textAt } = run(fs, band(fs, 15, [{ text: CQ, hz: 700, wpm: 22, snrDb: 20, start: 1 }]));
+    expect(cer(CQ, textAt(700))).toBeLessThan(0.05);
+    const ch = sk.info().find((c) => Math.abs(c.hz - 700) < 20)!;
+    expect(ch.wpm).toBeGreaterThanOrEqual(20);
+    expect(ch.wpm).toBeLessThanOrEqual(24);
     expect(spots.map((s) => s.call)).toContain('PR8EP');
     expect(spots.find((s) => s.call === 'PR8EP')!.cq).toBe(true);
   });
 
-  it('vários sinais ao mesmo tempo, com ruído e velocidades diferentes', () => {
-    const fs = 48000;
-    const sigs: Sig[] = [
-      { text: 'CQ TEST K3LR K3LR TEST', hz: 520, wpm: 30, amp: 0.15 },
-      { text: 'CQ CQ DE PY2XB PY2XB K', hz: 900, wpm: 18, amp: 0.08, start: 1.1 },
-      { text: 'TEST DL1ABC DL1ABC', hz: 1350, wpm: 26, amp: 0.12, start: 0.6 },
-      { text: 'CQ DE JA1XYZ JA1XYZ K', hz: 1900, wpm: 24, amp: 0.05, start: 2, jitter: 0.15 },
-    ];
-    const audio = synth(fs, 16, sigs, 0.03, 7);
-    const { sk, spots } = run(fs, audio);
-    const calls = spots.map((s) => s.call);
-    // nada de indicativo pela metade (lido enquanto a palavra chegava)
-    expect([...new Set(calls)].sort()).toEqual(['DL1ABC', 'JA1XYZ', 'K3LR', 'PY2XB']);
-    for (const c of ['K3LR', 'PY2XB', 'DL1ABC', 'JA1XYZ']) expect(calls, JSON.stringify(sk.info().map((x) => [Math.round(x.hz), x.text]))).toContain(c);
-    // cada spot na frequência certa (±25 Hz)
-    for (const s of sigs) {
-      const call = s.text.match(/[A-Z]+[0-9][A-Z]+/)![0];
-      const sp = spots.find((x) => x.call === call)!;
-      expect(Math.abs(sp.hz - s.hz)).toBeLessThan(25);
-    }
-  });
-
   it('44,1 kHz também funciona', () => {
-    const fs = 44100;
-    const audio = synth(fs, 10, [{ text: 'CQ DE W1AW W1AW K', hz: 650, wpm: 25, amp: 0.2 }], 0.02, 3);
-    const { spots } = run(fs, audio);
+    const { spots } = run(44100, band(44100, 10, [{ text: 'CQ DE W1AW W1AW K', hz: 650, wpm: 25, snrDb: 15 }], {}, 3));
     expect(spots.map((s) => s.call)).toContain('W1AW');
   });
 
-  it('sinal fraco (~1 dB em 2,5 kHz) e rápido (35 PPM)', () => {
-    const fs = 48000;
-    const weak = run(fs, synth(fs, 16, [{ text: 'CQ CQ DE PR8EP PR8EP K', hz: 800, wpm: 20, amp: 0.015 }], 0.03, 5));
-    expect(weak.spots.map((s) => s.call)).toContain('PR8EP');
-    const fast = run(fs, synth(fs, 10, [{ text: 'CQ CQ DE PR8EP PR8EP K', hz: 800, wpm: 35, amp: 0.03 }], 0.03, 5));
+  it('sinal fraco (2 dB em 500 Hz) e rápido (38 PPM)', () => {
+    const weak = run(fs, band(fs, 14, [{ text: CQ, hz: 800, wpm: 20, snrDb: 2 }], {}, 5));
+    expect(cer(CQ, weak.textAt(800))).toBeLessThan(0.1);
+    const fast = run(fs, band(fs, 8, [{ text: CQ, hz: 800, wpm: 38, snrDb: 12 }], {}, 5));
+    expect(cer(CQ, fast.textAt(800))).toBeLessThan(0.1);
     const ch = fast.sk.info()[0];
-    expect(ch.wpm).toBeGreaterThanOrEqual(33);
-    expect(ch.wpm).toBeLessThanOrEqual(37);
-    expect(ch.text).toContain('DE PR8EP PR8EP K');
+    expect(ch.wpm).toBeGreaterThanOrEqual(35);
+    expect(ch.wpm).toBeLessThanOrEqual(41);
+  });
+
+  it('vários sinais, com AGC, estalos e uma portadora parada', () => {
+    const sigs: SimStation[] = [
+      { text: 'CQ TEST K3LR K3LR TEST', hz: 520, wpm: 30, snrDb: 15 },
+      { text: 'CQ CQ DE PY2XB PY2XB K', hz: 900, wpm: 18, snrDb: 6, start: 1.1 },
+      { text: 'TEST DL1ABC DL1ABC', hz: 1350, wpm: 26, snrDb: 12, start: 0.6 },
+      { text: 'CQ DE JA1XYZ JA1XYZ K', hz: 1900, wpm: 24, snrDb: 8, start: 2, hand: 0.4 },
+    ];
+    const { spots, textAt, sk } = run(fs, band(fs, 19, sigs, { agc: true, qrn: 0.5, carriers: [[2300, 15]] }, 7));
+    const calls = spots.map((s) => s.call);
+    // nada de indicativo pela metade (lido enquanto a palavra chegava)
+    expect([...new Set(calls)].sort(), JSON.stringify(sk.info().map((c) => [Math.round(c.hz), c.text]))).toEqual(['DL1ABC', 'JA1XYZ', 'K3LR', 'PY2XB']);
+    for (const s of sigs) {
+      expect(cer(s.text, textAt(s.hz)), `${s.hz}: ${textAt(s.hz)}`).toBeLessThan(0.1);
+      const call = s.text.match(/[A-Z]+[0-9][A-Z]+/)![0];
+      expect(Math.abs(spots.find((x) => x.call === call)!.hz - s.hz)).toBeLessThan(25);
+    }
+    // a portadora não vira canal
+    expect(sk.info().some((c) => Math.abs(c.hz - 2300) < 40)).toBe(false);
   });
 
   it('dois sinais a 120 Hz um do outro', () => {
-    const fs = 48000;
-    const { spots } = run(fs, synth(fs, 14, [
-      { text: 'CQ CQ DE EA8ZZ EA8ZZ K', hz: 700, wpm: 24, amp: 0.1 },
-      { text: 'CQ CQ DE VK2ABC VK2ABC K', hz: 820, wpm: 20, amp: 0.06, start: 0.9 },
-    ], 0.02, 9));
+    const { spots } = run(fs, band(fs, 14, [
+      { text: 'CQ CQ DE EA8ZZ EA8ZZ K', hz: 700, wpm: 24, snrDb: 15 },
+      { text: 'CQ CQ DE VK2ABC VK2ABC K', hz: 820, wpm: 20, snrDb: 10, start: 0.9 },
+    ], {}, 9));
     const calls = spots.map((s) => s.call);
     expect(calls).toContain('EA8ZZ');
     expect(calls).toContain('VK2ABC');
   });
 
-  it('só ruído não inventa indicativo', () => {
-    const fs = 48000;
-    const { spots } = run(fs, synth(fs, 15, [], 0.05, 11));
-    expect(spots).toEqual([]);
+  it('mão torta com QSB e estalos', () => {
+    const t = 'CQ CQ DE PY7ABC PY7ABC K PY7ABC DE PR8EP TNX UR RST 579 579';
+    const { textAt } = run(fs, band(fs, 52, [{ text: t, hz: 650, wpm: 18, snrDb: 15, hand: 0.6, qsb: 0.5, qsbHz: 0.3 }], { qrn: 2 }, 11));
+    expect(cer(t, textAt(650)), textAt(650)).toBeLessThan(0.12);
+  });
+
+  it('só ruído não inventa nada: faixa larga, filtro de CW de 500 Hz + AGC, estalos + portadora', () => {
+    for (const extra of [{}, { agc: true, filter: [450, 950] as [number, number] }, { qrn: 3, carriers: [[1000, 20]] as [number, number][] }]) {
+      const { spots, all } = run(fs, band(fs, 30, [], extra, 11));
+      expect(spots, JSON.stringify(extra)).toEqual([]);
+      expect(all.replace(/\s/g, ''), JSON.stringify(extra)).toBe('');
+    }
+  });
+
+  it('áudio mudo no meio (rádio transmitindo) não vira lixo', () => {
+    const a = band(fs, 20, [{ text: 'CQ CQ DE PR8EP PR8EP K', hz: 700, wpm: 25, snrDb: 15 }], {}, 13);
+    // 3 s de silêncio absoluto a partir de 9 s, e o ruído volta
+    a.fill(0, 9 * fs, 12 * fs);
+    const { all } = run(fs, a);
+    expect(all.replace(/\s/g, '').length).toBeLessThan('CQCQDEPR8EPPR8EPK'.length + 3);
   });
 });
