@@ -22,6 +22,9 @@ SIG="$EXE.sig"
 mkdir -p pacotes
 cp "$EXE" "$SIG" pacotes/
 cp "$B/msi/ZuluLog_${V}_x64_en-US.msi" pacotes/
+# nome fixo: a bio do QRZ aponta para releases/latest/download/ZuluLog-setup.exe
+# (o GitHub conta os downloads); enviar este arquivo também em toda release
+cp "$EXE" pacotes/ZuluLog-setup.exe
 
 # latest.json: o atualizador baixa o setup.exe da release v$V e confere com a assinatura
 node -e '
@@ -41,4 +44,4 @@ const j = {
 };
 fs.writeFileSync("pacotes/latest.json", JSON.stringify(j, null, 2) + "\n");
 ' "$V" "$SIG"
-echo "pronto: pacotes/ZuluLog_${V}_x64-setup.exe, .msi, .sig e pacotes/latest.json"
+echo "pronto: pacotes/ZuluLog_${V}_x64-setup.exe, .msi, .sig, pacotes/latest.json e pacotes/ZuluLog-setup.exe (subir na release também)"
