@@ -5,7 +5,11 @@
 <b>Log de radioamador grátis, de código aberto e leve para Windows</b>
 </p>
 
-<p align="center"><a href="https://github.com/engenhariaspark/zululog/raw/main/download/ZuluLog-setup.exe"><b>⬇ Download / Baixar ZuluLog-setup.exe</b></a> · <a href="download/">pasta download</a></p>
+<p align="center"><a href="https://github.com/engenhariaspark/zululog/releases/latest/download/ZuluLog-setup.exe"><b>⬇ Download / Baixar ZuluLog-setup.exe</b></a> · <a href="download/">pasta download</a></p>
+
+<p align="center"><sub>Windows may show “Windows protected your PC”: click <b>More info → Run anyway</b>. · O Windows pode mostrar “O Windows protegeu o computador”: clique em <b>Mais informações → Executar assim mesmo</b>.</sub></p>
+
+<p align="center"><img src="docs/img/zululog-tela.jpg" alt="ZuluLog main screen" width="900"></p>
 
 ---
 
