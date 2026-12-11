@@ -257,20 +257,6 @@ day +              (dia seguinte)</pre>
     body: `<p>Gera um <code>index.html</code> único com seus números, QSOs por banda e modo, os últimos QSOs e a busca <b>"fizemos QSO?"</b>. Envie o arquivo para o seu site pelo painel da hospedagem ou FTP.</p>`,
   },
   {
-    id: 'cwdec',
-    group: 'Utilitários',
-    title: 'Decodificador de CW (vários sinais)',
-    body: `<p>Em <b>Utilitários → Decodificador de CW</b> o ZuluLog ouve o áudio do rádio e decodifica <b>vários sinais de CW ao mesmo tempo</b>: uma linha de texto por estação, com a velocidade (PPM) e a força do sinal.</p>
-<ol><li>Escolha em <b>Placa de som do rádio (entrada)</b> onde chega o áudio do receptor: a placa USB do próprio rádio (no FT-710, IC-7300 e outros, é o "USB Audio CODEC") ou a <b>interface externa</b> (SignaLink, Digirig, RigBlaster…). A mesma escolha fica em <b>Configurações → CW</b>. A lista traz as entradas com o mesmo nome de <b>Som → Gravação</b> do Windows; se a interface não aparecer, ligue-a no USB e clique em 🔄.</li>
-<li>No rádio, use CW (ou USB) com o <b>filtro largo</b>, 2,4–3 kHz: quanto mais larga a faixa, mais sinais aparecem.</li>
-<li>Ponha em <b>Tom do CW</b> o mesmo tom (pitch) configurado no rádio, para a frequência sair certa.</li>
-<li>Clique em <b>▶ Ligar</b>.</li></ol>
-<p>Quando alguém chama <b>CQ</b>, passa <b>DE</b> ou repete o indicativo, ele vai para <b>Indicativos achados</b> e, com o rádio ligado ao ZuluLog, também para a lista do <b>Cluster</b> (marcado "Decod. CW"), com os seus alertas. Clique numa linha para sintonizar o rádio naquele sinal; clique num indicativo para sintonizar e preencher o QSO.</p>
-<p>Como ele decide: para cada sinal mede o nível do tom e do ruído ali mesmo (acompanha o QSB), calcula a chance de "tom" ou "silêncio" a cada 4 ms e escolhe a sequência mais provável; depois aprende os tempos de quem está mandando (inclusive CW de mão e bug de traço comprido) e escolhe as letras mais prováveis, só com códigos Morse que existem. Estalos (QRN) são apagados e o áudio mudo enquanto você transmite é ignorado. <b>Só aparece a linha de um sinal que está sendo decodificado bem</b>: ruído não vira "E E T".</p>
-<p>Funciona com o filtro largo (vários sinais) ou com o filtro de CW estreito (500 Hz, um sinal), com o AGC do rádio ligado. A <b>Sensibilidade</b> mais para a direita abre canal para sinais mais fracos. O decodificador continua rodando com a janela fechada. Para testar sem o rádio, use <b>Abrir gravação…</b> com um arquivo WAV ou MP3 gravado do rádio.</p>
-<p>Ele ouve só a faixa do filtro do rádio (cerca de 3 kHz), não a banda inteira.</p>`,
-  },
-  {
     id: 'cw',
     group: 'Utilitários',
     title: 'Treino de CW',

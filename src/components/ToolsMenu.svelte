@@ -22,7 +22,6 @@
     null,
     ['web', '🌐', t('Gerar página web agora')],
     null,
-    ['cwdec', '≋', t('Decodificador de CW')],
     ['cw', '·–', t('Treino de CW')],
     null,
     ['help', '?', t('Ajuda (Alt+H)')],

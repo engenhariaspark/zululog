@@ -1,6 +1,5 @@
 //! Núcleo do ZuluLog: janela, SQLite, arquivos, rádio (CAT), rotor, WSJT-X/JTDX, DX Cluster e backup.
 
-mod audioin;
 mod backup;
 mod cluster;
 mod weblog;
@@ -35,12 +34,8 @@ pub fn run() {
         .manage(cluster::ClusterManager::default())
         .manage(keyer::KeyerManager::default())
         .manage(links::LinksManager::default())
-        .manage(audioin::AudioManager::default())
         .invoke_handler(tauri::generate_handler![
             janelas::abrir_janela,
-            audioin::audio_inputs,
-            audioin::audio_start,
-            audioin::audio_stop,
             janelas::imprimir_dialogo,
             rig::list_serial_ports,
             rig::rig_connect,

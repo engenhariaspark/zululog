@@ -9,7 +9,6 @@
   import PskReporter from './tools/PskReporter.svelte';
   import WebGen from './tools/WebGen.svelte';
   import CwTrainer from './tools/CwTrainer.svelte';
-  import CwDecoderTool from './tools/CwDecoderTool.svelte';
   import UtcClock from './UtcClock.svelte';
   import Help from './tools/Help.svelte';
   import About from './tools/About.svelte';
@@ -24,7 +23,6 @@
     psk: t('Quem me ouve (PSK Reporter)'),
     web: t('Gerar página web'),
     cw: t('Treino de CW'),
-    cwdec: t('Decodificador de CW — vários sinais ao mesmo tempo'),
     clock: t('Relógio UTC'),
     help: t('Ajuda do ZuluLog'),
     about: t('Sobre o ZuluLog'),
@@ -53,7 +51,6 @@
         {:else if tools.open === 'psk'}<PskReporter />
         {:else if tools.open === 'web'}<WebGen />
         {:else if tools.open === 'cw'}<CwTrainer />
-        {:else if tools.open === 'cwdec'}<CwDecoderTool />
         {:else if tools.open === 'clock'}<UtcClock />
         {:else if tools.open === 'help'}<Help />
         {:else if tools.open === 'about'}<About />
