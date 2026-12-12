@@ -1,11 +1,11 @@
 {
-  "version": "0.28.0",
-  "notes": "ZuluLog 0.28.0 — diplomas POTA, SOTA, WWFF, condados, VUCC com mapa de grids e diplomas seus\n\n- Diplomas novos na aba Diplomas: POTA, SOTA, WWFF (pelos campos POTA_REF/SOTA_REF/WWFF_REF ou SIG/SIG_INFO; parque duplo conta os dois; basta o QSO), USA-CA (condados dos EUA, campo CNTY) e VUCC (grids de 4 letras em 6 m para cima, com coluna de satélite).\n- Botão \"Baixar lista\" traz a lista oficial do POTA, SOTA ou WWFF com os nomes e os que faltam; fica guardada no computador.\n- VUCC → \"Mapa de grids\": os quadrados trabalhados (azul) e confirmados (verde) no mapa; dá para ver HF ou uma banda só.\n- Crie os seus diplomas (LABRE, clubes, estados…) pelo ＋ depois das abas: campo do QSO, lista \"CÓDIGO;Nome\", filtros e confirmações. Modelos prontos: Estados do Brasil e Áreas de prefixo do Brasil. Exportar/abrir .json para trocar com os colegas.\n- O relatório de diplomas (Utilitários) já vale para todos esses.\n",
-  "pub_date": "2026-12-12T12:08:48Z",
+  "version": "0.29.0",
+  "notes": "ZuluLog 0.29.0 — completar QSOs pela ficha, quem usa o LoTW e conferir o log\n\n- Gerenciador de QSOs → \"Completar pela ficha…\": consulta cada indicativo no QRZ.com/HamQTH e preenche só o que está vazio (nome, QTH, grid, estado, condado dos EUA, QSL via, IOTA). Ajuda os diplomas WAS, USA-CA e VUCC. Novos filtros: EUA sem estado / sem condado.\n- QSL Manager → Resumo → \"Quem usa o LoTW\": baixa a lista da ARRL com o último envio de cada indicativo (atualiza sozinha a cada 7 dias). A ficha mostra um selo (enviou há N dias, parado, não usa) e o resumo separa os QSOs que vale esperar dos que pedem cartão. O Gerenciador de QSOs filtra por isso.\n- Utilitários → \"Conferir o log\": repetidos (apaga e deixa o primeiro), frequência fora da banda (corrige a banda), data no futuro ou impossível, indicativo estranho, grid inválido, fim antes do início e sem país (recalcula).\n",
+  "pub_date": "2026-12-12T13:09:23Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hMTFh6Ymt5SlBReXRYVjdjVXMrcTFDeFgwQmRTK1ZZNTBES2hLcnBDS1FhWVd2VTJuRUFpN3NBUDh4akdrZlZDNGovOHA2UkliYnJ1VWtJT3h0WkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDc3MzI4CWZpbGU6WnVsdUxvZ18wLjI4LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjguMApGVFN4OHNjRlIzUlBTRlRhRlNKSHBySFJ2ZEFmRGRnR0Fqc25QaWxrQ2JJcHpUSEFIa25uWmRkQ3pna2g4bnR3OEZyYWtyY3hwVDhQejYwQXFJM1hCZz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.28.0/ZuluLog_0.28.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1RsemNOZFZNcDdiZlFtWnRXMmtPbkpYTUhnMjdwRitTb2JmWmpJaVFIYVBFb3RoTHdJc25SMjdsNnlCM3JVaTBQdGI2eXNuamRURWNhNUgyVUxFeHdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgwOTYyCWZpbGU6WnVsdUxvZ18wLjI5LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjkuMAp6YWdaOXJnOWt3ZkF3SHI5alZjcW9lKzhlK0pNbFB1dEkwOXFlZlRiQUFtRWZaTnF2K2VsSE84bVp5QW1tVUc5OThUL0svbnAwRXRTdXphNXIxMFZBZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.29.0/ZuluLog_0.29.0_x64-setup.exe"
     }
   }
 }
