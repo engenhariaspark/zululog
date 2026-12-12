@@ -1,11 +1,11 @@
 {
-  "version": "0.31.1",
-  "notes": "ZuluLog 0.31.1 — clicar num spot troca também o modo do rádio\n\n- Correção: ao clicar numa estação do cluster, o rádio ia para a frequência mas ficava no modo de antes (por exemplo DATA-U num spot de SSB). Agora o modo vai junto: SSB vira LSB abaixo de 10 MHz (fora os 60 m) e USB acima; CW vira CW; FT8, FT4, RTTY e outros digitais viram DATA-U.\n- Funciona nos Yaesu (FT-991, FT-710, FTDX10/101, FT-891, FT-950…), Kenwood/Elecraft, Icom CI-V (com o modo DATA nos IC-7300/705/7610/9700), FT-817/857/897 e Hamlib (rigctld).\n- Dá para desligar em Configurações → Rádio.\n",
-  "pub_date": "2026-12-12T14:56:51Z",
+  "version": "0.31.2",
+  "notes": "ZuluLog 0.31.2 — envio ao eQSL mostra o motivo quando não sobe\n\n- Correção: quando o eQSL recusava os QSOs (modo ou banda não aceitos, data no futuro, QSO repetido…), o ZuluLog mostrava \"0 QSOs aceitos\" como se estivesse tudo certo e ainda marcava os QSOs como enviados. Agora cada QSO recusado aparece na Atividade com o motivo em português e continua pendente. Os que já estavam no eQSL são dados como enviados.\n- Usuário ou senha errados, apelido do QTH que não existe e QSO fora das datas do QTH no eQSL (My Profile) aparecem em português, com a mensagem original do eQSL junto.\n- QSO antigo fora do período do QTH não trava mais o envio: o ZuluLog pula esse dia, envia o resto e lista os que ficaram de fora.\n- Os mais novos vão primeiro.\n- Se algum QSO ficou marcado como enviado sem estar no eQSL (defeito das versões anteriores): no Gerenciador de QSOs, ponha \"Enviado ao eQSL\" = N e envie de novo. Os que já estão lá voltam como \"já estavam lá\".\n",
+  "pub_date": "2026-12-12T22:57:37Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dXb3pocWJUTzNuTzZ3S2FEQy9MLzUrbkFnZTJzQXhKSm5CSDRuT0VETHkzK2JHNGtVT1lwUXdqLzVKVkt4RHlTdkNYeVJXTWFCLzJpUnBtcjlDRmdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDg3NDEwCWZpbGU6WnVsdUxvZ18wLjMxLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMQpaV1pnWWlpSjVObFFjYU1oRWxTK1U4ODEzNnRUcXRNNmhGUEVoS0tMUnBURUtRcTV2Ty9xditJVjA2TmJLeHJyRndWK0Z1aFBFSFBSalltWi9TSVpEUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.1/ZuluLog_0.31.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2ZSdnJzVm9OYm9LOForZmNWYm5lVUFCSEhldUlrVzk0dTdGSTRueGFFeEhSTEVGTXBYZi9meGlaZSs1NXRKM09UWDBUUkdtQlhCSEJHbzJVcDJCclFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTE2MjU2CWZpbGU6WnVsdUxvZ18wLjMxLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMgpyYUFwS0xBVjNMSnYxUFhmRWRvWFUyVWdHZHJKZUpTdDcrd3JtQnIzamkxUUtUQmdOKzRIdkFyTi9MUTJHOExyWWRnNzRTdFV3V0p2NEZUZythTVNCUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.2/ZuluLog_0.31.2_x64-setup.exe"
     }
   }
 }
