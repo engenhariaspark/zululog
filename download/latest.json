@@ -1,11 +1,11 @@
 {
-  "version": "0.27.0",
-  "notes": "ZuluLog 0.27.0 — avisar o autor que você usa o ZuluLog (opcional)\n\n- Na primeira abertura, o ZuluLog pergunta uma vez se pode avisar o PR8EP que esta estação usa o programa. Vai só o indicativo, o grid de 4 letras, a versão e o idioma (e um e-mail, se você quiser receber aviso de versão nova). Nenhum QSO, senha ou dado do log.\n- Dá para ligar ou desligar em Configurações → Estação; ao desligar, o seu indicativo é apagado do servidor.\n",
-  "pub_date": "2026-12-11T13:42:29Z",
+  "version": "0.28.0",
+  "notes": "ZuluLog 0.28.0 — diplomas POTA, SOTA, WWFF, condados, VUCC com mapa de grids e diplomas seus\n\n- Diplomas novos na aba Diplomas: POTA, SOTA, WWFF (pelos campos POTA_REF/SOTA_REF/WWFF_REF ou SIG/SIG_INFO; parque duplo conta os dois; basta o QSO), USA-CA (condados dos EUA, campo CNTY) e VUCC (grids de 4 letras em 6 m para cima, com coluna de satélite).\n- Botão \"Baixar lista\" traz a lista oficial do POTA, SOTA ou WWFF com os nomes e os que faltam; fica guardada no computador.\n- VUCC → \"Mapa de grids\": os quadrados trabalhados (azul) e confirmados (verde) no mapa; dá para ver HF ou uma banda só.\n- Crie os seus diplomas (LABRE, clubes, estados…) pelo ＋ depois das abas: campo do QSO, lista \"CÓDIGO;Nome\", filtros e confirmações. Modelos prontos: Estados do Brasil e Áreas de prefixo do Brasil. Exportar/abrir .json para trocar com os colegas.\n- O relatório de diplomas (Utilitários) já vale para todos esses.\n",
+  "pub_date": "2026-12-12T12:08:48Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2ROcTZmZnVaOGlyckZRb1dGZ3FpdHhGb2pLbGN4bi9JYXh5S3hkSEZENGNmMldWVmx3ZXgyMGhiS2xKckFRUUJjWHJ5TUN5NUxOcVhHdjdlSlVEc2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTk2NTQ5CWZpbGU6WnVsdUxvZ18wLjI3LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjcuMApGRERRYWoyVWNCQnhMVExyWU5XK2IzQmdOR3JQYTFDWFNkS1YrMlZKK2FBdnphU2VRd1FSVEFqNmQwdjljTFlIWk9pRHVRWkFiM3lyb0lxZ1FsMnhBUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.27.0/ZuluLog_0.27.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hMTFh6Ymt5SlBReXRYVjdjVXMrcTFDeFgwQmRTK1ZZNTBES2hLcnBDS1FhWVd2VTJuRUFpN3NBUDh4akdrZlZDNGovOHA2UkliYnJ1VWtJT3h0WkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDc3MzI4CWZpbGU6WnVsdUxvZ18wLjI4LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjguMApGVFN4OHNjRlIzUlBTRlRhRlNKSHBySFJ2ZEFmRGRnR0Fqc25QaWxrQ2JJcHpUSEFIa25uWmRkQ3pna2g4bnR3OEZyYWtyY3hwVDhQejYwQXFJM1hCZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.28.0/ZuluLog_0.28.0_x64-setup.exe"
     }
   }
 }
