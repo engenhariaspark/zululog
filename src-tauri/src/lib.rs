@@ -75,6 +75,7 @@ pub fn run() {
             backup::backup_default_dir,
             backup::backup_prune,
             backup::backup_copy,
+            backup::cloud_folders,
             backup::open_folder,
             backup::open_url,
             tqsl::tqsl_info,

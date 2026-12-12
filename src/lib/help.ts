@@ -68,7 +68,8 @@ export const HELP: HelpTopic[] = [
     group: 'Log',
     title: 'Backup, lixeira e histórico',
     body: `<p>Todo dia, ao abrir, o ZuluLog copia o banco para <code>Documentos\\ZuluLog\\backup</code> (guarda os 10 mais novos). Em <b>Configurações → Banco de dados</b> há o botão para fazer uma cópia agora.</p>
-<p><b>Cópia extra</b>: escolha uma pasta do Google Drive, do OneDrive ou de um pendrive e cada backup vai também para lá. Se o disco do PC estragar, o log continua salvo. Se a pasta não estiver disponível (pendrive fora), o backup normal é feito do mesmo jeito e aparece um aviso.</p>
+<p><b>Backup na nuvem</b>: se o PC tem o OneDrive, o Google Drive para computador ou o Dropbox, a aba mostra o botão <b>☁ Usar o OneDrive</b> (ou Google Drive/Dropbox). Um clique cria a pasta <code>ZuluLog\\backup</code> lá dentro, faz um backup e daí em diante cada backup vai também para a nuvem, enviado pelo próprio programa da nuvem.</p>
+<p><b>Cópia extra</b>: também dá para escolher à mão uma pasta do Google Drive, do OneDrive ou de um pendrive e cada backup vai também para lá. Se o disco do PC estragar, o log continua salvo. Se a pasta não estiver disponível (pendrive fora), o backup normal é feito do mesmo jeito e aparece um aviso.</p>
 <p><b>Lixeira</b>: QSO excluído não some. Ele vai para a lixeira, na mesma aba, e fica lá por 365 dias, com o botão <b>Restaurar</b>. Antes de excluir QSOs em lote (Gerenciador de QSOs) também é feito um backup; se ele falhar, nada é apagado.</p>
 <p><b>Histórico</b>: cada alteração de um QSO guarda como ele estava antes. Na janela <b>Editar QSO</b>, o botão <b>Histórico</b> mostra o que mudou e <b>Voltar a esta</b> põe a versão antiga no formulário (grava ao Salvar). As confirmações automáticas do LoTW/eQSL/ClubLog/QRZ não entram no histórico.</p>
 <p>Para voltar um backup inteiro, feche o ZuluLog e troque o <code>zululog.db</code> pela cópia (renomeando).</p>`,
@@ -151,6 +152,7 @@ export const HELP: HelpTopic[] = [
     group: 'Rádio e programas',
     title: 'Previsão de propagação e satélite no QSO',
     body: `<p>Na aba <b>Propagação (F9)</b>, com um indicativo digitado, a tabela mostra hora UTC × banda: verde forte = provável, verde = possível, amarelo = difícil. Embaixo vai a MUF estimada e, à direita, as melhores horas de cada banda. A coluna com contorno é a hora de agora; a banda do QSO fica destacada.</p>
+<p><b>Previsão até um país</b>: sem indicativo nenhum, escreva o país na caixa <b>ou escolha um país…</b> (à direita do título) e a tabela mostra a previsão até ele. O ✕ volta para o indicativo digitado.</p>
 <p>É uma estimativa simplificada feita no próprio ZuluLog, pelo fluxo solar e pelo índice K do dia, pela distância e pelo Sol em cada ponta do caminho — não é o VOACAP. Serve para saber qual banda e a que hora.</p>
 <p><b>Satélite no QSO</b>: em <b>Propagação</b> escolha o modo (SAT, EME, Es, Tropo…) e em <b>Satélite</b> o nome (SO-50, RS-44, QO-100…) e o modo do satélite (V/U, U/V…). Isso vai no ADIF (PROP_MODE, SAT_NAME, SAT_MODE) e no LoTW, que conta para o diploma de satélite. Trave com o cadeado para a sessão inteira.</p>`,
   },
@@ -235,6 +237,14 @@ export const HELP: HelpTopic[] = [
     title: 'Estatísticas em gráficos',
     body: `<p><b>Utilitários → Estatísticas em gráficos</b> mostra o log em números e barras: QSOs, indicativos diferentes, países, dias com QSO e o melhor dia; QSOs por ano (ou por mês, ao escolher um ano ou os últimos 12 meses), por banda, por hora UTC, por modo (e fonia/CW/digital), por continente e os 20 países com mais QSOs.</p>
 <p>Passe o mouse numa barra para ver o número e a porcentagem. <b>Ver como tabela</b> troca os gráficos por tabelas.</p>`,
+  },
+  {
+    id: 'falta',
+    group: 'QSL e diplomas',
+    title: 'O que falta (DXCC)',
+    body: `<p>Na tela clássica, a aba <b>O que falta</b> (também em <b>Utilitários → O que falta</b>) lista as entidades do DXCC que você ainda <b>não trabalhou</b> ou que trabalhou <b>sem confirmação</b> (LoTW ou papel), no geral ou numa banda, com filtro de continente.</p>
+<p>Em cima, <b>No cluster agora</b> mostra quem está no ar nos últimos 30 minutos valendo <b>país novo</b> (vermelho) ou <b>banda nova</b> (amarelo); clique para pegar o spot. Na tabela, cada entidade traz distância e rumo, a chance <b>agora</b> na melhor banda, a <b>melhor banda e as horas UTC</b> (a banda mais alta que abre pelo menos 2 horas) e o spot mais recente dela no cluster.</p>
+<p>Clique numa linha para ver a previsão hora a hora até aquela entidade. A previsão é simplificada (pelo SFI e K do dia), não o VOACAP.</p>`,
   },
   {
     id: 'conferir',

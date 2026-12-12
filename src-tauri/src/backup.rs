@@ -125,6 +125,73 @@ pub fn backup_copy(src: String, dir: String, keep: usize) -> Result<Vec<BackupFi
     backup_prune(d.display().to_string(), keep)
 }
 
+#[derive(Serialize, Clone, PartialEq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudFolder {
+    /// "OneDrive", "Google Drive", "Dropbox", "iCloud Drive"
+    pub name: String,
+    pub path: String,
+}
+
+/// Pastas de nuvem sincronizadas que existem neste PC (OneDrive, Google Drive para computador,
+/// Dropbox, iCloud). O backup copiado nelas sobe sozinho pelo programa da nuvem.
+#[tauri::command]
+pub fn cloud_folders() -> Vec<CloudFolder> {
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let mut out: Vec<CloudFolder> = Vec::new();
+    let mut add = |name: &str, p: PathBuf| {
+        if !p.is_dir() {
+            return;
+        }
+        let path = p.display().to_string();
+        if out.iter().any(|c| c.path.eq_ignore_ascii_case(&path)) {
+            return;
+        }
+        out.push(CloudFolder { name: name.into(), path });
+    };
+    for k in ["OneDriveConsumer", "OneDriveCommercial", "OneDrive"] {
+        if let Some(v) = env(k) {
+            add("OneDrive", PathBuf::from(v));
+        }
+    }
+    let home = env("USERPROFILE").or_else(|| env("HOME")).map(PathBuf::from);
+    // Google Drive para computador: unidade virtual (G:\My Drive) ou pasta espelhada no perfil
+    #[cfg(windows)]
+    for letter in b'C'..=b'Z' {
+        for sub in ["My Drive", "Meu Drive", "Mi unidad"] {
+            add("Google Drive", PathBuf::from(format!("{}:\\{}", letter as char, sub)));
+        }
+    }
+    if let Some(h) = &home {
+        for sub in ["My Drive", "Meu Drive", "Google Drive"] {
+            add("Google Drive", h.join(sub));
+        }
+    }
+    // Dropbox: o caminho certo está no info.json do próprio Dropbox
+    let mut dropbox: Vec<PathBuf> = Vec::new();
+    for base in [env("LOCALAPPDATA"), env("APPDATA")].into_iter().flatten() {
+        if let Ok(t) = std::fs::read_to_string(PathBuf::from(base).join("Dropbox").join("info.json")) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
+                for kind in ["personal", "business"] {
+                    if let Some(p) = v.get(kind).and_then(|x| x.get("path")).and_then(|x| x.as_str()) {
+                        dropbox.push(PathBuf::from(p));
+                    }
+                }
+            }
+        }
+    }
+    if let Some(h) = &home {
+        dropbox.push(h.join("Dropbox"));
+    }
+    for p in dropbox {
+        add("Dropbox", p);
+    }
+    if let Some(h) = &home {
+        add("iCloud Drive", h.join("iCloudDrive"));
+    }
+    out
+}
+
 #[tauri::command]
 pub fn open_folder(path: String) -> Result<(), String> {
     #[cfg(windows)]
@@ -168,6 +235,18 @@ mod tests {
         assert_eq!(nomes, ["zululog-2026-12-05_1200.db", "zululog-2026-12-04_1200.db", "zululog-2026-12-03_1200.db"]);
         assert!(d.join("outro.txt").exists());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn acha_a_pasta_do_onedrive() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-onedrive-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::env::set_var("OneDriveConsumer", &d);
+        let achadas = cloud_folders();
+        std::fs::remove_dir_all(&d).unwrap();
+        assert!(achadas.iter().any(|c| c.name == "OneDrive" && c.path == d.display().to_string()));
+        let mut vistos = std::collections::HashSet::new();
+        assert!(achadas.iter().all(|c| vistos.insert(c.path.to_lowercase())), "sem repetir: {achadas:?}");
     }
 
     #[test]

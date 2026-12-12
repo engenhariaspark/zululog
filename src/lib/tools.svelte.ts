@@ -2,7 +2,7 @@
 import { app } from './app.svelte';
 import { isTauri } from './store';
 
-export type ToolId = 'qsomgr' | 'check' | 'stats' | 'lazylog' | 'logprint' | 'awardrep' | 'net' | 'psk' | 'web' | 'cw' | 'clock' | 'help' | 'about';
+export type ToolId = 'qsomgr' | 'check' | 'stats' | 'falta' | 'lazylog' | 'logprint' | 'awardrep' | 'net' | 'psk' | 'web' | 'cw' | 'clock' | 'help' | 'about';
 export type MenuId = ToolId | 'qsl' | 'awards' | 'labels' | 'card' | 'qslprint';
 
 class Tools {
@@ -21,6 +21,10 @@ class Tools {
         return this.showQsl('papel', id === 'card' ? 'cartao' : undefined);
       case 'awards':
         return app.layout === 'classica' ? app.setBottom('diplomas') : app.setView('diplomas');
+      case 'falta':
+        if (app.layout === 'classica') return app.setBottom('falta');
+        this.open = 'falta';
+        return;
       case 'clock':
         return void this.openClock();
       default:

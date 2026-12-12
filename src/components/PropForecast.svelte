@@ -4,8 +4,20 @@
   import { dx } from '../lib/dxpath.svelte';
   import { prop } from '../lib/propagation.svelte';
   import { PRED_BANDS, bestHours, predict } from '../lib/hfpred';
+  import { bearing, distanceKm } from '../lib/geo';
+  import { dxccEntities } from '../lib/needed';
+  import type { Entity } from '../lib/types';
 
-  /** Previsão por hora (UTC) e banda até o DX que está sendo digitado. */
+  /**
+   * Previsão por hora (UTC) e banda até o DX que está sendo digitado, ou até um país escolhido
+   * (na caixa, ou pelo painel "O que falta", que passa `target`).
+   */
+  let { target }: { target?: Entity } = $props();
+  const ents = $derived(dxccEntities(app.cty.entities).slice().sort((a, b) => a.name.localeCompare(b.name)));
+  let pick = $state('');
+  const chosen = $derived(target ?? (pick ? ents.find((e) => e.name.toLowerCase() === pick.trim().toLowerCase()) : undefined));
+  const toPos = $derived(chosen ? { lat: chosen.lat, lon: chosen.lon } : dx.dxPos);
+  const toPath = $derived(chosen && dx.myPos ? { km: distanceKm(dx.myPos, chosen), az: bearing(dx.myPos, chosen) } : dx.path);
   let now = $state(new Date().getUTCHours());
   $effect(() => {
     const id = setInterval(() => (now = new Date().getUTCHours()), 60_000);
@@ -13,7 +25,7 @@
   });
   const sfi = $derived(prop.solar?.sfi ?? 120);
   const k = $derived(prop.solar?.k ?? 2);
-  const rows = $derived(dx.myPos && dx.dxPos ? predict(dx.myPos, dx.dxPos, sfi, k) : null);
+  const rows = $derived(dx.myPos && toPos ? predict(dx.myPos, toPos, sfi, k) : null);
   const bands = PRED_BANDS.map((b) => b[0]);
   const cur = $derived(app.draft.band);
   const cls = (v: number) => (v >= 0.75 ? 'g3' : v >= 0.5 ? 'g2' : v >= 0.2 ? 'g1' : '');
@@ -22,12 +34,20 @@
 <div class="fc">
   <div class="h">
     <b>{t('Previsão por hora e banda')}</b>
-    {#if dx.call && dx.info}<span>{t('até {0} · {1}', dx.call, dx.info.name)}{#if dx.path} · {Math.round(dx.path.km).toLocaleString()} km · {Math.round(dx.path.az)}°{/if}</span>{/if}
+    {#if chosen}<span>{t('até {0}', chosen.name)}{#if toPath}{` · ${Math.round(toPath.km).toLocaleString()} km · ${Math.round(toPath.az)}°`}{/if}</span>
+    {:else if dx.call && dx.info}<span>{t('até {0} · {1}', dx.call, dx.info.name)}{#if dx.path}{` · ${Math.round(dx.path.km).toLocaleString()} km · ${Math.round(dx.path.az)}°`}{/if}</span>{/if}
+    {#if !target}
+      <span class="pick">
+        <input list="zl-pred-paises" bind:value={pick} placeholder={t('ou escolha um país…')} title={t('Previsão até um país, sem precisar de indicativo')} />
+        {#if pick}<button class="ghost small" onclick={() => (pick = '')} title={t('Voltar ao indicativo digitado')}>✕</button>{/if}
+        <datalist id="zl-pred-paises">{#each ents as e (e.dxcc)}<option value={e.name}></option>{/each}</datalist>
+      </span>
+    {/if}
   </div>
   {#if !dx.myPos}
     <div class="note">{t('Coloque o grid da estação em Configurações → Estação.')}</div>
   {:else if !rows}
-    <div class="note">{t('Digite um indicativo para ver a previsão até ele.')}</div>
+    <div class="note">{t('Digite um indicativo ou escolha um país para ver a previsão.')}</div>
   {:else}
     <div class="wrap">
       <table>
@@ -74,6 +94,17 @@
   }
   .h span {
     color: var(--muted);
+    font-size: 12px;
+  }
+  .h .pick {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .h .pick input {
+    width: 210px;
+    padding: 3px 8px;
     font-size: 12px;
   }
   .wrap {

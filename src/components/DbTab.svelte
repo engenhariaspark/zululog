@@ -29,13 +29,38 @@
     db.refresh().catch(() => undefined);
     db.refreshMirror();
     loadTrash();
+    loadClouds();
   });
+
+  // pastas de nuvem sincronizadas deste PC: o backup copiado nelas sobe sozinho
+  let clouds = $state<{ name: string; path: string }[]>([]);
+  async function loadClouds() {
+    if (!isTauri()) return;
+    const { invoke } = await import('@tauri-apps/api/core');
+    clouds = await invoke<{ name: string; path: string }[]>('cloud_folders').catch(() => []);
+  }
+  const sep = (p: string) => (p.includes('/') && !p.includes('\\') ? '/' : '\\');
+  const norm = (x: string) => x.replace(/[\\/]+$/, '').toLowerCase();
+  const mirrorCloud = $derived(clouds.find((c) => db.cfg.mirror && norm(db.cfg.mirror).startsWith(norm(c.path))));
+  async function useCloud(c: { name: string; path: string }) {
+    const d = [c.path.replace(/[\\/]+$/, ''), 'ZuluLog', 'backup'].join(sep(c.path));
+    const { invoke } = await import('@tauri-apps/api/core');
+    try {
+      await invoke('ensure_dir', { path: d });
+    } catch (e) {
+      app.notify(String(e), 'erro');
+      return;
+    }
+    db.cfg.mirror = d;
+    db.save();
+    await app.backupNow();
+    await db.refreshMirror();
+  }
 
   async function pickMirror() {
     const { open } = await import('@tauri-apps/plugin-dialog');
     const d = await open({ directory: true, title: t('Pasta da cópia extra (Google Drive, OneDrive, pendrive…)') });
     if (typeof d === 'string') {
-      const norm = (x: string) => x.replace(/[\\/]+$/, '').toLowerCase();
       if (norm(d) === norm(db.dir())) {
         app.notify(t('A cópia extra precisa ser outra pasta, de preferência fora deste disco.'), 'erro');
         return;
@@ -130,6 +155,17 @@
     <button class="ghost" onclick={pickMirror}>{t('Escolher…')}</button>
     {#if db.cfg.mirror}<button class="ghost" onclick={clearMirror}>{t('Tirar')}</button>{/if}
   </div>
+  {#if clouds.length && !mirrorCloud}
+    <div class="clouds">
+      <span>{t('Nuvem neste PC:')}</span>
+      {#each clouds as c (c.path)}
+        <button class="small" onclick={() => useCloud(c)} title={t('Copiar cada backup para {0}', c.path)}>☁ {t('Usar o {0}', c.name)}</button>
+      {/each}
+    </div>
+  {:else if !clouds.length && isTauri() && !db.cfg.mirror}
+    <p class="note">{t('Nenhuma pasta do OneDrive, Google Drive ou Dropbox neste PC. Com o programa da nuvem instalado, a pasta aparece aqui para escolher com um clique.')}</p>
+  {/if}
+  {#if mirrorCloud}<p class="note ok">☁ {t('Cada backup vai também para o {0}, que manda para a nuvem sozinho. Se o PC queimar, o log está lá.', mirrorCloud.name)}</p>{/if}
   {#if db.cfg.mirror}
     {#if db.mirrorError}
       <p class="note err">{t('A última cópia extra falhou: {0}', db.mirrorError)}</p>
@@ -269,6 +305,17 @@
   }
   .r {
     text-align: right;
+  }
+  .clouds {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .note.ok {
+    color: var(--ok);
   }
   .note.err {
     color: var(--danger, #e5484d);

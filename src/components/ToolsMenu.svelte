@@ -13,6 +13,7 @@
     ['lazylog', '⌨', t('LazyLog (digitar log de papel)')],
     null,
     ['awards', '🏆', t('Gerenciador de diplomas')],
+    ['falta', '🎯', t('O que falta (DXCC)')],
     ['awardrep', '📄', t('Relatório de diplomas')],
     null,
     ['labels', '🏷', t('Designer de etiquetas')],

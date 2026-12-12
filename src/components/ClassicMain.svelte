@@ -19,6 +19,7 @@
   import AzimuthMap from './AzimuthMap.svelte';
   import BandMap from './BandMap.svelte';
   import PropForecast from './PropForecast.svelte';
+  import MissingPanel from './MissingPanel.svelte';
   import LogTable from './LogTable.svelte';
   import ClusterPanel from './ClusterPanel.svelte';
   import Awards from './Awards.svelte';
@@ -37,6 +38,7 @@
     ['before', t('Já trabalhado (F10)')],
     ['tempo', t('Tempo (F11)')],
     ['ft8', t('Alertas FT8 (F12)')],
+    ['falta', t('O que falta')],
     ['diplomas', t('Diplomas')],
     ['qsl', 'QSL Manager'],
   ];
@@ -135,6 +137,8 @@
         </div>
         {/if}
       </div>
+    {:else if app.bottomTab === 'falta'}
+      <div class="cell"><MissingPanel /></div>
     {:else if app.bottomTab === 'recent'}
       <div class="cell"><LogTable /></div>
     {:else if app.bottomTab === 'cluster'}

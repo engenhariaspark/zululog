@@ -46,7 +46,7 @@ export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel' | 'ft8
 export type Layout = 'classica' | 'moderna';
 /** Abas de cima da tela clássica (F1–F5) e de baixo (F6–F11 e as do programa). */
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
-export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'diplomas' | 'qsl' | 'papel';
+export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'falta' | 'diplomas' | 'qsl' | 'papel';
 
 export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'voz' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
 

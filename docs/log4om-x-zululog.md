@@ -91,5 +91,11 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 ### 14. Estatísticas em gráficos — ✅ feito na 0.30.0
 - Utilitários → Estatísticas em gráficos: resumo, por ano/mês, banda, hora UTC, modo, continente e 20 países; ver como tabela.
 
+### 15. Além do Log4OM — ✅ feito na 0.31.0
+- O que falta (DXCC) com spots ao vivo e previsão por entidade.
+- Previsão até um país escolhido (sem indicativo).
+- Backup na nuvem: acha OneDrive/Google Drive/Dropbox do PC e liga a cópia extra com um clique.
+
 ### Fora (de propósito)
 - Log em rede (MySQL) — só se houver mais de uma estação.
+- App de celular — o usuário não tem interesse (12/12/2026).
