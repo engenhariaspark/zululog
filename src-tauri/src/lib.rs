@@ -41,6 +41,7 @@ pub fn run() {
             rig::rig_connect,
             rig::rig_disconnect,
             rig::rig_set_freq,
+            rig::rig_set_mode,
             rig::rig_test,
             rig::rig_send_cw,
             rig::rig_stop_cw,

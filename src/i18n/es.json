@@ -1049,5 +1049,6 @@
  "No seu QTH": "En su QTH",
  "umidade": "humedad",
  "vento": "viento",
- "O que falta (DXCC)": "Lo que falta (DXCC)"
+ "O que falta (DXCC)": "Lo que falta (DXCC)",
+ "Ao clicar num spot do cluster, trocar também o modo do rádio (SSB → LSB/USB, CW, FT8/RTTY → DATA-U)": "Al hacer clic en un spot del cluster, cambiar también el modo del radio (SSB → LSB/USB, CW, FT8/RTTY → DATA-U)"
 }

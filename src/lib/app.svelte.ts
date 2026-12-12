@@ -13,7 +13,7 @@ import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
-import { bandOf, defaultRst } from './bands';
+import { bandOf, defaultRst, rigModeFor } from './bands';
 import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
@@ -219,7 +219,7 @@ class AppState {
       if (this.draft.rstRcvd === defaultRst(oldMode)) this.draft.rstRcvd = defaultRst(s.mode);
       this.draft.mode = s.mode;
     }
-    void rig.setFreq(s.freqKhz * 1000);
+    void rig.setFreq(s.freqKhz * 1000).then(() => (rig.spotMode ? rig.setMode(rigModeFor(s.mode, s.freqKhz / 1000)) : undefined));
   }
 
   /** Indicativo que o WSJT-X pôs no campo (para não atropelar o que o operador digitou). */

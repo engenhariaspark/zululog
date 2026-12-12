@@ -316,6 +316,8 @@
       <button onclick={addRig}>{t('Adicionar rádio')}</button>
     </div>
 
+    <label class="ck"><input type="checkbox" bind:checked={rig.spotMode} onchange={() => rig.saveSpotMode()} /> {t('Ao clicar num spot do cluster, trocar também o modo do rádio (SSB → LSB/USB, CW, FT8/RTTY → DATA-U)')}</label>
+
     {#if editing}
       <div class="edit">
         {#key editing.id}<RigForm profile={editing} />{/key}

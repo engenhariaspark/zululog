@@ -128,6 +128,10 @@ impl Vfos {
 trait Rig: Send {
     fn read(&mut self) -> Result<(u64, String), String>;
     fn set_freq(&mut self, hz: u64) -> Result<(), String>;
+    /// Troca o modo do rádio. `mode` no nosso nome: LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L.
+    fn set_mode(&mut self, _mode: &str) -> Result<(), String> {
+        Err("este rádio não troca o modo pelo CAT".into())
+    }
     /// `Ok(Some(tx))` = split ligado transmitindo em `tx`; `Ok(None)` = sem split.
     /// `Err` = o rádio/protocolo não informa o split (o laço para de perguntar).
     fn read_split(&mut self) -> Result<Option<u64>, String> {
@@ -222,6 +226,88 @@ pub(crate) fn yaesu_mode(code: &str) -> String {
     .into()
 }
 
+/// Comando de modo da Kenwood/Elecraft. DATA = USB/LSB com "DA1" (TS-590/890; quem não tem ignora).
+pub(crate) fn kenwood_mode_cmd(mode: &str) -> Option<String> {
+    let (md, da) = match mode {
+        "LSB" => ("1", Some(0)),
+        "USB" => ("2", Some(0)),
+        "CW" => ("3", None),
+        "FM" => ("4", None),
+        "AM" => ("5", None),
+        "RTTY" => ("6", None),
+        "DATA-U" => ("2", Some(1)),
+        "DATA-L" => ("1", Some(1)),
+        _ => return None,
+    };
+    Some(match da {
+        Some(d) => format!("MD{md};DA{d};"),
+        None => format!("MD{md};"),
+    })
+}
+
+/// Comando de modo da Yaesu nova (FT-991, FT-710, FTDX10/101, FT-891, FT-950…): "MD0x;".
+pub(crate) fn yaesu_mode_cmd(mode: &str) -> Option<String> {
+    let c = match mode {
+        "LSB" => "1",
+        "USB" => "2",
+        "CW" => "3",
+        "FM" => "4",
+        "AM" => "5",
+        "RTTY" => "6",
+        "DATA-L" => "8",
+        "DATA-U" => "C",
+        _ => return None,
+    };
+    Some(format!("MD0{c};"))
+}
+
+/// Icom CI-V: byte do modo (comando 0x06) e se liga o modo DATA (0x1A 0x06).
+pub(crate) fn icom_mode_code(mode: &str) -> Option<(u8, bool)> {
+    Some(match mode {
+        "LSB" => (0x00, false),
+        "USB" => (0x01, false),
+        "AM" => (0x02, false),
+        "CW" => (0x03, false),
+        "RTTY" => (0x04, false),
+        "FM" => (0x05, false),
+        "DATA-U" => (0x01, true),
+        "DATA-L" => (0x00, true),
+        _ => return None,
+    })
+}
+
+/// FT-817/857/897: byte do modo do comando 0x07 (DIG = 0x0A).
+pub(crate) fn yaesu_old_mode_code(mode: &str) -> Option<u8> {
+    Some(match mode {
+        "LSB" => 0x00,
+        "USB" => 0x01,
+        "CW" => 0x02,
+        "AM" => 0x04,
+        "FM" => 0x08,
+        "DATA-U" | "DATA-L" | "RTTY" => 0x0A,
+        _ => return None,
+    })
+}
+
+/// Hamlib (rigctld): nome do modo.
+pub(crate) fn hamlib_mode_name(mode: &str) -> Option<&'static str> {
+    Some(match mode {
+        "LSB" => "LSB",
+        "USB" => "USB",
+        "CW" => "CW",
+        "AM" => "AM",
+        "FM" => "FM",
+        "RTTY" => "RTTY",
+        "DATA-U" => "PKTUSB",
+        "DATA-L" => "PKTLSB",
+        _ => return None,
+    })
+}
+
+fn no_mode(mode: &str) -> String {
+    format!("modo {mode} não existe neste rádio")
+}
+
 struct AsciiRig {
     port: Box<dyn serialport::SerialPort>,
     kind: Ascii,
@@ -301,6 +387,15 @@ impl Rig for AsciiRig {
 
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
         let cmd = fa_command(self.kind == Ascii::Kenwood, self.fa_digits, hz);
+        self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    fn set_mode(&mut self, mode: &str) -> Result<(), String> {
+        let cmd = match self.kind {
+            Ascii::Kenwood => kenwood_mode_cmd(mode),
+            Ascii::Yaesu => yaesu_mode_cmd(mode),
+        }
+        .ok_or_else(|| no_mode(mode))?;
         self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
     }
 
@@ -459,6 +554,11 @@ impl Rig for YaesuOld {
         self.cmd([b[0], b[1], b[2], b[3], 0x01], 1).map(|_| ())
     }
 
+    fn set_mode(&mut self, mode: &str) -> Result<(), String> {
+        let c = yaesu_old_mode_code(mode).ok_or_else(|| no_mode(mode))?;
+        self.cmd([c, 0, 0, 0, 0x07], 1).map(|_| ())
+    }
+
     fn key_line(&mut self, rts: bool, on: bool) -> Result<(), String> {
         serial_line(&mut self.port, rts, on)
     }
@@ -592,6 +692,20 @@ impl Rig for IcomRig {
         self.ask(0x05, &hz_to_bcd(hz)).map(|_| ())
     }
 
+    /// 0x06 = modo; 0x1A 0x06 = modo DATA (IC-7300, IC-705, IC-7610, IC-9700…). Rádio sem o
+    /// comando DATA só reclama quando pedimos DATA ligado.
+    fn set_mode(&mut self, mode: &str) -> Result<(), String> {
+        let (code, data) = icom_mode_code(mode).ok_or_else(|| no_mode(mode))?;
+        self.ask(0x06, &[code])?;
+        if matches!(code, 0x00 | 0x01) {
+            let r = self.ask(0x1A, &if data { [0x06, 0x01, 0x01] } else { [0x06, 0x00, 0x00] });
+            if data {
+                r?;
+            }
+        }
+        Ok(())
+    }
+
     /// 0x0F = split (00 desligado, 01 ligado). 0x25 01 = frequência do VFO que
     /// não está selecionado (IC-7300, IC-705, IC-9700…); sem ele não mostramos TX.
     fn read_split(&mut self) -> Result<Option<u64>, String> {
@@ -699,6 +813,13 @@ impl Rig for Rigctld {
         self.line().map(|_| ())
     }
 
+    /// "M modo 0" (0 = filtro padrão do rádio para o modo).
+    fn set_mode(&mut self, mode: &str) -> Result<(), String> {
+        let m = hamlib_mode_name(mode).ok_or_else(|| no_mode(mode))?;
+        self.writer.write_all(format!("M {m} 0\n").as_bytes()).map_err(|e| e.to_string())?;
+        self.line().map(|_| ())
+    }
+
     /// "s" = split (0/1) + VFO de TX; "i" = frequência de TX.
     fn read_split(&mut self) -> Result<Option<u64>, String> {
         self.writer.write_all(b"s\n").map_err(|e| e.to_string())?;
@@ -793,6 +914,7 @@ fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
 
 enum Cmd {
     SetFreq(u64),
+    SetMode(String),
     /// CW pelo rádio: `line` vazio = texto pelo CAT; "dtr"/"rts" = chaveia a linha da porta do CAT.
     SendCw { text: String, wpm: u32, line: String },
     StopCw,
@@ -903,6 +1025,11 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
                 match cmd {
                     Cmd::SetFreq(hz) => {
                         if let Err(e) = rig.set_freq(hz) {
+                            emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
+                        }
+                    }
+                    Cmd::SetMode(m) => {
+                        if let Err(e) = rig.set_mode(&m) {
                             emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
                         }
                     }
@@ -1062,6 +1189,15 @@ pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
     }
 }
 
+/// Troca o modo do rádio (LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L).
+#[tauri::command]
+pub fn rig_set_mode(mgr: State<'_, RigManager>, mode: String) -> Result<(), String> {
+    match mgr.0.lock().unwrap().as_ref() {
+        Some(r) => r.tx.send(Cmd::SetMode(mode)).map_err(|e| e.to_string()),
+        None => Err("rádio não conectado".into()),
+    }
+}
+
 /// CW pelo rádio do CAT (texto pelo CAT ou linha DTR/RTS da mesma porta).
 #[tauri::command]
 pub fn rig_send_cw(mgr: State<'_, RigManager>, text: String, wpm: u32, line: String) -> Result<(), String> {
@@ -1098,6 +1234,27 @@ pub fn rig_stop_cw(mgr: State<'_, RigManager>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn comandos_de_modo() {
+        assert_eq!(yaesu_mode_cmd("USB").as_deref(), Some("MD02;"));
+        assert_eq!(yaesu_mode_cmd("DATA-U").as_deref(), Some("MD0C;"));
+        assert_eq!(yaesu_mode_cmd("CW").as_deref(), Some("MD03;"));
+        assert_eq!(kenwood_mode_cmd("LSB").as_deref(), Some("MD1;DA0;"));
+        assert_eq!(kenwood_mode_cmd("DATA-U").as_deref(), Some("MD2;DA1;"));
+        assert_eq!(kenwood_mode_cmd("CW").as_deref(), Some("MD3;"));
+        assert_eq!(icom_mode_code("DATA-U"), Some((0x01, true)));
+        assert_eq!(icom_mode_code("USB"), Some((0x01, false)));
+        assert_eq!(yaesu_old_mode_code("DATA-U"), Some(0x0A));
+        assert_eq!(hamlib_mode_name("DATA-U"), Some("PKTUSB"));
+        assert_eq!(yaesu_mode_cmd("DV"), None);
+        // ida e volta com a leitura do modo
+        for m in ["LSB", "USB", "CW", "FM", "AM", "RTTY", "DATA-U", "DATA-L"] {
+            let c = yaesu_mode_cmd(m).unwrap();
+            assert_eq!(yaesu_mode(&c[3..c.len() - 1]), m);
+            assert_eq!(hamlib_mode(hamlib_mode_name(m).unwrap()), m);
+        }
+    }
 
     #[test]
     fn ptt_ascii() {

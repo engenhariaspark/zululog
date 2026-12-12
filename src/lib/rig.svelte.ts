@@ -250,6 +250,20 @@ class RigStore {
     await invoke('rig_set_freq', { hz: Math.round(hz) }).catch(() => undefined);
   }
 
+  /** Clicar num spot troca também o modo do rádio (SSB → LSB/USB, CW, digitais → DATA-U). */
+  spotMode = $state(localStorage.getItem('zululog.rig.spotmode') !== '0');
+  saveSpotMode() {
+    localStorage.setItem('zululog.rig.spotmode', this.spotMode ? '1' : '0');
+  }
+
+  /** Manda o modo ao rádio (nome do CAT: LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L). */
+  async setMode(mode: string | undefined) {
+    if (!mode || !isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return;
+    // manda sempre: Icom e Kenwood leem "USB" mesmo em USB-DATA, então comparar com o lido engana
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('rig_set_mode', { mode }).catch(() => undefined);
+  }
+
   async listPorts(): Promise<PortInfo[]> {
     if (!isTauri()) return [];
     const { invoke } = await import('@tauri-apps/api/core');

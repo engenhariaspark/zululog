@@ -90,3 +90,15 @@ export function toAdifMode(mode: string, submode?: string): { mode: string; subm
 export function defaultRst(mode: string): string {
   return modeDef(mode)?.rst ?? '59';
 }
+
+/**
+ * Modo para mandar ao rádio (CAT) a partir do modo do log: SSB = LSB abaixo de 10 MHz (fora os 60 m) e USB acima;
+ * digitais pela placa de som = DATA-U. `undefined` = não mexer no modo do rádio.
+ */
+export function rigModeFor(mode: string, mhz: number): string | undefined {
+  const up = mode.toUpperCase();
+  if (up === 'SSB' || up === 'SSTV') return mhz < 10 && !(mhz >= 5.06 && mhz <= 5.45) ? 'LSB' : 'USB';
+  if (up === 'USB' || up === 'LSB' || up === 'AM' || up === 'FM' || up === 'CW') return up;
+  if (up === 'DIGITALVOICE') return undefined;
+  return modeGroup(up) === 'DIGI' ? 'DATA-U' : undefined;
+}

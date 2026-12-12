@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rigModeFor } from './bands';
 import { parseLazy, isCall } from './lazylog';
 import { awardReport, awardReportCsv, logbookHtml } from './reports';
 import { buildWebPage } from './webpage';
@@ -104,5 +105,19 @@ describe('CW', () => {
     expect(g).toBe('KKKKK KKKKK KKKKK');
     expect(score('PY2ABC', 'PY2ABC')).toMatchObject({ pct: 100 });
     expect(score('PY2ABC', 'PY2AC').right).toBe(5);
+  });
+});
+
+describe('modo do rádio pelo spot', () => {
+  it('SSB conforme a banda, digitais em DATA-U', () => {
+    expect(rigModeFor('SSB', 7.15)).toBe('LSB');
+    expect(rigModeFor('SSB', 14.2)).toBe('USB');
+    expect(rigModeFor('SSB', 5.357)).toBe('USB');
+    expect(rigModeFor('SSB', 3.7)).toBe('LSB');
+    expect(rigModeFor('CW', 14.025)).toBe('CW');
+    expect(rigModeFor('FT8', 7.074)).toBe('DATA-U');
+    expect(rigModeFor('RTTY', 14.08)).toBe('DATA-U');
+    expect(rigModeFor('FM', 145.5)).toBe('FM');
+    expect(rigModeFor('DIGITALVOICE', 145.5)).toBeUndefined();
   });
 });
