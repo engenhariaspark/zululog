@@ -5,29 +5,13 @@
 import { t } from './i18n';
 import { isTauri } from './store';
 import { REF_SOURCES, parseRefList, type RefListId } from './reflists';
+import { listDelete, listGet, listPut } from './idblists';
 
 const META = (id: RefListId) => 'zululog.lista.' + id;
 
 interface Meta {
   count: number;
   date: string;
-}
-
-function idb(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('zululog-listas', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('listas');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-async function idbDo<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await idb();
-  return new Promise((res, rej) => {
-    const req = f(db.transaction('listas', mode).objectStore('listas'));
-    req.onsuccess = () => res(req.result);
-    req.onerror = () => rej(req.error);
-  });
 }
 
 function readMeta(id: RefListId): Meta | null {
@@ -59,7 +43,7 @@ class RefLists {
   private async load(id: RefListId) {
     this.loading.add(id);
     try {
-      const rows = await idbDo<[string, string][] | undefined>('readonly', (s) => s.get(id));
+      const rows = await listGet<[string, string][]>(id);
       if (rows?.length) {
         this.maps.set(id, new Map(rows));
         this.version++;
@@ -87,7 +71,7 @@ class RefLists {
       }
       const rows = parseRefList(id, text);
       if (rows.length < 100) throw new Error(t('o arquivo baixado não parece a lista do {0}', src.name));
-      await idbDo('readwrite', (s) => s.put(rows, id));
+      await listPut(id, rows);
       const meta = { count: rows.length, date: new Date().toISOString().slice(0, 10) };
       localStorage.setItem(META(id), JSON.stringify(meta));
       this.meta[id] = meta;
@@ -103,7 +87,7 @@ class RefLists {
 
   async remove(id: RefListId) {
     try {
-      await idbDo('readwrite', (s) => s.delete(id));
+      await listDelete(id);
     } catch {
       /* nada */
     }

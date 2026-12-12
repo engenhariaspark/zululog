@@ -189,6 +189,12 @@ class LookupStore {
     }
   }
 
+  /** Consulta sem mexer na ficha da tela (para completar QSOs antigos em massa). Erro de login sobe. */
+  async quiet(call: string): Promise<CallData | undefined> {
+    if (!this.active) return undefined;
+    return this.client.lookup(call);
+  }
+
   /** Consulta o indicativo; devolve os dados se ainda for o indicativo pedido por último. */
   async lookup(call: string): Promise<CallData | undefined> {
     const my = ++this.seq;

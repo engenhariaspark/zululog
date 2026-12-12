@@ -6,6 +6,7 @@
   const ITEMS: ([MenuId, string, string] | null)[] = [
     ['qsl', '✉', 'QSL Manager'],
     ['qsomgr', '☰', t('Gerenciador de QSOs')],
+    ['check', '✔', t('Conferir o log (repetidos e erros)')],
     ['clock', '🕓', t('Relógio UTC')],
     ['logprint', '🖶', t('Imprimir o logbook')],
     ['lazylog', '⌨', t('LazyLog (digitar log de papel)')],

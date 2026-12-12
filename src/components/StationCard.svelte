@@ -2,6 +2,8 @@
   import { LOCALE, t } from '../lib/i18n';
   import type { CallData } from '../lib/qrz';
   import { isTauri } from '../lib/store';
+  import { lotwActivity } from '../lib/lotwact.svelte';
+  import LotwBadge from './LotwBadge.svelte';
 
   /** Ficha da estação vinda do QRZ.com/HamQTH: foto grande, nome, endereço, licença e QSL. */
   let { d, km, az, fit = false }: { d: CallData; km?: number; az?: number; fit?: boolean } = $props();
@@ -76,7 +78,7 @@
     </div>
 
     <div class="tags">
-      {#if d.lotw}<em class="ok">{t('LoTW')}</em>{/if}
+      {#if lotwActivity.meta}<LotwBadge call={d.call} />{:else if d.lotw}<em class="ok">{t('LoTW')}</em>{/if}
       {#if d.eqsl}<em class="ok">{t('eQSL')}</em>{/if}
       {#if d.qslVia}<em title={t('QSL via')}>{t('QSL: {0}', d.qslVia)}</em>{/if}
       {#if d.aliases}<em title={t('Outros indicativos')}>{t('Também: {0}', d.aliases)}</em>{/if}

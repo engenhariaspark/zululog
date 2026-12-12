@@ -9,6 +9,7 @@
   import { lookup } from '../lib/net.svelte';
   import StationCard from './StationCard.svelte';
   import ClubBadges from './ClubBadges.svelte';
+  import LotwBadge from './LotwBadge.svelte';
   import { autoLookup } from '../lib/autolookup.svelte';
 
   let now = $state(Date.now());
@@ -81,6 +82,7 @@
       <span class="mono callsign">{call}</span>
       {#if alert}<span class="badge {alert}">{ALERT_TEXT[alert]}</span>{/if}
       <ClubBadges {call} />
+      <LotwBadge {call} />
     </div>
 
     <div class="detail">

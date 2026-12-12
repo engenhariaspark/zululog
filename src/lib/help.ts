@@ -224,8 +224,23 @@ export const HELP: HelpTopic[] = [
     body: `<p>Filtre por indicativo (aceita <code>*</code>: <code>PY2*</code>), período, banda, modo, país, confirmação, repetidos ou QSOs sem país/grid/nome. As ações valem para os escolhidos (todos do filtro, se não desmarcar nenhum):</p>
 <ul><li><b>Aplicar</b>: troca um campo em todos (operador, meu grid, potência, QSL via, concurso…). Vazio apaga o campo.</li>
 <li><b>Recalcular país</b>: refaz país, continente e zonas pela base de países.</li>
+<li><b>Completar pela ficha</b>: consulta cada indicativo no QRZ.com/HamQTH (uma vez por indicativo, sem pressa) e preenche só o que está <b>vazio</b>: nome, QTH, grid, estado, condado dos EUA (CNTY), QSL via e IOTA. Bom para os QSOs importados contarem no WAS, USA-CA e VUCC. Dá para parar no meio; o que já foi completado fica gravado.</li>
 <li><b>Exportar ADIF</b> só dos escolhidos.</li>
-<li><b>Excluir</b>: pede confirmação e faz backup antes.</li></ul>`,
+<li><b>Excluir</b>: pede confirmação e faz backup antes.</li></ul>
+<p>Em <b>Confirmação</b> há também "DX usa o LoTW (esperar)" e "DX não usa o LoTW (cartão)", depois de baixar a lista do LoTW no QSL Manager.</p>`,
+  },
+  {
+    id: 'conferir',
+    group: 'Utilitários',
+    title: 'Conferir o log (repetidos e erros)',
+    body: `<p><b>Utilitários → Conferir o log</b> procura: <b>repetidos</b> (mesmo indicativo, banda e modo a poucos minutos; o primeiro de cada grupo fica e o botão apaga os outros), <b>frequência fora da banda</b> (botão corrige a banda pela frequência), <b>data no futuro</b> ou impossível, <b>indicativo estranho</b>, <b>grid inválido</b>, <b>fim antes do início</b> e <b>sem país</b> (botão recalcula). Cada linha tem Editar e Excluir. O que é apagado vai para a lixeira, com backup antes.</p>`,
+  },
+  {
+    id: 'lotwatividade',
+    group: 'QSL e diplomas',
+    title: 'Quem usa o LoTW',
+    body: `<p>Em <b>QSL Manager → Resumo</b>, <b>Baixar a lista da ARRL</b> traz a data do último envio de cada indicativo ao LoTW (cerca de 240 mil). Depois disso a lista se atualiza sozinha a cada 7 dias.</p>
+<p>A ficha do indicativo mostra um selo: <b>verde</b> = enviou nos últimos 3 meses (vale esperar a confirmação), <b>amarelo</b> = 3 a 12 meses, <b>vermelho</b> = parado há mais de 1 ano, <b>cinza</b> = não usa o LoTW (mande cartão ou eQSL). O resumo conta quantos QSOs sem confirmação estão em cada caso.</p>`,
   },
   {
     id: 'lazylog',

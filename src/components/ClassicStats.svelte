@@ -14,6 +14,7 @@
   import CallPanel from './CallPanel.svelte';
   import { addressLines } from '../lib/station';
   import StationCard from './StationCard.svelte';
+  import LotwBadge from './LotwBadge.svelte';
   import ClubBadges from './ClubBadges.svelte';
   import { prop } from '../lib/propagation.svelte';
   import { weatherText } from '../lib/propagation';
@@ -148,6 +149,7 @@
                 {#if dx.path}<span>{Math.round(dx.path.km).toLocaleString(LOCALE)} km</span><span>{Math.round(dx.path.az)}°</span>{/if}
               </div>
               {#if matrix}<div class="n">{t('{0} QSOs com este país', matrix.qsos)}</div>{/if}
+              <div class="n"><LotwBadge call={dx.call} /></div>
               {#if lookup.loading}<div class="n">{t('Consultando…')}</div>{/if}
             </div>
           {:else}

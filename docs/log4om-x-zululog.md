@@ -83,9 +83,11 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **USA-CA** (condados dos EUA, campo CNTY) e **VUCC** (grids de 6 m para cima + satélite) com **mapa de grids**.
 - **Diplomas do usuário** (como o Award Manager do Log4OM): campo, lista de referências, filtros, confirmações; modelos Estados do Brasil e Áreas de prefixo; exportar/abrir .json.
 
-### Próximos (levantados em 12/12/2026, ainda não feitos)
-- Atualizar QSOs antigos em massa pela ficha do QRZ/HamQTH e recalcular país/zonas com a Big CTY nova.
-- Data do último envio do DX ao LoTW (lista de atividade da ARRL).
-- Achar QSOs duplicados e suspeitos.
+### 13. Manutenção do log e LoTW — ✅ feito na 0.29.0
+- **Completar pela ficha** (Gerenciador de QSOs): QRZ.com/HamQTH preenche nome, QTH, grid, estado, condado, QSL via e IOTA vazios; "Recalcular país" pela Big CTY já existia.
+- **Quem usa o LoTW**: lista de atividade da ARRL (último envio de cada indicativo), selo na ficha, resumo no QSL Manager e filtro no Gerenciador.
+- **Conferir o log**: repetidos, frequência fora da banda, datas, indicativo e grid inválidos, fim antes do início, sem país.
+
+### Próximos (ainda não feitos)
 - Gráficos de estatística (ano, banda, modo, hora).
 - Log em rede (MySQL) — só se houver mais de uma estação.

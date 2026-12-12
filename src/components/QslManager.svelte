@@ -8,6 +8,8 @@
   import QslSync from './QslSync.svelte';
   import PaperQsl from './PaperQsl.svelte';
   import { tools } from '../lib/tools.svelte';
+  import { lotwActivity } from '../lib/lotwact.svelte';
+  import { lotwStatus } from '../lib/lotwact';
 
   /** Tudo de QSL num lugar: resumo, serviços online, cartões/etiquetas e marcação manual. */
   type Tab = 'resumo' | 'online' | 'papel' | 'marcar';
@@ -30,6 +32,27 @@
 
   const sum = $derived(tab === 'resumo' ? qslSummary(app.log) : []);
   const tot = $derived(totals(app.log));
+  /** QSOs sem confirmação: o DX envia ao LoTW (esperar) ou não (mandar cartão). */
+  const lotwSplit = $derived.by(() => {
+    const m = tab === 'resumo' ? lotwActivity.list() : undefined;
+    if (!m) return null;
+    const now = new Date();
+    const calls = { esperar: new Set<string>(), cartao: new Set<string>() };
+    let esperar = 0;
+    let cartao = 0;
+    for (const q of app.log) {
+      if (q.lotwRcvd === 'Y' || q.qslRcvd === 'Y') continue;
+      const st = lotwStatus(m, q.call, now);
+      if (st.level === 'recente' || st.level === 'antigo') {
+        esperar++;
+        calls.esperar.add(q.call);
+      } else {
+        cartao++;
+        calls.cartao.add(q.call);
+      }
+    }
+    return { esperar, cartao, ce: calls.esperar.size, cc: calls.cartao.size };
+  });
   const n = (v: number | undefined) => (v === undefined ? '—' : v.toLocaleString(LOCALE));
   const pct = (a: number | undefined, b: number) => (a === undefined || !b ? '' : `${Math.round((a / b) * 100)}%`);
 
@@ -97,6 +120,22 @@
             {/each}
           </tbody>
         </table>
+        <div class="lotwbox">
+          <div class="lh">
+            <b>{t('Quem usa o LoTW')}</b>
+            {#if lotwActivity.meta}<span class="muted">{t('lista da ARRL de {0} ({1} indicativos; atualiza sozinha a cada 7 dias)', lotwActivity.meta.date.split('-').reverse().join('/'), n(lotwActivity.meta.count))}</span>{/if}
+            <button class="small" disabled={lotwActivity.busy} onclick={() => lotwActivity.download()}>{lotwActivity.busy ? t('Baixando…') : lotwActivity.meta ? t('Atualizar agora') : t('Baixar a lista da ARRL')}</button>
+            {#if lotwActivity.msg}<span class="muted">{lotwActivity.msg}</span>{/if}
+          </div>
+          {#if lotwSplit}
+            <div class="cards">
+              <div class="card"><b class="mono ok">{n(lotwSplit.esperar)}</b><span>{t('QSOs sem confirmação com quem enviou ao LoTW no último ano ({0} indicativos): vale esperar', n(lotwSplit.ce))}</span></div>
+              <div class="card"><b class="mono warn">{n(lotwSplit.cartao)}</b><span>{t('QSOs sem confirmação com quem não usa o LoTW ou parou há mais de 1 ano ({0} indicativos): cartão ou eQSL', n(lotwSplit.cc))}</span></div>
+            </div>
+          {:else if !lotwActivity.meta}
+            <p class="muted">{t('Com a lista, a ficha do indicativo mostra quando ele enviou o log ao LoTW pela última vez, e aqui você vê quais QSOs vale esperar e quais pedem cartão. O Gerenciador de QSOs também filtra por isso.')}</p>
+          {/if}
+        </div>
         <p class="tip">{t('Cartão recebido pelo correio? Use "Marcar enviados / recebidos". Etiquetas e cartões saem em "Cartões e etiquetas".')}</p>
       </div>
     {:else if tab === 'online'}
@@ -144,6 +183,28 @@
 </section>
 
 <style>
+  .lotwbox {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .lotwbox .lh {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .lotwbox .muted,
+  .lotwbox p.muted {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0;
+  }
   .mgr {
     display: flex;
     flex-direction: column;

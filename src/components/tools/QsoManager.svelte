@@ -6,6 +6,10 @@
   import { saveTextFile } from '../../lib/fileio';
   import { ask } from '../../lib/ask.svelte';
   import type { Qso } from '../../lib/types';
+  import { lookup } from '../../lib/net.svelte';
+  import { completeFromLookup, lookupCall, needsFill, FILL_FIELDS, type FillField } from '../../lib/bulkfill';
+  import { lotwActivity } from '../../lib/lotwact.svelte';
+  import { lotwStatus } from '../../lib/lotwact';
 
   /**
    * Gerenciador de QSOs: achar QSOs por vários filtros e mexer em muitos de uma vez
@@ -17,8 +21,8 @@
   let band = $state('');
   let mode = $state('');
   let country = $state('');
-  let conf = $state<'' | 'any' | 'none' | 'lotw' | 'qsl' | 'eqsl' | 'nolotw'>('');
-  let only = $state<'' | 'dup' | 'nocountry' | 'nogrid' | 'noname'>('');
+  let conf = $state<'' | 'any' | 'none' | 'lotw' | 'qsl' | 'eqsl' | 'nolotw' | 'wait' | 'card'>('');
+  let only = $state<'' | 'dup' | 'nocountry' | 'nogrid' | 'noname' | 'nostate' | 'nocounty'>('');
 
   const CONF: [typeof conf, string][] = [
     ['', t('Qualquer confirmação')],
@@ -28,6 +32,8 @@
     ['qsl', t('Cartão recebido')],
     ['eqsl', t('eQSL recebido')],
     ['nolotw', t('Não enviados ao LoTW')],
+    ['wait', t('Sem confirmação, DX usa o LoTW (esperar)')],
+    ['card', t('Sem confirmação, DX não usa o LoTW (cartão)')],
   ];
   const ONLY: [typeof only, string][] = [
     ['', t('Todos')],
@@ -35,7 +41,11 @@
     ['nocountry', t('Sem país')],
     ['nogrid', t('Sem grid')],
     ['noname', t('Sem nome')],
+    ['nostate', t('EUA sem estado')],
+    ['nocounty', t('EUA sem condado')],
   ];
+  const US = new Set([291, 6, 110]);
+  const lotwMap = $derived(conf === 'wait' || conf === 'card' ? lotwActivity.list() : undefined);
 
   /** QSOs repetidos: mesmo indicativo, banda e modo com menos de 10 minutos de diferença. */
   const dupIds = $derived.by(() => {
@@ -74,10 +84,17 @@
       if (conf === 'qsl' && !Q) return false;
       if (conf === 'eqsl' && !E) return false;
       if (conf === 'nolotw' && q.lotwSent === 'Y') return false;
+      if (conf === 'wait' || conf === 'card') {
+        if (!lotwMap || L || Q) return false;
+        const lv = lotwStatus(lotwMap, q.call).level;
+        if ((lv === 'recente' || lv === 'antigo') !== (conf === 'wait')) return false;
+      }
       if (only === 'dup' && (q.id === undefined || !dupIds.has(q.id))) return false;
       if (only === 'nocountry' && q.country) return false;
       if (only === 'nogrid' && q.grid) return false;
       if (only === 'noname' && q.name) return false;
+      if (only === 'nostate' && (!q.dxcc || !US.has(q.dxcc) || q.extra.STATE)) return false;
+      if (only === 'nocounty' && (!q.dxcc || !US.has(q.dxcc) || q.extra.CNTY)) return false;
       return true;
     });
   });
@@ -162,6 +179,69 @@
       app.notify(t('{0} QSOs corrigidos', changed.length));
     } finally {
       busy = false;
+    }
+  }
+
+  // ---- completar pela ficha do QRZ.com / HamQTH
+  const FILL_LABEL: Record<FillField, string> = {
+    name: t('Nome'),
+    qth: 'QTH',
+    grid: 'Grid',
+    state: t('Estado'),
+    county: t('Condado (EUA)'),
+    qslVia: t('QSL via'),
+    iota: 'IOTA',
+  };
+  let fillOpen = $state(false);
+  let fillWant = $state<Record<FillField, boolean>>({ name: true, qth: true, grid: true, state: true, county: true, qslVia: true, iota: true });
+  let fillRun = $state<{ done: number; total: number; changed: number; calls: number; stop: boolean; msg: string } | null>(null);
+
+  async function fillFromLookup() {
+    const want = FILL_FIELDS.filter((f) => fillWant[f]);
+    const todo = chosen.filter((q) => needsFill(q, want));
+    if (!want.length) return app.notify(t('Marque pelo menos um campo.'), 'erro');
+    if (!todo.length) return app.notify(t('Nenhum dos {0} QSOs escolhidos tem esses campos vazios.', chosen.length));
+    const byCall = new Map<string, Qso[]>();
+    for (const q of todo) {
+      const c = lookupCall(q.call);
+      if (c.length >= 3) byCall.set(c, [...(byCall.get(c) ?? []), q]);
+    }
+    if (!(await ask(t('Consultar {0} indicativos no {1} para completar {2} QSOs? Só os campos vazios são preenchidos; pode levar alguns minutos.', byCall.size, lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH', todo.length)))) return;
+    fillRun = { done: 0, total: byCall.size, changed: 0, calls: 0, stop: false, msg: '' };
+    let pending: Qso[] = [];
+    const flush = async () => {
+      if (!pending.length) return;
+      await app.updateMany(pending);
+      pending = [];
+    };
+    try {
+      for (const [c, qs] of byCall) {
+        if (fillRun.stop) break;
+        let d;
+        try {
+          d = await lookup.quiet(c);
+        } catch (e) {
+          fillRun.msg = '⚠ ' + (e instanceof Error ? e.message : String(e));
+          break;
+        }
+        if (d) fillRun.calls++;
+        for (const q of qs) {
+          const r = completeFromLookup(q, d, want);
+          if (r.fields.length) {
+            pending.push(r.qso);
+            fillRun.changed++;
+          }
+        }
+        fillRun.done++;
+        if (pending.length >= 25) await flush();
+        await new Promise((r) => setTimeout(r, 250)); // sem pressa: não sobrecarregar o serviço
+      }
+      await flush();
+      if (!fillRun.msg) fillRun.msg = fillRun.stop ? t('Parado.') : t('Pronto.');
+      app.notify(t('{0} QSOs completados pela ficha', fillRun.changed));
+    } catch (e) {
+      await flush().catch(() => undefined);
+      fillRun.msg = '⚠ ' + (e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -267,12 +347,36 @@
     </label>
     <button disabled={busy || !chosen.length} onclick={applyField}>{t('Aplicar nos {0}', chosen.length)}</button>
     <button disabled={busy || !chosen.length} onclick={refreshCountry} title={t('Refaz país, continente e zonas pela base de países')}>{t('Recalcular país')}</button>
+    <button disabled={busy || !chosen.length} class:primary={fillOpen} onclick={() => (fillOpen = !fillOpen)} title={t('Preenche nome, QTH, grid, estado, condado… que estão vazios, pela ficha do QRZ.com ou HamQTH')}>{t('Completar pela ficha…')}</button>
     <button disabled={!chosen.length} onclick={exportSel}>{t('Exportar ADIF')}</button>
     <button class="danger" disabled={busy || !chosen.length} onclick={deleteSel}>{t('Excluir {0}', chosen.length)}</button>
   </div>
+
+  {#if fillOpen}
+    <div class="row fill">
+      {#if !lookup.active}
+        <span class="hint">{t('Ligue a consulta ao QRZ.com ou HamQTH em Configurações → Consulta (só no programa instalado).')}</span>
+      {:else}
+        <span class="hint">{t('Preencher quando vazio:')}</span>
+        {#each FILL_FIELDS as f (f)}<label class="ck"><input type="checkbox" bind:checked={fillWant[f]} /> {FILL_LABEL[f]}</label>{/each}
+        <span class="grow"></span>
+        {#if fillRun && fillRun.done < fillRun.total && !fillRun.msg}
+          <span class="hint">{t('{0} de {1} indicativos · {2} QSOs completados', fillRun.done, fillRun.total, fillRun.changed)}</span>
+          <button class="danger small" onclick={() => fillRun && (fillRun.stop = true)}>{t('Parar')}</button>
+        {:else}
+          {#if fillRun}<span class="hint">{fillRun.msg} {t('{0} de {1} indicativos · {2} achados · {3} QSOs completados', fillRun.done, fillRun.total, fillRun.calls, fillRun.changed)}</span>{/if}
+          <button class="primary" disabled={!chosen.length} onclick={fillFromLookup}>{t('Completar os {0}', chosen.length)}</button>
+        {/if}
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
+  .fill {
+    border-top: 1px dashed var(--line);
+    padding-top: 8px;
+  }
   tr.off td {
     opacity: 0.45;
   }
