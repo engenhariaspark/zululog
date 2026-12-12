@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyConfirmations, eqslAdif, eqslDownloadLink, eqslResult, parseConfirmations } from './qsl';
+import { applyConfirmations, eqslAdif, eqslDownloadLink, eqslErrorPt, eqslReply, eqslResult, eqslSettle, parseConfirmations } from './qsl';
 import type { Qso } from './types';
 
 const q = (p: Partial<Qso>): Qso => ({ call: 'X', start: '2026-01-01T00:00:00Z', band: '20m', mode: 'SSB', extra: {}, ...p });
@@ -53,5 +53,62 @@ describe('eQSL', () => {
   });
   it('acha o link do arquivo', () => {
     expect(eqslDownloadLink('<A HREF="..\\downloadedfiles\\abc123.adi">.ADI file</A>')).toBe('https://www.eqsl.cc/downloadedfiles/abc123.adi');
+  });
+});
+
+// respostas reais do ImportADIF.cfm (conta de teste TEST-SWL, 12/12/2026)
+const HEAD = '<HTML><HEAD><TITLE>eQSL</TITLE></HEAD><BODY><!-- Reply form eQSL.cc ADIF Real-time Interface -->';
+const OK1 = HEAD + '<CENTER>Result: 1 out of 1 records added<BR>Information: From: TEST-SWL To: PY1ZZ Date: 20261201 Time: 1234 Band: 20M Mode: SSB RST: 59<BR>Caution: ProgramID or Logger not found<BR></CENTER></BODY></HTML>';
+const ZERO = HEAD + 'Warning: Y=2026 M=12 D=01 PY1ZZ 20M SSB Bad record: Duplicate<BR>Warning: Y=2026 M=12 D=01 PY1ZX 20M Bad Mode: XXXX<BR>Result: 0 out of 2 records added<BR></BODY></HTML>';
+const FUT = HEAD + 'Warning: Bad QSO Date: 20301201<BR>Warning: QSO Date/Time in Future: Y=2030 M=12 D=01 Time: 1234<BR>Result: 0 out of 1 records added</BODY></HTML>';
+const PSWD = HEAD + 'Error: No match on eQSL_User/eQSL_Pswd for date 20261201 12:34<BR></BODY></HTML>';
+const NICK = HEAD + 'Error: No match on APP_EQSL_QTH_NICKNAME: NAOEXIS<BR></BODY></HTML>';
+
+describe('resposta do envio ao eQSL', () => {
+  const a = q({ call: 'PY1ZZ', start: '2026-12-01T12:34:00Z' });
+  const b = q({ call: 'PY1ZX', start: '2026-12-01T13:00:00Z', mode: 'XXXX' });
+  it('tudo aceito', () => {
+    const r = eqslReply(OK1);
+    expect(r).toMatchObject({ added: 1, total: 1, dups: 0 });
+    expect(r.error).toBeUndefined();
+    expect(eqslSettle([a], r)).toMatchObject({ sent: [a], rejected: [], sure: true });
+  });
+  it('0 aceitos com avisos: não é sucesso e o recusado continua pendente', () => {
+    const r = eqslReply(ZERO);
+    expect(r).toMatchObject({ added: 0, total: 2, dups: 1 });
+    const st = eqslSettle([a, b], r);
+    expect(st.sure).toBe(true);
+    expect(st.sent).toEqual([a]); // duplicado = já está no eQSL
+    expect(st.rejected.map((x) => x.q)).toEqual([b]);
+    expect(st.rejected[0].why).toContain('modo não aceito');
+    expect(st.rejected[0].why).toContain('XXXX');
+  });
+  it('data no futuro', () => {
+    const f = q({ call: 'PY1ZZ', start: '2030-12-01T12:34:00Z' });
+    const st = eqslSettle([f], eqslReply(FUT));
+    expect(st.sent).toEqual([]);
+    expect(st.rejected).toHaveLength(1);
+  });
+  it('sem saber quem foi recusado: não marca ninguém além dos duplicados', () => {
+    const r = eqslReply(HEAD + 'Warning: algo estranho<BR>Result: 1 out of 2 records added');
+    const st = eqslSettle([a, b], r);
+    expect(st.sure).toBe(false);
+    expect(st.sent).toEqual([]);
+  });
+  it('erro de senha ou data fora do QTH: diz em português e guarda o original', () => {
+    const r = eqslReply(PSWD);
+    expect(r.errorAt).toEqual({ date: '20261201', time: '1234' });
+    const msg = eqslErrorPt(r.error!);
+    expect(msg).toContain('01/12/2026');
+    expect(msg).toContain('senha');
+    expect(msg).toContain('No match on eQSL_User/eQSL_Pswd');
+  });
+  it('apelido do QTH errado', () => {
+    const msg = eqslErrorPt(eqslReply(NICK).error!);
+    expect(msg).toContain('"NAOEXIS"');
+    expect(msg).toContain('apelido do QTH');
+  });
+  it('resposta sem Result nem Error vira erro', () => {
+    expect(eqslResult('<html>Manutenção</html>').error).toBe('Manutenção');
   });
 });

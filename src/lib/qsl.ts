@@ -198,12 +198,145 @@ export function eqslAdif(qsos: Qso[], nick: string): string {
 
 /** Lê a resposta do eQSL: quantos entraram e se houve erro. */
 export function eqslResult(html: string): { added: number; dups: number; error?: string } {
-  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const m = /Result:\s*(\d+)\s+out of\s+(\d+)\s+records added/i.exec(text);
-  const dups = (text.match(/Duplicate/gi) ?? []).length;
-  if (m) return { added: Number(m[1]), dups };
-  const err = /Error:\s*([^.]+)/i.exec(text);
-  return { added: 0, dups, error: err ? err[1].trim() : text.slice(0, 160) };
+  const r = eqslReply(html);
+  if (r.error) return { added: r.added, dups: r.dups, error: r.error };
+  if (r.total !== null) return { added: r.added, dups: r.dups };
+  return { added: 0, dups: r.dups, error: r.text.slice(0, 160) || 'resposta vazia' };
+}
+
+/** Um aviso do eQSL sobre um QSO ("Warning: Y=2026 M=12 D=01 PY1ZZ 20M SSB Bad Mode: XXX"). */
+export interface EqslWarning {
+  text: string;
+  /** AAAAMMDD, quando o aviso diz */
+  date?: string;
+  /** HHMM, quando o aviso diz */
+  time?: string;
+  call?: string;
+  dup: boolean;
+}
+
+/** Resposta do ImportADIF.cfm lida por inteiro. */
+export interface EqslReply {
+  added: number;
+  /** "out of N": null quando a resposta não trouxe a linha Result */
+  total: number | null;
+  dups: number;
+  warnings: EqslWarning[];
+  /** erro que parou o envio (texto original do eQSL, sem o "Error:") */
+  error?: string;
+  /** data e hora do QSO em que o erro parou ("for date 20261201 12:34") */
+  errorAt?: { date: string; time: string };
+  /** a resposta sem HTML, para mostrar quando não der para entender */
+  text: string;
+}
+
+export function eqslReply(html: string): EqslReply {
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const parts = text.split(/(?=\b(?:Result|Information|Warning|Caution|Error):)/);
+  const r: EqslReply = { added: 0, total: null, dups: 0, warnings: [], text };
+  for (const raw of parts) {
+    const p = raw.trim();
+    const res = /^Result:\s*(\d+)\s+out of\s+(\d+)/i.exec(p);
+    if (res) {
+      r.added = Number(res[1]);
+      r.total = Number(res[2]);
+    } else if (/^Error:/i.test(p)) {
+      if (r.error) continue;
+      r.error = p.replace(/^Error:\s*/i, '').trim();
+      const at = /for date (\d{8})\s+(\d{1,2}):?(\d{2})/i.exec(r.error);
+      if (at) r.errorAt = { date: at[1], time: at[2].padStart(2, '0') + at[3] };
+    } else if (/^Warning:/i.test(p)) {
+      const w: EqslWarning = { text: p.replace(/^Warning:\s*/i, '').trim(), dup: /Duplicate/i.test(p) };
+      const ymd = /Y=(\d{4})\s+M=(\d{1,2})\s+D=(\d{1,2})(?:\s+([A-Z0-9/]+))?/i.exec(p);
+      if (ymd) {
+        w.date = ymd[1] + ymd[2].padStart(2, '0') + ymd[3].padStart(2, '0');
+        if (ymd[4] && !/^Time$/i.test(ymd[4])) w.call = ymd[4].toUpperCase();
+      } else {
+        const d = /\b(\d{8})\b/.exec(p);
+        if (d) w.date = d[1];
+      }
+      const tm = /Time:\s*(\d{4})/i.exec(p);
+      if (tm) w.time = tm[1];
+      if (w.dup) r.dups++;
+      r.warnings.push(w);
+    }
+  }
+  return r;
+}
+
+/** Data AAAAMMDD e hora HHMM do QSO, como o eQSL escreve. */
+export function eqslWhen(q: Qso): { date: string; time: string } {
+  return { date: q.start.slice(0, 10).replace(/-/g, ''), time: q.start.slice(11, 16).replace(':', '') };
+}
+
+function warnMatches(w: EqslWarning, q: Qso): boolean {
+  const { date, time } = eqslWhen(q);
+  if (!w.date || w.date !== date) return false;
+  if (w.call && w.call !== q.call.toUpperCase()) return false;
+  if (w.time && w.time !== time) return false;
+  return true;
+}
+
+/** Motivo do aviso em português (o texto do eQSL vai junto). */
+export function eqslWarningPt(w: EqslWarning): string {
+  const s = w.text;
+  let m: RegExpExecArray | null;
+  if (w.dup) return 'já estava no eQSL';
+  if ((m = /Bad Mode:\s*(\S*)/i.exec(s))) return `modo não aceito pelo eQSL (${m[1] || 'vazio'})`;
+  if (/Bad Band\/Freq/i.test(s)) return 'banda ou frequência não aceita pelo eQSL';
+  if (/in Future/i.test(s)) return 'data/hora no futuro (confira o relógio do PC em UTC)';
+  if (/Bad QSO Date/i.test(s)) return 'data inválida';
+  if (/Bad QSO Time/i.test(s)) return 'hora inválida';
+  if (/Bad Callsign/i.test(s)) return 'indicativo inválido';
+  if (/Bad Sat_Mode/i.test(s)) return 'modo de satélite não aceito';
+  return s;
+}
+
+/** Erro do eQSL em português, com o texto original no fim. */
+export function eqslErrorPt(error: string): string {
+  let m: RegExpExecArray | null;
+  let pt = '';
+  if ((m = /No match on APP_EQSL_QTH_NICKNAME:?\s*(.*)/i.exec(error)))
+    pt = `o apelido do QTH "${m[1].trim()}" não existe na sua conta do eQSL. Copie o QTH Nickname exato do eQSL (My Profile) ou deixe o campo em branco.`;
+  else if ((m = /No match on eQSL_User\/eQSL_Pswd for date (\d{4})(\d\d)(\d\d)\s+(\S+)/i.exec(error)))
+    pt = `o eQSL não achou conta com esse usuário e senha para ${m[3]}/${m[2]}/${m[1]} ${m[4]} UTC. Confira usuário e senha; se estiverem certos, o QTH cadastrado no eQSL (My Profile) não cobre essa data.`;
+  else if (/No match on eQSL_User\/eQSL_Pswd/i.test(error)) pt = 'usuário ou senha do eQSL não conferem.';
+  else if (/Multiple accounts match/i.test(error))
+    pt = 'você tem mais de um QTH no eQSL para essa data: preencha o Apelido do QTH com o QTH Nickname certo.';
+  else if (/Missing eQSL_(User|Pswd)/i.test(error)) pt = 'faltou o usuário ou a senha do eQSL.';
+  else if (/Missing ADIFData|did not contain a file/i.test(error)) pt = 'o eQSL não recebeu os QSOs.';
+  else if (/\bdown\b/i.test(error)) pt = 'o eQSL está fora do ar agora; tente mais tarde.';
+  return pt ? `${pt} (eQSL: "${error}")` : `o eQSL respondeu: "${error}"`;
+}
+
+/**
+ * Depois de um lote aceito sem erro: quais QSOs dar como enviados e quais o eQSL recusou.
+ * Só marca o lote todo quando as contas fecham (aceitos + duplicados + recusados = enviados);
+ * se não der para saber quem foi recusado, marca só os duplicados e o resto vai de novo
+ * no próximo envio (o que já entrou volta como duplicado e aí é marcado).
+ */
+export function eqslSettle(part: Qso[], r: EqslReply): { sent: Qso[]; rejected: { q: Qso; why: string; text: string }[]; sure: boolean } {
+  const rejected = new Map<Qso, EqslWarning>();
+  const dupOf = new Set<Qso>();
+  let unmapped = 0;
+  for (const w of r.warnings) {
+    const hit = part.filter((q) => warnMatches(w, q));
+    if (w.dup) {
+      if (hit.length === 1) dupOf.add(hit[0]);
+      continue;
+    }
+    if (!hit.length) unmapped++;
+    for (const q of hit) if (!rejected.has(q)) rejected.set(q, w);
+  }
+  const rej = [...rejected].map(([q, w]) => ({ q, why: eqslWarningPt(w), text: w.text }));
+  const sure = r.total === part.length && !unmapped && r.added + r.dups + rejected.size === part.length;
+  if (sure) return { sent: part.filter((q) => !rejected.has(q)), rejected: rej, sure };
+  return { sent: part.filter((q) => dupOf.has(q) && !rejected.has(q)), rejected: rej, sure };
 }
 
 /** Link do arquivo .adi na página de download do eQSL. */

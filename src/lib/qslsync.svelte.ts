@@ -9,7 +9,11 @@ import {
   emptyQsl,
   eqslAdif,
   eqslDownloadLink,
+  eqslErrorPt,
+  eqslReply,
   eqslResult,
+  eqslSettle,
+  eqslWhen,
   parseConfirmations,
   type Confirmation,
   type QslService,
@@ -559,35 +563,91 @@ class QslSync {
   }
 
   async uploadEqsl(only: (q: Qso) => boolean = () => true) {
-    const qs = this.pendingEqsl().filter(only);
+    // mais novos primeiro: QSO antigo fora do período do QTH no eQSL não segura os recentes
+    const qs = this.pendingEqsl()
+      .filter(only)
+      .sort((a, b) => b.start.localeCompare(a.start));
     if (!qs.length) return this.say(t('eQSL: nenhum QSO pendente de envio.'), 'ok');
     if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-up';
     let added = 0;
     let dups = 0;
+    let sent = 0;
+    /** já sabemos que usuário e senha estão certos (o eQSL aceitou algum QSO) */
+    let proven = false;
+    let unsure = 0;
+    const rejected: { q: Qso; why: string }[] = [];
+    const outOfRange: Qso[] = [];
+    const queue = [...qs];
+    const nick = this.cfg.eqslNick.trim();
+    const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
+    const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
     try {
-      for (let i = 0; i < qs.length; i += 50) {
-        const part = qs.slice(i, i + 50);
+      while (queue.length) {
+        const part = queue.splice(0, 50);
         const body = new URLSearchParams({
           EQSL_USER: this.cfg.eqslUser.trim(),
           EQSL_PSWD: this.cfg.eqslPassword,
-          ADIFData: eqslAdif(part, this.cfg.eqslNick.trim()),
+          ADIFData: eqslAdif(part, nick),
         }).toString();
         const html = await http('https://www.eqsl.cc/qslcard/ImportADIF.cfm', {
           method: 'POST',
           body,
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         });
-        const r = eqslResult(html);
-        if (r.error) throw new Error(r.error);
+        const r = eqslReply(html);
+        if (r.error) {
+          const at = r.errorAt ? part.findIndex((q) => eqslWhen(q).date === r.errorAt!.date && eqslWhen(q).time === r.errorAt!.time) : -1;
+          if (at < 0 || !/No match on eQSL_User/i.test(r.error)) throw new Error(eqslErrorPt(r.error));
+          // o eQSL guardou os QSOs antes do que deu erro
+          if (at > 0) {
+            proven = true;
+            await this.markSent(part.slice(0, at), 'eqsl');
+            sent += at;
+          }
+          // sem nenhum aceito ainda: pode ser senha errada; para e explica
+          if (!proven) throw new Error(eqslErrorPt(r.error) + ' ' + t('QSO: {0}.', label(part[at])));
+          // senha certa: esse dia está fora do período do QTH no eQSL; pula o dia e segue
+          const day = eqslWhen(part[at]).date;
+          const rest = [...part.slice(at), ...queue];
+          queue.length = 0;
+          for (const q of rest) (eqslWhen(q).date === day ? outOfRange : queue).push(q);
+          if (outOfRange.length >= 300) break;
+          continue;
+        }
+        if (r.total === null) throw new Error(t('o eQSL respondeu algo inesperado: "{0}"', r.text.slice(0, 200) || t('resposta vazia')));
+        proven ||= r.added > 0 || r.dups > 0;
         added += r.added;
         dups += r.dups;
-        await this.markSent(part, 'eqsl');
-        this.say(t('eQSL: enviados {0} de {1}…', Math.min(i + 50, qs.length), qs.length));
+        const st = eqslSettle(part, r);
+        if (st.sent.length) await this.markSent(st.sent, 'eqsl');
+        sent += st.sent.length;
+        rejected.push(...st.rejected);
+        if (!st.sure) unsure += part.length - st.sent.length - st.rejected.length;
+        this.say(t('eQSL: enviados {0} de {1}…', qs.length - queue.length, qs.length));
       }
-      this.say(t('eQSL: {0} QSOs aceitos{1}.', added, dups ? t(', {0} já estavam lá', dups) : ''), 'ok');
+      const left = queue.length;
+      if (added || dups || (!rejected.length && !outOfRange.length))
+        this.say(t('eQSL: {0} QSOs aceitos{1}.', added, dups ? t(', {0} já estavam lá', dups) : ''), added || dups ? 'ok' : 'info');
+      if (rejected.length)
+        this.say(
+          t('eQSL recusou {0} QSOs (continuam pendentes): {1}', rejected.length, list(rejected.map(({ q, why }) => `${label(q)} — ${t(why)}`))),
+          'erro',
+        );
+      if (outOfRange.length)
+        this.say(
+          t(
+            'eQSL: {0} QSOs ficaram de fora porque o QTH cadastrado no eQSL não cobre a data deles (eQSL → My Profile → datas do QTH): {1}',
+            outOfRange.length,
+            list(outOfRange.map(label)),
+          ) + (left ? ' ' + t('Faltaram {0} QSOs; envie de novo depois de acertar as datas.', left) : ''),
+          'erro',
+        );
+      if (unsure)
+        this.say(t('eQSL: não deu para conferir {0} QSOs um a um; ficam pendentes e vão de novo no próximo envio (os que já entraram voltam como "já estavam lá").', unsure));
     } catch (e) {
       this.say(t('eQSL: ') + (e instanceof Error ? e.message : String(e)), 'erro');
+      if (sent) this.say(t('eQSL: {0} QSOs foram aceitos antes do erro.', sent), 'info');
     } finally {
       this.busy = '';
     }
@@ -610,7 +670,7 @@ class QslSync {
           this.say(t('eQSL: nenhuma confirmação nova.'), 'ok');
           return;
         }
-        throw new Error(r.error ?? t('o eQSL não mandou o arquivo'));
+        throw new Error(r.error ? eqslErrorPt(r.error) : t('o eQSL não mandou o arquivo'));
       }
       const text = await http(link);
       const confs = parseConfirmations(text, 'eqsl');
