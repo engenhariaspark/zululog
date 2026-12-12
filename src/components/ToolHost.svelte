@@ -3,6 +3,7 @@
   import { tools, type ToolId } from '../lib/tools.svelte';
   import QsoManager from './tools/QsoManager.svelte';
   import LogCheck from './tools/LogCheck.svelte';
+  import Stats from './tools/Stats.svelte';
   import LazyLog from './tools/LazyLog.svelte';
   import LogPrint from './tools/LogPrint.svelte';
   import AwardReport from './tools/AwardReport.svelte';
@@ -18,6 +19,7 @@
   const TITLES: Record<ToolId, string> = {
     qsomgr: t('Gerenciador de QSOs'),
     check: t('Conferir o log (repetidos e erros)'),
+    stats: t('Estatísticas em gráficos'),
     lazylog: t('LazyLog — digitar log de papel'),
     logprint: t('Imprimir o logbook'),
     awardrep: t('Relatório de diplomas'),
@@ -47,6 +49,7 @@
       <div class="body">
         {#if tools.open === 'qsomgr'}<QsoManager />
         {:else if tools.open === 'check'}<LogCheck />
+        {:else if tools.open === 'stats'}<Stats />
         {:else if tools.open === 'lazylog'}<LazyLog />
         {:else if tools.open === 'logprint'}<LogPrint />
         {:else if tools.open === 'awardrep'}<AwardReport />

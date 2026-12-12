@@ -88,6 +88,8 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **Quem usa o LoTW**: lista de atividade da ARRL (último envio de cada indicativo), selo na ficha, resumo no QSL Manager e filtro no Gerenciador.
 - **Conferir o log**: repetidos, frequência fora da banda, datas, indicativo e grid inválidos, fim antes do início, sem país.
 
-### Próximos (ainda não feitos)
-- Gráficos de estatística (ano, banda, modo, hora).
+### 14. Estatísticas em gráficos — ✅ feito na 0.30.0
+- Utilitários → Estatísticas em gráficos: resumo, por ano/mês, banda, hora UTC, modo, continente e 20 países; ver como tabela.
+
+### Fora (de propósito)
 - Log em rede (MySQL) — só se houver mais de uma estação.

@@ -230,6 +230,13 @@ export const HELP: HelpTopic[] = [
 <p>Em <b>Confirmação</b> há também "DX usa o LoTW (esperar)" e "DX não usa o LoTW (cartão)", depois de baixar a lista do LoTW no QSL Manager.</p>`,
   },
   {
+    id: 'estatisticas',
+    group: 'Utilitários',
+    title: 'Estatísticas em gráficos',
+    body: `<p><b>Utilitários → Estatísticas em gráficos</b> mostra o log em números e barras: QSOs, indicativos diferentes, países, dias com QSO e o melhor dia; QSOs por ano (ou por mês, ao escolher um ano ou os últimos 12 meses), por banda, por hora UTC, por modo (e fonia/CW/digital), por continente e os 20 países com mais QSOs.</p>
+<p>Passe o mouse numa barra para ver o número e a porcentagem. <b>Ver como tabela</b> troca os gráficos por tabelas.</p>`,
+  },
+  {
     id: 'conferir',
     group: 'Utilitários',
     title: 'Conferir o log (repetidos e erros)',

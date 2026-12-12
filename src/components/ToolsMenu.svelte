@@ -7,6 +7,7 @@
     ['qsl', '✉', 'QSL Manager'],
     ['qsomgr', '☰', t('Gerenciador de QSOs')],
     ['check', '✔', t('Conferir o log (repetidos e erros)')],
+    ['stats', '📊', t('Estatísticas em gráficos')],
     ['clock', '🕓', t('Relógio UTC')],
     ['logprint', '🖶', t('Imprimir o logbook')],
     ['lazylog', '⌨', t('LazyLog (digitar log de papel)')],
