@@ -1,11 +1,11 @@
 {
-  "version": "0.31.0",
-  "notes": "ZuluLog 0.31.0 — o que falta, previsão até um país e backup na nuvem\n\n- Aba \"O que falta\" (tela clássica; também em Utilitários): entidades DXCC não trabalhadas ou sem confirmação, no geral ou por banda e continente; quem está no cluster agora valendo país ou banda nova; distância, rumo, chance agora e a melhor banda e horas UTC de cada uma. Clique numa linha para ver a previsão hora a hora.\n- Propagação (F9): previsão até um país escolhido na caixa, sem precisar digitar indicativo.\n- Configurações → Banco de dados: o ZuluLog acha o OneDrive, o Google Drive para computador e o Dropbox do PC; um clique em \"☁ Usar o OneDrive\" e cada backup vai também para a nuvem.\n",
-  "pub_date": "2026-12-12T14:02:49Z",
+  "version": "0.31.1",
+  "notes": "ZuluLog 0.31.1 — clicar num spot troca também o modo do rádio\n\n- Correção: ao clicar numa estação do cluster, o rádio ia para a frequência mas ficava no modo de antes (por exemplo DATA-U num spot de SSB). Agora o modo vai junto: SSB vira LSB abaixo de 10 MHz (fora os 60 m) e USB acima; CW vira CW; FT8, FT4, RTTY e outros digitais viram DATA-U.\n- Funciona nos Yaesu (FT-991, FT-710, FTDX10/101, FT-891, FT-950…), Kenwood/Elecraft, Icom CI-V (com o modo DATA nos IC-7300/705/7610/9700), FT-817/857/897 e Hamlib (rigctld).\n- Dá para desligar em Configurações → Rádio.\n",
+  "pub_date": "2026-12-12T14:56:51Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2JpWVBRUHZiaDlibVJvZ3J0NHk1UGNORXRvTkFLSVJzTnZFemVqdCtnbFhXYTNEWGZNOUZtdVRpNkdlQlRDeDN2dGJlTTVRN2I1QVpFbjlEMEtoaXc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDg0MTY5CWZpbGU6WnVsdUxvZ18wLjMxLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMApHcEtqWnRtY212Z1c5VXJlRVB3eFRVYm9ZTUNCTlBCQUorckN2SU9UY2FWeFpXMHhNcXZ4eFlxcmJvQnppWUZwRDN1M1NZVm1XcG5CMEJ0d3FVRFdCQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.0/ZuluLog_0.31.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dXb3pocWJUTzNuTzZ3S2FEQy9MLzUrbkFnZTJzQXhKSm5CSDRuT0VETHkzK2JHNGtVT1lwUXdqLzVKVkt4RHlTdkNYeVJXTWFCLzJpUnBtcjlDRmdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDg3NDEwCWZpbGU6WnVsdUxvZ18wLjMxLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMQpaV1pnWWlpSjVObFFjYU1oRWxTK1U4ODEzNnRUcXRNNmhGUEVoS0tMUnBURUtRcTV2Ty9xditJVjA2TmJLeHJyRndWK0Z1aFBFSFBSalltWi9TSVpEUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.1/ZuluLog_0.31.1_x64-setup.exe"
     }
   }
 }
