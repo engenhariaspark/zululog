@@ -1,11 +1,11 @@
 {
-  "version": "0.30.0",
-  "notes": "ZuluLog 0.30.0 — estatísticas em gráficos\n\n- Utilitários → \"Estatísticas em gráficos\": QSOs, indicativos diferentes, países, dias com QSO e melhor dia; QSOs por ano (ou por mês, num ano ou nos últimos 12 meses), por banda, por hora UTC, por modo e fonia/CW/digital, por continente e os 20 países com mais QSOs. Passe o mouse para ver número e porcentagem; \"Ver como tabela\" mostra os números.\n- Na tela clássica, o botão de Configurações agora é uma engrenagem, para não confundir com o de Propagação.\n",
-  "pub_date": "2026-12-12T13:48:04Z",
+  "version": "0.31.0",
+  "notes": "ZuluLog 0.31.0 — o que falta, previsão até um país e backup na nuvem\n\n- Aba \"O que falta\" (tela clássica; também em Utilitários): entidades DXCC não trabalhadas ou sem confirmação, no geral ou por banda e continente; quem está no cluster agora valendo país ou banda nova; distância, rumo, chance agora e a melhor banda e horas UTC de cada uma. Clique numa linha para ver a previsão hora a hora.\n- Propagação (F9): previsão até um país escolhido na caixa, sem precisar digitar indicativo.\n- Configurações → Banco de dados: o ZuluLog acha o OneDrive, o Google Drive para computador e o Dropbox do PC; um clique em \"☁ Usar o OneDrive\" e cada backup vai também para a nuvem.\n",
+  "pub_date": "2026-12-12T14:02:49Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2U2a2FBdkFYamVaL0ExSnY1b2RJci9OcW44YTN6M1R4MDN2UHlSOWg0VXg5QmwwbVJrdXJHTEplcDlZc25iTVc4RkdjMEZNSVZIS0NsdVY0eUFHQmdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzMjg0CWZpbGU6WnVsdUxvZ18wLjMwLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzAuMAozRUQwWEtGa2NlanVaUFJBaU5JOUlJWXR0NkQzQ2NwaUg1UEVDb1dhai9hOGFEUWthajNGYVVjeStJTTBYV1JQQ1dSYlpyZy8reDJacjA2T0k5OXZDQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.30.0/ZuluLog_0.30.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2JpWVBRUHZiaDlibVJvZ3J0NHk1UGNORXRvTkFLSVJzTnZFemVqdCtnbFhXYTNEWGZNOUZtdVRpNkdlQlRDeDN2dGJlTTVRN2I1QVpFbjlEMEtoaXc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDg0MTY5CWZpbGU6WnVsdUxvZ18wLjMxLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMApHcEtqWnRtY212Z1c5VXJlRVB3eFRVYm9ZTUNCTlBCQUorckN2SU9UY2FWeFpXMHhNcXZ4eFlxcmJvQnppWUZwRDN1M1NZVm1XcG5CMEJ0d3FVRFdCQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.0/ZuluLog_0.31.0_x64-setup.exe"
     }
   }
 }
