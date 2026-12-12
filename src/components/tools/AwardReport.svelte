@@ -1,8 +1,10 @@
 <script lang="ts">
   import { LOCALE, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
-  import { MATRIX_BANDS, modeGroup } from '../../lib/bands';
-  import { AWARDS, type AwardId, type ConfirmBy } from '../../lib/awards';
+  import { modeGroup } from '../../lib/bands';
+  import { AWARDS, awardBands, type AwardDef, type ConfirmBy } from '../../lib/awards';
+  import { customAwards } from '../../lib/customawards.svelte';
+  import { refLists } from '../../lib/reflists.svelte';
   import { awardReport, awardReportCsv, awardReportHtml } from '../../lib/reports';
   import { printHtml } from '../../lib/qslprint';
   import { saveTextFile } from '../../lib/fileio';
@@ -11,19 +13,23 @@
    * Relatório de diploma: a lista que se manda para pedir o diploma (ou conferir antes),
    * com o QSO que comprova cada item e por onde foi confirmado.
    */
-  let id = $state<AwardId>('dxcc');
+  const defs = $derived<AwardDef[]>([...AWARDS, ...customAwards.defs]);
+  let id = $state('dxcc');
   let by = $state<ConfirmBy>({ ...AWARDS[0].confirm });
+  const def = $derived(defs.find((a) => a.id === id) ?? AWARDS[0]);
+  const refs = $derived(def.refList ? refLists.get(def.refList) : undefined);
   let onlyConf = $state(true);
   let band = $state('');
   let group = $state<'' | 'PHONE' | 'CW' | 'DIGI'>('');
-  function pick(a: AwardId) {
+  function pick(a: string) {
     id = a;
-    by = { ...AWARDS.find((x) => x.id === a)!.confirm };
+    by = { ...(defs.find((x) => x.id === a) ?? AWARDS[0]).confirm };
+    if (band && !awardBands(def).includes(band)) band = '';
   }
 
-  const rows = $derived(awardReport(id, app.log, by, onlyConf, band, group ? (q) => modeGroup(q.mode) === group : undefined));
+  const rows = $derived(awardReport(def, app.log, by, onlyConf, band, group ? (q) => modeGroup(q.mode) === group : undefined, refs));
   const conf = $derived(rows.filter((r) => r.confirmed).length);
-  const name = $derived(AWARDS.find((a) => a.id === id)!.name);
+  const name = $derived(def.name);
   const subtitle = $derived(
     [band || t('todas as bandas'), group ? { PHONE: t('fonia'), CW: 'CW', DIGI: t('digitais') }[group] : t('todos os modos'), onlyConf ? t('só confirmados') : t('trabalhados e confirmados')].join(' · '),
   );
@@ -38,11 +44,11 @@
 <div class="tool">
   <div class="row">
     <div class="tabs">
-      {#each AWARDS as a (a.id)}<button class="small" class:primary={id === a.id} onclick={() => pick(a.id)}>{a.name}</button>{/each}
+      {#each defs as a (a.id)}<button class="small" class:primary={id === a.id} onclick={() => pick(a.id)}>{a.name}</button>{/each}
     </div>
     <label
       >{t('Banda')}<select bind:value={band}
-        ><option value="">{t('Todas')}</option>{#each MATRIX_BANDS as b (b)}<option>{b}</option>{/each}</select
+        ><option value="">{t('Todas')}</option>{#each awardBands(def) as b (b)}<option>{b}</option>{/each}</select
       ></label
     >
     <label
@@ -51,6 +57,7 @@
       ></label
     >
     <span class="hint">{t('Vale:')}</span>
+    {#if def.refList || def.custom}<label class="ck"><input type="checkbox" bind:checked={by.worked} /> {t('Só o QSO')}</label>{/if}
     <label class="ck"><input type="checkbox" bind:checked={by.lotw} /> LoTW</label>
     <label class="ck"><input type="checkbox" bind:checked={by.qsl} /> QSL</label>
     <label class="ck"><input type="checkbox" bind:checked={by.eqsl} /> eQSL</label>
@@ -83,13 +90,14 @@
   <div class="row">
     <span class="hint grow">{t('{0}: {1} itens · {2} confirmados', name, rows.length.toLocaleString(LOCALE), conf)}</span>
     <button disabled={!rows.length} onclick={csv}>{t('Salvar CSV (Excel)')}</button>
-    <button class="primary" disabled={!rows.length} onclick={() => printHtml(awardReportHtml(id, rows, app.station, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
+    <button class="primary" disabled={!rows.length} onclick={() => printHtml(awardReportHtml(def, rows, app.station, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
   </div>
 </div>
 
 <style>
   .tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     align-self: center;
   }

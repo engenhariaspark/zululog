@@ -3,7 +3,7 @@
  * comprovam cada item, como pedem a ARRL, a CQ e a RSGB). Tudo em HTML com medidas em milímetros,
  * impresso pela janela de impressão do QSL Manager.
  */
-import { AWARDS, confirmedBy, itemOf, type AwardId, type ConfirmBy } from './awards';
+import { confirmedBy, findAward, itemsOf, type AwardDef, type AwardId, type ConfirmBy } from './awards';
 import { esc, page, qslMode } from './qslprint';
 import type { Qso, Station } from './types';
 
@@ -93,6 +93,7 @@ export interface AwardReportRow {
 }
 
 function viaOf(q: Qso, by: ConfirmBy): string {
+  if (by.worked) return 'log';
   if (by.lotw && q.lotwRcvd === 'Y') return 'LoTW';
   if (by.qsl && q.qslRcvd === 'Y') return 'QSL';
   if (by.eqsl && q.eqslRcvd === 'Y') return 'eQSL';
@@ -104,21 +105,31 @@ function viaOf(q: Qso, by: ConfirmBy): string {
  * depois pelo cartão, depois eQSL; entre os iguais, o mais antigo.
  * `band` e `group` limitam a uma banda ou a um grupo de modo (diploma por banda/modo).
  */
-export function awardReport(id: AwardId, log: Qso[], by: ConfirmBy, onlyConfirmed: boolean, band = '', modeIs?: (q: Qso) => boolean): AwardReportRow[] {
+export function awardReport(
+  d: AwardId | AwardDef,
+  log: Qso[],
+  by: ConfirmBy,
+  onlyConfirmed: boolean,
+  band = '',
+  modeIs?: (q: Qso) => boolean,
+  refs?: Map<string, string>,
+): AwardReportRow[] {
+  const def = typeof d === 'string' ? findAward(d)! : d;
   const rank = (q: Qso) => (by.lotw && q.lotwRcvd === 'Y' ? 0 : by.qsl && q.qslRcvd === 'Y' ? 1 : by.eqsl && q.eqslRcvd === 'Y' ? 2 : 9);
   const best = new Map<string, AwardReportRow>();
   for (const q of log) {
-    if (band && q.band !== band) continue;
+    if (band && (def.bandOf ? def.bandOf(q) : q.band) !== band) continue;
     if (modeIs && !modeIs(q)) continue;
-    const it = itemOf(id, q);
-    if (!it) continue;
-    const cur = best.get(it.key);
-    const better = !cur || rank(q) < rank(cur.qso) || (rank(q) === rank(cur.qso) && q.start < cur.qso.start);
-    if (better) best.set(it.key, { key: it.key, label: it.label, qso: q, confirmed: confirmedBy(q, by), via: viaOf(q, by) });
+    for (const it of itemsOf(def, q, refs)) {
+      const cur = best.get(it.key);
+      const better = !cur || rank(q) < rank(cur.qso) || (rank(q) === rank(cur.qso) && q.start < cur.qso.start);
+      if (better) best.set(it.key, { key: it.key, label: it.label, qso: q, confirmed: confirmedBy(q, by), via: viaOf(q, by) });
+    }
   }
+  const byLabel = def.id === 'waz' || def.id === 'dxcc';
   return [...best.values()]
     .filter((r) => !onlyConfirmed || r.confirmed)
-    .sort((a, b) => (id === 'waz' || id === 'dxcc' ? a.label.localeCompare(b.label) : a.key.localeCompare(b.key)));
+    .sort((a, b) => (byLabel ? a.label.localeCompare(b.label) : a.key.localeCompare(b.key)));
 }
 
 const csvCell = (v: unknown) => {
@@ -135,8 +146,8 @@ export function awardReportCsv(rows: AwardReportRow[]): string {
   return '﻿' + [head.join(';'), ...lines].join('\r\n') + '\r\n';
 }
 
-export function awardReportHtml(id: AwardId, rows: AwardReportRow[], st: Station, subtitle: string): string {
-  const name = AWARDS.find((a) => a.id === id)?.name ?? id.toUpperCase();
+export function awardReportHtml(d: AwardId | AwardDef, rows: AwardReportRow[], st: Station, subtitle: string): string {
+  const name = typeof d === 'string' ? (findAward(d)?.name ?? d.toUpperCase()) : d.name;
   const conf = rows.filter((r) => r.confirmed).length;
   const body = rows
     .map(

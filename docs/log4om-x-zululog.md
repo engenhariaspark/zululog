@@ -77,3 +77,15 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 ### 11. Além da lista — ✅ feito na 0.23.0
 - **Decodificador de CW** com vários sinais ao mesmo tempo (cascata do áudio, uma linha por estação, PPM e dB), indicativos achados indo para a lista do cluster e para os alertas. Ouve a faixa do filtro do rádio (~3 kHz), não a banda inteira (isso exigiria um SDR).
 - Cluster "Neste computador" (127.0.0.1:7300) na lista, para ligar em outro programa que sirva spots pela porta telnet.
+
+### 12. Diplomas por referência — ✅ feito na 0.28.0
+- **POTA, SOTA, WWFF** pelos campos POTA_REF/SOTA_REF/WWFF_REF (ou SIG + SIG_INFO), com a lista oficial baixável (pota.app, sota.org.uk, wwff.co) para nomes e os que faltam.
+- **USA-CA** (condados dos EUA, campo CNTY) e **VUCC** (grids de 6 m para cima + satélite) com **mapa de grids**.
+- **Diplomas do usuário** (como o Award Manager do Log4OM): campo, lista de referências, filtros, confirmações; modelos Estados do Brasil e Áreas de prefixo; exportar/abrir .json.
+
+### Próximos (levantados em 12/12/2026, ainda não feitos)
+- Atualizar QSOs antigos em massa pela ficha do QRZ/HamQTH e recalcular país/zonas com a Big CTY nova.
+- Data do último envio do DX ao LoTW (lista de atividade da ARRL).
+- Achar QSOs duplicados e suspeitos.
+- Gráficos de estatística (ano, banda, modo, hora).
+- Log em rede (MySQL) — só se houver mais de uma estação.

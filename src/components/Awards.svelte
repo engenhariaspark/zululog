@@ -1,24 +1,41 @@
 <script lang="ts">
-  import { t } from '../lib/i18n';
+  import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
-  import { MATRIX_BANDS } from '../lib/bands';
-  import { AWARDS, awardTotals, computeAward, type AwardId, type ConfirmBy } from '../lib/awards';
+  import { AWARDS, VUCC_BANDS, awardBands, awardTotals, computeAward, gridsWorked, isClosed, isSat, type AwardDef, type ConfirmBy } from '../lib/awards';
+  import { REF_SOURCES } from '../lib/reflists';
+  import { refLists } from '../lib/reflists.svelte';
+  import { customAwards } from '../lib/customawards.svelte';
+  import { CUSTOM_TEMPLATES, importCustom, type CustomAward } from '../lib/customawards';
+  import { pickTextFile } from '../lib/fileio';
+  import { ask } from '../lib/ask.svelte';
+  import CustomAwardForm from './CustomAwardForm.svelte';
+  import GridMap from './GridMap.svelte';
 
   /** Diplomas como no Logger32: cada item com as bandas, trabalhado (W) e confirmado (C). */
-  let id = $state<AwardId>('dxcc');
+  const MAX_ROWS = 500;
+  const defs = $derived<AwardDef[]>([...AWARDS, ...customAwards.defs]);
+  let id = $state('dxcc');
   let show = $state<'todos' | 'faltam' | 'semconf' | 'tenho'>('todos');
   let search = $state('');
-  const def = $derived(AWARDS.find((a) => a.id === id)!);
+  let view = $state<'tabela' | 'mapa'>('tabela');
+  const def = $derived(defs.find((a) => a.id === id) ?? AWARDS[0]);
   let by = $state<ConfirmBy>({ ...AWARDS[0].confirm });
-  function pick(a: AwardId) {
+  function pick(a: string) {
     id = a;
-    by = { ...AWARDS.find((x) => x.id === a)!.confirm };
+    const d = defs.find((x) => x.id === a) ?? AWARDS[0];
+    by = { ...d.confirm };
+    // com a lista oficial (dezenas de milhares) começa pelos que você trabalhou
+    show = d.refList && refLists.meta[d.refList] ? 'tenho' : 'todos';
+    search = '';
+    if (a !== 'vucc' && view === 'mapa') view = 'tabela';
   }
 
-  const items = $derived(computeAward(id, app.log, by, app.cty.entities));
-  const tot = $derived(awardTotals(items));
-  const total = $derived(items.length);
-  const rows = $derived(
+  const refs = $derived(def.refList ? refLists.get(def.refList) : undefined);
+  const bands = $derived(awardBands(def));
+  const items = $derived(computeAward(def, app.log, by, app.cty.entities, refs));
+  const tot = $derived(awardTotals(items, bands));
+  const total = $derived(isClosed(def, refs) ? items.length : def.total);
+  const filtered = $derived(
     items.filter((it) => {
       if (search && !it.label.toUpperCase().includes(search.toUpperCase()) && !it.key.includes(search.toUpperCase())) return false;
       if (show === 'faltam') return it.status === 'none';
@@ -27,83 +44,184 @@
       return true;
     }),
   );
+  const rows = $derived(filtered.length > MAX_ROWS ? filtered.slice(0, MAX_ROWS) : filtered);
   const allTotals = $derived(
-    AWARDS.map((a) => {
-      const its = computeAward(a.id, app.log, a.confirm, app.cty.entities);
-      const tt = awardTotals(its);
+    defs.map((a) => {
+      const tt = awardTotals(computeAward(a, app.log, a.confirm, app.cty.entities));
       return { id: a.id, w: tt.worked, c: tt.confirmed };
     }),
   );
+
+  // ---------------- mapa de grids
+  let mapBand = $state('vucc');
+  const MAP_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', ...VUCC_BANDS];
+  const cells = $derived(
+    view === 'mapa'
+      ? gridsWorked(app.log, by, (q) =>
+          mapBand === 'todas' ? true : mapBand === 'vucc' ? isSat(q) || VUCC_BANDS.includes(q.band) : mapBand === 'SAT' ? isSat(q) : !isSat(q) && q.band === mapBand,
+        )
+      : new Map(),
+  );
+  const mapTot = $derived.by(() => {
+    let c = 0;
+    for (const x of cells.values()) if (x.status === 'C') c++;
+    return { w: cells.size, c };
+  });
+
+  // ---------------- diplomas do usuário
+  let editing = $state<CustomAward | null>(null);
+  let newMenu = $state(false);
+  function closeEditor(savedId?: string) {
+    editing = null;
+    if (savedId) pick(savedId);
+  }
+  async function importFile() {
+    newMenu = false;
+    const f = await pickTextFile(t('Diploma do ZuluLog'), ['json']);
+    if (!f) return;
+    try {
+      editing = importCustom(f.text);
+    } catch (e) {
+      app.notify(t('Não consegui abrir o diploma: ') + (e instanceof Error ? e.message : String(e)), 'erro');
+    }
+  }
+  async function removeCustom() {
+    if (!(await ask(t('Apagar o diploma "{0}"? Os QSOs não mudam.', def.name)))) return;
+    customAwards.remove(def.id);
+    pick('dxcc');
+  }
+  const groupLabel = (g: 'PHONE' | 'CW' | 'DIGI') => ({ PHONE: t('Fonia'), CW: 'CW', DIGI: t('Dig') })[g];
 </script>
 
 <section class="panel awards">
   <div class="panel-title head">
     <div class="tabs">
-      {#each AWARDS as a (a.id)}
+      {#each defs as a (a.id)}
         {@const tt = allTotals.find((x) => x.id === a.id)}
-        <button class:sel={id === a.id} onclick={() => pick(a.id)}>
+        <button class:sel={id === a.id} class:mine={a.custom} onclick={() => pick(a.id)} title={a.hint}>
           <b>{a.name}</b>
           <small class="mono">{tt?.c ?? 0}/{tt?.w ?? 0}</small>
         </button>
       {/each}
+      <span class="plus">
+        <button class="add" onclick={() => (newMenu = !newMenu)} title={t('Criar um diploma seu')}>＋</button>
+        {#if newMenu}
+          <div class="menu">
+            {#each CUSTOM_TEMPLATES as tp (tp.name)}
+              <button
+                onclick={() => {
+                  newMenu = false;
+                  editing = tp.make();
+                }}>{tp.name}</button
+              >
+            {/each}
+            <button onclick={importFile}>{t('Abrir arquivo de diploma (.json)…')}</button>
+          </div>
+        {/if}
+      </span>
     </div>
   </div>
 
   <div class="bar">
     <div class="sum">
-      <span class="big mono ok">{tot.confirmed}</span><span>{t('confirmados')}</span>
-      <span class="big mono">{tot.worked}</span><span>{t('trabalhados{0}', def.total ? t(' de {0}', total) : '')}</span>
+      <span class="big mono ok">{view === 'mapa' ? mapTot.c : tot.confirmed}</span><span>{t('confirmados')}</span>
+      <span class="big mono">{view === 'mapa' ? mapTot.w : tot.worked}</span><span
+        >{view === 'mapa' ? t('grids trabalhados') : t('trabalhados{0}', total ? t(' de {0}', total.toLocaleString(LOCALE)) : '')}</span
+      >
       <span class="goal" title={def.hint}>
-        <span class="track"><span class="fill" style:width="{Math.min(100, (tot.confirmed / def.goal) * 100)}%"></span></span>
+        <span class="track"><span class="fill" style:width="{Math.min(100, (tot.confirmed / Math.max(1, def.goal)) * 100)}%"></span></span>
         <small>{def.hint}</small>
       </span>
     </div>
     <div class="filters">
-      <select bind:value={show}>
-        <option value="todos">{t('Todos')}</option>
-        <option value="faltam">{t('Faltam')}</option>
-        <option value="semconf">{t('Trabalhados sem confirmação')}</option>
-        <option value="tenho">{t('Trabalhados')}</option>
-      </select>
-      <input class="search" placeholder={t('Buscar…')} bind:value={search} />
+      {#if id === 'vucc'}
+        <span class="seg">
+          <button class:sel={view === 'tabela'} onclick={() => (view = 'tabela')}>{t('Tabela')}</button>
+          <button class:sel={view === 'mapa'} onclick={() => (view = 'mapa')}>{t('Mapa de grids')}</button>
+        </span>
+      {/if}
+      {#if view === 'mapa'}
+        <select bind:value={mapBand} title={t('Quais QSOs entram no mapa')}>
+          <option value="vucc">{t('VUCC: 6 m para cima + satélite')}</option>
+          <option value="todas">{t('Todas as bandas (HF também)')}</option>
+          {#each MAP_BANDS as b (b)}<option value={b}>{b === 'SAT' ? t('Satélite') : b}</option>{/each}
+        </select>
+      {:else}
+        <select bind:value={show}>
+          <option value="todos">{t('Todos')}</option>
+          <option value="faltam">{t('Faltam')}</option>
+          <option value="semconf">{t('Trabalhados sem confirmação')}</option>
+          <option value="tenho">{t('Trabalhados')}</option>
+        </select>
+        <input class="search" placeholder={t('Buscar…')} bind:value={search} />
+      {/if}
       <span class="by">{t('Vale:')}</span>
+      {#if def.refList || def.custom}<label><input type="checkbox" bind:checked={by.worked} /> {t('Só o QSO')}</label>{/if}
       <label><input type="checkbox" bind:checked={by.lotw} /> {t('LoTW')}</label>
       <label><input type="checkbox" bind:checked={by.qsl} /> QSL</label>
       <label><input type="checkbox" bind:checked={by.eqsl} /> {t('eQSL')}</label>
     </div>
   </div>
 
-  <div class="scroll">
-    <table>
-      <thead>
-        <tr>
-          <th class="l">{id === 'dxcc' ? t('Entidade') : id === 'waz' ? t('Zona') : id === 'was' ? t('Estado') : id === 'wac' ? t('Continente') : id === 'wpx' ? t('Prefixo') : t('Grupo')}</th>
-          {#each MATRIX_BANDS as b (b)}<th>{b.replace('m', '')}<br /><small class="mono">{tot.perBand[b].c}/{tot.perBand[b].w}</small></th>{/each}
-          <th>{t('Fonia')}</th>
-          <th>CW</th>
-          <th>{t('Dig')}</th>
-          <th>{t('QSOs')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each rows as it (it.key)}
-          <tr class={it.status}>
-            <td class="l">{it.label}{#if id === 'dxcc'}<small class="mono k"> {it.key}</small>{/if}</td>
-            {#each MATRIX_BANDS as b (b)}<td class={it.bands[b] ?? ''}>{it.bands[b] ?? ''}</td>{/each}
-            <td class={it.modes.PHONE ?? ''}>{it.modes.PHONE ?? ''}</td>
-            <td class={it.modes.CW ?? ''}>{it.modes.CW ?? ''}</td>
-            <td class={it.modes.DIGI ?? ''}>{it.modes.DIGI ?? ''}</td>
-            <td class="mono n">{it.qsos || ''}</td>
+  {#if def.refList}
+    {@const src = REF_SOURCES[def.refList]}
+    {@const meta = refLists.meta[def.refList]}
+    <div class="strip">
+      {#if meta}
+        <span>{t('Lista oficial do {0}: {1} {2}, baixada em {3}', src.name, meta.count.toLocaleString(LOCALE), t(src.unit), meta.date)}</span>
+      {:else}
+        <span>{t('Sem a lista oficial do {0}: aparecem só os que você trabalhou, sem o nome.', src.name)}</span>
+      {/if}
+      <button class="ghost" disabled={!!refLists.busy} onclick={() => refLists.download(def.refList!)}
+        >{refLists.busy === def.refList ? t('Baixando…') : meta ? t('Atualizar lista') : t('Baixar lista')}</button
+      >
+      {#if meta}<button class="ghost" onclick={() => refLists.remove(def.refList!)} title={t('Apagar a lista deste computador')}>✕</button>{/if}
+      {#if refLists.msg}<span class="muted">{refLists.msg}</span>{/if}
+    </div>
+  {:else if def.custom}
+    <div class="strip">
+      <span>{t('Diploma criado por você')}</span>
+      <button class="ghost" onclick={() => (editing = JSON.parse(JSON.stringify(customAwards.get(def.id))))}>{t('Editar')}</button>
+      <button class="ghost" onclick={removeCustom}>{t('Apagar')}</button>
+    </div>
+  {/if}
+
+  {#if view === 'mapa' && id === 'vucc'}
+    <GridMap {cells} home={app.station.grid} />
+  {:else}
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="l">{def.column}</th>
+            {#each bands as b (b)}<th>{b.endsWith('cm') || b === 'SAT' ? b : b.replace(/m$/, '')}<br /><small class="mono">{tot.perBand[b].c}/{tot.perBand[b].w}</small></th>{/each}
+            {#each ['PHONE', 'CW', 'DIGI'] as const as g (g)}<th>{groupLabel(g)}</th>{/each}
+            <th>{t('QSOs')}</th>
           </tr>
-        {:else}
-          <tr><td class="empty" colspan={MATRIX_BANDS.length + 5}>
-            {id === 'was' ? t('Nenhum QSO com estado dos EUA. O estado vem do ADIF (campo STATE) ou do QRZ.com ao gravar.') : id === 'iota' ? t('Nenhum QSO com o campo IOTA.') : t('Nada para mostrar.')}
-          </td></tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          {#each rows as it (it.key)}
+            <tr class={it.status}>
+              <td class="l">{it.label}{#if id === 'dxcc'}<small class="mono k"> {it.key}</small>{/if}</td>
+              {#each bands as b (b)}<td class={it.bands[b] ?? ''}>{it.bands[b] ?? ''}</td>{/each}
+              <td class={it.modes.PHONE ?? ''}>{it.modes.PHONE ?? ''}</td>
+              <td class={it.modes.CW ?? ''}>{it.modes.CW ?? ''}</td>
+              <td class={it.modes.DIGI ?? ''}>{it.modes.DIGI ?? ''}</td>
+              <td class="mono n">{it.qsos || ''}</td>
+            </tr>
+          {:else}
+            <tr><td class="empty" colspan={bands.length + 5}>{search || show !== 'todos' ? t('Nada para mostrar.') : def.empty}</td></tr>
+          {/each}
+          {#if filtered.length > MAX_ROWS}
+            <tr><td class="empty" colspan={bands.length + 5}>{t('Mostrando {0} de {1}. Use a busca (ex.: {2}) para achar o resto.', MAX_ROWS, filtered.length.toLocaleString(LOCALE), def.refList === 'sota' ? 'PY1/' : def.refList === 'wwff' ? 'PYFF' : def.refList === 'pota' ? 'BR-' : 'MA')}</td></tr>
+          {/if}
+        </tbody>
+      </table>
+    </div>
+  {/if}
 </section>
+
+{#if editing}<CustomAwardForm award={editing} onclose={closeEditor} />{/if}
 
 <style>
   .awards {
@@ -116,7 +234,78 @@
   }
   .tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
+  }
+  .tabs button.mine b {
+    color: #fbbf24;
+  }
+  .plus {
+    position: relative;
+    align-self: center;
+  }
+  .plus .add {
+    padding: 2px 10px;
+    font-size: 16px;
+    border-bottom: 0;
+  }
+  .menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    min-width: 240px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px;
+  }
+  .menu button {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: left;
+    padding: 6px 10px;
+    color: var(--text);
+    border-radius: 4px;
+  }
+  .menu button:hover {
+    background: var(--panel-2);
+  }
+  .strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .strip button {
+    font-size: 12px;
+    padding: 2px 8px;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    padding: 3px 10px;
+    font-size: 12px;
+    background: transparent;
+    color: var(--muted);
+  }
+  .seg button.sel {
+    background: var(--accent);
+    color: #fff;
   }
   .tabs button {
     display: flex;

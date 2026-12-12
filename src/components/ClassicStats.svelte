@@ -3,6 +3,7 @@
   import { app, type TopTab } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
   import { AWARDS, awardTotals, computeAward } from '../lib/awards';
+  import { customAwards } from '../lib/customawards.svelte';
   import { alertFor, entityMatrix, GROUPS, isNewGrid, qslCells, QSL_SERVICES, totals, type Cell } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
   import { dx } from '../lib/dxpath.svelte';
@@ -57,8 +58,8 @@
   // F3
   const awardRows = $derived(
     app.topTab === 'awards'
-      ? AWARDS.map((a) => {
-          const tt = awardTotals(computeAward(a.id, app.log, a.confirm, app.cty.entities));
+      ? [...AWARDS, ...customAwards.defs].map((a) => {
+          const tt = awardTotals(computeAward(a, app.log, a.confirm, app.cty.entities));
           return { name: a.name, hint: a.hint, w: tt.worked, c: tt.confirmed, goal: a.goal };
         })
       : [],

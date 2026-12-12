@@ -210,7 +210,10 @@ export const HELP: HelpTopic[] = [
     id: 'diplomas',
     group: 'QSL e diplomas',
     title: 'Diplomas e relatório',
-    body: `<p>A aba <b>Diplomas</b> mostra DXCC, WAZ, WAS, WAC, WPX e IOTA por banda: <b>W</b> = trabalhado, <b>C</b> = confirmado. Escolha o que vale como confirmação (LoTW, cartão, eQSL).</p>
+    body: `<p>A aba <b>Diplomas</b> mostra DXCC, WAZ, WAS, WAC, WPX, IOTA, POTA, SOTA, WWFF, USA-CA (condados dos EUA) e VUCC por banda: <b>W</b> = trabalhado, <b>C</b> = confirmado. Escolha o que vale como confirmação (LoTW, cartão, eQSL; no POTA/SOTA/WWFF basta o QSO, porque vale o log do ativador).</p>
+<p><b>POTA, SOTA e WWFF</b>: a referência vem dos campos POTA_REF, SOTA_REF e WWFF_REF (ou SIG + SIG_INFO); parque duplo ("US-0001,US-0002") conta os dois. O botão <b>Baixar lista</b> traz a lista oficial (pota.app, sota.org.uk, wwff.co) com os nomes e os que faltam; ela fica guardada no computador. Sem a lista aparecem só os trabalhados.</p>
+<p><b>VUCC</b>: grids de 4 letras em 6 m para cima, com a coluna <b>SAT</b> para satélite (PROP_MODE = SAT). <b>Mapa de grids</b> pinta os quadrados no mapa (azul trabalhado, verde confirmado); dá para ver também HF ou uma banda só. Roda do mouse aproxima, duplo clique volta para a sua região.</p>
+<p><b>Diplomas seus</b>: o <b>＋</b> depois das abas cria um diploma (da LABRE, de um clube, de um estado…): escolha o campo do QSO que conta (STATE, CNTY, SIG_INFO, indicativo, grid, comentário ou outro campo ADIF), como compara (igual, começa com, contém), filtros (SIG, país, data) e cole a lista "CÓDIGO;Nome". Há modelos prontos (Estados do Brasil, Áreas de prefixo do Brasil). <b>Exportar</b> salva um .json para mandar a outros colegas, que abrem pelo <b>＋</b>.</p>
 <p><b>Utilitários → Relatório de diplomas</b> lista, para cada item, o QSO que comprova (preferindo o LoTW), por banda e modo, para imprimir em PDF ou salvar em CSV (abre no Excel).</p>`,
   },
   // ---------- utilitários
