@@ -1063,5 +1063,13 @@
  "Brasil": "Brasil",
  "Feito no Brasil": "Hecho en Brasil",
  "ZuluLog — sistema brasileiro, feito no Brasil por PR8EP": "ZuluLog — sistema brasileño, hecho en Brasil por PR8EP",
- "Sistema brasileiro · feito no Brasil": "Sistema brasileño · hecho en Brasil"
+ "Sistema brasileiro · feito no Brasil": "Sistema brasileño · hecho en Brasil",
+ "Ham365": "Ham365",
+ "ham365.net · antigo HRDlog": "ham365.net · antes HRDlog",
+ "O código de envio (Upload Code) chega por e-mail ao se cadastrar no Ham365 (antigo HRDlog.net). Quem já tinha conta no HRDlog usa o mesmo código.": "El código de envío (Upload Code) llega por correo al registrarse en Ham365 (antes HRDlog.net). Si ya tenía cuenta en HRDlog, use el mismo código.",
+ "Ham365: informe o indicativo e o código de envio.": "Ham365: indique el indicativo y el código de envío.",
+ "o Ham365 respondeu {0}": "Ham365 respondió {0}",
+ "indicativo ou código de envio do Ham365 não aceitos": "Ham365 no aceptó el indicativo o el código de envío",
+ "resposta inesperada do Ham365": "respuesta inesperada de Ham365",
+ "Código de envio": "Código de envío"
 }

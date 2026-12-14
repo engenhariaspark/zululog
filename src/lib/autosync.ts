@@ -9,7 +9,7 @@ export const UP_LABEL: Record<UpSvc, string> = {
   clublog: 'ClubLog',
   qrz: 'QRZ.com',
   wavelog: 'Wavelog/Cloudlog',
-  hrdlog: 'HRDlog',
+  hrdlog: 'Ham365',
 };
 
 export interface AutoSettings {

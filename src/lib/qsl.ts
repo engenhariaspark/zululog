@@ -29,7 +29,7 @@ export interface QslSettings {
   wavelogUrl: string;
   wavelogKey: string;
   wavelogStation: string;
-  /** HRDlog.net: indicativo e código de envio (upload code) */
+  /** Ham365 (antigo HRDlog.net): indicativo e código de envio (upload code) */
   hrdlogCall: string;
   hrdlogCode: string;
 }

@@ -220,7 +220,7 @@
     </div>
 
     <div class="col">
-      <div class="h"><b>{t('HRDlog')}</b> <span>{t('hrdlog.net')}</span></div>
+      <div class="h"><b>{t('Ham365')}</b> <span>{t('ham365.net · antigo HRDlog')}</span></div>
       <div class="nums">
         <span><b class="mono warn">{hl.pend}</b>{t('a enviar')}</span>
         <span><b class="mono">{hl.sent}</b>{t('enviados')}</span>
@@ -237,7 +237,7 @@
           <button class="primary" onclick={() => qsl.uploadHrdlog()} disabled={!!qsl.busy || !hl.pend}>{t('Enviar {0} QSOs', hl.pend)}</button>
         {/if}
       </div>
-      <p class="note">{t('O código de envio (Upload Code) chega por e-mail ao se cadastrar no HRDlog.net.')}</p>
+      <p class="note">{t('O código de envio (Upload Code) chega por e-mail ao se cadastrar no Ham365 (antigo HRDlog.net). Quem já tinha conta no HRDlog usa o mesmo código.')}</p>
     </div>
 
     <div class="col auto">

@@ -398,17 +398,17 @@ class QslSync {
 
   async uploadHrdlog(only: (q: Qso) => boolean = () => true) {
     const qs = this.pendingHrdlog().filter(only);
-    const name = 'HRDlog';
+    const name = 'Ham365';
     if (!qs.length) return this.say(t('{0}: nenhum QSO pendente de envio.', name), 'ok');
     const call = (this.cfg.hrdlogCall.trim() || app.station.call).toUpperCase();
-    if (!call || !this.cfg.hrdlogCode.trim()) return this.say(t('HRDlog: informe o indicativo e o código de envio.'), 'erro');
+    if (!call || !this.cfg.hrdlogCode.trim()) return this.say(t('Ham365: informe o indicativo e o código de envio.'), 'erro');
     await this.oneByOne(name, 'hrdlog-up', 'hrdlog', qs, async (q) => {
       const body = new URLSearchParams({ Callsign: call, Code: this.cfg.hrdlogCode.trim(), App: `ZuluLog ${VERSION}`, ADIFData: adifLine(q, app.station.call) }).toString();
-      // pelo TLS do Windows: o servidor do HRDlog só tem cifras que o fetch do plugin recusa
+      // pelo TLS do Windows: o servidor do Ham365 (robot.hrdlog.net, o mesmo do antigo HRDlog) só tem cifras que o fetch do plugin recusa
       const r = isTauri()
         ? await invoke<{ status: number; text: string }>('hrdlog_post', { body })
         : await httpRaw('https://robot.hrdlog.net/NewEntry.aspx', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (r.status !== 200) return { res: 'erro' as const, message: t('o HRDlog respondeu {0}', r.status) };
+      if (r.status !== 200) return { res: 'erro' as const, message: t('o Ham365 respondeu {0}', r.status) };
       return hrdlogReply(r.text);
     }, /não aceitos|não conectou/);
   }

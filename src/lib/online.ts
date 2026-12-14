@@ -207,7 +207,7 @@ export function clublogUpload(text: string): ClublogUpload {
 
 /** Já foi para o Wavelog/Cloudlog? (marca própria do ZuluLog, não existe campo ADIF oficial) */
 export const weblogSent = (q: Qso) => (q.extra.APP_ZULULOG_WAVELOG ?? '').toUpperCase() === 'Y';
-/** Já foi para o HRDlog.net? (campo ADIF 3.1) */
+/** Já foi para o Ham365 (antigo HRDlog.net)? (campo ADIF 3.1 HRDLOG_*) */
 export const hrdlogSent = (q: Qso) => (q.extra.HRDLOG_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
 
 /** "log.exemplo.com/index.php/dashboard" → "https://log.exemplo.com/index.php/api/qso" */
@@ -242,14 +242,14 @@ export function weblogReply(status: number, text: string): { res: 'ok' | 'dup' |
   return { res: 'erro', message: t('{0} (código {1})', txt || 'erro', status) };
 }
 
-/** Resposta do NewEntry.aspx do HRDlog (XML curto). */
+/** Resposta do NewEntry.aspx do Ham365/HRDlog (XML curto). */
 export function hrdlogReply(text: string): { res: 'ok' | 'dup' | 'erro'; message: string } {
   const err = /<error>([^<]*)<\/error>/i.exec(text)?.[1]?.trim();
   if (err) {
     if (/dup/i.test(err)) return { res: 'dup', message: err };
-    return { res: 'erro', message: /code|invalid user|unknown user|callsign/i.test(err) ? t('indicativo ou código de envio do HRDlog não aceitos') : err };
+    return { res: 'erro', message: /code|invalid user|unknown user|callsign/i.test(err) ? t('indicativo ou código de envio do Ham365 não aceitos') : err };
   }
   const ins = /<insert>\s*(\d+)\s*<\/insert>/i.exec(text)?.[1];
   if (ins !== undefined) return Number(ins) > 0 ? { res: 'ok', message: '' } : { res: 'dup', message: t('já estava lá') };
-  return { res: 'erro', message: t('resposta inesperada do HRDlog') };
+  return { res: 'erro', message: t('resposta inesperada do Ham365') };
 }
