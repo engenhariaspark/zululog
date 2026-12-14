@@ -1,11 +1,11 @@
 {
-  "version": "0.31.2",
-  "notes": "ZuluLog 0.31.2 — envio ao eQSL mostra o motivo quando não sobe\n\n- Correção: quando o eQSL recusava os QSOs (modo ou banda não aceitos, data no futuro, QSO repetido…), o ZuluLog mostrava \"0 QSOs aceitos\" como se estivesse tudo certo e ainda marcava os QSOs como enviados. Agora cada QSO recusado aparece na Atividade com o motivo em português e continua pendente. Os que já estavam no eQSL são dados como enviados.\n- Usuário ou senha errados, apelido do QTH que não existe e QSO fora das datas do QTH no eQSL (My Profile) aparecem em português, com a mensagem original do eQSL junto.\n- QSO antigo fora do período do QTH não trava mais o envio: o ZuluLog pula esse dia, envia o resto e lista os que ficaram de fora.\n- Os mais novos vão primeiro.\n- Se algum QSO ficou marcado como enviado sem estar no eQSL (defeito das versões anteriores): no Gerenciador de QSOs, ponha \"Enviado ao eQSL\" = N e envie de novo. Os que já estão lá voltam como \"já estavam lá\".\n",
-  "pub_date": "2026-12-12T22:57:37Z",
+  "version": "0.31.3",
+  "notes": "ZuluLog 0.31.3 — logo verde e amarelo: sistema brasileiro\n\n- Logo nova nas cores do Brasil: fundo verde, aro amarelo e o Z azul. Muda no programa, no instalador, no atalho e na barra de tarefas do Windows.\n- O cabeçalho mostra a bandeira do Brasil com \"Feito no Brasil\" junto da logo (tela clássica e tela moderna).\n- A janela Sobre destaca que o ZuluLog é um sistema brasileiro.\n- Tudo desenhado dentro do programa: funciona sem internet.\n",
+  "pub_date": "2026-12-14T11:35:30Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2ZSdnJzVm9OYm9LOForZmNWYm5lVUFCSEhldUlrVzk0dTdGSTRueGFFeEhSTEVGTXBYZi9meGlaZSs1NXRKM09UWDBUUkdtQlhCSEJHbzJVcDJCclFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTE2MjU2CWZpbGU6WnVsdUxvZ18wLjMxLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMgpyYUFwS0xBVjNMSnYxUFhmRWRvWFUyVWdHZHJKZUpTdDcrd3JtQnIzamkxUUtUQmdOKzRIdkFyTi9MUTJHOExyWWRnNzRTdFV3V0p2NEZUZythTVNCUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.2/ZuluLog_0.31.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1pjZEx5NFBBdFVSQWtNcW5aVlFoNFZMdGYyeVhLQmpKMThIVDV1SjNDc1phNDJBTmZzVlBZTnFCd3Q0L3RpWjZ3M0U3cGhuQkVVUUxlZ2VibVZ0Y2dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ4MTMwCWZpbGU6WnVsdUxvZ18wLjMxLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuMwpObE56Z3pyVDdRWXZaSnhoUlpIblcwQ3BlMVNzL3Z3UVk4YldZSzJHNEV3L0dLbjJlQ0NCTGV1a200cUprbTVlYmljWkRnNnY2ZnFNMkQwMFdoL0dDZz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.3/ZuluLog_0.31.3_x64-setup.exe"
     }
   }
 }
