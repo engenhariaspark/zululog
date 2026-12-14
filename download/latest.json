@@ -1,11 +1,11 @@
 {
-  "version": "0.31.4",
-  "notes": "ZuluLog 0.31.4 — HRDlog agora é Ham365\n\n- O HRDlog.net virou Ham365 (ham365.net). No QSL Manager e no envio automático, o serviço aparece com o nome novo: \"Ham365 (antigo HRDlog)\".\n- Nada muda para quem já usava: mesma conta, mesmo indicativo e mesmo código de envio. O Ham365 e o HRDlog usam o mesmo banco de dados, e os QSOs já enviados continuam marcados como enviados.\n- Ajuda e textos em inglês e espanhol atualizados.\n",
-  "pub_date": "2026-12-14T13:48:59Z",
+  "version": "0.31.5",
+  "notes": "ZuluLog 0.31.5 — mais proteção para o log\n\n- Segurança: os QSOs que chegam pela rede (WSJT-X/JTDX, N1MM, FLDigi, JS8Call) agora só são aceitos quando vêm deste PC. Antes, qualquer aparelho da rede conseguia gravar QSO no seu log. Se o WSJT-X roda em outro micro, marque \"Aceitar também de outro micro da rede\" (Configurações → WSJT-X, ou Programas para N1MM/FLDigi/JS8Call). Quando o ZuluLog recusa dados de outro micro, ele avisa na tela.\n- Backup: as cópias feitas antes de apagar, importar ou atualizar (zululog-antes-…) contam à parte e não tiram mais o lugar dos backups diários.\n- Importação: faz backup antes de importar. Se a importação parar no meio, o log é recarregado e importar de novo não repete QSOs.\n- ADIF com banda vazia (<BAND:0>) agora usa a frequência em vez de recusar o QSO.\n- Um QSO com dado estragado no banco não impede mais o log de abrir: ele fica de fora e o programa avisa.\n- A escuta do N1MM/FLDigi/JS8Call não para mais por causa de um acento na hora.\n",
+  "pub_date": "2026-12-14T19:52:32Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2ZLTmNLUmExTWowUHVFVXBudlNCWVpWTEZ2SUZEZHZwcXlJNzM5ZnV2UTlKNWttVjVUUE1lcENlSldOR3E5eUtZOU9sNTl2NnNVRXV5WVVrTHloMUFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjU2MTM5CWZpbGU6WnVsdUxvZ18wLjMxLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuNApsNlVndlRjY2kwUVRVTUNNaEY1VDVxa0JUQVlDK3VLV0hLckZjcDZNZUdMSXdDcFM4SW5wQytrYU9iN0FKSjYxZFRpTTkxV0Y5UGxJR0pvTU1xZnNBdz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.4/ZuluLog_0.31.4_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2VLRlloOFN3MmhtbWJYZjdEQjZ6OUFwWndlbVhpNWZodGt4VkJPMXpBaFlGNVQzdjZVbERZRi9qbHZXSm9IT3c4Ti9mV3YwODlLT1Z0UGRRdCtMcUE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjc3OTUxCWZpbGU6WnVsdUxvZ18wLjMxLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuNQpNQllGS0Q4K25NUGs3M1MzKzVac083MkJSaUt1NmNkcDRYRG5BMCtRRm93UkZKNmwzdmJDN1kzTlVMWHFWN1ZHSTluODBFcnhwbW4yY1JPY2ttMGdCQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.5/ZuluLog_0.31.5_x64-setup.exe"
     }
   }
 }
