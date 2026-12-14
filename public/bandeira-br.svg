@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 70">
+  <title>Brasil</title>
+  <defs>
+    <clipPath id="globo"><circle cx="50" cy="35" r="17.5"/></clipPath>
+  </defs>
+  <rect width="100" height="70" fill="#009c3b"/>
+  <path d="M8.5 35 50 8.5 91.5 35 50 61.5z" fill="#ffdf00"/>
+  <circle cx="50" cy="35" r="17.5" fill="#002776"/>
+  <g clip-path="url(#globo)" fill="#fff">
+    <path d="M28 33.2Q50 25.5 72 40.5L71 43.2Q50 29.2 28 36.6z"/>
+    <circle cx="44" cy="42" r="0.9"/>
+    <circle cx="50" cy="46" r="1"/>
+    <circle cx="56" cy="43" r="0.8"/>
+    <circle cx="53" cy="49" r="0.8"/>
+    <circle cx="46.5" cy="48.5" r="0.8"/>
+    <circle cx="41" cy="45" r="0.7"/>
+    <circle cx="59" cy="47" r="0.7"/>
+    <circle cx="55" cy="31" r="0.8"/>
+  </g>
+</svg>

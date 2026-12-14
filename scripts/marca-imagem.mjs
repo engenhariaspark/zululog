@@ -59,7 +59,7 @@ function imagem(W, H) {
   <!-- ícone -->
   <g transform="translate(${icX} ${icY}) scale(${ic / 512})">${icone}</g>
   <!-- nome -->
-  <text x="${tx}" y="${icY + 250 * k}" font-family="${font}" font-size="${200 * k}" font-weight="700" fill="#FFFFFF" letter-spacing="${-5 * k}">Zulu<tspan fill="#22D3EE">Log</tspan></text>
+  <text x="${tx}" y="${icY + 250 * k}" font-family="${font}" font-size="${200 * k}" font-weight="700" fill="#FFFFFF" letter-spacing="${-5 * k}">Zulu<tspan fill="#FFDF00">Log</tspan></text>
   <text x="${tx + 8 * k}" y="${icY + 350 * k}" font-family="${font}" font-size="${64 * k}" font-weight="700" fill="url(#sub)" letter-spacing="${9 * k}">HAM RADIO LOGGER</text>
   <rect x="${tx + 8 * k}" y="${icY + 392 * k}" width="${150 * k}" height="${7 * k}" rx="${3.5 * k}" fill="url(#faixa)"/>
   <!-- linha de benefícios -->

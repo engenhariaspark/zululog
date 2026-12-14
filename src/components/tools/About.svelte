@@ -57,6 +57,7 @@
       <div>
         <h1>Zulu<span>Log</span></h1>
         <div class="sub">HAM RADIO LOGGER</div>
+        <div class="br"><img src="/bandeira-br.svg" alt="" width="30" height="21" /> {t('Sistema brasileiro · feito no Brasil')}</div>
         <div class="ver">{t('Versão {0}', VERSION)} · {app.storeKind === 'sqlite' ? 'Windows' : t('modo navegador')}</div>
       </div>
     </header>
@@ -129,7 +130,7 @@
     color: #fff;
   }
   h1 span {
-    color: #22d3ee;
+    color: #ffdf00;
   }
   .sub {
     font-weight: 700;
@@ -157,6 +158,18 @@
   }
   .author b {
     font-size: 17px;
+  }
+  .br {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 2px;
+    font-weight: 700;
+    color: #ffdf00;
+  }
+  .br img {
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
   }
   .call {
     color: #22d3ee;

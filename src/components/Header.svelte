@@ -25,6 +25,10 @@
   <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o ZuluLog')}>
     <img src="/icone.svg" alt="" width="34" height="34" />
     <span class="name">{t('Zulu')}<b>Log</b><small>Ham Radio Logger</small></span>
+    <span class="br" title={t('ZuluLog — sistema brasileiro, feito no Brasil por PR8EP')}>
+      <img src="/bandeira-br.svg" alt={t('Brasil')} width="24" height="17" />
+      <span>{t('Feito no Brasil')}</span>
+    </span>
   </button>
 
   {#if app.station.call}
@@ -136,6 +140,27 @@
     align-items: center;
     gap: 10px;
   }
+  .br {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px 2px 3px;
+    border: 1px solid rgba(0, 156, 59, 0.55);
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(0, 156, 59, 0.22), rgba(255, 223, 0, 0.1));
+    white-space: nowrap;
+  }
+  .br img {
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+  }
+  .br span {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ffdf00;
+  }
   .name {
     white-space: nowrap;
     font-size: 20px;
@@ -143,7 +168,7 @@
     letter-spacing: -0.02em;
   }
   .name b {
-    color: var(--accent);
+    color: #ffdf00;
   }
   .name small {
     margin-left: 8px;

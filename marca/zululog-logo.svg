@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 400">
   <g transform="translate(24,24) scale(0.6875)">
 <defs>
-    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
-    <linearGradient id="aro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E0F2FE"/></linearGradient>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#00692A"/></linearGradient>
+    <linearGradient id="aro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#FFC400"/></linearGradient>
   </defs>
   <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo)"/>
-  <g fill="none" stroke="#A5E4F7" stroke-width="12">
+  <g fill="none" stroke="#7EE2A0" stroke-width="12">
     <ellipse cx="256" cy="256" rx="88" ry="188"/>
     <line x1="68" y1="256" x2="444" y2="256"/>
   </g>
   <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro)" stroke-width="20"/>
-  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#0E2347" stroke="#22B5E0" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#002776" stroke="#FFDF00" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
 </g>
-  <text x="410" y="228" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="168" font-weight="700" fill="#0E2347" letter-spacing="-4">Zulu<tspan fill="#2563EB">Log</tspan></text>
+  <text x="410" y="228" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="168" font-weight="700" fill="#0E2347" letter-spacing="-4">Zulu<tspan fill="#009C3B">Log</tspan></text>
   <defs><linearGradient id="sub" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs>
   <text x="416" y="310" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="50" font-weight="700" fill="url(#sub)" letter-spacing="8">HAM RADIO LOGGER</text>
 </svg>

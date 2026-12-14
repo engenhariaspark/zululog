@@ -1059,5 +1059,9 @@
  "eQSL: {0} QSOs ficaram de fora porque o QTH cadastrado no eQSL não cobre a data deles (eQSL → My Profile → datas do QTH): {1}": "eQSL: {0} QSOs quedaron fuera porque el QTH de eQSL no cubre su fecha (eQSL → My Profile → fechas del QTH): {1}",
  "Faltaram {0} QSOs; envie de novo depois de acertar as datas.": "Faltaron {0} QSOs; envíe de nuevo después de corregir las fechas.",
  "eQSL: não deu para conferir {0} QSOs um a um; ficam pendentes e vão de novo no próximo envio (os que já entraram voltam como \"já estavam lá\").": "eQSL: no se pudo verificar {0} QSOs uno a uno; siguen pendientes y van de nuevo en el próximo envío (los que ya entraron vuelven como \"ya estaban\").",
- "eQSL: {0} QSOs foram aceitos antes do erro.": "eQSL: {0} QSOs fueron aceptados antes del error."
+ "eQSL: {0} QSOs foram aceitos antes do erro.": "eQSL: {0} QSOs fueron aceptados antes del error.",
+ "Brasil": "Brasil",
+ "Feito no Brasil": "Hecho en Brasil",
+ "ZuluLog — sistema brasileiro, feito no Brasil por PR8EP": "ZuluLog — sistema brasileño, hecho en Brasil por PR8EP",
+ "Sistema brasileiro · feito no Brasil": "Sistema brasileño · hecho en Brasil"
 }

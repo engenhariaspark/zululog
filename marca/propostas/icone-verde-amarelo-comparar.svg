@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="330" viewBox="0 0 1080 330"><rect width="1080" height="330" fill="#0c1b33"/>
+<svg x="30" y="20" width="220" height="220" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="aro0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E0F2FE"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo0)"/>
+  <g fill="none" stroke="#A5E4F7" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro0)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#0E2347" stroke="#22B5E0" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+<svg x="30" y="262" width="40" height="40" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundos0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="aros0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E0F2FE"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundos0)"/>
+  <g fill="none" stroke="#A5E4F7" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aros0)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#0E2347" stroke="#22B5E0" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+<text x="80" y="290" font-family="Segoe UI,Arial" font-size="24" font-weight="700" fill="#fff">Zulu<tspan fill="#22d3ee">Log</tspan></text>
+<text x="220" y="290" font-family="Segoe UI,Arial" font-size="22" font-weight="700" fill="#9fb3c8" text-anchor="end">Atual</text>
+<svg x="292" y="20" width="220" height="220" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#00692A"/></linearGradient>
+    <linearGradient id="aro1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#FFC400"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo1)"/>
+  <g fill="none" stroke="#7EE2A0" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro1)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#002776" stroke="#FFDF00" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+
+<svg x="292" y="262" width="40" height="40" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundos1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#00692A"/></linearGradient>
+    <linearGradient id="aros1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#FFC400"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundos1)"/>
+  <g fill="none" stroke="#7EE2A0" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aros1)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#002776" stroke="#FFDF00" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+
+<text x="342" y="290" font-family="Segoe UI,Arial" font-size="24" font-weight="700" fill="#fff">Zulu<tspan fill="#ffdf00">Log</tspan></text>
+<text x="482" y="290" font-family="Segoe UI,Arial" font-size="22" font-weight="700" fill="#9fb3c8" text-anchor="end">A</text>
+<svg x="554" y="20" width="220" height="220" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#009C3B"/></linearGradient>
+    <linearGradient id="aro2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFF7C2"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo2)"/>
+  <g fill="none" stroke="#C9EFA0" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro2)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#002776" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+
+<svg x="554" y="262" width="40" height="40" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundos2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#009C3B"/></linearGradient>
+    <linearGradient id="aros2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFF7C2"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundos2)"/>
+  <g fill="none" stroke="#C9EFA0" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aros2)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#002776" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+
+<text x="604" y="290" font-family="Segoe UI,Arial" font-size="24" font-weight="700" fill="#fff">Zulu<tspan fill="#ffdf00">Log</tspan></text>
+<text x="744" y="290" font-family="Segoe UI,Arial" font-size="22" font-weight="700" fill="#9fb3c8" text-anchor="end">B</text>
+<svg x="816" y="20" width="220" height="220" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#009C3B"/><stop offset="1" stop-color="#004D1F"/></linearGradient>
+    <linearGradient id="aro3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E8FFE8"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo3)"/>
+  <g fill="none" stroke="#4CC27A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro3)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFDF00" stroke="#002776" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+
+<svg x="816" y="262" width="40" height="40" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundos3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#009C3B"/><stop offset="1" stop-color="#004D1F"/></linearGradient>
+    <linearGradient id="aros3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E8FFE8"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundos3)"/>
+  <g fill="none" stroke="#4CC27A" stroke-width="12">
+    <ellipse cx="256" cy="256" rx="88" ry="188"/>
+    <line x1="68" y1="256" x2="444" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aros3)" stroke-width="20"/>
+  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#FFDF00" stroke="#002776" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
+
+<text x="866" y="290" font-family="Segoe UI,Arial" font-size="24" font-weight="700" fill="#fff">Zulu<tspan fill="#ffdf00">Log</tspan></text>
+<text x="1006" y="290" font-family="Segoe UI,Arial" font-size="22" font-weight="700" fill="#9fb3c8" text-anchor="end">C</text>
+</svg>
