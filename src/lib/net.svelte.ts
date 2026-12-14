@@ -276,8 +276,12 @@ class DbStore {
     return f && base ? `${base}\\${backupSubdir(f)}` : base;
   }
 
-  /** Faz a cópia e apaga as mais antigas. Devolve o caminho do arquivo. */
-  async backupNow(backupTo: ((p: string) => Promise<void>) | undefined): Promise<string> {
+  /**
+   * Faz a cópia e apaga as mais antigas. Devolve o caminho do arquivo.
+   * `antes`: cópia antes de algo arriscado (apagar em lote, importar, atualizar); tem nome e
+   * contagem próprios, para não empurrar para fora os backups diários.
+   */
+  async backupNow(backupTo: ((p: string) => Promise<void>) | undefined, antes = false): Promise<string> {
     if (!backupTo) throw new Error(t('backup só no programa instalado'));
     if (!this.defaultDir) this.defaultDir = await invoke<string>('backup_default_dir');
     this.busy = true;
@@ -287,7 +291,7 @@ class DbStore {
       const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
       const dir = this.dir().replace(/[\\/]+$/, '');
       if (currentLogFile()) await invoke('ensure_dir', { path: dir });
-      const path = `${dir}\\zululog-${stamp}.db`;
+      const path = `${dir}\\zululog-${antes ? 'antes-' : ''}${stamp}.db`;
       await backupTo(path);
       const keep = Math.max(1, Number(this.cfg.keep) || 10);
       this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep });

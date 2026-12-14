@@ -340,6 +340,7 @@
       <label>{t('Multicast (opcional)')} <input class="mono" bind:value={w.multicast} placeholder="224.0.0.1" /></label>
     </div>
     <label class="ck"><input type="checkbox" bind:checked={w.autoLog} /> {t('Gravar sozinho cada QSO que o WSJT-X/JTDX logar')}</label>
+    <label class="ck"><input type="checkbox" bind:checked={w.lan} /> {t('Aceitar também de outro micro da rede (WSJT-X/JTDX em outro PC)')}</label>
     <p class="note">
       {t('No WSJT-X:')} <b>{t('File → Settings → Reporting')}</b>{t(', marque')} <b>{t('Accept UDP requests')}</b> {t('e deixe o servidor UDP em')}
       <span class="mono">127.0.0.1</span> {t('porta')} <span class="mono">2237</span>{t('. No JTDX é a mesma tela. Se usa JTAlert ou GridTracker junto, coloque')} <span class="mono">224.0.0.1</span> {t('nos dois lados (multicast) para todos receberem.')}

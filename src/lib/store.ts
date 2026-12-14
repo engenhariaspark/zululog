@@ -27,6 +27,8 @@ export const KEEP_DAYS = 365;
 
 export interface LogStore {
   readonly kind: 'sqlite' | 'browser';
+  /** Números dos QSOs que não deu para ler na última leitura (dado estragado no banco). */
+  skipped?: number[];
   all(): Promise<Qso[]>;
   add(q: Qso): Promise<Qso>;
   /** `history`: guarda a versão anterior (falso nas confirmações automáticas do LoTW/eQSL…). */
@@ -55,6 +57,25 @@ function strip(q: Qso): Omit<Qso, 'id'> {
 
 const nowIso = () => new Date().toISOString().slice(0, 19) + 'Z';
 const cutoffIso = () => new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString().slice(0, 19) + 'Z';
+
+/**
+ * Linhas do banco → QSOs. Uma linha estragada fica de fora (o número vai para `skipped`)
+ * em vez de impedir o log inteiro de abrir; ela continua no arquivo e nos backups.
+ */
+export function readRows(rows: { id: number; data: string }[], skipped: number[]): Qso[] {
+  skipped.length = 0;
+  const out: Qso[] = [];
+  for (const r of rows) {
+    try {
+      const q = JSON.parse(r.data) as Qso;
+      if (!q || typeof q !== 'object' || typeof q.call !== 'string' || typeof q.start !== 'string') throw new Error('sem indicativo/data');
+      out.push({ ...q, id: r.id });
+    } catch {
+      skipped.push(r.id);
+    }
+  }
+  return out;
+}
 
 class SqliteStore implements LogStore {
   readonly kind = 'sqlite' as const;
@@ -107,9 +128,11 @@ class SqliteStore implements LogStore {
     return new SqliteStore(db as never);
   }
 
+  skipped: number[] = [];
+
   async all(): Promise<Qso[]> {
     const rows = await this.db.select<{ id: number; data: string }[]>('SELECT id, data FROM qso ORDER BY start');
-    return rows.map((r) => ({ ...(JSON.parse(r.data) as Qso), id: r.id }));
+    return readRows(rows, this.skipped);
   }
 
   async add(q: Qso): Promise<Qso> {

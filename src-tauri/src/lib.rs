@@ -4,6 +4,7 @@ mod backup;
 mod cluster;
 mod weblog;
 mod links;
+mod origem;
 mod janelas;
 mod keyer;
 mod rig;

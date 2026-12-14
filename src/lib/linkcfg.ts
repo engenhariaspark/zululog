@@ -13,6 +13,8 @@ export interface LinkSettings {
   n1mmPort: number;
   js8: boolean;
   js8Port: number;
+  /** Aceitar QSOs de outro micro da rede (padrão: só deste PC). */
+  lan?: boolean;
   /** Seguir indicativo/frequência/modo do FLDigi (XML-RPC). */
   fldigi: boolean;
   fldigiHost: string;

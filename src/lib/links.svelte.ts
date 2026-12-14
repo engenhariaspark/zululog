@@ -44,6 +44,10 @@ class Links {
     this.started = true;
     const { listen } = await import('@tauri-apps/api/event');
     await listen<{ source: string; adif: string }>('link-qso', (e) => app.queueExternal(e.payload.source, e.payload.adif));
+    // mensagem de outro micro recusada (padrão: só deste PC); vale também para o WSJT-X
+    await listen<{ ip: string; porta: number; programa: string }>('udp-recusado', (e) =>
+      app.notify(t('Recusei dados do {0} vindos de outro micro ({1}). Se é seu, marque "Aceitar também de outro micro da rede" nas Configurações.', e.payload.programa, e.payload.ip), 'erro'),
+    );
     app.qsoAddedHooks.push((q) => void this.forward(adifLine(q, app.station.call)));
     await this.apply();
     await this.launchAll(false);
@@ -53,7 +57,7 @@ class Links {
   async apply() {
     if (!isTauri()) return;
     this.errors = await invoke<string[]>('links_start', {
-      config: { n1mm: this.cfg.n1mm, n1mmPort: Number(this.cfg.n1mmPort) || 12060, js8: this.cfg.js8, js8Port: Number(this.cfg.js8Port) || 2242 },
+      config: { n1mm: this.cfg.n1mm, n1mmPort: Number(this.cfg.n1mmPort) || 12060, js8: this.cfg.js8, js8Port: Number(this.cfg.js8Port) || 2242, lan: !!this.cfg.lan },
     }).catch((e) => [String(e)]);
     clearInterval(this.timer);
     this.fldigi = { ok: false, call: '', freqHz: 0, modem: '', error: '' };

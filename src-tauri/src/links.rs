@@ -25,6 +25,9 @@ pub struct LinksConfig {
     pub js8: bool,
     #[serde(default = "default_js8")]
     pub js8_port: u16,
+    /// Aceitar também de outros micros da rede (padrão: só deste PC).
+    #[serde(default)]
+    pub lan: bool,
 }
 fn default_n1mm() -> u16 {
     12060
@@ -81,11 +84,12 @@ pub fn parse_contactinfo(xml: &str) -> Option<(String, String)> {
     }
     let call = tag(xml, "call").to_uppercase();
     let ts = tag(xml, "timestamp"); // "2026-12-10 13:45:07"
-    if call.is_empty() || ts.len() < 16 {
+    if call.is_empty() || ts.chars().count() < 16 {
         return None;
     }
-    let date: String = ts[..10].chars().filter(|c| c.is_ascii_digit()).collect();
-    let time: String = ts[11..].chars().filter(|c| c.is_ascii_digit()).take(6).collect();
+    // por caracteres: um acento no meio não pode derrubar a escuta (fatiar bytes dá pânico)
+    let date: String = ts.chars().take(10).filter(|c| c.is_ascii_digit()).collect();
+    let time: String = ts.chars().skip(11).filter(|c| c.is_ascii_digit()).take(6).collect();
     if date.len() != 8 || time.len() < 4 {
         return None;
     }
@@ -166,16 +170,24 @@ struct Running {
 #[derive(Default)]
 pub struct LinksManager(Mutex<Option<Running>>);
 
-fn listen(app: AppHandle, port: u16, stop: Arc<AtomicBool>, what: &'static str) -> Result<JoinHandle<()>, String> {
+fn listen(app: AppHandle, port: u16, stop: Arc<AtomicBool>, what: &'static str, lan: bool) -> Result<JoinHandle<()>, String> {
     let sock = UdpSocket::bind(("0.0.0.0", port)).map_err(|e| format!("porta UDP {port} ({what}): {e}"))?;
     sock.set_read_timeout(Some(Duration::from_millis(400))).ok();
     std::thread::Builder::new()
         .name(format!("link-{what}"))
         .spawn(move || {
             let mut buf = vec![0u8; 65536];
+            let mut origem = crate::origem::Origem::new(lan);
             while !stop.load(Ordering::Relaxed) {
                 let n = match sock.recv_from(&mut buf) {
-                    Ok((n, _)) => n,
+                    Ok((n, from)) if origem.aceita(from.ip()) => n,
+                    Ok((_, from)) => {
+                        let nome = if what == "js8" { "JS8Call" } else { "N1MM/FLDigi" };
+                        if let Some(r) = origem.recusa(from.ip(), port, nome) {
+                            let _ = app.emit("udp-recusado", &r);
+                        }
+                        continue;
+                    }
                     Err(_) => continue,
                 };
                 let text = String::from_utf8_lossy(&buf[..n]).to_string();
@@ -209,13 +221,13 @@ pub fn links_start(app: AppHandle, mgr: State<'_, LinksManager>, config: LinksCo
     let mut joins = Vec::new();
     let mut errs = Vec::new();
     if config.n1mm {
-        match listen(app.clone(), config.n1mm_port, stop.clone(), "n1mm") {
+        match listen(app.clone(), config.n1mm_port, stop.clone(), "n1mm", config.lan) {
             Ok(j) => joins.push(j),
             Err(e) => errs.push(e),
         }
     }
     if config.js8 {
-        match listen(app.clone(), config.js8_port, stop.clone(), "js8") {
+        match listen(app.clone(), config.js8_port, stop.clone(), "js8", config.lan) {
             Ok(j) => joins.push(j),
             Err(e) => errs.push(e),
         }
@@ -362,6 +374,13 @@ mod tests {
         // cópia de outro micro da rede do N1MM: ignora
         assert!(parse_contactinfo(&N1MM.replace("True", "False")).is_none());
         assert!(parse_contactinfo("<RadioInfo><Freq>1420000</Freq></RadioInfo>").is_none());
+    }
+
+    #[test]
+    fn hora_com_acento_nao_derruba() {
+        let x = "<contactinfo><call>PY8AA</call><timestamp>2026-12-1é 13:45:07</timestamp><band>14</band><mode>CW</mode></contactinfo>";
+        // não pode dar pânico (antes fatiava bytes no meio do "é")
+        let _ = parse_contactinfo(x);
     }
 
     #[test]

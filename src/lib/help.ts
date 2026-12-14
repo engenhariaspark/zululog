@@ -110,7 +110,8 @@ export const HELP: HelpTopic[] = [
     body: `<p>No WSJT-X: <b>Settings → Reporting → UDP Server</b> = <code>127.0.0.1</code>, porta <code>2237</code>, e marque <b>Accept UDP requests</b>. No ZuluLog ligue em <b>Configurações → WSJT-X</b>.</p>
 <p>Com <b>Gravar sozinho</b> marcado, cada QSO que o WSJT-X logar entra no ZuluLog (com nome e QTH do QRZ, se ligado).</p>
 <p>A aba <b>Alertas FT8</b> (${k('F12')}) mostra as estações decodificadas com cor: país novo, banda nova, grid novo, já trabalhado. Clicar numa linha responde a estação no WSJT-X.</p>
-<p>Usa JTAlert ou GridTracker junto? Ponha <code>224.0.0.1</code> (multicast) nos dois lados.</p>`,
+<p>Usa JTAlert ou GridTracker junto? Ponha <code>224.0.0.1</code> (multicast) nos dois lados.</p>
+<p>Por segurança, o ZuluLog só aceita dados deste PC. Se o WSJT-X roda em outro micro da rede, marque <b>Aceitar também de outro micro da rede</b> em <b>Configurações → WSJT-X</b> (para N1MM, FLDigi e JS8Call a opção fica em <b>Programas</b>).</p>`,
   },
   {
     id: 'rotor',

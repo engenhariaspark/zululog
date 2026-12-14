@@ -32,6 +32,8 @@ export interface WsjtxSettings {
   port: number;
   multicast: string;
   autoLog: boolean;
+  /** Aceitar também de outro micro da rede (padrão: só deste PC). */
+  lan?: boolean;
 }
 
 export interface RigLive {
@@ -238,7 +240,7 @@ class RigStore {
     await invoke('wsjtx_stop');
     if (!this.wsjtxCfg.enabled) return;
     try {
-      await invoke('wsjtx_start', { config: { port: this.wsjtxCfg.port, multicast: this.wsjtxCfg.multicast } });
+      await invoke('wsjtx_start', { config: { port: this.wsjtxCfg.port, multicast: this.wsjtxCfg.multicast, lan: !!this.wsjtxCfg.lan } });
     } catch (e) {
       this.wsjtxError = String(e);
     }

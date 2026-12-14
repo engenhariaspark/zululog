@@ -79,7 +79,7 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
     call,
     start,
     end: adifDateTime(r.QSO_DATE_OFF ?? r.QSO_DATE, r.TIME_OFF),
-    band: (r.BAND ?? bandOf(freq) ?? '').toLowerCase(),
+    band: (r.BAND || bandOf(freq) || '').toLowerCase(),
     mode,
     submode,
     freq,

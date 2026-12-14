@@ -34,6 +34,9 @@ pub struct WsjtxConfig {
     /// Grupo multicast (ex. 224.0.0.1) ou vazio para unicast.
     #[serde(default)]
     pub multicast: String,
+    /// Aceitar também de outros micros da rede (padrão: só deste PC).
+    #[serde(default)]
+    pub lan: bool,
 }
 fn default_port() -> u16 {
     2237
@@ -399,6 +402,7 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
     let p2 = peers.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let s2 = stop.clone();
+    let mut origem = crate::origem::Origem::new(config.lan);
     let join = std::thread::Builder::new()
         .name("wsjtx".into())
         .spawn(move || {
@@ -409,6 +413,12 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
                     Ok(x) => x,
                     Err(_) => continue, // tempo esgotado: confere o stop
                 };
+                if !origem.aceita(from.ip()) {
+                    if let Some(r) = origem.recusa(from.ip(), from.port(), "WSJT-X/JTDX") {
+                        let _ = app.emit("udp-recusado", &r);
+                    }
+                    continue;
+                }
                 let msg = parse(&buf[..n]);
                 if let Some(id) = match &msg {
                     Some(Message::Status(st)) => Some(&st.id),
@@ -606,7 +616,7 @@ mod tests {
     /// e o destaque volta para ele — o mesmo caminho do wsjtx_start/send_to_peer.
     #[test]
     fn rede_ida_e_volta() {
-        let zulu = open_socket(&WsjtxConfig { port: 0, multicast: String::new() }).unwrap();
+        let zulu = open_socket(&WsjtxConfig { port: 0, multicast: String::new(), lan: false }).unwrap();
         let port = zulu.local_addr().unwrap().port();
         let wsjtx = UdpSocket::bind("127.0.0.1:0").unwrap();
         wsjtx.set_read_timeout(Some(Duration::from_secs(2))).unwrap();

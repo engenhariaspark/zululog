@@ -82,17 +82,38 @@ pub fn list_backups(dir: &str) -> Vec<BackupFile> {
             Some(BackupFile { name, path: e.path().display().to_string(), size: m.len(), modified })
         })
         .collect();
-    // nome tem a data/hora: ordem alfabética = ordem cronológica; mais novo primeiro
-    v.sort_by(|a, b| b.name.cmp(&a.name));
+    // o nome tem a data/hora: ordem alfabética dela = ordem cronológica; mais novo primeiro
+    v.sort_by(|a, b| stamp(&b.name).cmp(stamp(&a.name)));
     v
 }
 
-/// Apaga os backups mais antigos, deixando os `keep` mais novos. Devolve a lista que ficou.
+/// Prefixo do backup feito antes de algo arriscado (apagar em lote, importar, atualizar).
+const ANTES: &str = "zululog-antes-";
+
+/// "antes" ou "dia" (o diário e o feito pelo botão).
+fn kind(name: &str) -> &'static str {
+    if name.starts_with(ANTES) {
+        "antes"
+    } else {
+        "dia"
+    }
+}
+
+/// A data/hora do nome, sem o prefixo.
+fn stamp(name: &str) -> &str {
+    name.strip_prefix(ANTES).or_else(|| name.strip_prefix("zululog-")).unwrap_or(name)
+}
+
+/// Apaga os backups mais antigos, deixando os `keep` mais novos DE CADA TIPO: os feitos antes
+/// de apagar/importar não empurram para fora os diários (que são a volta para dias atrás).
+/// Devolve a lista que ficou.
 #[tauri::command]
 pub fn backup_prune(dir: String, keep: usize) -> Result<Vec<BackupFile>, String> {
     let all = list_backups(&dir);
-    for old in all.iter().skip(keep.max(1)) {
-        let _ = std::fs::remove_file(&old.path);
+    for k in ["dia", "antes"] {
+        for old in all.iter().filter(|b| kind(&b.name) == k).skip(keep.max(1)) {
+            let _ = std::fs::remove_file(&old.path);
+        }
     }
     Ok(list_backups(&dir))
 }
@@ -234,6 +255,32 @@ mod tests {
         let nomes: Vec<_> = ficou.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(nomes, ["zululog-2026-12-05_1200.db", "zululog-2026-12-04_1200.db", "zululog-2026-12-03_1200.db"]);
         assert!(d.join("outro.txt").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn antes_de_apagar_nao_empurra_os_diarios() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-bkp-antes-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        for i in 1..=3 {
+            std::fs::write(d.join(format!("zululog-2026-12-0{i}_1200.db")), b"x").unwrap();
+        }
+        for i in 1..=5 {
+            std::fs::write(d.join(format!("zululog-antes-2026-12-09_12000{i}.db")), b"x").unwrap();
+        }
+        let ficou = backup_prune(d.display().to_string(), 3).unwrap();
+        let nomes: Vec<_> = ficou.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(
+            nomes,
+            [
+                "zululog-antes-2026-12-09_120005.db",
+                "zululog-antes-2026-12-09_120004.db",
+                "zululog-antes-2026-12-09_120003.db",
+                "zululog-2026-12-03_1200.db",
+                "zululog-2026-12-02_1200.db",
+                "zululog-2026-12-01_1200.db",
+            ]
+        );
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -177,6 +177,8 @@ class AppState {
       } else this.notify(t('Não consegui abrir o log: ') + String(e), 'erro');
     }
     this.ready = true;
+    const bad = this.store?.skipped ?? [];
+    if (bad.length) this.notify(t('{0} QSOs do banco não puderam ser lidos e ficaram de fora (números {1}). O arquivo não foi mexido; os backups guardam esses QSOs.', bad.length, bad.slice(0, 10).join(', ') + (bad.length > 10 ? '…' : '')), 'erro');
     if (!this.station.call) this.openWizard(0);
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
     rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
@@ -194,7 +196,7 @@ class AppState {
 
   /** Backup antes de algo arriscado (atualizar, apagar em lote). Dá erro se a cópia falhar. */
   async backupBefore(): Promise<void> {
-    if (this.store?.backupTo) await db.backupNow(this.store.backupTo.bind(this.store));
+    if (this.store?.backupTo) await db.backupNow(this.store.backupTo.bind(this.store), true);
   }
 
   /** Cópia do banco agora (aba Banco de dados). */
@@ -369,7 +371,7 @@ class AppState {
     if (!qs.length) return false;
     if (this.store.backupTo) {
       try {
-        await db.backupNow(this.store.backupTo.bind(this.store));
+        await db.backupNow(this.store.backupTo.bind(this.store), true);
       } catch (e) {
         this.notify(t('Não apaguei nada: o backup antes de apagar falhou ({0})', String(e)), 'erro');
         return false;
@@ -538,7 +540,26 @@ class AppState {
       seen.add(k);
       fresh.push(this.fillEntity(q));
     }
-    if (fresh.length) this.log = await this.store.addMany(fresh);
+    if (fresh.length) {
+      // cópia antes: um arquivo errado (log de outra pessoa) entra com milhares de QSOs
+      if (this.store.backupTo) {
+        try {
+          await db.backupNow(this.store.backupTo.bind(this.store), true);
+        } catch (e) {
+          this.notify(t('Não importei nada: o backup antes de importar falhou ({0})', String(e)), 'erro');
+          return;
+        }
+      }
+      try {
+        this.log = await this.store.addMany(fresh);
+      } catch (e) {
+        // parte pode ter entrado: recarrega, senão importar de novo repetiria esses QSOs
+        const before = this.log.length;
+        this.log = await this.store.all().catch(() => this.log);
+        this.notify(t('A importação parou no meio ({0}). Entraram {1} de {2} QSOs; importe o arquivo de novo que os que já entraram são pulados.', String(e), this.log.length - before, fresh.length), 'erro');
+        return;
+      }
+    }
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (dups) parts.push(t('{0} já estavam no log', dups));
     if (bad) parts.push(t('{0} sem indicativo, data, banda ou modo', bad));

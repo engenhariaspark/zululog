@@ -187,6 +187,7 @@
       </tbody>
     </table>
     {#if db.files.length > 6}<p class="note">{t('e mais {0} backups.', db.files.length - 6)}</p>{/if}
+    <p class="note">{t('Os backups feitos antes de apagar, importar ou atualizar (zululog-antes-…) contam à parte: não tiram o lugar dos diários.')}</p>
   {:else}
     <p class="note">{t('Nenhum backup ainda.')}</p>
   {/if}

@@ -1156,5 +1156,13 @@
  "o Ham365 respondeu {0}": "Ham365 answered {0}",
  "indicativo ou código de envio do Ham365 não aceitos": "Ham365 did not accept the callsign or upload code",
  "resposta inesperada do Ham365": "unexpected answer from Ham365",
- "Código de envio": "Upload code"
+ "Código de envio": "Upload code",
+ "Aceitar também de outro micro da rede (programa em outro PC)": "Also accept from another computer on the network (program on another PC)",
+ "Desligado, só vale o que vem deste PC: ninguém da rede consegue pôr QSO no seu log.": "When off, only this PC counts: nobody on the network can put a QSO in your log.",
+ "Aceitar também de outro micro da rede (WSJT-X/JTDX em outro PC)": "Also accept from another computer on the network (WSJT-X/JTDX on another PC)",
+ "Os backups feitos antes de apagar, importar ou atualizar (zululog-antes-…) contam à parte: não tiram o lugar dos diários.": "Backups made before deleting, importing or updating (zululog-antes-…) are counted separately: they do not push out the daily ones.",
+ "Não importei nada: o backup antes de importar falhou ({0})": "Nothing imported: the backup before importing failed ({0})",
+ "A importação parou no meio ({0}). Entraram {1} de {2} QSOs; importe o arquivo de novo que os que já entraram são pulados.": "The import stopped halfway ({0}). {1} of {2} QSOs went in; import the file again and the ones already in are skipped.",
+ "{0} QSOs do banco não puderam ser lidos e ficaram de fora (números {1}). O arquivo não foi mexido; os backups guardam esses QSOs.": "{0} QSOs in the database could not be read and were left out (numbers {1}). The file was not touched; the backups keep these QSOs.",
+ "Recusei dados do {0} vindos de outro micro ({1}). Se é seu, marque \"Aceitar também de outro micro da rede\" nas Configurações.": "Refused data from {0} coming from another computer ({1}). If it is yours, tick \"Also accept from another computer on the network\" in Settings."
 }

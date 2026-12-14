@@ -53,3 +53,10 @@ describe('ADIF', () => {
     );
   });
 });
+
+describe('banda vazia no ADIF', () => {
+  it('usa a frequência quando BAND vem vazio', () => {
+    const r = parseAdif('<EOH><CALL:4>PY8A<QSO_DATE:8>20261201<TIME_ON:4>1200<BAND:0><FREQ:6>14.074<MODE:3>FT8<EOR>').records[0];
+    expect(recordToQso(r)?.band).toBe('20m');
+  });
+});

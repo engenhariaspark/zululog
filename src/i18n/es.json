@@ -1071,5 +1071,13 @@
  "o Ham365 respondeu {0}": "Ham365 respondió {0}",
  "indicativo ou código de envio do Ham365 não aceitos": "Ham365 no aceptó el indicativo o el código de envío",
  "resposta inesperada do Ham365": "respuesta inesperada de Ham365",
- "Código de envio": "Código de envío"
+ "Código de envio": "Código de envío",
+ "Aceitar também de outro micro da rede (programa em outro PC)": "Aceptar también de otra computadora de la red (programa en otra PC)",
+ "Desligado, só vale o que vem deste PC: ninguém da rede consegue pôr QSO no seu log.": "Desactivado, solo vale lo que viene de esta PC: nadie de la red puede poner un QSO en su log.",
+ "Aceitar também de outro micro da rede (WSJT-X/JTDX em outro PC)": "Aceptar también de otra computadora de la red (WSJT-X/JTDX en otra PC)",
+ "Os backups feitos antes de apagar, importar ou atualizar (zululog-antes-…) contam à parte: não tiram o lugar dos diários.": "Las copias hechas antes de borrar, importar o actualizar (zululog-antes-…) se cuentan aparte: no quitan el lugar de las diarias.",
+ "Não importei nada: o backup antes de importar falhou ({0})": "No importé nada: falló la copia antes de importar ({0})",
+ "A importação parou no meio ({0}). Entraram {1} de {2} QSOs; importe o arquivo de novo que os que já entraram são pulados.": "La importación se detuvo a la mitad ({0}). Entraron {1} de {2} QSOs; importe el archivo de nuevo y los que ya entraron se saltan.",
+ "{0} QSOs do banco não puderam ser lidos e ficaram de fora (números {1}). O arquivo não foi mexido; os backups guardam esses QSOs.": "No se pudieron leer {0} QSOs de la base y quedaron fuera (números {1}). El archivo no se tocó; las copias guardan esos QSOs.",
+ "Recusei dados do {0} vindos de outro micro ({1}). Se é seu, marque \"Aceitar também de outro micro da rede\" nas Configurações.": "Rechacé datos de {0} que venían de otra computadora ({1}). Si es suya, marque \"Aceptar también de otra computadora de la red\" en Configuración."
 }

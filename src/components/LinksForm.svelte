@@ -36,6 +36,8 @@
   <label class="port">{t('Porta UDP')} <input class="mono" type="number" bind:value={k.js8Port} /></label>
 </div>
 <p class="note">{t('No JS8Call: File → Settings → Reporting: marque')} <b>{t('Enable UDP Server API')}</b>, {t('endereço')} <span class="mono">127.0.0.1</span> {t('porta')} <span class="mono">{k.js8Port}</span>.</p>
+<label class="ck"><input type="checkbox" bind:checked={k.lan} /> {t('Aceitar também de outro micro da rede (programa em outro PC)')}</label>
+<p class="note">{t('Desligado, só vale o que vem deste PC: ninguém da rede consegue pôr QSO no seu log.')}</p>
 {#each links.errors as e}<p class="error">✖ {e}</p>{/each}
 
 <h4>{t('Seguir o FLDigi')}</h4>
