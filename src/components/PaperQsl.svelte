@@ -147,6 +147,7 @@
   const isOn = (q: Qso) => picked === null || picked.has(q.id!);
 
   async function print() {
+    printed = [];
     try {
       if (!chosen.length) {
         // nada escolhido: em vez de não fazer nada, oferece uma página de teste (acertar etiqueta/papel)
@@ -154,16 +155,17 @@
           t('Nenhum QSO escolhido neste filtro. Imprimir uma página de teste com os QSOs de exemplo da prévia? Serve para conferir o alinhamento no papel.'),
         );
         if (!ok) return;
-        printed = [];
         await printHtml(tab === 'etiquetas' ? labelsHtml(sample, app.station, lab) : cardsHtml(sample, app.station, card));
         return;
       }
+      const sent = [...chosen];
       const html = tab === 'etiquetas' ? labelsHtml(chosen, app.station, lab) : cardsHtml(chosen, app.station, card);
       const st = $state.snapshot(app.station);
       const [l, c, sheets] = [$state.snapshot(lab), { ...$state.snapshot(card), bg: '' }, $state.snapshot(layouts)];
       paper = tab === 'etiquetas' ? (q) => labelsHtml([q], st, l, sheets) : (q) => cardsHtml([q], st, c);
-      printed = [...chosen];
       await printHtml(html);
+      // só com a impressão aberta; se saiu mesmo no papel, quem diz é o operador, no botão
+      printed = sent;
     } catch (e) {
       app.notify(t('Não consegui abrir a impressão: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     }
@@ -384,7 +386,7 @@
         {tab === 'etiquetas' ? t('{0} etiquetas', groups.toLocaleString(LOCALE)) : t('{0} cartões', groups.toLocaleString(LOCALE))}
       </span>
       {#if printed.length}
-        <button onclick={markPrinted}>{t('Marcar {0} QSOs como cartão enviado', printed.length)}</button>
+        <button onclick={markPrinted} title={t('Clique só depois de conferir que os cartões saíram no papel: o programa não sabe se a impressão terminou.')}>{t('Marcar {0} QSOs como cartão enviado', printed.length)}</button>
       {/if}
       <button class="primary" onclick={print} title={chosen.length ? '' : t('Sem QSO escolhido: imprime uma página de teste')}>{chosen.length ? t('Imprimir / PDF') : t('Imprimir teste')}</button>
     </div>

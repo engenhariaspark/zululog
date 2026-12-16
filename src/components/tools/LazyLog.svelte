@@ -25,16 +25,18 @@
     if (res.errors.length && !(await ask(t('Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?', res.errors.length, fresh.length)))) return;
     busy = true;
     try {
-      for (const q of fresh) {
-        await app.addQso({
+      let n = 0;
+      for (const q of [...fresh]) {
+        const ok = await app.addQsoIfNew({
           ...q,
           stationCall: app.station.call || undefined,
           myGrid: app.station.grid || undefined,
           txPwr: app.station.txPwr || undefined,
           extra: { ...stationExtra(app.station), ...q.extra },
         });
+        if (ok) n++;
       }
-      app.notify(t('{0} QSOs gravados pelo LazyLog', fresh.length));
+      app.notify(t('{0} QSOs gravados pelo LazyLog', n));
       text = '';
     } catch (e) {
       // os que já entraram saem da conta; o texto fica para tentar de novo

@@ -172,6 +172,16 @@ class SqliteStore implements LogStore {
     await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_sai_lixeira AFTER DELETE ON qso_lixeira BEGIN
       DELETE FROM qso_hist WHERE qso_id = 'lixeira:' || OLD.qso_id;
     END`);
+    // alterar QSOs num comando só: a versão anterior (só se mudou algo) e o QSO novo, ou os dois ou nenhum.
+    // A "vista" não guarda nada: só recebe o lote para o gatilho
+    await db.execute("CREATE VIEW IF NOT EXISTS qso_grava AS SELECT '' AS lote, 0 AS hist, '' AS quando WHERE 0");
+    await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_grava_lote INSTEAD OF INSERT ON qso_grava BEGIN
+      INSERT INTO qso_hist (qso_id, data, quando)
+      SELECT q.id, q.data, NEW.quando FROM json_each(NEW.lote) v CROSS JOIN qso q ON q.id = v.value->>'$.id'
+      WHERE NEW.hist = 1 AND q.data <> v.value->>'$.data';
+      UPDATE qso SET call = v.value->>'$.call', start = v.value->>'$.start', band = v.value->>'$.band', mode = v.value->>'$.mode', data = v.value->>'$.data'
+      FROM json_each(NEW.lote) v WHERE qso.id = v.value->>'$.id';
+    END`);
     // o que passou do prazo sai sozinho
     const lim = cutoffIso();
     await db.execute('DELETE FROM qso_lixeira WHERE apagado < $1', [lim]);
@@ -195,31 +205,14 @@ class SqliteStore implements LogStore {
 
   async update(q: Qso, history = true): Promise<void> {
     if (q.id === undefined) return;
-    const data = JSON.stringify(strip(q));
-    if (history) {
-      // só guarda se mudou alguma coisa
-      await this.db.execute('INSERT INTO qso_hist (qso_id, data, quando) SELECT id, data, $2 FROM qso WHERE id = $1 AND data <> $3', [
-        q.id, nowIso(), data,
-      ]);
-    }
-    await this.db.execute('UPDATE qso SET call = $1, start = $2, band = $3, mode = $4, data = $5 WHERE id = $6', [
-      q.call, q.start, q.band, q.mode, data, q.id,
-    ]);
+    await this.updateMany([q], history);
   }
 
   async updateMany(qs: Qso[], history = true): Promise<void> {
     const list = qs.filter((q) => q.id !== undefined);
     if (!list.length) return;
-    const p = pack(list);
-    if (history)
-      await this.db.execute(
-        "INSERT INTO qso_hist (qso_id, data, quando) SELECT q.id, q.data, $2 FROM json_each($1) v CROSS JOIN qso q ON q.id = v.value->>'$.id' WHERE q.data <> v.value->>'$.data'",
-        [p, nowIso()],
-      );
-    await this.db.execute(
-      "UPDATE qso SET call = v.value->>'$.call', start = v.value->>'$.start', band = v.value->>'$.band', mode = v.value->>'$.mode', data = v.value->>'$.data' FROM json_each($1) v WHERE qso.id = v.value->>'$.id'",
-      [p],
-    );
+    // o gatilho qso_grava_lote guarda a versão anterior e altera o QSO, no mesmo comando
+    await this.db.execute('INSERT INTO qso_grava (lote, hist, quando) VALUES ($1, $2, $3)', [pack(list), history ? 1 : 0, nowIso()]);
   }
 
   async remove(id: number): Promise<void> {

@@ -1223,5 +1223,6 @@
  "{0} mudaram enquanto isso e ficaram como estão": "{0} changed meanwhile and were left as they are",
  "{0} mudou depois da impressão e não foi marcado: confira o cartão.": "{0} changed after printing and was not marked: check the card.",
  "{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}": "{0} were left out because I could not read the time zone (use -03:00 or UTC): {1}",
- "no log está como {0}": "in the log it is {0}"
+ "no log está como {0}": "in the log it is {0}",
+ "Clique só depois de conferir que os cartões saíram no papel: o programa não sabe se a impressão terminou.": "Click only after checking that the cards came out on paper: the program cannot tell whether printing finished."
 }

@@ -341,7 +341,12 @@ class AppState {
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;
       seen.add(dupKey(q));
-      const saved = await this.addToLog(q);
+      const saved = await this.addToLog(q, true);
+      if (!saved) {
+        // entrou por outro caminho (gravado à mão, importado) enquanto o QRZ respondia
+        await this.completeFromOther(q);
+        continue;
+      }
       if (saved.id !== undefined) this.fromOther.set(dupKey(saved), { id: saved.id, at: Date.now() });
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
@@ -388,6 +393,13 @@ class AppState {
     for (const h of this.qsoAddedHooks) h(saved);
   }
 
+  /** Grava se ainda não estiver no log; diz se gravou. */
+  async addQsoIfNew(q: Qso): Promise<boolean> {
+    const saved = await this.addToLog(q, true);
+    if (saved) for (const h of this.qsoAddedHooks) h(saved);
+    return !!saved;
+  }
+
   /** Uma gravação de cada vez: o operador e a sincronização podem mexer no mesmo QSO. */
   private writeChain: Promise<unknown> = Promise.resolve();
   private locked<T>(fn: () => Promise<T>): Promise<T> {
@@ -395,8 +407,12 @@ class AppState {
     this.writeChain = p.catch(() => undefined);
     return p;
   }
-  private addToLog(q: Qso): Promise<Qso> {
+  private addToLog(q: Qso): Promise<Qso>;
+  private addToLog(q: Qso, onlyNew: true): Promise<Qso | undefined>;
+  /** `onlyNew`: se na vez de gravar o mesmo QSO já está no log, não grava e devolve undefined. */
+  private addToLog(q: Qso, onlyNew = false): Promise<Qso | undefined> {
     return this.locked(async () => {
+      if (onlyNew && this.log.some((x) => dupKey(x) === dupKey(q))) return undefined;
       const saved = await this.need().add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
       return saved;
@@ -645,11 +661,7 @@ class AppState {
     if (fmt === 'csv') ({ records, ignored, badQuotes, badZones } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
     else records = parseAdif(f.text).records;
-    const seen = new Set(this.log.map(dupKey));
-    const seenDigi = new Set(this.log.filter((q) => modeGroup(q.mode) === 'DIGI').map(dupKeyNoMode));
-    let generic = 0;
-    const fresh: Qso[] = [];
-    let dups = 0;
+    const valid: Qso[] = [];
     let bad = 0;
     const badDates: string[] = [];
     for (const r of records) {
@@ -659,16 +671,21 @@ class AppState {
         if (r.QSO_DATE && !isRealDate(r.QSO_DATE)) badDates.push(`${r.CALL ?? '?'} ${r.QSO_DATE}`);
         continue;
       }
-      const k = dupKey(q);
-      // "digital" sem dizer qual (Cabrillo): já no log como FT8, RTTY… é o mesmo QSO
-      if (seen.has(k) || (q.mode === 'DATA' && seenDigi.has(dupKeyNoMode(q)))) {
-        dups++;
-        continue;
-      }
-      seen.add(k);
-      if (q.mode === 'DATA') generic++;
-      fresh.push(this.fillEntity(q));
+      valid.push(this.fillEntity(q));
     }
+    /** Os que ainda não estão no log (nem repetidos no próprio arquivo). */
+    const notIn = (log: Qso[]) => {
+      const seen = new Set(log.map(dupKey));
+      const seenDigi = new Set(log.filter((q) => modeGroup(q.mode) === 'DIGI').map(dupKeyNoMode));
+      return valid.filter((q) => {
+        const k = dupKey(q);
+        // "digital" sem dizer qual (Cabrillo): já no log como FT8, RTTY… é o mesmo QSO
+        if (seen.has(k) || (q.mode === 'DATA' && seenDigi.has(dupKeyNoMode(q)))) return false;
+        seen.add(k);
+        return true;
+      });
+    };
+    let fresh = notIn(this.log);
     if (fresh.length) {
       // cópia antes: um arquivo errado (log de outra pessoa) entra com milhares de QSOs
       if (this.store.backupTo) {
@@ -682,16 +699,23 @@ class AppState {
       try {
         const store = this.store;
         await this.locked(async () => {
-          this.log = await store.addMany(fresh);
+          // de novo na vez de gravar: outro QSO (ou outra importação) pode ter entrado durante o backup
+          fresh = notIn(this.log);
+          if (fresh.length) this.log = await store.addMany(fresh);
         });
       } catch (e) {
         // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
-        const before = this.log.length;
-        this.log = await this.store.all().catch(() => this.log);
-        this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), this.log.length - before, fresh.length), 'erro');
+        const store = this.store;
+        const missing = await this.locked(async () => {
+          this.log = await store.all().catch(() => this.log);
+          return notIn(this.log).length;
+        });
+        this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), Math.max(0, fresh.length - missing), fresh.length), 'erro');
         return;
       }
     }
+    const dups = valid.length - fresh.length;
+    const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (dups) parts.push(t('{0} já estavam no log', dups));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));

@@ -132,20 +132,22 @@ export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<stri
 const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
 
 const sameGroup = (a: string, b: string) => modeGroup(a) === modeGroup(b);
-/** Nomes que só dizem a família do modo. */
-const GENERIC = /^(DATA|DIGI(TAL)?|MFSK|PSK|SSB|USB|LSB)$/;
+/** Modos do ADIF que têm variações com o nome deles na frente (JT65B, OLIVIA 8/250…): sem dizer qual, serve para todas. */
+const FAMILY = /^(CHIP|DOMINO|HELL|ISCAT|JT4|JT9|JT65|MFSK|MT63|OLIVIA|OPERA|PSK|QRA64|ROS|RTTY|THOR|THRB|V4)$/;
 /**
- * Os dois modos podem ser o mesmo QSO? FT8 e FT4 não; FT8 e DATA, PSK31 e BPSK31, JT65 e JT65B, SSB e USB sim.
+ * Os dois modos podem ser o mesmo QSO? Iguais, ou um deles só diz a família: DATA serve para qualquer digital, MFSK para
+ * FT4, PSK para PSK31, JT65 para JT65B. Nomes parecidos não bastam: PSK31 e QPSK31, FST4 e FST4W são outros modos.
  */
 export function modesAgree(a: string, b: string): boolean {
-  const [x, y] = [a.trim().toUpperCase(), b.trim().toUpperCase()];
+  // BPSK31 é só outro nome do PSK31
+  const [x, y] = [a, b].map((m) => m.trim().toUpperCase().replace(/^BPSK(?=\d)/, 'PSK'));
   if (!sameGroup(x, y)) return false;
-  if (x.includes(y) || y.includes(x)) return true;
-  const g = modeGroup(x);
-  if (g === 'PHONE') return GENERIC.test(x) && GENERIC.test(y);
-  // MFSK e PSK são famílias: só valem para os modos delas
-  const fam = (m: string, o: string) => (/^(DATA|DIGI(TAL)?)$/.test(m) ? true : GENERIC.test(m) && toAdifMode(o).mode === m);
-  return fam(x, y) || fam(y, x);
+  if (x === y) return true;
+  const voice = /^(SSB|USB|LSB)$/;
+  // a banda lateral anotada errada é comum, e o LoTW e o eQSL só guardam SSB
+  if (voice.test(x) && voice.test(y)) return true;
+  const fam = (f: string, o: string) => /^(DATA|DIGI(TAL)?)$/.test(f) || toAdifMode(o).mode === f || (FAMILY.test(f) && o.startsWith(f));
+  return modeGroup(x) === 'DIGI' && (fam(x, y) || fam(y, x));
 }
 
 function nearest(list: Qso[], c: Confirmation, modeOk: (a: string, b: string) => boolean): Qso | 'ambiguous' | undefined {
