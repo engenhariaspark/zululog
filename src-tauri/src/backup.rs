@@ -151,6 +151,85 @@ pub fn backup_copy(src: String, dir: String, sub: Option<String>, keep: usize) -
     backup_prune(d.display().to_string(), keep)
 }
 
+fn with_suffix(p: &std::path::Path, s: &str) -> PathBuf {
+    let mut o = p.as_os_str().to_os_string();
+    o.push(s);
+    PathBuf::from(o)
+}
+
+/// Põe o backup no lugar do log. O log de antes é guardado ao lado, com outro nome, junto com os
+/// arquivos auxiliares do SQLite (`-wal`, `-shm`, `-journal`): um auxiliar velho ao lado do backup
+/// faria o SQLite misturar os dois e estragar o log. Se algo falhar, tudo volta como estava.
+/// O log precisa estar fechado. Devolve o nome com que o log de antes ficou guardado.
+pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> Result<String, String> {
+    const AUX: [&str; 3] = ["-wal", "-shm", "-journal"];
+    if src == db {
+        return Err("esse arquivo já é o log aberto".into());
+    }
+    let mut head = [0u8; 16];
+    std::fs::File::open(src)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .map_err(|e| format!("não li {}: {e}", src.display()))?;
+    if &head != b"SQLite format 3\0" {
+        return Err(format!("{} não é um backup do ZuluLog", src.display()));
+    }
+    let tmp = with_suffix(db, ".parcial");
+    std::fs::copy(src, &tmp).map_err(|e| format!("não copiei o backup: {e}"))?;
+    if std::fs::metadata(&tmp).map(|m| m.len()).ok() != std::fs::metadata(src).map(|m| m.len()).ok() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("a cópia do backup ficou incompleta".into());
+    }
+    let stem = db.file_stem().unwrap_or_default().to_string_lossy().to_string();
+    let old = db.with_file_name(format!("{stem}-antes-de-voltar-{stamp}.db"));
+    // primeiro os auxiliares: se um estiver em uso, o log ainda não saiu do lugar
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let undo = |moved: &[(PathBuf, PathBuf)]| {
+        for (from, to) in moved.iter().rev() {
+            let _ = std::fs::rename(to, from);
+        }
+        let _ = std::fs::remove_file(&tmp);
+    };
+    for s in AUX.iter().copied().chain([""]) {
+        let (from, to) = (with_suffix(db, s), with_suffix(&old, s));
+        if !from.exists() {
+            continue;
+        }
+        if let Err(e) = std::fs::rename(&from, &to) {
+            undo(&moved);
+            return Err(format!("não consegui guardar o log de agora ({}): {e}", from.display()));
+        }
+        moved.push((from, to));
+    }
+    // o backup pode ter sido aberto como log e ter o seu próprio auxiliar com QSOs
+    let wal = with_suffix(src, "-wal");
+    if wal.exists() {
+        if let Err(e) = std::fs::copy(&wal, with_suffix(db, "-wal")) {
+            let _ = std::fs::remove_file(with_suffix(db, "-wal"));
+            undo(&moved);
+            return Err(format!("não copiei o backup: {e}"));
+        }
+    }
+    if let Err(e) = std::fs::rename(&tmp, db) {
+        let _ = std::fs::remove_file(with_suffix(db, "-wal"));
+        undo(&moved);
+        return Err(format!("não pus o backup no lugar do log: {e}"));
+    }
+    Ok(old.file_name().unwrap_or_default().to_string_lossy().to_string())
+}
+
+/// `path` = outro arquivo de log aberto (vazio = o principal).
+#[tauri::command]
+pub fn backup_restore(app: AppHandle, src: String, path: Option<String>, stamp: String) -> Result<String, String> {
+    let db = match path.filter(|p| !p.trim().is_empty()) {
+        Some(p) => PathBuf::from(p),
+        None => db_path(&app)?,
+    };
+    if !stamp.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("nome inválido".into());
+    }
+    swap_backup(&PathBuf::from(src), &db, &stamp)
+}
+
 #[derive(Serialize, Clone, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudFolder {
@@ -247,6 +326,29 @@ pub fn open_url(url: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voltar_backup_leva_embora_o_auxiliar_velho() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-volta-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (db, src) = (d.join("zululog.db"), d.join("zululog-2026-12-01.db"));
+        std::fs::write(&db, b"SQLite format 3\0velho").unwrap();
+        std::fs::write(d.join("zululog.db-wal"), b"wal velho").unwrap();
+        std::fs::write(&src, b"lixo que nao e um banco").unwrap();
+        // arquivo que não é banco: nada sai do lugar
+        assert!(swap_backup(&src, &db, "x").is_err());
+        assert!(d.join("zululog.db-wal").exists() && std::fs::read(&db).unwrap().ends_with(b"velho"));
+        std::fs::write(&src, b"SQLite format 3\0backup").unwrap();
+        let old = swap_backup(&src, &db, "2026-12-16").unwrap();
+        assert_eq!(old, "zululog-antes-de-voltar-2026-12-16.db");
+        assert!(std::fs::read(&db).unwrap().ends_with(b"backup"));
+        assert!(!d.join("zululog.db-wal").exists() && !d.join("zululog.db.parcial").exists());
+        // o log de antes continua inteiro, com o auxiliar dele
+        assert!(std::fs::read(d.join(&old)).unwrap().ends_with(b"velho"));
+        assert_eq!(std::fs::read(d.join(format!("{old}-wal"))).unwrap(), b"wal velho");
+        assert!(src.exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn limpa_os_mais_antigos() {

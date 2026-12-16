@@ -1,6 +1,6 @@
 /** Leitura e gravação de ADIF (.adi). Preserva todos os campos, inclusive os desconhecidos. */
 import type { Qso } from './types';
-import { bandOf, fromAdifMode, toAdifMode } from './bands';
+import { bandOf, modeGroup, fromAdifMode, toAdifMode } from './bands';
 
 export type AdifRecord = Record<string, string>;
 
@@ -48,6 +48,16 @@ export function parseAdif(text: string): AdifFile {
   const records: AdifRecord[] = [];
   let cur: AdifRecord = {};
   let inHeader = !text.trimStart().startsWith('<');
+  /** Arquivo com texto no começo e sem <EOH>: o "cabeçalho" já era o primeiro QSO. */
+  const endHeader = () => {
+    if (!header.CALL) return;
+    inHeader = false;
+    for (const [k, v] of Object.entries(header)) {
+      if (/^(ADIF_VER|PROGRAMID|PROGRAMVERSION|CREATED_TIMESTAMP|USERDEF\d*)$/.test(k)) continue;
+      cur[k] = v;
+      delete header[k];
+    }
+  };
   const tag = /<([A-Za-z0-9_]+)(?::(\d+)(?::[A-Za-z])?)?>/g;
   let m: RegExpExecArray | null;
   while ((m = tag.exec(text))) {
@@ -58,7 +68,8 @@ export function parseAdif(text: string): AdifFile {
       continue;
     }
     if (name === 'EOR') {
-      if (!inHeader && Object.keys(cur).length) records.push(cur);
+      if (inHeader) endHeader();
+      if (Object.keys(cur).length) records.push(cur);
       cur = {};
       continue;
     }
@@ -70,7 +81,8 @@ export function parseAdif(text: string): AdifFile {
     tag.lastIndex = end;
     (inHeader ? header : cur)[name] = value.trim();
   }
-  if (!inHeader && Object.keys(cur).length && cur.CALL) records.push(cur);
+  if (inHeader) endHeader();
+  if (cur.CALL) records.push(cur);
   return { header, records };
 }
 
@@ -99,6 +111,12 @@ function num(v?: string): number | undefined {
   const n = Number(v);
   return isFinite(n) ? n : undefined;
 }
+
+/** Número que começa em 1 (país, zona): 0 é como alguns programas gravam "não sei". */
+const pos = (v?: string): number | undefined => {
+  const n = num(v);
+  return n !== undefined && n > 0 ? n : undefined;
+};
 
 /** Campos que viram propriedades do Qso; o resto vai para `extra`. */
 const KNOWN = new Set([
@@ -132,11 +150,11 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
     qth: r.QTH,
     grid: r.GRIDSQUARE,
     comment: r.COMMENT,
-    dxcc: num(r.DXCC),
+    dxcc: pos(r.DXCC),
     country: r.COUNTRY,
     cont: r.CONT,
-    cqz: num(r.CQZ),
-    ituz: num(r.ITUZ),
+    cqz: pos(r.CQZ),
+    ituz: pos(r.ITUZ),
     qslSent: r.QSL_SENT,
     qslRcvd: r.QSL_RCVD,
     lotwSent: r.LOTW_QSL_SENT,
@@ -221,12 +239,72 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
   return lines.join('\n') + '\n';
 }
 
-/** Chave sem o modo, para o QSO que veio só como "digital" (DG do Cabrillo). */
-export function dupKeyNoMode(q: Pick<Qso, 'call' | 'start' | 'band'>): string {
-  return `${q.call}|${q.start.slice(0, 16)}|${q.band}`;
-}
-
-/** Chave para achar QSO repetido na importação: indicativo, data/hora (minuto), banda e modo. */
+/** Chave do QSO recém-chegado de outro programa: indicativo, data/hora (minuto), banda e modo. */
 export function dupKey(q: Pick<Qso, 'call' | 'start' | 'band' | 'mode'>): string {
   return `${q.call}|${q.start.slice(0, 16)}|${q.band}|${q.mode}`;
+}
+
+/** Feitos com indicativos seus diferentes (PR8EP e PR8EP/P) são dois QSOs; se um deles não diz, pode ser o mesmo. */
+const sameStation = (a: Qso, b: Qso): boolean => {
+  const [x, y] = [a, b].map((q) => (q.stationCall ?? '').trim().toUpperCase());
+  return !x || !y || x === y;
+};
+
+/** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo e estação. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
+export class DupIndex {
+  private map = new Map<string, Qso[]>();
+  private key(q: Qso) {
+    return `${q.call.toUpperCase()}|${q.start.slice(0, 16)}|${q.band}`;
+  }
+  constructor(log: Qso[] = []) {
+    for (const q of log) this.add(q);
+  }
+  add(q: Qso) {
+    const k = this.key(q);
+    const l = this.map.get(k);
+    if (l) l.push(q);
+    else this.map.set(k, [q]);
+  }
+  find(q: Qso): Qso | undefined {
+    const l = (this.map.get(this.key(q)) ?? []).filter((x) => sameStation(x, q));
+    return l.find((x) => x.mode === q.mode) ?? (q.mode === 'DATA' ? l.find((x) => modeGroup(x.mode) === 'DIGI') : undefined);
+  }
+  /** O único QSO gravado só como "DATA" que pode ser este, agora com o modo certo. */
+  vague(q: Qso): Qso | undefined {
+    if (q.mode === 'DATA' || modeGroup(q.mode) !== 'DIGI') return undefined;
+    const l = (this.map.get(this.key(q)) ?? []).filter((x) => x.mode === 'DATA' && sameStation(x, q));
+    return l.length === 1 ? l[0] : undefined;
+  }
+  replace(old: Qso, q: Qso) {
+    const l = this.map.get(this.key(old));
+    if (l) l[l.indexOf(old)] = q;
+  }
+}
+
+/** O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo e os que já estavam. */
+export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; dups: number } {
+  const idx = new DupIndex(log);
+  const fresh: Qso[] = [];
+  const named: Qso[] = [];
+  let dups = 0;
+  for (const q of incoming) {
+    if (idx.find(q)) {
+      dups++;
+      continue;
+    }
+    const v = idx.vague(q);
+    if (v) {
+      const out: Qso = { ...v, mode: q.mode, submode: q.submode };
+      idx.replace(v, out);
+      const at = v.id === undefined ? fresh.indexOf(v) : -1;
+      if (at >= 0) {
+        fresh[at] = out;
+        dups++;
+      } else named.push(out);
+      continue;
+    }
+    idx.add(q);
+    fresh.push(q);
+  }
+  return { fresh, named, dups };
 }

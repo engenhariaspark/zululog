@@ -353,6 +353,12 @@ class DbStore {
     return p;
   }
 
+  /** Põe um backup no lugar do log aberto (que já tem de estar fechado). Devolve o nome com que o de antes ficou guardado. */
+  async restore(path: string): Promise<string> {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    return invoke<string>('backup_restore', { src: path, path: currentLogFile() || null, stamp });
+  }
+
   async openFolder(path: string) {
     await invoke('open_folder', { path });
   }

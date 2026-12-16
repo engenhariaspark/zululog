@@ -176,6 +176,81 @@ pub struct TqslResult {
     pub output: String,
 }
 
+/// Período de um certificado do LoTW.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct LotwCert {
+    pub call: String,
+    pub from: String,
+    pub to: String,
+}
+
+fn base64(s: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    out
+}
+
+/// Valor de um campo do certificado da ARRL (OID 1.3.6.1.4.1.12348.1.n): 1 = indicativo, 2 e 3 = primeiro e último dia.
+fn arrl_field(der: &[u8], n: u8) -> Option<String> {
+    let oid = [0x2B, 0x06, 0x01, 0x04, 0x01, 0xE0, 0x3C, 0x01, n];
+    let mut at = der.windows(oid.len()).position(|w| w == oid)? + oid.len();
+    if der.get(at..at + 2)? == [0x01, 0x01] {
+        at += 3; // "critical"
+    }
+    let len = *der.get(at + 1)? as usize;
+    if len >= 0x80 {
+        return None;
+    }
+    Some(String::from_utf8_lossy(der.get(at + 2..at + 2 + len)?).to_string())
+}
+
+fn find_date(s: &str) -> Option<String> {
+    let w = s.as_bytes().windows(10).find(|w| {
+        w.iter().enumerate().all(|(k, c)| if k == 4 || k == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    })?;
+    Some(String::from_utf8_lossy(w).to_string())
+}
+
+pub fn parse_certs(pem: &str) -> Vec<LotwCert> {
+    pem.split("-----BEGIN CERTIFICATE-----")
+        .skip(1)
+        .filter_map(|b| {
+            let der = base64(b.split("-----END").next()?);
+            Some(LotwCert {
+                call: arrl_field(&der, 1)?.trim().to_uppercase(),
+                from: find_date(&arrl_field(&der, 2)?)?,
+                to: find_date(&arrl_field(&der, 3)?)?,
+            })
+        })
+        .collect()
+}
+
+/// Certificados do TQSL (só indicativo e datas; a chave particular não é lida).
+#[tauri::command]
+pub fn tqsl_certs() -> Vec<LotwCert> {
+    std::env::var_os("APPDATA")
+        .and_then(|a| std::fs::read(PathBuf::from(a).join("TrustedQSL").join("certs").join("user")).ok())
+        .map(|b| parse_certs(&String::from_utf8_lossy(&b)))
+        .unwrap_or_default()
+}
+
 fn explain(code: i32) -> &'static str {
     match code {
         0 => "QSOs assinados e enviados ao LoTW",
@@ -186,8 +261,8 @@ fn explain(code: i32) -> &'static str {
         5 => "erro na biblioteca do TQSL",
         6 => "o TQSL não abriu o arquivo",
         7 => "o TQSL não gravou o arquivo assinado",
-        8 => "nenhum QSO novo: todos já estavam enviados ou fora das datas do certificado",
-        9 => "enviados; alguns já estavam no LoTW ou fora das datas do certificado",
+        8 => "nenhum QSO novo para enviar",
+        9 => "enviados; o TQSL deixou alguns de fora",
         10 => "comando inválido para o TQSL",
         11 => "sem conexão com o LoTW",
         _ => "o TQSL terminou com erro",
@@ -226,6 +301,35 @@ pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn datas_do_certificado() {
+        fn field(n: u8, tag: u8, crit: bool, v: &[u8]) -> Vec<u8> {
+            let mut o = vec![0x06, 0x09, 0x2B, 0x06, 0x01, 0x04, 0x01, 0xE0, 0x3C, 0x01, n];
+            if crit {
+                o.extend([0x01, 0x01, 0xFF]);
+            }
+            o.extend([tag, v.len() as u8]);
+            o.extend(v);
+            o
+        }
+        let mut der = vec![0x30, 0x82, 0x01, 0x00];
+        der.extend(field(1, 0x13, false, b"PR8EP"));
+        der.extend(field(2, 0x04, false, b"2020-01-15"));
+        der.extend(field(3, 0x04, true, b"2026-12-01"));
+        const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut b = String::new();
+        for c in der.chunks(3) {
+            let v = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+            for k in 0..4 {
+                b.push(if k <= c.len() { A[(v >> (18 - 6 * k)) as usize & 63] as char } else { '=' });
+            }
+            b.push('\n');
+        }
+        let pem = format!("-----BEGIN CERTIFICATE-----\n{b}-----END CERTIFICATE-----\n");
+        assert_eq!(parse_certs(&pem), [LotwCert { call: "PR8EP".into(), from: "2020-01-15".into(), to: "2026-12-01".into() }]);
+        assert!(parse_certs("lixo -----BEGIN CERTIFICATE-----\nAAAA\n-----END").is_empty());
+    }
 
     #[test]
     fn locais_do_tqsl() {

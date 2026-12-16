@@ -3,8 +3,9 @@
   import { app } from '../../lib/app.svelte';
   import { BANDS, MODES } from '../../lib/bands';
   import { parseLazy } from '../../lib/lazylog';
-  import { dupKey } from '../../lib/adif';
+  import { DupIndex } from '../../lib/adif';
   import { stationExtra } from '../../lib/station';
+  import type { Qso } from '../../lib/types';
   import { ask } from '../../lib/ask.svelte';
 
   /** Digitar um log de papel depressa: o texto vira QSOs na hora, e só grava no fim. */
@@ -17,8 +18,9 @@
   $effect(() => localStorage.setItem(KEY, text));
 
   const res = $derived(parseLazy(text, { date, band, mode }));
-  const seen = $derived(new Set(app.log.map(dupKey)));
-  const fresh = $derived(res.qsos.filter((q) => !seen.has(dupKey(q))));
+  const seen = $derived(new DupIndex(app.log));
+  const isDup = (q: Qso) => !!seen.find({ ...q, stationCall: app.station.call || undefined });
+  const fresh = $derived(res.qsos.filter((q) => !isDup(q)));
 
   async function save() {
     if (!fresh.length) return;
@@ -71,7 +73,7 @@
         <thead><tr><th>{t('Data')}</th><th>UTC</th><th>{t('Indicativo')}</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>RST</th><th>{t('Nome')}</th><th>Grid</th><th></th></tr></thead>
         <tbody>
           {#each res.qsos as q, i (i)}
-            {@const dup = seen.has(dupKey(q))}
+            {@const dup = isDup(q)}
             <tr class:dup>
               <td class="mono">{q.start.slice(8, 10)}/{q.start.slice(5, 7)}</td>
               <td class="mono">{q.start.slice(11, 16)}</td>

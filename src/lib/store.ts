@@ -380,6 +380,13 @@ class BrowserStore implements LogStore {
   }
 }
 
+/** Solta o arquivo do log, mesmo que ele não tenha aberto direito (estragado): o Windows não deixa trocar arquivo em uso. */
+export async function closeLogFile(): Promise<void> {
+  if (!isTauri()) return;
+  const { default: Database } = await import('@tauri-apps/plugin-sql');
+  await Database.get(sqliteUrl(currentLogFile())).close().catch(() => undefined);
+}
+
 export async function openStore(): Promise<LogStore> {
   return isTauri() ? SqliteStore.open() : new BrowserStore();
 }

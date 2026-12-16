@@ -277,6 +277,27 @@ pub(crate) fn icom_mode_code(mode: &str) -> Option<(u8, bool)> {
     })
 }
 
+/// LSB/USB/FM com o modo DATA ligado no rádio (Icom e Kenwood informam isso num comando à parte).
+pub(crate) fn with_data(mode: String, data: bool) -> String {
+    match (data, mode.as_str()) {
+        (true, "USB") => "DATA-U".into(),
+        (true, "LSB") => "DATA-L".into(),
+        (true, "FM") => "DATA-FM".into(),
+        _ => mode,
+    }
+}
+
+/// Resposta da Icom ao 0x1A 0x06: [0x06, 00 ou 01, filtro]. `None` = não é essa resposta.
+pub(crate) fn icom_data(resp: &[u8]) -> Option<bool> {
+    match resp {
+        [0x06, on @ (0 | 1), ..] => Some(*on == 1),
+        _ => None,
+    }
+}
+
+/// Quantas falhas seguidas antes de parar de perguntar o modo DATA (rádio que não tem o comando).
+const DATA_TRIES: u8 = 2;
+
 /// FT-817/857/897: byte do modo do comando 0x07 (DIG = 0x0A).
 pub(crate) fn yaesu_old_mode_code(mode: &str) -> Option<u8> {
     Some(match mode {
@@ -317,6 +338,8 @@ struct AsciiRig {
     /// 8 nos de antes (FT-450, FT-950, FT-2000, FTDX-1200/3000/5000/9000), 11 na Kenwood.
     /// Aprendido na primeira leitura, para mandar a frequência no mesmo formato.
     fa_digits: usize,
+    /// Quantas vezes o rádio não respondeu ao "DA;" (Kenwood).
+    data_fails: u8,
 }
 
 /// Quantos dígitos vieram no "FA...;" (0 se não for uma resposta de frequência).
@@ -376,7 +399,18 @@ impl Rig for AsciiRig {
         let mode = match self.kind {
             Ascii::Kenwood => {
                 let md = self.ask("MD;", "MD")?;
-                kenwood_mode(md.trim_start_matches("MD").trim_end_matches(';'))
+                let mode = kenwood_mode(md.trim_start_matches("MD").trim_end_matches(';'));
+                let mut data = false;
+                if self.data_fails < DATA_TRIES && matches!(mode.as_str(), "LSB" | "USB" | "FM") {
+                    match self.ask("DA;", "DA") {
+                        Ok(r) => {
+                            self.data_fails = 0;
+                            data = r == "DA1;";
+                        }
+                        Err(_) => self.data_fails += 1,
+                    }
+                }
+                with_data(mode, data)
             }
             Ascii::Yaesu => {
                 let md = self.ask("MD0;", "MD0")?;
@@ -639,6 +673,8 @@ pub(crate) fn civ_frames(buf: &[u8]) -> Vec<Vec<u8>> {
 struct IcomRig {
     port: Box<dyn serialport::SerialPort>,
     addr: u8,
+    /// Quantas vezes o rádio não respondeu se o modo DATA está ligado.
+    data_fails: u8,
 }
 
 impl IcomRig {
@@ -686,7 +722,17 @@ impl Rig for IcomRig {
         let hz = bcd_to_hz(&f[..5]);
         let m = self.ask(0x04, &[])?;
         let mode = m.first().map(|&c| icom_mode(c)).unwrap_or_default();
-        Ok((hz, mode))
+        let mut data = false;
+        if self.data_fails < DATA_TRIES && matches!(mode.as_str(), "LSB" | "USB" | "FM") {
+            match self.ask(0x1A, &[0x06]).ok().and_then(|r| icom_data(&r)) {
+                Some(on) => {
+                    self.data_fails = 0;
+                    data = on;
+                }
+                None => self.data_fails += 1,
+            }
+        }
+        Ok((hz, with_data(mode, data)))
     }
 
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
@@ -922,10 +968,10 @@ pub(crate) fn cat_text(text: &str, join: bool) -> String {
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11 })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9 })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0 })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0 })),
         "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
-        "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr })),
+        "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
         "rigctld" => {
             let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
             let s = connect_host(&addr).map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
@@ -1301,6 +1347,18 @@ pub fn rig_stop_cw(mgr: State<'_, RigManager>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn modo_data_do_icom_e_da_kenwood() {
+        assert_eq!(with_data("USB".into(), true), "DATA-U");
+        assert_eq!(with_data("LSB".into(), true), "DATA-L");
+        assert_eq!(with_data("USB".into(), false), "USB");
+        assert_eq!(with_data("CW".into(), true), "CW");
+        assert_eq!(icom_data(&[0x06, 0x01, 0x01]), Some(true));
+        assert_eq!(icom_data(&[0x06, 0x00, 0x00]), Some(false));
+        assert_eq!(icom_data(&[]), None);
+        assert_eq!(icom_data(&[0x05, 0x01]), None);
+    }
 
     #[test]
     fn texto_de_cw_para_o_radio() {

@@ -84,12 +84,15 @@ export function modeDef(mode: string): ModeDef | undefined {
   return MODES.find((m) => m.mode === mode.toUpperCase());
 }
 
+/** Voz digital anotada pelo nome do sistema: é fonia, não modo digital. */
+export const DIGITAL_VOICE = /^(C4FM|DMR|D-?STAR|FREEDV|FUSION|M17|NXDN|P25)$/;
+
 /** Grupo do modo (PHONE, CW ou DIGI); modo desconhecido conta como digital. */
 export function modeGroup(mode: string): 'PHONE' | 'CW' | 'DIGI' {
   const up = mode.toUpperCase();
   const def = modeDef(up);
   if (def) return def.group;
-  if (['USB', 'LSB'].includes(up)) return 'PHONE';
+  if (['USB', 'LSB', 'PHONE', 'PH'].includes(up) || DIGITAL_VOICE.test(up)) return 'PHONE';
   return 'DIGI';
 }
 

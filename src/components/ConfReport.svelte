@@ -9,6 +9,9 @@
   const NAMES = { lotw: 'LoTW', eqsl: 'eQSL', qrz: 'QRZ.com' } as const;
   const TAG: Record<ConfTag, string> = { dxcc: t('PAÍS NOVO'), banda: t('banda nova'), modo: t('modo novo') };
 
+  /** Na primeira busca vêm milhares de uma vez: montar tudo travaria a janela. */
+  const MAX = 500;
+
   let onlyNew = $state(false);
   let showMissing = $state(false);
 
@@ -48,7 +51,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each rows as row (row.qso.id)}
+            {#each rows.slice(0, MAX) as row (row.qso.id)}
               <tr class:hit={row.tags.includes('dxcc')} ondblclick={() => edit(row.qso.id)} title={t('Duplo clique abre o QSO')}>
                 <td class="mono">{fmtDate(row.qso.start)}</td>
                 <td class="mono">{row.qso.start.slice(11, 16)}</td>
@@ -64,6 +67,7 @@
           </tbody>
         </table>
       </div>
+      {#if rows.length > MAX}<p class="note">{t('Mostrando {0} de {1}.', MAX, rows.length)}</p>{/if}
     {/if}
 
     {#if r.missing.length}
@@ -79,19 +83,20 @@
           <div class="wrap small">
             <table>
               <tbody>
-                {#each r.missing as c, i (i)}
+                {#each r.missing.slice(0, MAX) as c, i (i)}
                   <tr>
                     <td class="mono">{fmtDate(c.start)}</td>
                     <td class="mono">{c.start.slice(11, 16)}</td>
                     <td class="mono call">{c.call}</td>
                     <td class="mono">{c.band}</td>
-                    <td class="mono">{c.mode}</td>
+                    <td class="mono">{c.submode || c.mode}</td>
                     <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : '', c.otherMode ? t('no log está como {0}', c.otherMode) : ''].filter(Boolean).join(' · ')}</td>
                   </tr>
                 {/each}
               </tbody>
             </table>
           </div>
+          {#if r.missing.length > MAX}<p class="note">{t('Mostrando {0} de {1}.', MAX, r.missing.length)}</p>{/if}
         {/if}
       </div>
     {/if}

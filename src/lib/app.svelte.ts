@@ -1,14 +1,14 @@
 /** Estado do programa: log, base de países, estação e avisos. */
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
-import { openStore, type HistItem, type LogStore, type TrashItem } from './store';
+import { closeLogFile, openStore, type HistItem, type LogStore, type TrashItem } from './store';
 import { BUNDLED_CTY_DATE, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
 import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { keepStatus, rebaseQso, sameContact } from './qsodiff';
-import { dupKey, dupKeyNoMode, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { DupIndex, dupKey, importPlan, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
@@ -32,6 +32,7 @@ import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
 
 const RECENT_KEY = 'zululog.arquivos.recentes';
 
+const RESTORED_KEY = 'zululog.backup.voltou';
 const LOCKS_KEY = 'zululog.cadeados';
 const COMPACT_KEY = 'zululog.compacto';
 
@@ -190,6 +191,11 @@ class AppState {
     this.ready = true;
     const bad = this.store?.skipped ?? [];
     if (bad.length) this.notify(t('{0} QSOs do banco não puderam ser lidos e ficaram de fora (números {1}). O arquivo não foi mexido; os backups guardam esses QSOs.', bad.length, bad.slice(0, 10).join(', ') + (bad.length > 10 ? '…' : '')), 'erro');
+    const old = localStorage.getItem(RESTORED_KEY);
+    if (old) {
+      localStorage.removeItem(RESTORED_KEY);
+      if (this.store) this.notify(t('Backup de volta: {0} QSOs. O log de antes ficou guardado como {1}.', this.log.length, old));
+    }
     if (!this.station.call) this.openWizard(0);
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
     rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
@@ -243,7 +249,7 @@ class AppState {
     const d = this.draft;
     const mine = !d.call || d.call === this.wsjtxDraft;
     if (!mine || !call || call === d.call) return;
-    Object.assign(d, { call, name: '', qth: '', grid: grid.length >= 4 ? grid : '', comment: '' });
+    Object.assign(d, { call, name: '', qth: '', grid: grid.length >= 4 ? grid : '', comment: this.locks.comment ? d.comment : '' });
     this.autoVals = { grid: d.grid };
     this.wsjtxDraft = call;
   }
@@ -319,10 +325,11 @@ class AppState {
         });
       }
     }
-    const seen = new Set(this.log.map(dupKey));
+    const seen = new DupIndex(this.log);
     for (let q of list) {
       if (!q.band) continue;
-      if (seen.has(dupKey(q))) {
+      q.stationCall ||= this.station.call || undefined;
+      if (seen.find(q)) {
         await this.completeFromOther(q);
         continue;
       }
@@ -337,10 +344,9 @@ class AppState {
         q = fillQsoFromLookup(q, d);
       }
       q.extra = { ...stationExtra(this.station), ...clubs.extraFor(q.call), ...q.extra };
-      q.stationCall ||= this.station.call || undefined;
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;
-      seen.add(dupKey(q));
+      seen.add(q);
       const saved = await this.addToLog(q, true);
       if (!saved) {
         // entrou por outro caminho (gravado à mão, importado) enquanto o QRZ respondia
@@ -371,14 +377,20 @@ class AppState {
 
   /** Completa país, continente e zonas pelo cty quando o QSO não traz. */
   private fillEntity(q: Qso): Qso {
-    if (q.dxcc && q.country) return q;
+    if (q.dxcc && q.country && q.cont && q.cqz && q.ituz) return q;
     const info = this.cty.lookup(q.call);
+    if (q.dxcc && info?.dxcc !== q.dxcc) {
+      // o país anotado não é o do indicativo (KH6 operando do continente): nome e continente vêm do número, e as
+      // zonas ficam em branco, porque as do indicativo seriam do outro país
+      const e = this.cty.entities.find((x) => x.dxcc === q.dxcc && !x.waeOnly);
+      return e ? { ...q, country: q.country || e.name, cont: q.cont || e.cont } : q;
+    }
     if (!info) return q;
     return {
       ...q,
       dxcc: q.dxcc ?? info.dxcc,
-      country: q.country ?? info.name,
-      cont: q.cont ?? info.cont,
+      country: q.country || info.name,
+      cont: q.cont || info.cont,
       cqz: q.cqz ?? info.cqz,
       ituz: q.ituz ?? info.ituz,
     };
@@ -412,7 +424,7 @@ class AppState {
   /** `onlyNew`: se na vez de gravar o mesmo QSO já está no log, não grava e devolve undefined. */
   private addToLog(q: Qso, onlyNew = false): Promise<Qso | undefined> {
     return this.locked(async () => {
-      if (onlyNew && this.log.some((x) => dupKey(x) === dupKey(q))) return undefined;
+      if (onlyNew && new DupIndex(this.log).find(q)) return undefined;
       const saved = await this.need().add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
       return saved;
@@ -430,6 +442,7 @@ class AppState {
   async updateQso(q: Qso, base?: Qso) {
     await this.locked(async () => {
       const cur = this.current(q.id);
+      if (base && !cur) throw new Error(t('este QSO não está mais no log (foi excluído). Ele está na lixeira: Configurações → Banco de dados.'));
       let out = base && cur ? rebaseQso(base, q, cur) : q;
       // marca que chegou com a edição aberta era do contato como ele estava antes
       if (base && !sameContact(base, q)) out = keepStatus(out, q);
@@ -636,6 +649,23 @@ class AppState {
     location.reload();
   }
 
+  /** Troca o log por um backup. O log de agora fica guardado na mesma pasta, e o programa recarrega. */
+  async restoreBackup(path: string) {
+    await this.locked(async () => {
+      await closeLogFile();
+      this.store = undefined;
+      try {
+        const old = await db.restore(path);
+        localStorage.setItem(RESTORED_KEY, old);
+      } catch (e) {
+        this.notify(t('Não voltei o backup, e o log continua como estava: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+        this.store = await openStore().catch(() => undefined);
+        return;
+      }
+      location.reload();
+    });
+  }
+
   async openLogFile() {
     const { open } = await import('@tauri-apps/plugin-dialog');
     const f = await open({ title: t('Abrir outro arquivo de log'), multiple: false, filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db', 'sqlite'] }] });
@@ -661,6 +691,10 @@ class AppState {
     if (fmt === 'csv') ({ records, ignored, badQuotes, badZones } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
     else records = parseAdif(f.text).records;
+    if (!records.length && !badZones.length) {
+      this.notify(t('Não achei nenhum QSO em {0}. Aceito ADIF, CSV com os nomes das colunas na primeira linha, ou Cabrillo.', f.name), 'erro');
+      return;
+    }
     const valid: Qso[] = [];
     let bad = 0;
     const badDates: string[] = [];
@@ -673,20 +707,8 @@ class AppState {
       }
       valid.push(this.fillEntity(q));
     }
-    /** Os que ainda não estão no log (nem repetidos no próprio arquivo). */
-    const notIn = (log: Qso[]) => {
-      const seen = new Set(log.map(dupKey));
-      const seenDigi = new Set(log.filter((q) => modeGroup(q.mode) === 'DIGI').map(dupKeyNoMode));
-      return valid.filter((q) => {
-        const k = dupKey(q);
-        // "digital" sem dizer qual (Cabrillo): já no log como FT8, RTTY… é o mesmo QSO
-        if (seen.has(k) || (q.mode === 'DATA' && seenDigi.has(dupKeyNoMode(q)))) return false;
-        seen.add(k);
-        return true;
-      });
-    };
-    let fresh = notIn(this.log);
-    if (fresh.length) {
+    let plan = importPlan(this.log, valid);
+    if (plan.fresh.length || plan.named.length) {
       // cópia antes: um arquivo errado (log de outra pessoa) entra com milhares de QSOs
       if (this.store.backupTo) {
         try {
@@ -700,23 +722,26 @@ class AppState {
         const store = this.store;
         await this.locked(async () => {
           // de novo na vez de gravar: outro QSO (ou outra importação) pode ter entrado durante o backup
-          fresh = notIn(this.log);
-          if (fresh.length) this.log = await store.addMany(fresh);
+          plan = importPlan(this.log, valid);
+          if (plan.named.length) await store.updateMany(plan.named);
+          if (plan.fresh.length) this.log = await store.addMany(plan.fresh);
+          else if (plan.named.length) this.log = await store.all();
         });
       } catch (e) {
         // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
         const store = this.store;
         const missing = await this.locked(async () => {
           this.log = await store.all().catch(() => this.log);
-          return notIn(this.log).length;
+          return importPlan(this.log, valid).fresh.length;
         });
-        this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), Math.max(0, fresh.length - missing), fresh.length), 'erro');
+        this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), Math.max(0, plan.fresh.length - missing), plan.fresh.length), 'erro');
         return;
       }
     }
-    const dups = valid.length - fresh.length;
+    const { fresh, named, dups } = plan;
     const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
+    if (named.length) parts.push(t('{0} que estavam como DATA ganharam o modo certo', named.length));
     if (dups) parts.push(t('{0} já estavam no log', dups));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
     if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));
@@ -725,7 +750,7 @@ class AppState {
     if (badZones.length) parts.push(t('{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}', badZones.length, badZones.slice(0, 5).join(', ') + (badZones.length > 5 ? '…' : '')));
     if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));
     if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
-    this.notify(parts.join(' · '), fresh.length || !(bad || badZones.length) ? 'ok' : 'erro');
+    this.notify(parts.join(' · '), fresh.length || named.length || !(bad || badZones.length) ? 'ok' : 'erro');
   }
 
   async exportAdif() {

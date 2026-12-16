@@ -1,6 +1,6 @@
 /** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
 import { parseAdif, recordToQso, qsoToRecord } from './adif';
-import { modeGroup, toAdifMode } from './bands';
+import { DIGITAL_VOICE, modeGroup, toAdifMode } from './bands';
 import { isSat } from './entity';
 import type { Qso } from './types';
 
@@ -63,6 +63,8 @@ export interface Confirmation {
   start: string;
   band: string;
   mode: string;
+  /** o modo exato dentro da família (JT65B, OLIVIA 8/250) */
+  submode?: string;
   /** data da confirmação AAAAMMDD */
   date?: string;
   /** campos que a confirmação traz e o QSO pode não ter */
@@ -92,6 +94,7 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
       start: q.start,
       band: q.band,
       mode: q.mode,
+      ...(q.submode ? { submode: q.submode } : {}),
       date: which === 'lotw' ? r.QSLRDATE : r.QSLRDATE ?? r.RCVD_DATE,
       fields,
       // igual ao do outro lado: o arquivo está contado do ponto de vista dele
@@ -116,7 +119,7 @@ const base = (c: string) => {
  * empate entre QSOs diferentes, devolvem 'ambiguous': escolher por conta própria confirmaria o QSO errado.
  * Se a confirmação diz qual era o seu indicativo, QSO feito com outro não serve (PR8EP não é PR8EP/P).
  */
-export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk = modesAgree): Qso | 'ambiguous' | undefined {
+export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk: ModeOk = modeFits): Qso | 'ambiguous' | undefined {
   const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
   const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
   // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
@@ -132,6 +135,7 @@ export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<stri
 const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
 
 const sameGroup = (a: string, b: string) => modeGroup(a) === modeGroup(b);
+type ModeOk = (q: Qso, c: Confirmation) => boolean;
 /** Modos do ADIF que têm variações com o nome deles na frente (JT65B, OLIVIA 8/250…): sem dizer qual, serve para todas. */
 const FAMILY = /^(CHIP|DOMINO|HELL|ISCAT|JT4|JT9|JT65|MFSK|MT63|OLIVIA|OPERA|PSK|QRA64|ROS|RTTY|THOR|THRB|V4)$/;
 /**
@@ -147,13 +151,26 @@ export function modesAgree(a: string, b: string): boolean {
   // a banda lateral anotada errada é comum, e o LoTW e o eQSL só guardam SSB
   if (voice.test(x) && voice.test(y)) return true;
   const fam = (f: string, o: string) => /^(DATA|DIGI(TAL)?)$/.test(f) || toAdifMode(o).mode === f || (FAMILY.test(f) && o.startsWith(f));
+  // "voz digital" sem dizer qual serve para D-STAR, C4FM, DMR…
+  if ((x === 'DIGITALVOICE' && DIGITAL_VOICE.test(y)) || (y === 'DIGITALVOICE' && DIGITAL_VOICE.test(x))) return true;
   return modeGroup(x) === 'DIGI' && (fam(x, y) || fam(y, x));
 }
 
-function nearest(list: Qso[], c: Confirmation, modeOk: (a: string, b: string) => boolean): Qso | 'ambiguous' | undefined {
+/** O modo do QSO e o da confirmação podem ser o mesmo? Nos digitais vale também o submodo: JT65A não confirma JT65B. */
+const modeFits: ModeOk = (q, c) => {
+  if (!modesAgree(q.mode, c.mode)) return false;
+  if (modeGroup(q.mode) !== 'DIGI') return true;
+  const [a, b] = [q, c].map((x) => ({ mode: x.mode.toUpperCase(), sub: x.submode?.toUpperCase() }));
+  if (a.sub && b.sub) return a.sub === b.sub || modesAgree(a.sub, b.sub);
+  // só um diz o submodo: serve se o outro só diz a família (JT65), não se diz outro (JT65B)
+  const [sub, other] = a.sub ? [a.sub, b.mode] : [b.sub, a.mode];
+  return !sub || a.mode === b.mode || modesAgree(sub, other);
+};
+
+function nearest(list: Qso[], c: Confirmation, modeOk: ModeOk): Qso | 'ambiguous' | undefined {
   const t = Date.parse(c.start);
   const cand = list
-    .filter((q) => q.band === c.band && modeOk(q.mode, c.mode))
+    .filter((q) => q.band === c.band && modeOk(q, c))
     .map((q) => ({
       q,
       d: Math.abs(Date.parse(q.start) - t),
@@ -204,8 +221,8 @@ export function applyConfirmations(
   for (const c of confs) {
     const orig = matchConfirmation(log, c, idx);
     if (!orig || orig === 'ambiguous') {
-      const near = orig ? undefined : matchConfirmation(log, c, idx, sameGroup);
-      missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.mode } : c);
+      const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => sameGroup(q.mode, x.mode));
+      missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.submode || near.mode } : c);
       continue;
     }
     const cur = changed.get(orig) ?? { ...orig, extra: { ...orig.extra } };

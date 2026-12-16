@@ -3,6 +3,7 @@ import { app, VERSION } from './app.svelte';
 import { writeAdif } from './adif';
 import { isTauri } from './store';
 import { sameContact } from './qsodiff';
+import { lotwAdif, lotwSettle, outsideCert, type LotwCert } from './lotw';
 import type { Qso } from './types';
 import { confirmationReport, type ConfReport } from './confreport';
 import {
@@ -52,7 +53,7 @@ import {
 } from './online';
 import type { UpSvc } from './autosync';
 import { currentLogFile } from './logfile';
-import { t } from './i18n';
+import { LOCALE, t } from './i18n';
 
 const KEY = 'zululog.qsl';
 
@@ -162,8 +163,8 @@ class QslSync {
   since(s: QslService): string {
     return this.cfg.since[this.sinceKey(s)] ?? '';
   }
-  private setSince(key: string) {
-    this.cfg.since = { ...this.cfg.since, [key]: today() };
+  private setSince(key: string, day = today()) {
+    this.cfg.since = { ...this.cfg.since, [key]: day };
     this.save();
   }
 
@@ -584,27 +585,58 @@ class QslSync {
     }
   }
 
-  async uploadLotw(only: (q: Qso) => boolean = () => true) {
-    const qs = this.pendingLotw().filter(only);
-    if (!qs.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
+  /** Marcados como enviados ao LoTW e sem confirmação. */
+  sentNoConf(): Qso[] {
+    return app.log.filter((q) => (q.lotwSent ?? '').toUpperCase() === 'Y' && (q.lotwRcvd ?? '').toUpperCase() !== 'Y');
+  }
+
+  /** `again`: manda de novo os que estão marcados como enviados e não confirmaram (o TQSL separa os que o LoTW já tem). */
+  async uploadLotw(only: (q: Qso) => boolean = () => true, again = false) {
+    const all = (again ? this.sentNoConf() : this.pendingLotw()).filter(only);
+    if (!all.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
     const path = this.tqsl.path;
     if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
     if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
     this.busy = 'lotw-up';
     try {
+      const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)}`;
+      const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
+      const certs = await invoke<LotwCert[]>('tqsl_certs').catch(() => [] as LotwCert[]);
+      const out = all.filter((q) => outsideCert(q, certs, app.station.call));
+      const qs = all.filter((q) => !outsideCert(q, certs, app.station.call));
+      /** Estavam marcados como enviados e não foram: voltam a pendentes. */
+      const unmark = async (bad: Qso[]) => {
+        if (again && bad.length) await app.changeMany(bad, (cur, seen) => (sameContact(cur, seen) && cur.lotwRcvd !== 'Y' ? { ...cur, lotwSent: undefined } : cur), false);
+      };
+      if (out.length) {
+        await unmark(out);
+        this.say(t('LoTW: {0} QSOs ficaram de fora porque nenhum certificado seu cobre a data deles: {1}', out.length, list(out.map(label))), 'erro');
+      }
+      if (!qs.length) return;
       this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, this.cfg.location || t('local padrão')));
       const r = await invoke<{ code: number; ok: boolean; message: string; output: string }>('tqsl_upload', {
         tqsl: path,
         location: this.cfg.location,
-        adif: writeAdif(qs, VERSION),
+        adif: lotwAdif(qs),
       });
-      if (r.ok) {
-        await this.markSent(qs, 'lotw');
-        this.say(t('LoTW: {0}.', r.message), 'ok');
-      } else {
+      if (!r.ok) {
         const detail = r.output.trim().split('\n').slice(-2).join(' ');
         this.say(t('LoTW: {0} (código {1}){2}', r.message, r.code, detail ? ' — ' + detail : ''), 'erro');
+        return;
       }
+      const st = lotwSettle(qs, r.code, r.output);
+      if (st.sent.length) {
+        await this.markSent(st.sent, 'lotw');
+        this.say(r.code === 8 ? t('LoTW: {0} QSOs já tinham sido enviados antes.', st.sent.length) : t('LoTW: {0} QSOs entregues (os novos e os que já estavam lá).', st.sent.length), 'ok');
+      }
+      await unmark(st.rejected.map((x) => x.q));
+      if (st.rejected.length)
+        this.say(t('LoTW: o TQSL recusou {0} QSOs, que continuam pendentes: {1}', st.rejected.length, list(st.rejected.map(({ q, why }) => `${label(q)} — ${why}`))), 'erro');
+      if (st.unsure.length)
+        this.say(
+          t('LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}', st.unsure.length, r.output.trim().split('\n').slice(-3).join(' ') || r.code),
+          'erro',
+        );
     } catch (e) {
       this.say(t('LoTW: ') + String(e), 'erro');
     } finally {
@@ -612,22 +644,79 @@ class QslSync {
     }
   }
 
+  /** Para o download do LoTW que está em andamento. */
+  cancelDownload = $state.raw<(() => void) | null>(null);
+
+  /** Baixa um arquivo que pode demorar: mostra o andamento, dá para cancelar e nunca fica parado para sempre. */
+  private async slowHttp(url: string, waitMs = 300_000, idleMs = 60_000): Promise<string> {
+    const { fetch } = await import('@tauri-apps/plugin-http');
+    const ac = new AbortController();
+    const t0 = Date.now();
+    let last = t0;
+    let got = 0;
+    let giveUp: (e: Error) => void = () => {};
+    const stopped = new Promise<never>((_, rej) => (giveUp = rej));
+    this.cancelDownload = () => giveUp(new Error(t('download cancelado')));
+    const tick = setInterval(() => {
+      const now = Date.now();
+      this.progress = got
+        ? t('Recebidos {0} MB…', (got / 1048576).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
+        : t('Esperando o LoTW montar o arquivo… {0} s', Math.round((now - t0) / 1000));
+      if (now - last > (got ? idleMs : waitMs)) giveUp(new Error(t('o site parou de responder. Tente de novo daqui a pouco.')));
+    }, 1000);
+    const work = async () => {
+      const r = await fetch(url, { headers: { 'User-Agent': `ZuluLog/${VERSION}` }, signal: ac.signal, connectTimeout: 30_000 });
+      if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
+      const reader = r.body?.getReader();
+      if (!reader) return r.text();
+      const dec = new TextDecoder();
+      let text = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return text + dec.decode();
+        got += value.length;
+        last = Date.now();
+        text += dec.decode(value, { stream: true });
+      }
+    };
+    const job = work();
+    job.catch(() => undefined);
+    try {
+      return await Promise.race([job, stopped]);
+    } finally {
+      clearInterval(tick);
+      ac.abort();
+      this.progress = '';
+      this.cancelDownload = null;
+    }
+  }
+
+  /** Desde quando buscar tudo: nenhuma confirmação é mais antiga que o primeiro QSO do log, nem que o LoTW (2003). */
+  lotwFirstDay(): string {
+    const first = app.log.reduce((m, q) => (q.start < m ? q.start : m), today()).slice(0, 10);
+    return first < '2003-01-01' ? '2003-01-01' : first;
+  }
+
   async downloadLotw(all = false) {
     if (!this.cfg.lotwUser || !this.cfg.lotwPassword) return this.say(t('LoTW: informe usuário e senha do site do LoTW.'), 'erro');
     this.busy = 'lotw-down';
     try {
       const key = this.sinceKey('lotw');
-      const since = (!all && this.since('lotw')) || '1945-01-01';
+      // o dia em que o pedido saiu: o que chegar enquanto baixa vem na próxima
+      const day = today();
+      const since = (!all && this.since('lotw')) || this.lotwFirstDay();
       const u = encodeURIComponent(this.cfg.lotwUser.trim());
       const p = encodeURIComponent(this.cfg.lotwPassword);
       this.say(t('LoTW: baixando confirmações desde {0}…', since.split('-').reverse().join('/')));
-      const text = await http(
+      const text = await this.slowHttp(
         `https://lotw.arrl.org/lotwuser/lotwreport.adi?login=${u}&password=${p}&qso_query=1&qso_qsl=yes&qso_qsldetail=yes&qso_withown=yes&qso_qslsince=${since}`,
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
+      // o LoTW termina o arquivo com <APP_LoTW_EOF>: sem ele, a conexão caiu no meio
+      if (/<APP_LoTW_NUMREC/i.test(text) && !/<APP_LoTW_EOF>/i.test(text)) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
       const confs = parseConfirmations(text, 'lotw');
       const { changed, unmatched } = await this.applyConfs(confs, 'lotw');
-      this.setSince(key);
+      this.setSince(key, day);
       this.say(
         t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
         'ok',

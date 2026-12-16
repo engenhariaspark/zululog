@@ -231,9 +231,14 @@ function isUsDates(cells: string[]): boolean {
 }
 
 export function parseCsv(text: string): CsvResult {
-  const firstLine = text.replace(/^﻿/, '').split(/\r?\n/, 1)[0] ?? '';
+  text = text.replace(/^\uFEFF/, '');
+  // o Excel escreve o separador na primeira linha ("sep=;"): não é o nome das colunas
+  const sepLine = text.match(/^"?sep=([;,\t])"?[ \t]*(?:\r\n|\r|\n)/i);
+  if (sepLine) text = text.slice(sepLine[0].length);
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const badQuotes: number[] = [];
-  const rows = splitCsv(text, guessSep(firstLine), badQuotes);
+  const rows = splitCsv(text, sepLine?.[1] ?? guessSep(firstLine), badQuotes);
+  if (sepLine) badQuotes.forEach((n, i) => (badQuotes[i] = n + 1));
   if (rows.length < 2) return { records: [], ignored: [], badQuotes, badZones: [] };
   const fields = rows[0].map(headerField);
   const ignored = rows[0].filter((_, i) => !fields[i]).map((h) => h.trim()).filter(Boolean);
@@ -339,6 +344,9 @@ export function parseCabrillo(text: string): CabrilloResult {
   let contest = '';
   let myCall = '';
   const records: AdifRecord[] = [];
+  /** A troca deste concurso tem RST? Só se sabe pelo arquivo todo: numa sem RST, o número de série 123 parece um. */
+  let withRst = 0;
+  const exch: { r: AdifRecord; sent: string[]; rcvd: string[] }[] = [];
   for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^([A-Z-]+):\s*(.*)$/i);
     if (!m) continue;
@@ -365,17 +373,22 @@ export function parseCabrillo(text: string): CabrilloResult {
       const [md, sub] = CAB_MODE[mo.toUpperCase()] ?? [mo.toUpperCase()];
       r.MODE = md;
       if (sub) r.SUBMODE = sub;
-      const isRst = (x: string | undefined) => !!x && /^[1-5][1-9][1-9]?[A-Z]?$/.test(x);
-      if (isRst(sent[0])) r.RST_SENT = sent.shift()!;
-      if (isRst(rcvd[0])) r.RST_RCVD = rcvd.shift()!;
-      if (sent.length) r.STX_STRING = sent.join(' ');
-      if (rcvd.length) r.SRX_STRING = rcvd.join(' ');
-      if (sent.length === 1 && /^\d+$/.test(sent[0])) r.STX = String(Number(sent[0]));
-      if (rcvd.length === 1 && /^\d+$/.test(rcvd[0])) r.SRX = String(Number(rcvd[0]));
+      if (/^5[1-9N][1-9N]?[A-Z]?$/i.test(sent[0] ?? '')) withRst++;
+      exch.push({ r, sent, rcvd });
       if (rest[0]) r.STATION_CALLSIGN = rest[0].toUpperCase();
       if (contest) r.CONTEST_ID = contest;
       records.push(r);
     }
+  }
+  const hasRst = withRst * 2 > exch.length;
+  const isRst = (x: string | undefined) => hasRst && !!x && /^[1-5][1-9N][1-9N]?[A-Z]?$/i.test(x);
+  for (const { r, sent, rcvd } of exch) {
+    if (isRst(sent[0])) r.RST_SENT = sent.shift()!;
+    if (isRst(rcvd[0])) r.RST_RCVD = rcvd.shift()!;
+    if (sent.length) r.STX_STRING = sent.join(' ');
+    if (rcvd.length) r.SRX_STRING = rcvd.join(' ');
+    if (sent.length === 1 && /^\d+$/.test(sent[0])) r.STX = String(Number(sent[0]));
+    if (rcvd.length === 1 && /^\d+$/.test(rcvd[0])) r.SRX = String(Number(rcvd[0]));
   }
   return { records, contest, myCall };
 }

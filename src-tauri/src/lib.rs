@@ -77,10 +77,12 @@ pub fn run() {
             backup::backup_default_dir,
             backup::backup_prune,
             backup::backup_copy,
+            backup::backup_restore,
             backup::cloud_folders,
             backup::open_folder,
             backup::open_url,
             tqsl::tqsl_info,
+            tqsl::tqsl_certs,
             tqsl::tqsl_upload,
         ])
         .setup(|_app| {

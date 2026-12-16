@@ -44,7 +44,7 @@
   ];
   const ONLY: [typeof only, string][] = [
     ['', t('Todos')],
-    ['dup', t('Repetidos (mesmo indicativo, banda e modo em 10 min)')],
+    ['dup', t('Repetidos: só as cópias (mesmo indicativo, banda e modo em 10 min)')],
     ['nocountry', t('Sem país')],
     ['nogrid', t('Sem grid')],
     ['noname', t('Sem nome')],
@@ -54,8 +54,8 @@
   const US = new Set([291, 6, 110]);
   const lotwMap = $derived(conf === 'wait' || conf === 'card' ? lotwActivity.list() : undefined);
 
-  /** QSOs repetidos: a mesma regra de Conferir o log. */
-  const dupIds = $derived(only === 'dup' ? new Set([...dupGroups(app.log, 10 * 60_000).keys()].map((q) => q.id)) : new Set<number | undefined>());
+  /** Só as cópias (o primeiro de cada grupo fica de fora): a mesma regra de Conferir o log. */
+  const dupIds = $derived(only === 'dup' ? new Set([...dupGroups(app.log, 10 * 60_000)].filter(([, d]) => !d.keep).map(([q]) => q.id)) : new Set<number | undefined>());
 
   const list = $derived.by(() => {
     const c = call.trim().toUpperCase();

@@ -1,0 +1,82 @@
+/** Envio ao LoTW pelo TQSL: o que vai no arquivo e quais QSOs o TQSL aceitou de verdade. */
+import { qsoToRecord } from './adif';
+import type { Qso } from './types';
+
+/** Período em que um certificado vale para um indicativo (datas AAAA-MM-DD, incluídas). */
+export interface LotwCert {
+  call: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * Só o que identifica o contato. Os campos da sua estação (grid, zonas, IOTA, estado…) ficam de fora: o TQSL compara
+ * cada um com o Station Location escolhido e descarta o QSO se algum for diferente. Quem diz onde você estava é o
+ * Station Location. O indicativo vai, para um QSO feito com outro não ser assinado como se fosse este.
+ */
+const FIELDS = ['CALL', 'QSO_DATE', 'TIME_ON', 'BAND', 'MODE', 'SUBMODE', 'FREQ', 'BAND_RX', 'FREQ_RX', 'PROP_MODE', 'SAT_NAME', 'STATION_CALLSIGN'];
+
+export function lotwAdif(qsos: Qso[]): string {
+  const f = (k: string, v: string) => `<${k}:${[...v].length}>${v}`;
+  const lines = ['ZuluLog', f('PROGRAMID', 'ZuluLog'), '<EOH>'];
+  for (const q of qsos) {
+    const r = qsoToRecord(q);
+    lines.push(FIELDS.filter((k) => r[k]).map((k) => f(k, r[k])).join(' ') + ' <EOR>');
+  }
+  return lines.join('\n') + '\n';
+}
+
+/** O QSO é de um dia que nenhum certificado desse indicativo cobre? Sem certificado conhecido, quem decide é o TQSL. */
+export function outsideCert(q: Qso, certs: LotwCert[], myCall: string): boolean {
+  const call = (q.stationCall || myCall).trim().toUpperCase();
+  const list = certs.filter((c) => c.call.toUpperCase() === call);
+  const day = q.start.slice(0, 10);
+  return list.length > 0 && !list.some((c) => day >= c.from && day <= c.to);
+}
+
+// o TQSL fala o idioma do Windows: "N QSO records were outside the selected date range"
+const OUTSIDE = /outside|außerhalb|fuera del rango|ulkopuolella|en dehors|al di fuori|範囲外|fora do intervalo|вне выбранного|超出/i;
+const DUP = /duplic|duplik|doublon|重複|重复|повтор|already uploaded/i;
+
+/** Lê a saída do TQSL. `unsure`: ficou gente de fora e não deu para saber quem. */
+export function lotwSettle(part: Qso[], code: number, output: string): { sent: Qso[]; rejected: { q: Qso; why: string }[]; unsure: Qso[] } {
+  if (code === 0) return { sent: part, rejected: [], unsure: [] };
+  // o TQSL sempre escreve pelo menos a situação final: sem nada, não dá para saber
+  if ((code !== 8 && code !== 9) || !output.trim()) return { sent: [], rejected: [], unsure: part };
+  const recs: { why: string; r: Record<string, string> }[] = [];
+  let why = '';
+  let cur: Record<string, string> | null = null;
+  let outside = 0;
+  for (const line of output.split(/\r?\n/)) {
+    const m = /^\s*([A-Z][A-Z_]+): (.*)$/.exec(line);
+    if (m && FIELDS.includes(m[1])) {
+      if (!cur || m[1] in cur) recs.push({ why, r: (cur = {}) });
+      cur[m[1]] = m[2].trim();
+      continue;
+    }
+    cur = null;
+    if (!line.trim()) continue;
+    why = line
+      .replace(/^\s*\d\d:\d\d:\d\d:?\s*/, '')
+      .replace(/^(Error|Erro):\s*/i, '')
+      .trim();
+    const n = OUTSIDE.test(line) ? /:\s*(\d+)\s/.exec(line) : null;
+    if (n) outside += Number(n[1]);
+  }
+  const key = (r: Record<string, string>) => [r.CALL, r.QSO_DATE, (r.TIME_ON ?? '').slice(0, 4), r.BAND, r.MODE].map((v) => (v ?? '').toUpperCase()).join('|');
+  const bad = new Map(recs.filter((x) => !DUP.test(x.why)).map((x) => [key(x.r), x.why]));
+  const rejected: { q: Qso; why: string }[] = [];
+  const rest: Qso[] = [];
+  const found = new Set<string>();
+  for (const q of part) {
+    const k = key(qsoToRecord(q));
+    const w = bad.get(k);
+    if (w === undefined) rest.push(q);
+    else {
+      found.add(k);
+      rejected.push({ q, why: w });
+    }
+  }
+  // recusou alguém que não achei na lista, ou deixou gente de fora pela data: não marcar às cegas
+  return outside || found.size < bad.size ? { sent: [], rejected, unsure: rest } : { sent: rest, rejected, unsure: [] };
+}

@@ -72,7 +72,7 @@ export const HELP: HelpTopic[] = [
 <p><b>Cópia extra</b>: também dá para escolher à mão uma pasta do Google Drive, do OneDrive ou de um pendrive e cada backup vai também para lá. Se o disco do PC estragar, o log continua salvo. Se a pasta não estiver disponível (pendrive fora), o backup normal é feito do mesmo jeito e aparece um aviso.</p>
 <p><b>Lixeira</b>: QSO excluído não some. Ele vai para a lixeira, na mesma aba, e fica lá por 365 dias, com o botão <b>Restaurar</b>. Antes de excluir QSOs em lote (Gerenciador de QSOs) também é feito um backup; se ele falhar, nada é apagado.</p>
 <p><b>Histórico</b>: cada alteração de um QSO guarda como ele estava antes. Na janela <b>Editar QSO</b>, o botão <b>Histórico</b> mostra o que mudou e <b>Voltar a esta</b> põe a versão antiga no formulário (grava ao Salvar). As confirmações automáticas do LoTW/eQSL/ClubLog/QRZ não entram no histórico.</p>
-<p>Para voltar um backup inteiro, feche o ZuluLog e troque o <code>zululog.db</code> pela cópia (renomeando).</p>`,
+<p>Para voltar um backup inteiro, use <b>Voltar este</b> na lista de backups (ou <b>Voltar um backup…</b> para escolher o arquivo). O log de agora não é apagado: fica guardado na mesma pasta, com outro nome. Não copie o arquivo por cima à mão.</p>`,
   },
   {
     id: 'atualizar',
@@ -190,7 +190,7 @@ export const HELP: HelpTopic[] = [
     group: 'QSL e diplomas',
     title: 'LoTW, eQSL, ClubLog, QRZ, Wavelog e envio automático',
     body: `<p>Em <b>QSL Manager → LoTW · eQSL · ClubLog · QRZ</b>:</p>
-<ul><li><b>LoTW</b>: o envio usa o <b>TQSL</b> instalado, com o seu certificado e o Station Location. A senha pedida é a do <i>site</i> do LoTW, para baixar as confirmações.</li>
+<ul><li><b>LoTW</b>: o envio usa o <b>TQSL</b> instalado, com o seu certificado e o Station Location. A senha pedida é a do <i>site</i> do LoTW, para baixar as confirmações. Só fica marcado como enviado o QSO que o TQSL aceitou; os recusados aparecem em Atividade, com o motivo. <b>Reenviar sem confirmação</b> manda de novo os marcados como enviados que não confirmaram: o TQSL separa os que o LoTW já tem. A primeira busca pode demorar alguns minutos (o site monta o arquivo na hora); dá para cancelar.</li>
 <li><b>eQSL</b>: usuário e senha do eQSL.cc.</li>
 <li><b>ClubLog</b>: o <b>token</b> pessoal (começa com <code>cl_</code>), criado no site do Club Log em Settings → API → Create token. Ele aparece uma vez só: copie na hora. Até 500 QSOs vão em lotes de 100; mais que isso vai num arquivo ADIF que o Club Log processa na fila. Se o Club Log recusar o token ou o indicativo, o ZuluLog para de mandar até você trocar; no limite de pedidos, espera o tempo que ele pedir.</li>
 <li><b>QRZ.com logbook</b>: a chave de API do seu logbook (Settings do logbook no site).</li>

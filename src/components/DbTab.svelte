@@ -26,6 +26,16 @@
     if (await app.restoreQso(id)) await loadTrash();
   }
 
+  async function goBack(path: string, name: string) {
+    if (!(await ask(t('Trocar o log aberto pelo backup {0}? O log de agora ({1} QSOs) não é apagado: fica guardado na mesma pasta, com outro nome.', name, app.log.length), true))) return;
+    await app.restoreBackup(path);
+  }
+  async function goBackFile() {
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    const f = await open({ title: t('Escolher o backup'), multiple: false, defaultPath: db.dir() || undefined, filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db'] }] });
+    if (typeof f === 'string') await goBack(f, f.split(/[\\/]/).pop() ?? f);
+  }
+
   async function emptyTrash() {
     if (!(await ask(t('Apagar de vez os {0} QSOs da lixeira? Não tem volta (só pelos backups).', trash.length + trashBad), true))) return;
     await app.emptyTrash();
@@ -186,13 +196,14 @@
   <div class="btns">
     <button class="primary" onclick={() => app.backupNow()} disabled={db.busy}>{db.busy ? t('Copiando…') : t('Fazer backup agora')}</button>
     <button class="ghost" onclick={() => db.openFolder(db.dir())}>{t('Abrir pasta dos backups')}</button>
+    <button class="ghost" onclick={goBackFile}>{t('Voltar um backup…')}</button>
   </div>
 
   {#if db.files.length}
     <table class="list">
       <tbody>
         {#each db.files.slice(0, 6) as f (f.path)}
-          <tr><td class="mono">{f.name}</td><td>{fmtTime(f.modified)}</td><td class="mono r">{fmtBytes(f.size)}</td></tr>
+          <tr><td class="mono">{f.name}</td><td>{fmtTime(f.modified)}</td><td class="mono r">{fmtBytes(f.size)}</td><td class="r"><button class="ghost small" onclick={() => goBack(f.path, f.name)}>{t('Voltar este')}</button></td></tr>
         {/each}
       </tbody>
     </table>
@@ -202,7 +213,7 @@
     <p class="note">{t('Nenhum backup ainda.')}</p>
   {/if}
   <p class="note">
-    {t('Para voltar um backup: feche o ZuluLog, copie o arquivo')} <span class="mono">{t('zululog-….db')}</span> {t('para a pasta do log e renomeie para')} <span class="mono">{t('zululog.db')}</span>{t('. Guarde também uma cópia fora deste computador (pendrive ou nuvem).')}
+    {t('Para voltar um backup use o botão Voltar este (ou Voltar um backup…): ele troca o log com segurança e guarda o de agora. Não copie o arquivo por cima à mão: se o programa não fechou direito, sobra um arquivo auxiliar (zululog.db-wal) que estraga o log. Guarde também uma cópia dos backups fora deste computador (pendrive ou nuvem).')}
   </p>
 {/if}
 

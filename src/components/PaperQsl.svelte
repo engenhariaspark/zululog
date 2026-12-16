@@ -146,7 +146,12 @@
   }
   const isOn = (q: Qso) => picked === null || picked.has(q.id!);
 
+  /** Uma impressão de cada vez: a janela demora a abrir, e um segundo clique misturava os QSOs das duas. */
+  let printing = $state(false);
+
   async function print() {
+    if (printing) return;
+    printing = true;
     printed = [];
     try {
       if (!chosen.length) {
@@ -162,12 +167,15 @@
       const html = tab === 'etiquetas' ? labelsHtml(chosen, app.station, lab) : cardsHtml(chosen, app.station, card);
       const st = $state.snapshot(app.station);
       const [l, c, sheets] = [$state.snapshot(lab), { ...$state.snapshot(card), bg: '' }, $state.snapshot(layouts)];
-      paper = tab === 'etiquetas' ? (q) => labelsHtml([q], st, l, sheets) : (q) => cardsHtml([q], st, c);
+      const newPaper: typeof paper = tab === 'etiquetas' ? (q) => labelsHtml([q], st, l, sheets) : (q) => cardsHtml([q], st, c);
       await printHtml(html);
       // só com a impressão aberta; se saiu mesmo no papel, quem diz é o operador, no botão
+      paper = newPaper;
       printed = sent;
     } catch (e) {
       app.notify(t('Não consegui abrir a impressão: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+    } finally {
+      printing = false;
     }
   }
 
@@ -388,7 +396,7 @@
       {#if printed.length}
         <button onclick={markPrinted} title={t('Clique só depois de conferir que os cartões saíram no papel: o programa não sabe se a impressão terminou.')}>{t('Marcar {0} QSOs como cartão enviado', printed.length)}</button>
       {/if}
-      <button class="primary" onclick={print} title={chosen.length ? '' : t('Sem QSO escolhido: imprime uma página de teste')}>{chosen.length ? t('Imprimir / PDF') : t('Imprimir teste')}</button>
+      <button class="primary" onclick={print} disabled={printing} title={chosen.length ? '' : t('Sem QSO escolhido: imprime uma página de teste')}>{chosen.length ? t('Imprimir / PDF') : t('Imprimir teste')}</button>
     </div>
   </div>
 </section>

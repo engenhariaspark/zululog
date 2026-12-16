@@ -42,6 +42,7 @@
     sent: app.log.filter((q) => q.lotwSent === 'Y').length,
     conf: app.log.filter((q) => q.lotwRcvd === 'Y').length,
   });
+  const lotwAgain = $derived(qsl.sentNoConf().length);
   const eqsl = $derived({
     pend: app.log.filter(eqslPending).length,
     sent: app.log.filter((q) => q.eqslSent === 'Y').length,
@@ -106,7 +107,10 @@
         </button>
         <button onclick={() => qsl.downloadLotw()} disabled={!!qsl.busy}>{qsl.busy === 'lotw-down' ? t('Baixando…') : t('Baixar confirmações')}</button>
         <button class="ghost small" onclick={() => qsl.downloadLotw(true)} disabled={!!qsl.busy} title={t('Baixa todas as confirmações desde o início')}>{t('Tudo')}</button>
+        {#if qsl.cancelDownload}<button class="ghost small" onclick={() => qsl.cancelDownload?.()}>{t('Cancelar')}</button>{/if}
+        {#if lotwAgain}<button class="ghost small" onclick={() => qsl.uploadLotw(undefined, true)} disabled={!!qsl.busy} title={t('Manda de novo os QSOs marcados como enviados que não confirmaram. O TQSL separa os que o LoTW já tem; os que ele recusar voltam a pendentes.')}>{t('Reenviar {0} sem confirmação', lotwAgain)}</button>{/if}
       </div>
+      {#if qsl.busy === 'lotw-down' && qsl.progress}<p class="note">{qsl.progress}</p>{/if}
       <p class="note">
         {t('Última busca: {0}. O envio usa o', fmt(qsl.since('lotw')))} <b>{t('TQSL')}</b> {t('com o seu certificado. A senha aqui é a do')} <b>{t('site')}</b> {t('do LoTW, para baixar as confirmações.')}
       </p>
