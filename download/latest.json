@@ -1,11 +1,11 @@
 {
-  "version": "0.31.10",
-  "notes": "ZuluLog 0.31.10 — as trocas em lote agora calculam na hora de gravar\n\n- Corrigir banda, recalcular país, trocar um campo, completar pela ficha do QRZ/HamQTH, marcar envio e receber confirmação: tudo passa por uma regra só, que usa o QSO como ele está no momento da gravação. Se você mudou o indicativo, a frequência ou o grid no meio, vale o que você digitou.\n- Confirmação com modo diferente (FT4 para um QSO gravado como FT8) não é mais aceita sozinha: aparece em Confirmações recebidas com o modo que está no log. Modo genérico (DATA, MFSK, PSK) continua valendo.\n- QSL em papel: se mudou algo que saiu impresso (frequência, RST, hora…), o QSO não é marcado como enviado, e o programa avisa.\n- Histórico em bancos antigos com número repetido: cada versão vai para o contato certo; na dúvida, não aparece em nenhum.\n",
-  "pub_date": "2026-12-16T19:52:32Z",
+  "version": "0.31.11",
+  "notes": "ZuluLog 0.31.11 — correções da revisão da 0.31.10\n\n- Importar log: os repetidos são conferidos de novo na hora de gravar. Duas importações ao mesmo tempo, ou um QSO gravado durante o backup, não duplicam mais. O mesmo vale para o QSO que chega do WSJT-X e para o LazyLog.\n- Editar QSO: a versão anterior e o QSO novo são gravados juntos. Se a gravação falhar, o histórico não ganha uma versão que não existiu.\n- Confirmações: PSK31 e QPSK31 (e FST4 e FST4W) não são mais tratados como o mesmo modo.\n- QSL em papel: o botão de marcar como enviado só aparece se a impressão abriu.\n",
+  "pub_date": "2026-12-16T20:06:49Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1U5VkdaMTUwL0pFWW5qcVJHbi9qbnVDdFAzV09VcmVuVFB1aVZqb2NXRXdsb0pjYVZFZ0I2Tk1helZ1UGdud296bHR4SmtIcFk1WU1aN3hYeTFOZlFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNzUxCWZpbGU6WnVsdUxvZ18wLjMxLjEwX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjEwCjZWbm9XamUwK05jVGFDN2tGV2lHbDlEVHh1NGJzb29laEVjRVBqd3NyZEkva0dOcmJjWXpjb2ZCV3MzdjFVNkh5NStHMjgyY1dDOWtGZlRyTkh4akN3PT0K",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.10/ZuluLog_0.31.10_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dCQ0dQTVpkcTVMTDErL1dpZDdWc0U3UHdwUWRSTVR1cjhyK2t1YkIycWZjODNHNUVmVk8vc0dUK1d4M1Y3YllUb0NHckgraWdkS0J3b0xaTFZUTVFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUxNjA5CWZpbGU6WnVsdUxvZ18wLjMxLjExX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjExCjZ2Mld6YVhTellrZVdCWlVkMHV5eDByVDM0Z053b1IwbWs5OWtQdmJtSlRxWEN2QURGd0FhemtzZXF4YjZDbGUyTTkzUktEdXh0SWQzc0JnNHJOVER3PT0K",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.11/ZuluLog_0.31.11_x64-setup.exe"
     }
   }
 }
