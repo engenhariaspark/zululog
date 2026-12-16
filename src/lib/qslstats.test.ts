@@ -25,3 +25,9 @@ describe('QSL Manager', () => {
     expect(r.extra.QSL_RDATE).toBe('20261208');
   });
 });
+
+it('confirmado sem marca de envio não conta como pendente', () => {
+  const r = Object.fromEntries(qslSummary([q({ lotwSent: 'N', lotwRcvd: 'Y', eqslSent: 'N', eqslRcvd: 'Y' }), q({})]).map((l) => [l.id, l]));
+  expect(r.lotw).toMatchObject({ sent: 0, pending: 1, confirmed: 1 });
+  expect(r.eqsl).toMatchObject({ sent: 0, pending: 2, confirmed: 1 });
+});

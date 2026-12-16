@@ -36,6 +36,9 @@
       }
       app.notify(t('{0} QSOs gravados pelo LazyLog', fresh.length));
       text = '';
+    } catch (e) {
+      // os que já entraram saem da conta; o texto fica para tentar de novo
+      app.notify(t('Não consegui gravar: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       busy = false;
     }

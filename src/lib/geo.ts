@@ -33,8 +33,9 @@ export function gridToLatLon(grid: string): { lat: number; lon: number } | undef
 }
 
 export function latLonToGrid(lat: number, lon: number, chars = 6): string {
-  let x = lon + 180;
-  let y = lat + 90;
+  // +180° e −180° são o mesmo meridiano; o polo norte fica no último quadrado
+  let x = (((lon + 180) % 360) + 360) % 360;
+  let y = Math.min(Math.max(lat + 90, 0), 180 - 1e-9);
   let s = String.fromCharCode(65 + Math.floor(x / 20)) + String.fromCharCode(65 + Math.floor(y / 10));
   x %= 20;
   y %= 10;

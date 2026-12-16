@@ -21,6 +21,16 @@ type PluginUpdate = {
   downloadAndInstall(cb?: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void): Promise<void>;
 };
 
+/** A última resposta guardada; estragada ou incompleta = nenhuma. */
+export function readLatest(raw: string | null): Latest | null {
+  try {
+    const v = JSON.parse(raw ?? 'null') as Partial<Latest> | null;
+    return v && typeof v.version === 'string' && typeof v.url === 'string' ? { version: v.version, url: v.url, notes: v.notes, auto: false } : null;
+  } catch {
+    return null;
+  }
+}
+
 class Updater {
   latest = $state<Latest | null>(null);
   checking = $state(false);
@@ -45,13 +55,14 @@ class Updater {
     if (!isTauri()) return;
     const last = Number(localStorage.getItem(KEY + '.last') ?? 0);
     if (!force && Date.now() - last < 20 * 3600_000) {
-      const cached = localStorage.getItem(KEY + '.latest');
+      const cached = readLatest(localStorage.getItem(KEY + '.latest'));
       if (cached) {
-        this.latest = { ...(JSON.parse(cached) as Latest), auto: false };
+        this.latest = cached;
         // para instalar sozinho precisa do objeto do plugin: procura de novo, em silêncio
         if (compareVersions(this.latest.version, VERSION) > 0) await this.checkPlugin().catch(() => undefined);
+        return;
       }
-      return;
+      // guardado estragado: procura de novo agora
     }
     if (force) {
       this.skipped = '';
@@ -102,18 +113,20 @@ class Updater {
       return;
     }
     if (this.progress !== null) return;
+    // trava já aqui: dois cliques não fazem dois backups nem dois downloads
+    this.progress = 0;
     this.error = '';
     // o log vem primeiro: sem backup, não instala
     try {
       await app.backupBefore();
     } catch (e) {
+      this.progress = null;
       this.error = t('Não atualizei: o backup antes de atualizar falhou ({0})', String(e));
       app.notify(this.error, 'erro');
       return;
     }
     let total = 0;
     let got = 0;
-    this.progress = 0;
     try {
       await this.pending.downloadAndInstall((ev) => {
         if (ev.event === 'Started') total = ev.data?.contentLength ?? 0;

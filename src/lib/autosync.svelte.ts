@@ -46,7 +46,8 @@ class AutoSync {
   }
 
   private async flush() {
-    const list = [...this.queue];
+    // o que foi desligado nestes 20 s não vai
+    const list = [...this.queue].filter((s) => this.cfg.onSave.includes(s));
     this.queue.clear();
     await this.runUploads(list);
   }

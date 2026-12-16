@@ -31,7 +31,7 @@
   ];
 
   const sum = $derived(tab === 'resumo' ? qslSummary(app.log) : []);
-  const tot = $derived(totals(app.log));
+  const tot = $derived(totals(app.log, app.cty.entities));
   /** QSOs sem confirmação: o DX envia ao LoTW (esperar) ou não (mandar cartão). */
   const lotwSplit = $derived.by(() => {
     const m = tab === 'resumo' ? lotwActivity.list() : undefined;
@@ -74,7 +74,12 @@
   }
   async function apply(fn: (q: Qso) => Qso, msg: string) {
     if (!chosen.length) return app.notify(t('Marque pelo menos um QSO.'), 'erro');
-    await app.updateMany(chosen.map(fn));
+    try {
+      await app.updateMany(chosen.map(fn));
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+      return;
+    }
     app.notify(t(msg, chosen.length));
     sel = new Set();
   }
@@ -83,7 +88,11 @@
     const extra = { ...q.extra };
     if (via.trim()) extra.QSL_VIA = via.trim().toUpperCase();
     else delete extra.QSL_VIA;
-    await app.updateMany([{ ...q, extra }]);
+    try {
+      await app.updateMany([{ ...q, extra }]);
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+    }
   }
 </script>
 

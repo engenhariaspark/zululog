@@ -1,6 +1,6 @@
 /** Importar QSOs de CSV (planilha) e de Cabrillo (concurso). Os dois viram registros ADIF. */
 import type { AdifRecord } from './adif';
-import { bandOf } from './bands';
+import { bandOf, toMhz } from './bands';
 
 export type ImportFormat = 'adif' | 'csv' | 'cabrillo';
 
@@ -16,23 +16,47 @@ export function detectFormat(name: string, text: string): ImportFormat {
 
 // ---------------------------------------------------------------- CSV
 
-/** Separa as linhas de um CSV respeitando aspas. */
-export function splitCsv(text: string, sep: string): string[][] {
+/**
+ * Separa as linhas de um CSV respeitando aspas. Aspa só abre no começo da célula e, para valer, tem de
+ * fechar antes de um separador ou do fim da linha; a que não fecha é tratada como letra (senão engoliria
+ * as linhas seguintes) e o número da linha vai para `badLines`.
+ */
+export function splitCsv(text: string, sep: string, badLines?: number[]): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
   let q = false;
+  let open = -1;
   const s = text.replace(/^﻿/, '');
-  for (let i = 0; i < s.length; i++) {
+  const after = new RegExp(` *(?:${sep === '\t' ? '\\t' : sep}|\\r|\\n|$)`, 'y');
+  /** A aspa aberta em `open` não fecha direito: volta e trata como letra. Devolve onde continuar. */
+  const literal = (): number => {
+    badLines?.push(s.slice(0, open).split(/\r\n|\r|\n/).length);
+    q = false;
+    cell = '"';
+    return open;
+  };
+  for (let i = 0; i <= s.length; i++) {
+    if (i === s.length) {
+      if (!q) break;
+      i = literal();
+      continue;
+    }
     const c = s[i];
     if (q) {
       if (c === '"' && s[i + 1] === '"') {
         cell += '"';
         i++;
-      } else if (c === '"') q = false;
-      else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === sep) {
+      } else if (c === '"') {
+        after.lastIndex = i + 1;
+        if (after.test(s)) q = false;
+        else i = literal();
+      } else cell += c;
+    } else if (c === '"' && !cell.trim()) {
+      q = true;
+      open = i;
+      cell = '';
+    } else if (c === sep) {
       row.push(cell);
       cell = '';
     } else if (c === '\n' || c === '\r') {
@@ -97,22 +121,29 @@ const ADIF_NAMES = new Set([
   'SRX', 'STX', 'SRX_STRING', 'STX_STRING', 'PROP_MODE', 'SAT_NAME', 'SAT_MODE', 'DXCC', 'CQZ', 'ITUZ', 'CONT',
 ]);
 
-/** "2026-12-10", "20261210", "10/12/2026", "10.12.26" → "20261210". */
-export function normDate(v: string): string {
+/** "2026-12-10", "20261210", "10/12/2026", "10.12.26" → "20261210". `us` = mês antes do dia. */
+export function normDate(v: string, us = false): string {
   const s = v.trim();
   let m = s.match(/^(\d{4})[-/.]?(\d{1,2})[-/.]?(\d{1,2})/);
   if (m && (s.length === 8 || /[-/.]/.test(s))) return m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0');
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
   if (m) {
     const y = m[3].length === 2 ? '20' + m[3] : m[3];
-    return y + m[2].padStart(2, '0') + m[1].padStart(2, '0');
+    const [d, mo] = us ? [m[2], m[1]] : [m[1], m[2]];
+    return y + mo.padStart(2, '0') + d.padStart(2, '0');
   }
   return '';
 }
 
-/** "13:45", "1345", "945", "13:45:07" → "134500"/"094500"/"134507". */
+/** "13:45", "1345", "945", "13:45:07", "1:45 PM" → "134500"/"094500"/"134507". */
 export function normTime(v: string): string {
   const s = v.trim();
+  const ap = s.match(/^(\d{1,2})(?::?(\d{2}))?(?::?(\d{2}))?\s*([ap])\.?\s*m\.?$/i);
+  if (ap) {
+    const h = Number(ap[1]);
+    if (h < 1 || h > 12) return '';
+    return String((h % 12) + (ap[4].toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0') + (ap[2] ?? '00') + (ap[3] ?? '00');
+  }
   const m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
   if (m) return m[1].padStart(2, '0') + m[2] + (m[3] ?? '00');
   const d = s.replace(/\D/g, '');
@@ -121,11 +152,32 @@ export function normTime(v: string): string {
   return '';
 }
 
+/**
+ * Fuso escrito junto da hora, em minutos: "19:00-03:00", "19:00:00 -0300", "19:00-03" → -180; "19:00Z" → 0.
+ * Sem fuso devolve 0: a hora já está em UTC.
+ */
+export function timeOffset(v: string): number {
+  const m = v.trim().match(/^\d{1,2}:?\d{2}(?::?\d{2}(?:[.,]\d+)?)?\s*(?:UTC|GMT)?\s*([+-])(\d{2})(?::?(00|15|30|45))?$/i);
+  if (!m) return 0;
+  const min = Number(m[2]) * 60 + Number(m[3] ?? 0);
+  if (min > 14 * 60) return 0;
+  return m[1] === '-' ? -min : min;
+}
+
+/** Passa data (AAAAMMDD, pode faltar) e hora (HHMMSS) locais para UTC. */
+function toUtc(date: string | undefined, time: string, offset: number): { date?: string; time: string } {
+  const d = date || '20000101';
+  const ms = Date.parse(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}Z`);
+  if (!Number.isFinite(ms)) return { date, time };
+  const iso = new Date(ms - offset * 60_000).toISOString();
+  return { date: date && iso.slice(0, 10).replaceAll('-', ''), time: iso.slice(11, 19).replaceAll(':', '') };
+}
+
 /** Frequência que pode vir em MHz ("14.074", "14,074") ou em kHz ("14074"). Devolve MHz em texto. */
 function normFreq(v: string, khz = false): string {
   const n = Number(v.trim().replace(',', '.'));
   if (!isFinite(n) || n <= 0) return '';
-  const mhz = khz || n > 1000 ? n / 1000 : n;
+  const mhz = khz ? n / 1000 : toMhz(n);
   return String(Math.round(mhz * 1e6) / 1e6);
 }
 
@@ -133,30 +185,55 @@ export interface CsvResult {
   records: AdifRecord[];
   /** Colunas que não reconheci. */
   ignored: string[];
+  /** Linhas do arquivo com aspas que não fecham (a aspa foi lida como letra). */
+  badQuotes: number[];
+}
+
+/**
+ * Datas com o mês na frente (planilha dos EUA)? Só se sabe pelo arquivo todo: alguma data com o segundo
+ * número acima de 12 e nenhuma com o primeiro acima de 12.
+ */
+function isUsDates(cells: string[]): boolean {
+  let us = false;
+  for (const c of cells) {
+    const m = c.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/);
+    if (!m) continue;
+    if (Number(m[1]) > 12) return false;
+    if (Number(m[2]) > 12) us = true;
+  }
+  return us;
 }
 
 export function parseCsv(text: string): CsvResult {
   const firstLine = text.replace(/^﻿/, '').split(/\r?\n/, 1)[0] ?? '';
-  const rows = splitCsv(text, guessSep(firstLine));
-  if (rows.length < 2) return { records: [], ignored: [] };
+  const badQuotes: number[] = [];
+  const rows = splitCsv(text, guessSep(firstLine), badQuotes);
+  if (rows.length < 2) return { records: [], ignored: [], badQuotes };
   const fields = rows[0].map(headerField);
   const ignored = rows[0].filter((_, i) => !fields[i]).map((h) => h.trim()).filter(Boolean);
+  const dateCols = fields.flatMap((f, i) => (f === '_DT' || f === 'QSO_DATE' || f === 'QSO_DATE_OFF' ? [i] : []));
+  const us = isUsDates(rows.slice(1).flatMap((r) => dateCols.map((i) => r[i] ?? '')));
   const records: AdifRecord[] = [];
   for (const row of rows.slice(1)) {
     const r: AdifRecord = {};
+    const offset = { TIME_ON: 0, TIME_OFF: 0 };
+    const setTime = (k: 'TIME_ON' | 'TIME_OFF', raw: string) => {
+      r[k] = normTime(raw.replace(/\s*(?:UTC|GMT)?\s*[+-]\d{2}(?::?\d{2})?$/i, (z) => (timeOffset(raw) ? '' : z)));
+      offset[k] = timeOffset(raw);
+    };
     row.forEach((v, i) => {
       const f = fields[i];
       const val = v.trim();
       if (!f || !val) return;
       if (f === '_DT') {
-        const [d, tm] = val.replace('T', ' ').replace(/Z$/, '').split(/\s+/);
-        r.QSO_DATE ||= normDate(d);
-        if (tm) r.TIME_ON ||= normTime(tm);
+        const [d, ...rest] = val.replace(/(\d)T(\d)/, '$1 $2').replace(/Z$/, '').split(/\s+/);
+        r.QSO_DATE ||= normDate(d, us);
+        if (rest.length && !r.TIME_ON) setTime('TIME_ON', rest.join(' '));
       } else if (f === 'QSO_DATE' || f === 'QSO_DATE_OFF') {
-        const [d, tm] = val.replace('T', ' ').split(/\s+/);
-        r[f] = normDate(d);
-        if (tm && f === 'QSO_DATE') r.TIME_ON ||= normTime(tm);
-      } else if (f === 'TIME_ON' || f === 'TIME_OFF') r[f] = normTime(val);
+        const [d, ...rest] = val.replace(/(\d)T(\d)/, '$1 $2').split(/\s+/);
+        r[f] = normDate(d, us);
+        if (rest.length && f === 'QSO_DATE' && !r.TIME_ON) setTime('TIME_ON', rest.join(' '));
+      } else if (f === 'TIME_ON' || f === 'TIME_OFF') setTime(f, val);
       else if (f === 'FREQ') r.FREQ = normFreq(val);
       else if (f === '_KHZ') r.FREQ = normFreq(val, true);
       else if (f === 'CALL') r.CALL = val.toUpperCase();
@@ -164,6 +241,13 @@ export function parseCsv(text: string): CsvResult {
       else if (f === 'MODE') r.MODE = val.toUpperCase();
       else r[f] = val;
     });
+    // só depois da linha inteira: a coluna da data pode vir depois da hora
+    for (const [k, day] of [['TIME_ON', 'QSO_DATE'], ['TIME_OFF', 'QSO_DATE_OFF']] as const) {
+      if (!offset[k] || !r[k]) continue;
+      const u = toUtc(r[day], r[k], offset[k]);
+      r[k] = u.time;
+      if (u.date) r[day] = u.date;
+    }
     if (!r.BAND && r.FREQ) r.BAND = bandOf(Number(r.FREQ)) ?? '';
     if (r.MODE === 'USB' || r.MODE === 'LSB') {
       r.SUBMODE ||= r.MODE;
@@ -171,7 +255,7 @@ export function parseCsv(text: string): CsvResult {
     }
     if (Object.keys(r).length) records.push(r);
   }
-  return { records, ignored };
+  return { records, ignored, badQuotes };
 }
 
 // ---------------------------------------------------------------- Cabrillo
@@ -179,7 +263,9 @@ export function parseCsv(text: string): CsvResult {
 /** Frequência do Cabrillo: kHz em HF ("14025") ou a faixa em VHF ("50", "144", "432", "1.2G"). */
 function cabrilloFreq(v: string): { freq?: string; band?: string } {
   const VHF: Record<string, string> = {
-    '50': '6m', '70': '4m', '144': '2m', '222': '1.25m', '432': '70cm', '902': '33cm', '1.2G': '23cm', '2.3G': '13cm', '3.4G': '9cm', '5.7G': '6cm', '10G': '3cm', LIGHT: '',
+    '50': '6m', '70': '4m', '144': '2m', '222': '1.25m', '432': '70cm', '902': '33cm', '1.2G': '23cm', '2.3G': '13cm', '3.4G': '9cm', '5.7G': '6cm', '10G': '3cm',
+    '24G': '1.25cm', '47G': '6mm', '75G': '4mm', '119G': '2.5mm', '122G': '2.5mm', '134G': '2mm', '142G': '2mm', '241G': '1mm',
+    LIGHT: '', // laser: o ADIF não tem banda para isso
   };
   const s = v.trim().toUpperCase();
   if (s in VHF) return { band: VHF[s] || undefined };
@@ -201,7 +287,8 @@ const CAB_MODE: Record<string, [string, string?]> = {
   AM: ['AM'],
   RY: ['RTTY'],
   RTTY: ['RTTY'],
-  DG: ['FT8'],
+  // DG é "digital", sem dizer qual: não dá para inventar FT8
+  DG: ['DATA'],
   FT8: ['FT8'],
   FT4: ['MFSK', 'FT4'],
   PSK: ['PSK', 'PSK31'],

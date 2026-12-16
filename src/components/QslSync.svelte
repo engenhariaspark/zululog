@@ -3,13 +3,13 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
-  import { clublogSent, hrdlogSent, qrzlogConfirmed, qrzlogSent, weblogSent } from '../lib/online';
+  import { clublogSent, eqslPending, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogSent } from '../lib/online';
   import { autosync } from '../lib/autosync.svelte';
   import { UP_LABEL, type DownSvc, type UpSvc } from '../lib/autosync';
 
   const UPS = Object.keys(UP_LABEL) as UpSvc[];
   const DOWNS: [DownSvc, string][] = [['lotw', 'LoTW'], ['eqsl', 'eQSL'], ['qrz', 'QRZ.com']];
-  const wl = $derived({ pend: app.log.filter((q) => !weblogSent(q)).length, sent: app.log.filter(weblogSent).length });
+  const wl = $derived({ pend: app.log.filter((q) => !qsl.weblogSent(q)).length, sent: app.log.filter((q) => qsl.weblogSent(q)).length });
   const hl = $derived({ pend: app.log.filter((q) => !hrdlogSent(q)).length, sent: app.log.filter(hrdlogSent).length });
   function flip<T>(list: T[], v: T, on: boolean): T[] {
     return on ? [...new Set([...list, v])] : list.filter((x) => x !== v);
@@ -38,12 +38,12 @@
   onMount(() => qsl.findTqsl().catch(() => undefined));
 
   const lotw = $derived({
-    pend: app.log.filter((q) => q.lotwSent !== 'Y' && q.lotwRcvd !== 'Y').length,
+    pend: app.log.filter(lotwPending).length,
     sent: app.log.filter((q) => q.lotwSent === 'Y').length,
     conf: app.log.filter((q) => q.lotwRcvd === 'Y').length,
   });
   const eqsl = $derived({
-    pend: app.log.filter((q) => q.eqslSent !== 'Y' && q.eqslRcvd !== 'Y').length,
+    pend: app.log.filter(eqslPending).length,
     sent: app.log.filter((q) => q.eqslSent === 'Y').length,
     conf: app.log.filter((q) => q.eqslRcvd === 'Y').length,
   });
@@ -87,6 +87,7 @@
         <label
           >{t('Station Location (TQSL)')}
           <select bind:value={qsl.cfg.location} onchange={() => qsl.save()}>
+            {#if qsl.lotwNeedsLocation}<option value="">{t('— escolha —')}</option>{/if}
             {#each qsl.tqsl.locations as l (l)}<option value={l}>{l}</option>{/each}
             {#if !qsl.tqsl.locations.length}<option value="">{t('— nenhum encontrado —')}</option>{/if}
           </select>
@@ -107,7 +108,7 @@
         <button class="ghost small" onclick={() => qsl.downloadLotw(true)} disabled={!!qsl.busy} title={t('Baixa todas as confirmações desde o início')}>{t('Tudo')}</button>
       </div>
       <p class="note">
-        {t('Última busca: {0}. O envio usa o', fmt(qsl.cfg.lotwSince))} <b>{t('TQSL')}</b> {t('com o seu certificado. A senha aqui é a do')} <b>{t('site')}</b> {t('do LoTW, para baixar as confirmações.')}
+        {t('Última busca: {0}. O envio usa o', fmt(qsl.since('lotw')))} <b>{t('TQSL')}</b> {t('com o seu certificado. A senha aqui é a do')} <b>{t('site')}</b> {t('do LoTW, para baixar as confirmações.')}
       </p>
     </div>
 
@@ -133,7 +134,7 @@
         <button onclick={() => qsl.downloadEqsl()} disabled={!!qsl.busy}>{qsl.busy === 'eqsl-down' ? t('Baixando…') : t('Baixar cartões')}</button>
         <button class="ghost small" onclick={() => qsl.downloadEqsl(true)} disabled={!!qsl.busy} title={t('Baixa todos os cartões')}>{t('Tudo')}</button>
       </div>
-      <p class="note">{t('Última busca: {0}. eQSL vale para WAZ, WAC e WPX; para DXCC e WAS só LoTW ou cartão de papel.', fmt(qsl.cfg.eqslSince))}</p>
+      <p class="note">{t('Última busca: {0}. eQSL vale para WAZ, WAC e WPX; para DXCC e WAS só LoTW ou cartão de papel.', fmt(qsl.since('eqsl')))}</p>
     </div>
 
     <div class="col">
@@ -193,7 +194,7 @@
         <button class="ghost small" onclick={() => qsl.downloadQrz(true)} disabled={!!qsl.busy} title={t('Lê o logbook inteiro do QRZ')}>{t('Tudo')}</button>
       </div>
       <p class="note">
-        {t('Última busca: {0}. A chave fica em qrz.com →', fmt(qsl.cfg.qrzlogSince))} <b>{t('Logbook')}</b> {t('→ Settings (é diferente da senha e da consulta XML). O QRZ recebe um QSO por vez: um log grande demora alguns minutos.')}
+        {t('Última busca: {0}. A chave fica em qrz.com →', fmt(qsl.since('qrz')))} <b>{t('Logbook')}</b> {t('→ Settings (é diferente da senha e da consulta XML). O QRZ recebe um QSO por vez: um log grande demora alguns minutos.')}
       </p>
     </div>
 

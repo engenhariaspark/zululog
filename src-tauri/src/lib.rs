@@ -118,6 +118,13 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("erro ao iniciar o ZuluLog");
+        .build(tauri::generate_context!())
+        .expect("erro ao iniciar o ZuluLog")
+        .run(|app, ev| {
+            // fechar no meio de uma mensagem não pode deixar o rádio transmitindo
+            if let tauri::RunEvent::Exit = ev {
+                rig::stop_running(&tauri::Manager::state::<rig::RigManager>(app));
+                keyer::stop_running(&tauri::Manager::state::<keyer::KeyerManager>(app));
+            }
+        });
 }

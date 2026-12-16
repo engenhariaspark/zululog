@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endIso, entryExtra, parseUtc } from './qsoentry';
+import { endIso, entryExtra, parseUtc, typedMhz } from './qsoentry';
 import { emptyDraft, nextDraft } from './qsoentry';
 
 const now = new Date('2026-12-10T15:20:30Z');
@@ -20,8 +20,23 @@ describe('entrada do QSO', () => {
     expect(endIso('2026-11-01T10:00:00Z', '', '', true, now)).toBe('2026-11-01T10:00:00Z');
     // fim digitado só com a hora usa o dia do início
     expect(endIso('2026-11-01T10:00:00Z', '', '1012', true, now)).toBe('2026-11-01T10:12:00Z');
-    expect(endIso(s, '', '1500', false, now)).toBeUndefined();
+    // fim antes do início: erro, não some calado
+    expect(endIso(s, '', '1500', false, now)).toBeNull();
+    expect(endIso(s, '2026-12-09', '2300', false, now)).toBeNull();
+    // virou o dia
+    expect(endIso('2026-11-01T23:58:00Z', '', '0003', true, now)).toBe('2026-11-02T00:03:00Z');
+    expect(endIso('2026-12-31T23:58:00Z', '2027-01-01', '0003', true, now)).toBe('2027-01-01T00:03:00Z');
     expect(endIso(s, 'xx', '1500', false, now)).toBeNull();
+  });
+
+  it('hora digitada errada não vira a hora de agora', () => {
+    for (const t of ['abc', '1234567', '12h', '143', '-1432', '14:3', '25:00']) expect(parseUtc('2026-12-10', t, now), t).toBeNull();
+    for (const t of ['14:32', '1432Z', '143200', '14:32:00']) expect(parseUtc('2026-12-10', t, now), t).toBe('2026-12-10T14:32:00Z');
+    expect(endIso('2026-12-10T10:00:00Z', '', 'abc', true, now)).toBeNull();
+  });
+
+  it('frequência digitada', () => {
+    expect(['', '14,074', '-14.074', '0', 'abc'].map(typedMhz)).toEqual([undefined, 14.074, null, null, null]);
   });
 
   it('nota e RX vão para o ADIF', () => {

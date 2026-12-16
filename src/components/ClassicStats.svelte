@@ -2,7 +2,7 @@
   import { LOCALE, t } from '../lib/i18n';
   import { app, type TopTab } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
-  import { AWARDS, awardTotals, computeAward } from '../lib/awards';
+  import { AWARDS, awardProgress, awardTotals, computeAward } from '../lib/awards';
   import { customAwards } from '../lib/customawards.svelte';
   import { alertFor, entityMatrix, GROUPS, isNewGrid, qslCells, QSL_SERVICES, totals, type Cell } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
@@ -61,13 +61,13 @@
     app.topTab === 'awards'
       ? [...AWARDS, ...customAwards.defs].map((a) => {
           const tt = awardTotals(computeAward(a, app.log, a.confirm, app.cty.entities));
-          return { name: a.name, hint: a.hint, w: tt.worked, c: tt.confirmed, goal: a.goal };
+          return { name: a.name, hint: a.hint, w: tt.worked, c: tt.confirmed, pct: awardProgress(a, tt).pct };
         })
       : [],
   );
 
   // F4
-  const tot = $derived(totals(app.log));
+  const tot = $derived(totals(app.log, app.cty.entities));
   const my = $derived(isGrid(app.station.grid) ? gridToLatLon(app.station.grid) : undefined);
   const sun = $derived(my ? sunTimes(my.lat, my.lon, new Date()) : null);
   $effect(() => {
@@ -164,7 +164,7 @@
         {#each awardRows as a (a.name)}
           <div class="aw" title={a.hint}>
             <b>{a.name}</b>
-            <span class="track"><span class="fillbar" style:width="{Math.min(100, (a.c / a.goal) * 100)}%"></span></span>
+            <span class="track"><span class="fillbar" style:width="{a.pct}%"></span></span>
             <span class="mono">{t('{0} conf. · {1} trab.', a.c, a.w)}</span>
           </div>
         {/each}

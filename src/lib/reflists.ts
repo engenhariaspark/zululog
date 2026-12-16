@@ -31,7 +31,7 @@ function dmy(v: string): string {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
 
-/** Lê o CSV baixado; `today` (aaaa-mm-dd) tira os cumes SOTA que já saíram. */
+/** Lê o CSV baixado; `today` (aaaa-mm-dd) tira os cumes SOTA que já saíram ou ainda não valem. */
 export function parseRefList(id: RefListId, text: string, today = new Date().toISOString().slice(0, 10)): [string, string][] {
   let s = text.replace(/^﻿/, '');
   // o do SOTA começa com uma linha de título antes do cabeçalho
@@ -50,13 +50,15 @@ export function parseRefList(id: RefListId, text: string, today = new Date().toI
       out.push([ref, where ? `${(row[n] ?? '').trim()} (${where})` : (row[n] ?? '').trim()]);
     }
   } else if (id === 'sota') {
-    const [r, n, reg, to] = [col(head, 'SummitCode'), col(head, 'SummitName'), col(head, 'RegionName'), col(head, 'ValidTo')];
+    const [r, n, reg, from, to] = [col(head, 'SummitCode'), col(head, 'SummitName'), col(head, 'RegionName'), col(head, 'ValidFrom'), col(head, 'ValidTo')];
     if (r < 0 || n < 0) throw new Error('lista do SOTA sem as colunas SummitCode/SummitName');
     for (const row of rows.slice(1)) {
       const ref = (row[r] ?? '').trim().toUpperCase();
       if (!ref) continue;
       const until = to >= 0 ? dmy(row[to] ?? '') : '';
       if (until && until < today) continue;
+      // cume que ainda vai começar a valer
+      if (from >= 0 && dmy(row[from] ?? '') > today) continue;
       const region = reg >= 0 ? (row[reg] ?? '').trim() : '';
       out.push([ref, region ? `${(row[n] ?? '').trim()} (${region})` : (row[n] ?? '').trim()]);
     }

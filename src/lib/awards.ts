@@ -7,7 +7,10 @@ import { LOCALE, t } from './i18n';
  *  - os que o usuário cria (customawards.ts) usam a mesma definição.
  */
 import { MATRIX_BANDS, modeGroup } from './bands';
+import { entityKeys, isSat } from './entity';
 import type { Entity, Qso } from './types';
+
+export { isSat };
 
 /** Id do diploma: os fixos abaixo ou 'u:xxxx' dos criados pelo usuário. */
 export type AwardId = string;
@@ -34,6 +37,8 @@ export interface AwardDef {
   confirm: ConfirmBy;
   /** Meta do diploma básico. */
   goal: number;
+  /** Meta de cada banda, quando o diploma é por banda (VUCC): não se somam bandas. */
+  bandGoals?: Record<string, number>;
   hint: string;
   /** Título da 1ª coluna. */
   column: string;
@@ -150,9 +155,13 @@ export function countyOf(q: Qso): AwardItemRef | undefined {
 // ---------------------------------------------------------------- VUCC (grids)
 
 /** Bandas do VUCC (6 m para cima) e o satélite, que conta à parte. */
-export const VUCC_BANDS = ['6m', '4m', '2m', '1.25m', '70cm', '23cm', 'SAT'];
+export const VUCC_BANDS = ['6m', '4m', '2m', '1.25m', '70cm', '33cm', '23cm', '13cm', '9cm', '6cm', '3cm', '1.25cm', '6mm', '4mm', '2.5mm', '2mm', '1mm', 'SAT'];
 
-export const isSat = (q: Qso) => (q.extra?.PROP_MODE ?? '').trim().toUpperCase() === 'SAT';
+/** Grids que cada banda pede (regra 4 do VUCC da ARRL). Os 4 m não têm diploma. */
+export const VUCC_GOALS: Record<string, number> = {
+  '6m': 100, '2m': 100, SAT: 100, '1.25m': 50, '70cm': 50, '33cm': 25, '23cm': 25, '13cm': 10,
+  '9cm': 5, '6cm': 5, '3cm': 5, '1.25cm': 5, '6mm': 5, '4mm': 5, '2.5mm': 5, '2mm': 5, '1mm': 5,
+};
 
 /** Grids de 4 letras do QSO: o do DX e os de VUCC_GRIDS (estação em linha ou canto de grid). */
 export function qsoGrids(q: Qso): string[] {
@@ -194,15 +203,24 @@ export function gridsWorked(log: Qso[], by: ConfirmBy, only?: (q: Qso) => boolea
 
 // ---------------------------------------------------------------- os diplomas que já vêm no ZuluLog
 
+/** A entidade do QSO; computeAward junta número e nome da mesma entidade. */
+const entityItem = (q: Qso): AwardItemRef[] =>
+  q.dxcc ? [{ key: String(q.dxcc), label: q.country ?? `DXCC ${q.dxcc}` }] : q.country ? [{ key: q.country.trim().toUpperCase(), label: q.country }] : [];
+
 const one = (r: AwardItemRef | undefined): AwardItemRef[] => (r ? [r] : []);
 
 export const AWARDS: AwardDef[] = [
   {
     id: 'dxcc', name: 'DXCC', total: 340, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100,
-    hint: t('ARRL: 100 entidades confirmadas (LoTW ou QSL de papel)'), column: t('Entidade'), empty: t('Nada para mostrar.'),
-    items: (q) =>
-      q.dxcc ? [{ key: String(q.dxcc), label: q.country ?? `DXCC ${q.dxcc}` }] : q.country ? [{ key: q.country.toUpperCase(), label: q.country }] : [],
+    hint: t('ARRL: 100 entidades confirmadas (LoTW ou QSL de papel); satélite conta à parte'), column: t('Entidade'), empty: t('Nada para mostrar.'),
+    items: (q) => (isSat(q) ? [] : entityItem(q)),
     all: (ents) => ents.filter((e) => e.dxcc && !e.waeOnly).map((e) => [String(e.dxcc), e.name]),
+  },
+  {
+    id: 'dxccsat', name: t('DXCC Satélite'), total: 0, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100,
+    hint: t('ARRL: 100 entidades confirmadas só por satélite'), column: t('Entidade'), empty: t('Nenhum QSO por satélite (PROP_MODE = SAT).'),
+    bands: ['SAT'], bandOf: () => 'SAT',
+    items: (q) => (isSat(q) ? entityItem(q) : []),
   },
   {
     id: 'waz', name: 'WAZ', total: 40, confirm: { lotw: true, qsl: true, eqsl: true }, goal: 40,
@@ -270,8 +288,8 @@ export const AWARDS: AwardDef[] = [
   },
   {
     id: 'vucc', name: 'VUCC', total: 0, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100,
-    hint: t('ARRL VUCC: 100 grids confirmados por banda em 6 m, 2 m ou satélite (50 em 70 cm, 25 em 23 cm)'), column: 'Grid',
-    empty: t('Nenhum QSO com grid em 6 m para cima ou por satélite.'), sort: 'key', bands: VUCC_BANDS, bandOf: vuccBand,
+    hint: t('ARRL VUCC: grids confirmados numa banda só. 100 em 6 m, 2 m ou satélite; 50 em 1,25 m e 70 cm; 25 em 33 e 23 cm; 10 em 13 cm; 5 daí para cima'), column: 'Grid',
+    empty: t('Nenhum QSO com grid em 6 m para cima ou por satélite.'), sort: 'key', bands: VUCC_BANDS, bandOf: vuccBand, bandGoals: VUCC_GOALS,
     items: (q) => (VUCC_BANDS.includes(vuccBand(q)) ? qsoGrids(q).map((g) => ({ key: g, label: g })) : []),
   },
 ];
@@ -314,6 +332,16 @@ export function itemOf(d: AwardId | AwardDef, q: Qso): AwardItemRef | undefined 
   return itemsOf(d, q)[0];
 }
 
+/**
+ * O mesmo, com a entidade DXCC resolvida pelo log inteiro: "BRAZIL" sem número e o DXCC 108 são um item só.
+ */
+export function itemResolver(d: AwardId | AwardDef, log: Qso[], entities: Entity[] = [], refs?: Map<string, string>): (q: Qso) => AwardItemRef[] {
+  const def = asDef(d);
+  if (def.id !== 'dxcc' && def.id !== 'dxccsat') return (q) => itemsOf(def, q, refs);
+  const key = entityKeys(log, entities);
+  return (q) => def.items(q).map((it) => ({ key: key(q), label: it.label }));
+}
+
 export const awardBands = (d: AwardId | AwardDef) => asDef(d).bands ?? MATRIX_BANDS;
 
 /**
@@ -335,8 +363,9 @@ export function computeAward(d: AwardId | AwardDef, log: Qso[], by: ConfirmBy, e
   if (def.all) for (const [k, n] of def.all(entities)) items.set(k, blank(k, n));
   if (refs) for (const [k, n] of refs) items.set(k, blank(k, n ? `${k} · ${n}` : k));
 
+  const itemsFor = itemResolver(def, log, entities, refs);
   for (const q of log) {
-    const its = itemsOf(def, q, refs);
+    const its = itemsFor(q);
     if (!its.length) continue;
     const st = confirmedBy(q, by) ? 'C' : 'W';
     const band = def.bandOf ? def.bandOf(q) : q.band;
@@ -358,6 +387,18 @@ export function computeAward(d: AwardId | AwardDef, log: Qso[], by: ConfirmBy, e
 
 /** O diploma tem lista fechada (mostra "de N" e os que faltam)? */
 export const isClosed = (def: AwardDef, refs?: Map<string, string>) => !!def.all || !!refs?.size;
+
+/** Quanto falta: no total ou, no diploma por banda, na banda mais adiantada. */
+export function awardProgress(def: AwardDef, tot: { confirmed: number; perBand: Record<string, { c: number }> }): { have: number; goal: number; band: string; pct: number } {
+  const out = (have: number, goal: number, band: string) => ({ have, goal, band, pct: Math.min(100, (have / Math.max(1, goal)) * 100) });
+  if (!def.bandGoals) return out(tot.confirmed, def.goal, '');
+  let best = out(0, def.goal, '');
+  for (const [b, goal] of Object.entries(def.bandGoals)) {
+    const p = out(tot.perBand[b]?.c ?? 0, goal, b);
+    if (p.have && (!best.band || p.have / p.goal > best.have / best.goal)) best = p;
+  }
+  return best;
+}
 
 export function awardTotals(
   items: AwardItem[],

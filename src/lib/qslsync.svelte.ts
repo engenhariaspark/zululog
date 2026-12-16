@@ -24,25 +24,33 @@ import {
   CLUBLOG_API,
   clublogBatchItems,
   clublogFail,
+  clublogFileOutcome,
   clublogLogPath,
   clublogSent,
   clublogTokenOk,
   clublogUpload,
   clublogUserAgent,
+  eqslPending,
+  lotwPending,
   type ClublogFail,
   qrzlogConfirmedAdif,
   qrzlogInsertOk,
   qrzlogReason,
   qrzlogReply,
   qrzlogSent,
+  weblogMark,
   weblogSent,
+  weblogTarget,
   hrdlogSent,
+  qrzlogFatal,
+  type SendReply,
   weblogApiUrl,
   weblogBody,
   weblogReply,
   hrdlogReply,
 } from './online';
 import type { UpSvc } from './autosync';
+import { currentLogFile } from './logfile';
 import { t } from './i18n';
 
 const KEY = 'zululog.qsl';
@@ -51,10 +59,13 @@ function load(): QslSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     // e-mail, senha de aplicativo e chave de API eram da API antiga do Club Log (até a 0.23): não guardar mais
-    for (const k of ['clublogEmail', 'clublogPassword', 'clublogApiKey']) delete saved[k];
-    return { ...emptyQsl, ...(saved as Partial<QslSettings>) };
+    // a data da última busca não dizia de qual conta nem de qual log: a próxima busca é completa
+    for (const k of ['clublogEmail', 'clublogPassword', 'clublogApiKey', 'lotwSince', 'eqslSince', 'qrzlogSince']) delete saved[k];
+    const c = { ...emptyQsl, since: {}, ...(saved as Partial<QslSettings>) };
+    c.wavelogFirst ??= weblogTarget(c.wavelogUrl, c.wavelogStation);
+    return c;
   } catch {
-    return { ...emptyQsl };
+    return { ...emptyQsl, since: {} };
   }
 }
 
@@ -127,21 +138,50 @@ class QslSync {
     this.log = [{ t: new Date().toISOString().slice(11, 16) + 'Z', text, kind }, ...this.log].slice(0, 40);
   }
 
+  /** A data da última busca vale para um serviço, uma conta e um arquivo de log. */
+  private sinceKey(s: QslService): string {
+    const c = this.cfg;
+    const account =
+      s === 'lotw' ? c.lotwUser.trim().toUpperCase() : s === 'eqsl' ? `${c.eqslUser.trim().toUpperCase()}/${c.eqslNick.trim()}` : c.qrzlogKey.trim().slice(-6);
+    return [s, account, currentLogFile()].join('|');
+  }
+  since(s: QslService): string {
+    return this.cfg.since[this.sinceKey(s)] ?? '';
+  }
+  private setSince(key: string) {
+    this.cfg.since = { ...this.cfg.since, [key]: today() };
+    this.save();
+  }
+
+  /** O Wavelog/Cloudlog configurado agora (servidor + perfil). */
+  get weblogTarget(): string {
+    return weblogTarget(this.cfg.wavelogUrl, this.cfg.wavelogStation);
+  }
+  weblogSent(q: Qso): boolean {
+    return weblogSent(q, this.weblogTarget, this.cfg.wavelogFirst);
+  }
+
   async findTqsl() {
     if (!isTauri()) return;
     const r = await invoke<{ path: string | null; locations: string[] }>('tqsl_info', { path: this.cfg.tqslPath || null });
     this.tqsl = r;
-    if (!this.cfg.location && r.locations.length) {
+    // só escolhe sozinho quando não há dúvida: um local e um perfil
+    if (!this.cfg.location && r.locations.length === 1 && app.profiles.list.length === 1) {
       this.cfg.location = r.locations[0];
       this.save();
     }
   }
 
+  /** O TQSL tem locais e este perfil ainda não escolheu o seu. */
+  get lotwNeedsLocation(): boolean {
+    return !this.cfg.location && this.tqsl.locations.length > 0;
+  }
+
   pendingLotw(): Qso[] {
-    return app.log.filter((q) => q.lotwSent !== 'Y' && q.lotwRcvd !== 'Y');
+    return app.log.filter(lotwPending);
   }
   pendingEqsl(): Qso[] {
-    return app.log.filter((q) => q.eqslSent !== 'Y' && q.eqslRcvd !== 'Y');
+    return app.log.filter(eqslPending);
   }
 
   pendingClublog(): Qso[] {
@@ -151,7 +191,7 @@ class QslSync {
     return app.log.filter((q) => !qrzlogSent(q));
   }
   pendingWavelog(): Qso[] {
-    return app.log.filter((q) => !weblogSent(q));
+    return app.log.filter((q) => !this.weblogSent(q));
   }
   pendingHrdlog(): Qso[] {
     return app.log.filter((q) => !hrdlogSent(q));
@@ -167,7 +207,7 @@ class QslSync {
     const c = this.cfg;
     switch (s) {
       case 'lotw':
-        return !!this.tqsl.path;
+        return !!this.tqsl.path && !this.lotwNeedsLocation;
       case 'lotw-down':
         return !!(c.lotwUser && c.lotwPassword);
       case 'eqsl':
@@ -207,11 +247,11 @@ class QslSync {
     this.save();
   }
 
-  private async markSent(qs: Qso[], which: UpSvc, ids?: string[]) {
+  private async markSent(qs: Qso[], which: UpSvc, ids?: string[], target = '') {
     const d = ymd();
     const upd = qs.map((q, i) =>
       which === 'wavelog'
-        ? { ...q, extra: { ...q.extra, APP_ZULULOG_WAVELOG: 'Y' } }
+        ? { ...q, extra: { ...q.extra, APP_ZULULOG_WAVELOG: weblogMark(q, target) } }
         : which === 'hrdlog'
           ? { ...q, extra: { ...q.extra, HRDLOG_QSO_UPLOAD_STATUS: 'Y', HRDLOG_QSO_UPLOAD_DATE: d } }
           : which === 'lotw'
@@ -222,7 +262,8 @@ class QslSync {
             ? { ...q, extra: { ...q.extra, CLUBLOG_QSO_UPLOAD_STATUS: 'Y', CLUBLOG_QSO_UPLOAD_DATE: d, ...(ids?.[i] ? { APP_CLUBLOG_QSOID: ids[i] } : {}) } }
             : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } },
     );
-    await app.updateMany(upd, false);
+    // `qs` é como estavam ao enviar: grava só a marca e a data, sem desfazer edição feita no meio
+    await app.updateMany(upd, false, qs);
   }
 
   /** Para o envio ao QRZ no meio. */
@@ -234,6 +275,7 @@ class QslSync {
    * Club Log pela REST API v1 (https://clublog.org/api/v1), com o token pessoal do usuário.
    * Até 500 QSOs: lotes de 100 em POST /qso/batch (resposta QSO a QSO, com o número no Club Log).
    * Mais que isso: arquivo ADIF em POST /logs/{call}/uploads, conferido a cada 6 s até terminar.
+   * O arquivo só diz quantos foram recusados; se houve algum, os lotes dizem quais (os aceitos voltam como repetidos).
    * Qualquer recusa para o envio na hora; 401/403/404 param até trocar o token ou o indicativo.
    */
   async uploadClublog(only: (q: Qso) => boolean = () => true) {
@@ -249,8 +291,12 @@ class QslSync {
     if (!isTauri()) return this.say(t('{0}: só no programa instalado.', 'ClubLog'), 'erro');
     this.busy = 'clublog-up';
     try {
-      if (qs.length <= CLUBLOG_FILE_FROM) await this.clublogBatches(call, token, qs);
-      else await this.clublogFiles(call, token, qs);
+      if (qs.length <= CLUBLOG_FILE_FROM) {
+        this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', qs.length, call));
+        const { ok, fail, test, lastErr } = await this.clublogBatches(call, token, qs);
+        if (test) return this.say(t('ClubLog: token de teste — o Club Log conferiu {0} QSOs e não gravou nada.', test), 'ok');
+        this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, fail ? t(', {0} recusados ({1})', fail, lastErr) : ''), fail && !ok ? 'erro' : 'ok');
+      } else await this.clublogFiles(call, token, qs);
     } catch (e) {
       this.say(t('ClubLog: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
@@ -259,12 +305,12 @@ class QslSync {
     }
   }
 
+  /** Manda em lotes e marca só os que o Club Log aceitou (ou já tinha). */
   private async clublogBatches(call: string, token: string, qs: Qso[]) {
     let ok = 0;
     let fail = 0;
     let test = 0;
     let lastErr = '';
-    this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', qs.length, call));
     for (let i = 0; i < qs.length; i += CLUBLOG_BATCH) {
       if (i) await sleep(2000);
       const part = qs.slice(i, i + CLUBLOG_BATCH);
@@ -293,11 +339,20 @@ class QslSync {
       if (done.length) await this.markSent(done, 'clublog', ids);
       this.progress = `${Math.min(i + CLUBLOG_BATCH, qs.length)}/${qs.length}`;
     }
-    if (test) return this.say(t('ClubLog: token de teste — o Club Log conferiu {0} QSOs e não gravou nada.', test), 'ok');
-    this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, fail ? t(', {0} recusados ({1})', fail, lastErr) : ''), fail && !ok ? 'erro' : 'ok');
+    return { ok, fail, test, lastErr };
   }
 
   private async clublogFiles(call: string, token: string, qs: Qso[]) {
+    let sent = 0;
+    let refused = 0;
+    let lastErr = '';
+    const check = async (part: Qso[]) => {
+      this.say(t('ClubLog: conferindo QSO a QSO quais o Club Log aceitou…'));
+      const r = await this.clublogBatches(call, token, part);
+      sent += r.ok;
+      refused += part.length - r.ok;
+      lastErr = r.lastErr || lastErr;
+    };
     for (let i = 0; i < qs.length; i += CLUBLOG_FILE_SIZE) {
       const part = qs.slice(i, i + CLUBLOG_FILE_SIZE);
       const form = new FormData();
@@ -306,8 +361,8 @@ class QslSync {
       this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', part.length, call));
       const r = await clublogHttp(call, token, `${clublogLogPath(call)}/uploads`, { method: 'POST', form });
       if (r.status === 409) {
-        // o mesmo arquivo já foi processado nos últimos 3 dias: os QSOs já estão lá
-        await this.markSent(part, 'clublog');
+        // o mesmo arquivo já foi processado nos últimos 3 dias, mas pode ter tido recusados
+        await check(part);
         continue;
       }
       if (r.status !== 202 && r.status !== 200) {
@@ -332,13 +387,18 @@ class QslSync {
         st = clublogUpload(g.text);
       }
       if (!st.finished) throw new Error(t('o Club Log ainda não processou o arquivo; veja o relatório de envio no site antes de mandar de novo'));
-      await this.markSent(part, 'clublog');
-      this.say(
-        t('ClubLog: arquivo processado — {0} aceitos, {1} já estavam lá, {2} com problema.', st.accepted, st.duplicates, st.faults) +
-          (st.faults ? ' ' + t('Veja os recusados no relatório de envio do Club Log.') : ''),
-        'ok',
-      );
+      const outcome = clublogFileOutcome(st, part.length);
+      if (outcome === 'all') {
+        await this.markSent(part, 'clublog');
+        sent += part.length;
+      } else if (outcome === 'none') refused += part.length;
+      else await check(part);
     }
+    this.say(
+      t('ClubLog: {0} QSOs enviados{1}.', sent, refused ? (lastErr ? t(', {0} recusados ({1})', refused, lastErr) : t(', {0} recusados', refused)) : '') +
+        (refused ? ' ' + t('Os recusados continuam pendentes; veja o motivo no relatório de envio do Club Log.') : ''),
+      refused && !sent ? 'erro' : 'ok',
+    );
   }
 
   /** Um QSO por vez (Wavelog/Cloudlog e HRDlog), marcando os enviados de 25 em 25. */
@@ -347,8 +407,8 @@ class QslSync {
     busy: 'wavelog-up' | 'hrdlog-up',
     which: UpSvc,
     qs: Qso[],
-    send: (q: Qso) => Promise<{ res: 'ok' | 'dup' | 'erro'; message: string }>,
-    fatal: RegExp,
+    send: (q: Qso) => Promise<SendReply>,
+    target = '',
   ) {
     this.busy = busy;
     this.stop = false;
@@ -359,20 +419,24 @@ class QslSync {
     try {
       this.say(t('{0}: enviando {1} QSOs…', name, qs.length));
       const done: Qso[] = [];
-      for (let i = 0; i < qs.length && !this.stop; i++) {
-        const r = await send(qs[i]);
-        if (r.res === 'erro') {
-          fail++;
-          lastErr = r.message;
-          if (fatal.test(lastErr)) break;
-        } else {
-          r.res === 'ok' ? ok++ : dup++;
-          done.push(qs[i]);
+      try {
+        for (let i = 0; i < qs.length && !this.stop; i++) {
+          const r = await send(qs[i]);
+          if (r.res === 'erro') {
+            fail++;
+            lastErr = r.message;
+            if (r.fatal) break;
+          } else {
+            r.res === 'ok' ? ok++ : dup++;
+            done.push(qs[i]);
+          }
+          if (done.length >= 25) await this.markSent(done.splice(0), which, undefined, target);
+          this.progress = `${i + 1}/${qs.length}`;
         }
-        if (done.length >= 25) await this.markSent(done.splice(0), which);
-        this.progress = `${i + 1}/${qs.length}`;
+      } finally {
+        // a internet caiu no meio: os que já entraram ficam marcados
+        if (done.length) await this.markSent(done, which, undefined, target);
       }
-      if (done.length) await this.markSent(done, which);
       const msg = t('{0}: {1} QSOs enviados{2}{3}{4}.', name, ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? t(', {0} recusados ({1})', fail, lastErr) : '', this.stop ? t(' — parado por você') : '');
       this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
     } catch (e) {
@@ -393,7 +457,7 @@ class QslSync {
     await this.oneByOne(name, 'wavelog-up', 'wavelog', qs, async (q) => {
       const r = await invoke<{ status: number; text: string }>('weblog_post', { url, body: weblogBody(this.cfg.wavelogKey, this.cfg.wavelogStation || '1', adifLine(q, app.station.call)) });
       return weblogReply(r.status, r.text);
-    }, /chave|endereço|conectou/);
+    }, this.weblogTarget);
   }
 
   async uploadHrdlog(only: (q: Qso) => boolean = () => true) {
@@ -410,7 +474,7 @@ class QslSync {
         : await httpRaw('https://robot.hrdlog.net/NewEntry.aspx', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
       if (r.status !== 200) return { res: 'erro' as const, message: t('o Ham365 respondeu {0}', r.status) };
       return hrdlogReply(r.text);
-    }, /não aceitos|não conectou/);
+    });
   }
 
   private async qrzApi(params: Record<string, string>) {
@@ -437,22 +501,25 @@ class QslSync {
     try {
       this.say(t('QRZ: enviando {0} QSOs, um por vez…', qs.length));
       const done: Qso[] = [];
-      for (let i = 0; i < qs.length && !this.stop; i++) {
-        const r = await this.qrzApi({ ACTION: 'INSERT', ADIF: adifLine(qs[i], app.station.call) });
-        const res = qrzlogInsertOk(r);
-        if (res === 'erro') {
-          fail++;
-          lastErr = qrzlogReason(r);
-          // chave errada: não adianta continuar
-          if (/chave|assinatura/.test(lastErr)) break;
-        } else {
-          res === 'ok' ? ok++ : dup++;
-          done.push(qs[i]);
+      try {
+        for (let i = 0; i < qs.length && !this.stop; i++) {
+          const r = await this.qrzApi({ ACTION: 'INSERT', ADIF: adifLine(qs[i], app.station.call) });
+          const res = qrzlogInsertOk(r);
+          if (res === 'erro') {
+            fail++;
+            lastErr = qrzlogReason(r);
+            // chave errada: não adianta continuar
+            if (qrzlogFatal(r)) break;
+          } else {
+            res === 'ok' ? ok++ : dup++;
+            done.push(qs[i]);
+          }
+          if (done.length >= 25) await this.markSent(done.splice(0), 'qrz');
+          this.progress = `${i + 1}/${qs.length}`;
         }
-        if (done.length >= 25) await this.markSent(done.splice(0), 'qrz');
-        this.progress = `${i + 1}/${qs.length}`;
+      } finally {
+        if (done.length) await this.markSent(done, 'qrz');
       }
-      if (done.length) await this.markSent(done, 'qrz');
       const msg = t('QRZ: {0} QSOs enviados{1}{2}{3}.', ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? t(', {0} recusados ({1})', fail, lastErr) : '', this.stop ? t(' — parado por você') : '');
       this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
     } catch (e) {
@@ -467,7 +534,8 @@ class QslSync {
     if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-down';
     try {
-      const since = all ? '' : this.cfg.qrzlogSince;
+      const key = this.sinceKey('qrz');
+      const since = all ? '' : this.since('qrz');
       this.say(since ? t('QRZ: buscando QSOs alterados desde {0}…', since.split('-').reverse().join('/')) : t('QRZ: buscando o logbook inteiro…'));
       let after = 0;
       let total = 0;
@@ -492,8 +560,7 @@ class QslSync {
       const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'qrz');
       if (changed.length) await app.updateMany(changed, false);
       this.showReport('qrz', before, fresh, missing);
-      this.cfg.qrzlogSince = today();
-      this.save();
+      this.setSince(key);
       this.say(
         t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
@@ -510,6 +577,7 @@ class QslSync {
     if (!qs.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
     const path = this.tqsl.path;
     if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
+    if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
     this.busy = 'lotw-up';
     try {
       this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, this.cfg.location || t('local padrão')));
@@ -536,7 +604,8 @@ class QslSync {
     if (!this.cfg.lotwUser || !this.cfg.lotwPassword) return this.say(t('LoTW: informe usuário e senha do site do LoTW.'), 'erro');
     this.busy = 'lotw-down';
     try {
-      const since = all || !this.cfg.lotwSince ? '1945-01-01' : this.cfg.lotwSince;
+      const key = this.sinceKey('lotw');
+      const since = (!all && this.since('lotw')) || '1945-01-01';
       const u = encodeURIComponent(this.cfg.lotwUser.trim());
       const p = encodeURIComponent(this.cfg.lotwPassword);
       this.say(t('LoTW: baixando confirmações desde {0}…', since.split('-').reverse().join('/')));
@@ -549,8 +618,7 @@ class QslSync {
       const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'lotw');
       if (changed.length) await app.updateMany(changed, false);
       this.showReport('lotw', before, fresh, missing);
-      this.cfg.lotwSince = today();
-      this.save();
+      this.setSince(key);
       this.say(
         t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
         'ok',
@@ -657,7 +725,8 @@ class QslSync {
     if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-down';
     try {
-      const since = all || !this.cfg.eqslSince ? '' : this.cfg.eqslSince.replace(/-/g, '') + '0000';
+      const key = this.sinceKey('eqsl');
+      const since = all || !this.since('eqsl') ? '' : this.since('eqsl').replace(/-/g, '') + '0000';
       const q = new URLSearchParams({ UserName: this.cfg.eqslUser.trim(), Password: this.cfg.eqslPassword });
       if (since) q.set('RcvdSince', since);
       if (this.cfg.eqslNick.trim()) q.set('QTHNickname', this.cfg.eqslNick.trim());
@@ -678,8 +747,7 @@ class QslSync {
       const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'eqsl');
       if (changed.length) await app.updateMany(changed, false);
       this.showReport('eqsl', before, fresh, missing);
-      this.cfg.eqslSince = today();
-      this.save();
+      this.setSince(key);
       this.say(
         t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',

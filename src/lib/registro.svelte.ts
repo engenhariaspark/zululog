@@ -18,7 +18,9 @@ class Registro {
   /** Na abertura: pergunta uma vez (depois do assistente) ou manda se a versão mudou. */
   init() {
     setTimeout(() => {
-      if (this.cfg.choice === '' && normCall(app.station.call) && !app.wizardOpen) this.asking = true;
+      // desligou sem internet: o pedido de apagar ainda não chegou ao servidor
+      if (this.cfg.choice === 'no' && this.cfg.sentCall) void this.forget();
+      else if (this.cfg.choice === '' && normCall(app.station.call) && !app.wizardOpen) this.asking = true;
       else void this.send();
     }, 15_000);
   }
@@ -28,15 +30,15 @@ class Registro {
     this.cfg = { ...this.cfg, choice: yes ? 'yes' : 'no', email: yes ? email.trim() : '' };
     this.save();
     if (yes) await this.send();
+    else if (this.cfg.sentCall) await this.forget();
   }
 
   /** Liga ou desliga pelas Configurações. Ao desligar, pede ao servidor para apagar. */
   async set(yes: boolean, email: string) {
-    const was = this.cfg.choice === 'yes';
     this.cfg = { ...this.cfg, choice: yes ? 'yes' : 'no', email: email.trim() };
     this.save();
     if (yes) await this.send();
-    else if (was && this.cfg.sentCall) await this.forget();
+    else if (this.cfg.sentCall) await this.forget();
   }
 
   async send() {

@@ -23,3 +23,12 @@ describe('grid', () => {
     expect(bearing(a, { lat: 10, lon: 0 })).toBeCloseTo(0, 5);
   });
 });
+
+describe('grid nas bordas do mapa', () => {
+  it('+180° e −180° dão o mesmo grid, sempre válido', () => {
+    expect(latLonToGrid(0, 180)).toBe('AJ00aa');
+    expect(latLonToGrid(0, -180)).toBe('AJ00aa');
+    expect(latLonToGrid(0, 181)).toBe(latLonToGrid(0, -179));
+    for (const [lat, lon] of [[90, 0], [-90, 0], [90, 180], [89.999, 179.999]]) expect(isGrid(latLonToGrid(lat, lon))).toBe(true);
+  });
+});

@@ -45,9 +45,12 @@ export interface SpotItem {
   source?: string;
 }
 
-/** Faixas digitais mais comuns (kHz): FT8, FT4 e similares. */
+/**
+ * Faixas digitais mais comuns (kHz): FT8, FT4 e similares. Em 80 m as duas se encostam: 3575 é o
+ * mostrador do FT4, então o FT8 vai até ali.
+ */
 const DIGI: [number, number, string][] = [
-  [1840, 1843, 'FT8'], [3573, 3576, 'FT8'], [3575, 3578, 'FT4'], [5357, 5358, 'FT8'], [7074, 7077, 'FT8'],
+  [1840, 1843, 'FT8'], [3573, 3575, 'FT8'], [3575, 3578, 'FT4'], [5357, 5358, 'FT8'], [7074, 7077, 'FT8'],
   [7047, 7050, 'FT4'], [10136, 10139, 'FT8'], [10140, 10143, 'FT4'], [14074, 14077, 'FT8'], [14080, 14083, 'FT4'],
   [18100, 18103, 'FT8'], [18104, 18107, 'FT4'], [21074, 21077, 'FT8'], [21140, 21143, 'FT4'], [24915, 24918, 'FT8'],
   [24919, 24922, 'FT4'], [28074, 28077, 'FT8'], [28180, 28183, 'FT4'], [50313, 50316, 'FT8'], [50318, 50321, 'FT4'],

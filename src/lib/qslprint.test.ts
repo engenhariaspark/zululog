@@ -74,6 +74,24 @@ describe('QSL de papel', () => {
     expect(cardsHtml(qs, st, d)).toContain('PR8EP');
   });
 
+  it('usa o indicativo com que o QSO foi feito, separando os de indicativos diferentes', () => {
+    const qs = [q('K1ABC', '2026-01-01T00:00:00Z', { stationCall: 'PR8EP/P' }), q('K1ABC', '2026-01-02T00:00:00Z', { stationCall: 'PR8EP' }), q('K1ABC', '2026-01-03T00:00:00Z')];
+    const labels = labelsHtml(qs, st, defaultLabelOptions);
+    expect((labels.match(/de PR8EP\/P</g) ?? []).length).toBe(1);
+    expect((labels.match(/de PR8EP</g) ?? []).length).toBe(1); // sem indicativo gravado = o da estação ativa
+    const cards = cardsHtml(qs, st, defaultCard(st));
+    expect((cards.match(/>PR8EP\/P<\/div>/g) ?? []).length).toBe(1);
+    expect((cards.match(/>PR8EP<\/div>/g) ?? []).length).toBe(1);
+  });
+
+  it('não inventa RST', () => {
+    const qs = [q('K1ABC', '2026-01-01T00:00:00Z'), q('DL1X', '2026-01-01T00:00:00Z', { mode: 'CW' })];
+    for (const html of [labelsHtml(qs, st, defaultLabelOptions), cardsHtml(qs, st, defaultCard(st))]) {
+      expect(html).not.toMatch(/<td>59{1,2}<\/td>/);
+      expect((html.match(/<td>—<\/td>/g) ?? []).length).toBe(2);
+    }
+  });
+
   it('filtros e marcar como enviado', () => {
     expect(paperFilter(q('A', 'x', { qslSent: 'R' }), 'pedidos')).toBe(true);
     expect(paperFilter(q('A', 'x', { qslRcvd: 'Y', qslSent: 'N' }), 'recebidos')).toBe(true);

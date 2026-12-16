@@ -8,7 +8,7 @@
   import BandMap from './BandMap.svelte';
   import { alerts } from '../lib/alerts.svelte';
   import { rig } from '../lib/rig.svelte';
-  import { spotCommand } from '../lib/spotout';
+  import { spotCommand, spotDefaults } from '../lib/spotout';
 
   // mandar spot: o indicativo e a frequência do QSO de agora (ou do último gravado)
   let spotOpen = $state(false);
@@ -17,12 +17,10 @@
   let spText = $state('');
   let spMsg = $state('');
   function openSpot() {
-    const last = app.log[app.log.length - 1];
-    const call = app.draft.call || last?.call || '';
-    const mhz = Number(app.draft.freq) || (rig.live.connected && rig.live.freqHz ? rig.live.freqHz / 1e6 : 0) || (app.draft.call ? 0 : last?.freq ?? 0);
-    spCall = call;
-    spFreq = mhz ? (mhz * 1000).toFixed(1) : '';
-    spText = app.draft.call ? app.draft.mode : last?.mode ?? '';
+    const d = spotDefaults(app.draft, app.log[app.log.length - 1], rig.live.connected && rig.live.freqHz ? rig.live.freqHz / 1e6 : 0);
+    spCall = d.call;
+    spFreq = d.mhz ? (d.mhz * 1000).toFixed(1) : '';
+    spText = d.mode;
     spMsg = '';
     spotOpen = true;
   }
@@ -33,7 +31,12 @@
       spMsg = t('Confira o indicativo e a frequência (em kHz).');
       return;
     }
-    await cluster.send(line);
+    const err = await cluster.send(line);
+    if (err) {
+      // fica aberto, com o que foi digitado, para tentar de novo
+      spMsg = t('Não mandei o spot: {0}', err);
+      return;
+    }
     spMsg = t('Mandado: {0}', line);
     spotOpen = false;
   }
@@ -94,8 +97,7 @@
 
   async function sendCmd(e: Event) {
     e.preventDefault();
-    await cluster.send(cmd);
-    cmd = '';
+    if (!(await cluster.send(cmd))) cmd = '';
   }
 
   let consoleEl = $state<HTMLDivElement>();

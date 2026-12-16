@@ -30,9 +30,12 @@ class WeatherSlot {
     this.time = Date.now();
     try {
       const w = parseWeather(await get(weatherUrl(lat, lon)));
+      // o QTH mudou (outro perfil) enquanto a resposta vinha
+      if (key !== this.key) return;
       this.data = w;
       this.error = w ? '' : 'resposta estranha';
     } catch (e) {
+      if (key !== this.key) return;
       this.data = null;
       this.error = String(e instanceof Error ? e.message : e);
     }

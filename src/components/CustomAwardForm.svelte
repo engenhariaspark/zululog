@@ -24,7 +24,7 @@
   const current = $derived<CustomAward>({
     ...c,
     field: fieldSel === '*' ? fieldFree.trim().toUpperCase() : fieldSel,
-    refs: parseRefText(refsText),
+    refs: parseRefText(refsText, fieldSel === '*' ? fieldFree : fieldSel),
     dxcc: dxccText
       .split(/[,;\s]+/)
       .map(Number)
@@ -40,7 +40,7 @@
     const f = await pickTextFile(t('Lista de referências'), ['txt', 'csv']);
     if (!f) return;
     refsText = f.text;
-    msg = t('{0}: {1} referências', f.name, parseRefText(f.text).length);
+    msg = t('{0}: {1} referências', f.name, parseRefText(f.text, fieldSel === '*' ? fieldFree : fieldSel).length);
   }
 
   function save() {

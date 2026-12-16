@@ -31,10 +31,16 @@ export interface LogStore {
   skipped?: number[];
   all(): Promise<Qso[]>;
   add(q: Qso): Promise<Qso>;
+  /** Grava vários de uma vez: ou entram todos, ou nenhum. */
+  updateMany(qs: Qso[], history?: boolean): Promise<void>;
   /** `history`: guarda a versão anterior (falso nas confirmações automáticas do LoTW/eQSL…). */
   update(q: Qso, history?: boolean): Promise<void>;
   /** Apaga o QSO, mas ele vai para a lixeira. */
   remove(id: number): Promise<void>;
+  /** Apaga vários de uma vez (todos ou nenhum). */
+  removeMany(ids: number[]): Promise<void>;
+  /** Itens da lixeira que não deu para ler na última leitura. */
+  trashSkipped?: number;
   /** Lixeira, mais recentes primeiro. */
   trash(): Promise<TrashItem[]>;
   /** Volta da lixeira para o log, com o mesmo número. */
@@ -76,6 +82,14 @@ export function readRows(rows: { id: number; data: string }[], skipped: number[]
   }
   return out;
 }
+
+/** Um QSO guardado como texto; undefined se o texto está estragado. */
+function readQso(data: string, id: number): Qso | undefined {
+  return readRows([{ id, data }], [])[0];
+}
+
+/** QSOs como um só parâmetro JSON: um comando SQL grava todos, e um comando é tudo ou nada. */
+const pack = (qs: Qso[]) => JSON.stringify(qs.map((q) => ({ id: q.id, call: q.call, start: q.start, band: q.band, mode: q.mode, data: JSON.stringify(strip(q)) })));
 
 class SqliteStore implements LogStore {
   readonly kind = 'sqlite' as const;
@@ -156,20 +170,47 @@ class SqliteStore implements LogStore {
     ]);
   }
 
+  async updateMany(qs: Qso[], history = true): Promise<void> {
+    const list = qs.filter((q) => q.id !== undefined);
+    if (!list.length) return;
+    const p = pack(list);
+    if (history)
+      await this.db.execute(
+        "INSERT INTO qso_hist (qso_id, data, quando) SELECT q.id, q.data, $2 FROM json_each($1) v CROSS JOIN qso q ON q.id = v.value->>'$.id' WHERE q.data <> v.value->>'$.data'",
+        [p, nowIso()],
+      );
+    await this.db.execute(
+      "UPDATE qso SET call = v.value->>'$.call', start = v.value->>'$.start', band = v.value->>'$.band', mode = v.value->>'$.mode', data = v.value->>'$.data' FROM json_each($1) v WHERE qso.id = v.value->>'$.id'",
+      [p],
+    );
+  }
+
   async remove(id: number): Promise<void> {
+    await this.removeMany([id]);
+  }
+
+  async removeMany(ids: number[]): Promise<void> {
+    const p = JSON.stringify(ids);
     // primeiro a lixeira, depois apaga: se cair no meio, o QSO fica nos dois, nunca em nenhum
     await this.db.execute(
-      'INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado) SELECT id, call, start, band, mode, data, $2 FROM qso WHERE id = $1',
-      [id, nowIso()],
+      'INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado) SELECT id, call, start, band, mode, data, $2 FROM qso WHERE id IN (SELECT value FROM json_each($1))',
+      [p, nowIso()],
     );
-    await this.db.execute('DELETE FROM qso WHERE id = $1', [id]);
+    await this.db.execute('DELETE FROM qso WHERE id IN (SELECT value FROM json_each($1))', [p]);
   }
+
+  trashSkipped = 0;
 
   async trash(): Promise<TrashItem[]> {
     const rows = await this.db.select<{ qso_id: number; data: string; apagado: string }[]>(
       'SELECT qso_id, data, apagado FROM qso_lixeira ORDER BY apagado DESC, qso_id DESC',
     );
-    return rows.map((r) => ({ qso: { ...(JSON.parse(r.data) as Qso), id: r.qso_id }, deletedAt: r.apagado }));
+    const out = rows.flatMap((r) => {
+      const qso = readQso(r.data, r.qso_id);
+      return qso ? [{ qso, deletedAt: r.apagado }] : [];
+    });
+    this.trashSkipped = rows.length - out.length;
+    return out;
   }
 
   async restore(id: number): Promise<Qso | undefined> {
@@ -178,9 +219,10 @@ class SqliteStore implements LogStore {
       [id],
     );
     const back = await this.db.select<{ id: number; data: string }[]>('SELECT id, data FROM qso WHERE id = $1', [id]);
-    if (!back.length) return undefined;
+    const q = back.length ? readQso(back[0].data, back[0].id) : undefined;
+    if (!q) return undefined;
     await this.db.execute('DELETE FROM qso_lixeira WHERE qso_id = $1', [id]);
-    return { ...(JSON.parse(back[0].data) as Qso), id: back[0].id };
+    return q;
   }
 
   async emptyTrash(): Promise<void> {
@@ -192,7 +234,11 @@ class SqliteStore implements LogStore {
       'SELECT data, quando FROM qso_hist WHERE qso_id = $1 ORDER BY id DESC',
       [id],
     );
-    return rows.map((r) => ({ qso: { ...(JSON.parse(r.data) as Qso), id }, changedAt: r.quando }));
+    // uma versão ilegível fica de fora, sem esconder as outras
+    return rows.flatMap((r) => {
+      const qso = readQso(r.data, id);
+      return qso ? [{ qso, changedAt: r.quando }] : [];
+    });
   }
 
   async backupTo(path: string): Promise<void> {
@@ -201,18 +247,12 @@ class SqliteStore implements LogStore {
   }
 
   async addMany(qs: Qso[]): Promise<Qso[]> {
-    // várias linhas por comando: rápido sem precisar de transação
-    const CHUNK = 200;
-    for (let i = 0; i < qs.length; i += CHUNK) {
-      const part = qs.slice(i, i + CHUNK);
-      const binds: unknown[] = [];
-      const values = part.map((q, j) => {
-        binds.push(q.call, q.start, q.band, q.mode, JSON.stringify(strip(q)));
-        const b = j * 5;
-        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5})`;
-      });
-      await this.db.execute(`INSERT INTO qso (call, start, band, mode, data) VALUES ${values.join(', ')}`, binds);
-    }
+    // um comando só: se algo falhar, a importação não entra pela metade
+    if (qs.length)
+      await this.db.execute(
+        "INSERT INTO qso (call, start, band, mode, data) SELECT value->>'$.call', value->>'$.start', value->>'$.band', value->>'$.mode', value->>'$.data' FROM json_each($1) ORDER BY key",
+        [pack(qs)],
+      );
     return this.all();
   }
 }
@@ -264,6 +304,12 @@ class BrowserStore implements LogStore {
       this.put(this.key + '.hist', h);
     }
     this.save(qs.map((x) => (x.id === q.id ? q : x)));
+  }
+  async updateMany(list: Qso[], history = true) {
+    for (const q of list) await this.update(q, history);
+  }
+  async removeMany(ids: number[]) {
+    for (const id of ids) await this.remove(id);
   }
   async remove(id: number) {
     const qs = this.load();

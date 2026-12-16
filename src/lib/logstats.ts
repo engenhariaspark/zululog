@@ -1,4 +1,5 @@
 import { BANDS, modeGroup } from './bands';
+import { entityKeys } from './entity';
 import type { Qso } from './types';
 
 /** Contas dos gráficos de estatística (Utilitários → Estatísticas). */
@@ -15,8 +16,9 @@ export type Period = string;
 export function periodFilter(log: Qso[], period: Period, now = new Date()): Qso[] {
   if (period === 'all') return log;
   if (period === '12m') {
-    const from = new Date(now.getTime() - 365 * 86400_000).toISOString();
-    return log.filter((q) => q.start >= from);
+    // os mesmos meses do gráfico, senão o total não bate com a soma das barras
+    const months = new Set(monthKeys(period, now));
+    return log.filter((q) => months.has(q.start.slice(0, 7)));
   }
   return log.filter((q) => q.start.startsWith(period));
 }
@@ -121,10 +123,11 @@ export interface Summary {
 export function summary(log: Qso[]): Summary {
   const calls = new Set<string>();
   const ents = new Set<string>();
+  const key = entityKeys(log);
   const days = count(log, (q) => (/^\d{4}-\d{2}-\d{2}/.test(q.start) ? q.start.slice(0, 10) : undefined));
   for (const q of log) {
     calls.add(q.call.toUpperCase());
-    const e = q.dxcc != null ? String(q.dxcc) : q.country;
+    const e = key(q);
     if (e) ents.add(e);
   }
   let best: Summary['busiestDay'];

@@ -3,6 +3,22 @@ import { parseAdif, qsoToRecord } from './adif';
 import type { Qso } from './types';
 import { t } from './i18n';
 
+/** Resposta de um serviço. `fatal`: conta, chave ou endereço errado — não adianta mandar os outros QSOs. */
+export interface SendReply {
+  res: 'ok' | 'dup' | 'erro';
+  message: string;
+  fatal?: boolean;
+}
+
+const yes = (s: string | undefined) => (s ?? '').toUpperCase() === 'Y';
+const ignore = (s: string | undefined) => (s ?? '').toUpperCase() === 'I'; // ADIF: "não mandar"
+/**
+ * Falta mandar ao LoTW/eQSL? A fila e o painel usam a mesma regra. No LoTW, confirmado prova que o QSO já
+ * está lá. No eQSL não: receber o cartão do outro não quer dizer que o nosso foi.
+ */
+export const lotwPending = (q: Qso) => !yes(q.lotwSent) && !ignore(q.lotwSent) && !yes(q.lotwRcvd);
+export const eqslPending = (q: Qso) => !yes(q.eqslSent) && !ignore(q.eqslSent);
+
 /** Já foi para o ClubLog? (o Log4OM e outros gravam CLUBLOG_QSO_UPLOAD_STATUS). */
 export const clublogSent = (q: Qso) => (q.extra.CLUBLOG_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
 /** Já foi para o logbook do QRZ.com? */
@@ -66,6 +82,9 @@ export function qrzlogInsertOk(r: Record<string, string>): 'ok' | 'dup' | 'erro'
   if (/duplicate/i.test(r.REASON ?? '')) return 'dup';
   return 'erro';
 }
+
+/** O motivo do QRZ é da conta (chave, assinatura), não deste QSO? */
+export const qrzlogFatal = (r: Record<string, string>): boolean => /invalid api key|not authorized|auth|subscription|xml/i.test(r.REASON ?? r.RESULT ?? '');
 
 /** Traduz os motivos mais comuns do QRZ. */
 export function qrzlogReason(r: Record<string, string>): string {
@@ -203,10 +222,44 @@ export function clublogUpload(text: string): ClublogUpload {
   return { id: o.upload_id == null ? '' : String(o.upload_id), status, finished: status === 'finished', accepted: n('accepted'), duplicates: n('duplicates'), faults: n('faults') };
 }
 
+/**
+ * O que marcar depois que o Club Log processa um arquivo de `sent` QSOs. Ele só diz quantos recusou:
+ * - `all`: entraram todos (ou já estavam lá);
+ * - `none`: recusou todos, continuam pendentes;
+ * - `check`: recusou alguns (ou a conta não fecha): conferir QSO a QSO pelos lotes.
+ */
+export function clublogFileOutcome(st: ClublogUpload, sent: number): 'all' | 'none' | 'check' {
+  const inside = st.accepted + st.duplicates;
+  if (!st.faults && inside >= sent) return 'all';
+  if (!inside && st.faults >= sent) return 'none';
+  return 'check';
+}
+
 // ---------------------------------------------------------------- Wavelog / Cloudlog e HRDlog
 
-/** Já foi para o Wavelog/Cloudlog? (marca própria do ZuluLog, não existe campo ADIF oficial) */
-export const weblogSent = (q: Qso) => (q.extra.APP_ZULULOG_WAVELOG ?? '').toUpperCase() === 'Y';
+/**
+ * Destino do envio ao Wavelog/Cloudlog: servidor + perfil de estação, num código curto (a marca vai no QSO
+ * e no ADIF exportado, e o endereço do servidor não é assunto de quem recebe o arquivo).
+ */
+export function weblogTarget(url: string, stationId: string): string {
+  const u = weblogApiUrl(url);
+  if (!u) return '';
+  let h = 5381;
+  for (const c of `${u.toLowerCase()}|${stationId.trim() || '1'}`) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0;
+  return h.toString(36).toUpperCase();
+}
+
+const weblogMarks = (q: Qso) => (q.extra.APP_ZULULOG_WAVELOG ?? '').toUpperCase().split(',').filter(Boolean);
+
+/**
+ * Já foi para este Wavelog/Cloudlog? (marca própria do ZuluLog, não existe campo ADIF oficial)
+ * Até a 0.31.5 a marca era só "Y", sem dizer para onde: vale para `first`, o destino daquele tempo.
+ */
+export const weblogSent = (q: Qso, target: string, first = '') => {
+  const m = weblogMarks(q);
+  return m.includes(target) || (m.includes('Y') && (!first || first === target));
+};
+export const weblogMark = (q: Qso, target: string): string => [...new Set([...weblogMarks(q), target])].join(',');
 /** Já foi para o Ham365 (antigo HRDlog.net)? (campo ADIF 3.1 HRDLOG_*) */
 export const hrdlogSent = (q: Qso) => (q.extra.HRDLOG_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
 
@@ -225,7 +278,7 @@ export function weblogBody(key: string, stationId: string, adif: string): string
 }
 
 /** Resposta do Wavelog/Cloudlog. */
-export function weblogReply(status: number, text: string): { res: 'ok' | 'dup' | 'erro'; message: string } {
+export function weblogReply(status: number, text: string): SendReply {
   let j: { status?: string; reason?: string; messages?: unknown } = {};
   try {
     j = JSON.parse(text);
@@ -234,20 +287,22 @@ export function weblogReply(status: number, text: string): { res: 'ok' | 'dup' |
   }
   const msgs = Array.isArray(j.messages) ? j.messages.map(String).join(' ') : '';
   const why = (j.reason ?? '') + ' ' + msgs;
+  // recusa de acesso primeiro: "already" no texto dela não quer dizer que o QSO está lá
+  if (status === 401 || status === 403 || /key|auth/i.test(j.reason ?? '')) return { res: 'erro', fatal: true, message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
   if (/duplicate|dupe|already/i.test(why)) return { res: 'dup', message: t('já estava lá') };
-  if (status === 401 || /key|auth/i.test(j.reason ?? '')) return { res: 'erro', message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
   if ((status === 200 || status === 201) && (j.status === 'created' || j.status === 'success' || j.status === 'ok')) return { res: 'ok', message: '' };
-  if (status === 404) return { res: 'erro', message: t('endereço não achado (confira o endereço do Wavelog/Cloudlog)') };
+  if (status === 404) return { res: 'erro', fatal: true, message: t('endereço não achado (confira o endereço do Wavelog/Cloudlog)') };
   const txt = why.trim() || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   return { res: 'erro', message: t('{0} (código {1})', txt || 'erro', status) };
 }
 
 /** Resposta do NewEntry.aspx do Ham365/HRDlog (XML curto). */
-export function hrdlogReply(text: string): { res: 'ok' | 'dup' | 'erro'; message: string } {
+export function hrdlogReply(text: string): SendReply {
   const err = /<error>([^<]*)<\/error>/i.exec(text)?.[1]?.trim();
   if (err) {
     if (/dup/i.test(err)) return { res: 'dup', message: err };
-    return { res: 'erro', message: /code|invalid user|unknown user|callsign/i.test(err) ? t('indicativo ou código de envio do Ham365 não aceitos') : err };
+    const fatal = /code|invalid user|unknown user|callsign/i.test(err);
+    return { res: 'erro', fatal, message: fatal ? t('indicativo ou código de envio do Ham365 não aceitos') : err };
   }
   const ins = /<insert>\s*(\d+)\s*<\/insert>/i.exec(text)?.[1];
   if (ins !== undefined) return Number(ins) > 0 ? { res: 'ok', message: '' } : { res: 'dup', message: t('já estava lá') };

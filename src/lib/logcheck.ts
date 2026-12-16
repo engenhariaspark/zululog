@@ -3,7 +3,7 @@
  * futuro, indicativo ou grid inválido, fim antes do início, sem país).
  */
 import { t } from './i18n';
-import { BANDS, bandOf } from './bands';
+import { BANDS, bandOf, fmtMhz } from './bands';
 import { isGrid } from './geo';
 import type { Qso } from './types';
 
@@ -34,10 +34,41 @@ export interface Issue {
 const CALL_RE = /^(?:[A-Z0-9]{1,4}\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](?:\/[A-Z0-9]{1,4})?$/;
 export const looksLikeCall = (c: string) => CALL_RE.test(c.trim().toUpperCase());
 
+/** Relógio do PC um pouco adiantado não é erro. */
+const FUTURE_SLACK = 10 * 60_000;
+
 export interface CheckOptions {
   /** minutos para considerar repetido (mesmo indicativo, banda e modo) */
   dupMinutes: number;
   now: Date;
+}
+
+/**
+ * Repetidos: mesmo indicativo, banda, modo e estação a menos de `ms` do PRIMEIRO do grupo (o que fica).
+ * Do primeiro, e não do anterior: 12:00, 12:09 e 12:18 são dois contatos e um repetido, não um só.
+ * Estação vazia vale para qualquer uma.
+ */
+export function dupGroups(log: Qso[], ms: number): Map<Qso, { group: number; keep: boolean }> {
+  const sorted = [...log].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : (a.id ?? 0) - (b.id ?? 0)));
+  const firsts = new Map<string, Qso[]>();
+  const out = new Map<Qso, { group: number; keep: boolean }>();
+  let groups = 0;
+  for (const q of sorted) {
+    const k = `${q.call.toUpperCase()}|${q.band}|${q.mode}`;
+    const ts = Date.parse(q.start);
+    const st = (q.stationCall ?? '').toUpperCase();
+    const near = (firsts.get(k) ?? []).filter((p) => ts - Date.parse(p.start) < ms);
+    const first = near.find((p) => !st || !p.stationCall || p.stationCall.toUpperCase() === st);
+    if (!first) {
+      firsts.set(k, [...near, q]);
+      continue;
+    }
+    let g = out.get(first);
+    if (!g) out.set(first, (g = { group: ++groups, keep: true }));
+    out.set(q, { group: g.group, keep: false });
+    firsts.set(k, near);
+  }
+  return out;
 }
 
 export function checkLog(log: Qso[], o: Partial<CheckOptions> = {}): Issue[] {
@@ -45,42 +76,18 @@ export function checkLog(log: Qso[], o: Partial<CheckOptions> = {}): Issue[] {
   const now = (o.now ?? new Date()).getTime();
   const out: Issue[] = [];
 
-  // repetidos: em ordem de hora, o mesmo indicativo/banda/modo a menos de N minutos do anterior do grupo
-  const sorted = [...log].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : (a.id ?? 0) - (b.id ?? 0)));
-  const last = new Map<string, { q: Qso; group: number }>();
-  let groups = 0;
-  const inGroup = new Map<Qso, number>();
-  for (const q of sorted) {
-    const k = `${q.call.toUpperCase()}|${q.band}|${q.mode}`;
-    const p = last.get(k);
-    const ts = Date.parse(q.start);
-    if (p && ts - Date.parse(p.q.start) < dupMs) {
-      let g = inGroup.get(p.q);
-      if (g === undefined) {
-        g = ++groups;
-        inGroup.set(p.q, g);
-      }
-      inGroup.set(q, g);
-      last.set(k, { q, group: g });
-    } else last.set(k, { q, group: 0 });
-  }
-  const seen = new Set<number>();
-  for (const q of sorted) {
-    const g = inGroup.get(q);
-    if (g === undefined) continue;
-    const keep = !seen.has(g);
-    seen.add(g);
-    out.push({ kind: 'dup', qso: q, group: g, keep, why: keep ? t('fica (o primeiro)') : t('repetido do grupo {0}', g) });
-  }
+  for (const [q, d] of dupGroups(log, dupMs)) out.push({ kind: 'dup', qso: q, group: d.group, keep: d.keep, why: d.keep ? t('fica (o primeiro)') : t('repetido do grupo {0}', d.group) });
+  out.sort((a, b) => a.group! - b.group! || (a.qso.start < b.qso.start ? -1 : a.qso.start > b.qso.start ? 1 : (a.qso.id ?? 0) - (b.qso.id ?? 0)));
 
   for (const q of log) {
     const ts = Date.parse(q.start);
     if (q.freq !== undefined && isFinite(q.freq) && q.freq > 0) {
       const b = bandOf(q.freq);
       if (b !== q.band && BANDS.some((x) => x.band === q.band))
-        out.push({ kind: 'freq', qso: q, why: t('{0} MHz não é {1}{2}', q.freq.toFixed(3), q.band, b ? t(' (é {0})', b) : '') });
+        out.push({ kind: 'freq', qso: q, why: t('{0} MHz não é {1}{2}', fmtMhz(q.freq), q.band, b ? t(' (é {0})', b) : '') });
     }
-    if (isFinite(ts) && ts > now + 86_400_000) out.push({ kind: 'future', qso: q, why: q.start.slice(0, 10) });
+    if (q.freq !== undefined && q.freq < 0) out.push({ kind: 'freq', qso: q, why: t('frequência negativa') });
+    if (isFinite(ts) && ts > now + FUTURE_SLACK) out.push({ kind: 'future', qso: q, why: q.start.slice(0, 10) });
     if (!isFinite(ts) || q.start < '1920') out.push({ kind: 'old', qso: q, why: q.start || t('sem data') });
     if (!looksLikeCall(q.call)) out.push({ kind: 'call', qso: q, why: q.call });
     if (q.grid?.trim() && !isGrid(q.grid)) out.push({ kind: 'grid', qso: q, why: q.grid });

@@ -50,6 +50,9 @@ class RefLists {
       }
     } catch {
       /* sem IndexedDB: segue sem nomes */
+    } finally {
+      // se não deu (disco ocupado…), abrir a aba de novo tenta outra vez
+      this.loading.delete(id);
     }
   }
 

@@ -85,23 +85,27 @@ const norm = (s: string) =>
 /**
  * Lista de referências colada ou de um arquivo: uma por linha, "CÓDIGO;Nome", "CÓDIGO,Nome",
  * "CÓDIGO<tab>Nome" ou só o código. Códigos que valem o mesmo vão juntos com | ("MA|MARANHAO;Maranhão").
- * Linhas com # são comentário; a 1ª linha pode ser cabeçalho.
+ * Linhas com # são comentário; a 1ª linha pode ser cabeçalho. Código com vírgula ("CA,Los Angeles", do campo
+ * CNTY) vai entre aspas ou separado do nome por ; ou tab; com `field` = CNTY, "CA,Los Angeles" já é um código só.
  */
-export function parseRefText(text: string): [string, string][] {
+export function parseRefText(text: string, field = ''): [string, string][] {
   const out = new Map<string, string>();
   for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    const m = /^"?([^;,\t"]+)"?\s*(?:[;,\t]\s*"?(.*?)"?\s*)?$/.exec(line);
+    const county = field.toUpperCase() === 'CNTY' && !/[;\t"]/.test(line) && /^[A-Za-z]{2}\s*,/.test(line);
+    const m = county
+      ? [line, line]
+      : (/^"([^"]+)"\s*(?:[;,\t]\s*"?(.*?)"?\s*)?$/.exec(line) ?? (/[;\t]/.test(line) ? /^([^;\t"]+?)\s*[;\t]\s*"?(.*?)"?\s*$/ : /^"?([^,"]+)"?\s*(?:,\s*"?(.*?)"?\s*)?$/).exec(line));
     if (!m) continue;
-    const code = m[1].trim().toUpperCase();
+    const code = m[1].trim().replace(/\s*,\s*/g, ',').toUpperCase();
     if (/^(C[ÓO]DIGO|CODE|REF|REFER[ÊE]NCIA|REFERENCE)$/i.test(code)) continue;
     if (!out.has(code)) out.set(code, (m[2] ?? '').trim());
   }
   return [...out];
 }
 
-export const refsToText = (refs: [string, string][]) => refs.map(([c, n]) => (n ? `${c};${n}` : c)).join('\n');
+export const refsToText = (refs: [string, string][]) => refs.map(([c, n]) => (n ? `${c};${n}` : c.includes(',') ? `"${c}"` : c)).join('\n');
 
 /** Índice da lista: cada código alternativo (A|B|C) aponta para a referência (o 1º código). */
 export interface RefIndex {
@@ -143,10 +147,13 @@ export function customItems(c: CustomAward, q: Qso, index?: RefIndex): AwardItem
       .split(/[,;]+/)
       .map(norm)
       .filter(Boolean);
-    if (!closed) return [...new Set(vals)].map(item);
-    // CNTY vem "CA,Los Angeles": com lista fechada, aceita também o valor inteiro
+    // CNTY é "CA,Los Angeles": um valor só, com a vírgula dentro
     const whole = norm(raw.replace(/\s*,\s*/g, ','));
-    const keys = [whole, ...vals].map((v) => ix.alias.get(v)).filter((k): k is string => !!k);
+    if (!closed) return (c.field.toUpperCase() === 'CNTY' ? [whole] : [...new Set(vals)]).map(item);
+    // o valor inteiro está na lista: é ele, e não também os pedaços
+    const full = ix.alias.get(whole);
+    if (full) return [item(full)];
+    const keys = vals.map((v) => ix.alias.get(v)).filter((k): k is string => !!k);
     return [...new Set(keys)].map(item);
   }
   if (!closed) return [];

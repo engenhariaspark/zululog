@@ -11,6 +11,7 @@
 //! para a tela. Se o rádio cai, tenta de novo sozinho.
 
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -439,7 +440,7 @@ impl Rig for AsciiRig {
         if self.kind != Ascii::Kenwood {
             return Err("a Yaesu não manda CW digitado pelo CAT: ligue o menu PC KEYING em DTR ou RTS e escolha 'linha DTR/RTS'".into());
         }
-        let cmd = format!("KS{:03};KY {};", wpm.clamp(5, 60), text.to_uppercase());
+        let cmd = format!("KS{:03};KY {};", wpm.clamp(5, 60), cat_text(text, false));
         self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
     }
 
@@ -738,7 +739,7 @@ impl Rig for IcomRig {
 
     fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
         let _ = self.ask(0x14, &[0x0C, icom_wpm(wpm)[0], icom_wpm(wpm)[1]]);
-        self.ask(0x17, text.to_uppercase().as_bytes()).map(|_| ())
+        self.ask(0x17, cat_text(text, true).as_bytes()).map(|_| ())
     }
 
     fn stop_cw(&mut self) -> Result<(), String> {
@@ -846,7 +847,7 @@ impl Rig for Rigctld {
     fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
         self.writer.write_all(format!("L KEYSPD {}\n", wpm.clamp(5, 60)).as_bytes()).map_err(|e| e.to_string())?;
         let _ = self.line();
-        self.writer.write_all(format!("b {}\n", text.to_uppercase()).as_bytes()).map_err(|e| e.to_string())?;
+        self.writer.write_all(format!("b {}\n", cat_text(text, false)).as_bytes()).map_err(|e| e.to_string())?;
         self.line().map(|_| ())
     }
 
@@ -890,6 +891,35 @@ fn open_serial(cfg: &RigConfig) -> Result<Box<dyn serialport::SerialPort>, Strin
     Ok(p)
 }
 
+/// Aceita número ou nome ("localhost", "radio.local") e tenta cada endereço do nome.
+pub(crate) fn connect_host(addr: &str) -> Result<TcpStream, String> {
+    let list = std::net::ToSocketAddrs::to_socket_addrs(addr).map_err(|e| format!("endereço inválido: {e}"))?;
+    let mut last = "endereço inválido".to_string();
+    for a in list {
+        match TcpStream::connect_timeout(&a, Duration::from_secs(2)) {
+            Ok(s) => return Ok(s),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(last)
+}
+
+/// Texto que o manipulador do rádio aceita. Os prossinais "<SK>" não vão crus: o Icom recusa o
+/// "<" (e a mensagem inteira), e o K3 entra em TX TEST até o ">". No Icom "^" junta as letras;
+/// nos outros elas saem separadas. O que não é Morse sai (um ";" cortaria o comando "KY").
+pub(crate) fn cat_text(text: &str, join: bool) -> String {
+    text.chars()
+        .filter_map(|c| match c {
+            '<' => join.then_some('^'),
+            '>' => None,
+            ' ' => Some(' '),
+            c if c.is_ascii_alphanumeric() || "/?.,='+-".contains(c) => Some(c.to_ascii_uppercase()),
+            c if join && "():\"@".contains(c) => Some(c),
+            _ => None,
+        })
+        .collect()
+}
+
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
         "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11 })),
@@ -898,9 +928,7 @@ fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr })),
         "rigctld" => {
             let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
-            let sock = addr.parse().map_err(|_| format!("endereço inválido: {addr}"))?;
-            let s = TcpStream::connect_timeout(&sock, Duration::from_secs(2))
-                .map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
+            let s = connect_host(&addr).map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
             s.set_read_timeout(Some(Duration::from_secs(2))).ok();
             s.set_nodelay(true).ok();
             let writer = s.try_clone().map_err(|e| e.to_string())?;
@@ -923,7 +951,8 @@ enum Cmd {
 }
 
 /// Toca o CW pelo rádio, no laço do CAT (que tem a porta aberta). Para com StopCw.
-fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, text: &str, wpm: u32, line: &str) {
+/// O que chega enquanto toca (outra mensagem, frequência, PTT) vai para `later`: antes se perdia.
+fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &AtomicBool, later: &mut VecDeque<Cmd>, text: &str, wpm: u32, line: &str) {
     use crate::keyer::{duration_ms, play, KeyerState};
     let emit = |busy: bool, error: Option<String>| {
         let _ = app.emit("keyer-state", KeyerState { connected: true, busy, wpm, version: 0, error });
@@ -931,10 +960,17 @@ fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, text: &st
     emit(true, None);
     let mut stopped = false;
     let mut abort = || {
-        if !stopped && matches!(rx.try_recv(), Ok(Cmd::StopCw)) {
-            stopped = true;
+        while !stopped {
+            match rx.try_recv() {
+                Ok(Cmd::StopCw) => {
+                    stopped = true;
+                    later.retain(|c| !matches!(c, Cmd::SendCw { .. })); // parar cala também as da fila
+                }
+                Ok(c) => later.push_back(c),
+                Err(_) => break,
+            }
         }
-        stopped
+        stopped || stop.load(Ordering::Relaxed)
     };
     let result: Result<(), String> = if line == "dtr" || line == "rts" {
         let rts = line == "rts";
@@ -984,7 +1020,12 @@ fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, text: &st
             r
         }
     };
-    emit(false, result.err());
+    // outra mensagem na fila: continua ocupado (o {LOG} só grava depois da última)
+    let err = result.err();
+    if err.is_some() || !later.iter().any(|c| matches!(c, Cmd::SendCw { .. })) {
+        later.retain(|c| !matches!(c, Cmd::SendCw { .. }));
+        emit(false, err);
+    }
 }
 
 struct Running {
@@ -995,6 +1036,14 @@ struct Running {
 
 #[derive(Default)]
 pub struct RigManager(Mutex<Option<Running>>);
+
+fn set_ptt(rig: &mut Box<dyn Rig>, line: &str, on: bool) -> Result<(), String> {
+    match line {
+        "dtr" => rig.key_line(false, on),
+        "rts" => rig.key_line(true, on),
+        _ => rig.ptt(on),
+    }
+}
 
 fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
     let mut last = RigState::default();
@@ -1020,8 +1069,12 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
         // (evita esperar a resposta que não vem a cada leitura).
         let mut split_ok = true;
         let mut vfos_ok = true;
+        let mut vfo_fails = 0;
+        // linha do PTT que está apertada: ao sair do laço ela é solta, senão o rádio fica transmitindo
+        let mut keyed: Option<String> = None;
+        let mut later: VecDeque<Cmd> = VecDeque::new();
         while !stop.load(Ordering::Relaxed) {
-            while let Ok(cmd) = rx.try_recv() {
+            while let Some(cmd) = later.pop_front().or_else(|| rx.try_recv().ok()) {
                 match cmd {
                     Cmd::SetFreq(hz) => {
                         if let Err(e) = rig.set_freq(hz) {
@@ -1033,16 +1086,16 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
                             emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
                         }
                     }
-                    Cmd::SendCw { text, wpm, line } => rig_cw(&app, &mut rig, &rx, &text, wpm, &line),
+                    Cmd::SendCw { text, wpm, line } => rig_cw(&app, &mut rig, &rx, &stop, &mut later, &text, wpm, &line),
                     Cmd::StopCw => {
                         let _ = rig.stop_cw();
                     }
                     Cmd::Ptt { on, line } => {
-                        let r = match line.as_str() {
-                            "dtr" => rig.key_line(false, on),
-                            "rts" => rig.key_line(true, on),
-                            _ => rig.ptt(on),
-                        };
+                        let r = set_ptt(&mut rig, &line, on);
+                        // se falhou ao soltar, tenta de novo na saída
+                        if on || r.is_ok() {
+                            keyed = on.then_some(line);
+                        }
                         let _ = app.emit("rig-ptt", PttState { on: on && r.is_ok(), error: r.err() });
                     }
                 }
@@ -1053,11 +1106,16 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
                     if vfos_ok {
                         match rig.read_vfos(hz) {
                             Ok(v) => {
+                                vfo_fails = 0;
                                 emit(v.into_state(mode), false);
                                 sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
                                 continue;
                             }
-                            Err(_) => vfos_ok = false,
+                            Err(_) => {
+                                // uma resposta perdida não é falta de suporte: só desiste depois de 3 seguidas
+                                vfo_fails += 1;
+                                vfos_ok = vfo_fails < 3;
+                            }
                         }
                     }
                     let mut tx_hz = 0;
@@ -1080,6 +1138,15 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             }
             sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
         }
+        while let Some(cmd) = later.pop_front().or_else(|| rx.try_recv().ok()) {
+            if let Cmd::Ptt { on: false, line } = cmd {
+                keyed = Some(line);
+            }
+        }
+        if let Some(line) = keyed {
+            let _ = set_ptt(&mut rig, &line, false);
+            let _ = app.emit("rig-ptt", PttState { on: false, error: None });
+        }
         drop(rig);
         sleep_until_stop(&stop, Duration::from_secs(2));
     }
@@ -1093,7 +1160,7 @@ fn sleep_until_stop(stop: &AtomicBool, d: Duration) {
     }
 }
 
-fn stop_running(mgr: &RigManager) {
+pub(crate) fn stop_running(mgr: &RigManager) {
     let old = mgr.0.lock().unwrap().take();
     if let Some(mut r) = old {
         r.stop.store(true, Ordering::Relaxed);
@@ -1234,6 +1301,24 @@ pub fn rig_stop_cw(mgr: State<'_, RigManager>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn texto_de_cw_para_o_radio() {
+        assert_eq!(cat_text("tu 73 de PR8EP <SK>", true), "TU 73 DE PR8EP ^SK");
+        assert_eq!(cat_text("TU 73 <SK>", false), "TU 73 SK");
+        assert_eq!(cat_text("A;B#C", false), "ABC");
+        assert_eq!(cat_text("(X)", true), "(X)");
+        assert_eq!(cat_text("(X)", false), "X");
+    }
+
+    #[test]
+    fn rigctld_por_nome() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let p = l.local_addr().unwrap().port();
+        assert!(connect_host(&format!("localhost:{p}")).is_ok());
+        assert!(connect_host(&format!("127.0.0.1:{p}")).is_ok());
+        assert!(connect_host("sem porta").is_err());
+    }
 
     #[test]
     fn comandos_de_modo() {

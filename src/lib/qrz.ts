@@ -198,6 +198,7 @@ export class CallLookup {
     call = call.trim().toUpperCase();
     if (this.cfg.service === 'off' || !this.cfg.user || call.length < 3) return undefined;
     if (this.cache.has(call)) return this.cache.get(call) ?? undefined;
+    let refused = '';
     for (let attempt = 0; attempt < 2; attempt++) {
       this.key ??= await this.login();
       const r = await this.ask(call, this.key);
@@ -213,13 +214,15 @@ export class CallLookup {
       // sessão vencida: entra de novo e tenta mais uma vez
       if (err.includes('session') || err.includes('timeout') || err.includes('invalid')) {
         this.key = undefined;
+        refused = r.error ?? '';
         continue;
       }
       if (r.error) throw new Error(r.error);
       this.cache.set(call, null);
       return undefined;
     }
-    return undefined;
+    // sessão recusada duas vezes é falha da consulta, não "indicativo não encontrado"
+    throw new Error(refused);
   }
 }
 

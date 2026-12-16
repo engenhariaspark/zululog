@@ -10,6 +10,7 @@
 //! O texto aceita prossinais entre < >: "<AR>", "<SK>", "<BK>" saem sem espaço entre letras.
 
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -241,11 +242,16 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
     emit(base.clone());
     let line_rts = cfg.line == "rts";
     let inv = cfg.invert;
+    // o que chega enquanto uma mensagem sai (outra mensagem, velocidade) espera aqui: antes se perdia
+    let mut later: VecDeque<Cmd> = VecDeque::new();
     while !stop.load(Ordering::Relaxed) {
-        let cmd = match rx.recv_timeout(Duration::from_millis(200)) {
-            Ok(c) => c,
-            Err(mpsc::RecvTimeoutError::Timeout) => continue,
-            Err(_) => break,
+        let cmd = match later.pop_front() {
+            Some(c) => c,
+            None => match rx.recv_timeout(Duration::from_millis(200)) {
+                Ok(c) => c,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(_) => break,
+            },
         };
         match cmd {
             Cmd::Wpm(w) => {
@@ -271,13 +277,15 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
                         match rx.recv_timeout(Duration::from_millis(50)) {
                             Ok(Cmd::Stop) => {
                                 let _ = port.write_all(&wk::CLEAR);
+                                later.clear();
                                 break;
                             }
                             Ok(Cmd::Wpm(w)) => {
                                 wpm = w.clamp(5, 60);
                                 let _ = port.write_all(&wk::speed(wpm));
                             }
-                            _ => {}
+                            Ok(c) => later.push_back(c),
+                            Err(_) => {}
                         }
                     }
                 } else {
@@ -285,10 +293,29 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
                         let v = on != inv;
                         let _ = if line_rts { port.write_request_to_send(v) } else { port.write_data_terminal_ready(v) };
                     };
-                    let mut abort = || stop.load(Ordering::Relaxed) || matches!(rx.try_recv(), Ok(Cmd::Stop));
+                    let mut abort = || loop {
+                        match rx.try_recv() {
+                            Ok(Cmd::Stop) => {
+                                later.clear();
+                                break true;
+                            }
+                            Ok(c) => later.push_back(c),
+                            Err(_) => break stop.load(Ordering::Relaxed),
+                        }
+                    };
                     play(&text, wpm, &mut key, &mut abort);
+                    // velocidade trocada no meio: vale já para a próxima mensagem
+                    later.retain(|c| {
+                        if let Cmd::Wpm(w) = c {
+                            wpm = (*w).clamp(5, 60);
+                            return false;
+                        }
+                        true
+                    });
                 }
-                emit(KeyerState { wpm, ..base.clone() });
+                // outra mensagem na fila: continua ocupado (o {LOG} só grava depois da última)
+                let busy = later.iter().any(|c| matches!(c, Cmd::Send(_)));
+                emit(KeyerState { wpm, busy, ..base.clone() });
             }
         }
     }
@@ -302,7 +329,7 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
     emit(KeyerState::default());
 }
 
-fn stop_running(mgr: &KeyerManager) {
+pub(crate) fn stop_running(mgr: &KeyerManager) {
     if let Some(mut r) = mgr.0.lock().unwrap().take() {
         r.stop.store(true, Ordering::Relaxed);
         let _ = r.tx.send(Cmd::Stop);

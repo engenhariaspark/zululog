@@ -22,9 +22,16 @@ export function logName(path: string): string {
   return f.replace(/\.(db|sqlite3?)$/i, '');
 }
 
-/** Nome seguro para a pasta de backup de um log que não é o principal. */
+/**
+ * Pasta de backup de um log que não é o principal: o nome dele mais um código do caminho
+ * completo, porque dois logs em pastas diferentes podem ter o mesmo nome de arquivo.
+ */
 export function backupSubdir(path: string): string {
-  return logName(path).replace(/[^\w.-]+/g, '_').slice(0, 60);
+  // no Windows, maiúsculas e o tipo da barra não mudam o arquivo
+  const full = path.trim().replace(/[\\/]+/g, '\\').toLowerCase();
+  let h = 0x811c9dc5; // FNV-1a
+  for (const b of new TextEncoder().encode(full)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return `${logName(path).replace(/[^\w.-]+/g, '_').slice(0, 60)}-${h.toString(16).padStart(8, '0')}`;
 }
 
 /** Lista dos últimos logs abertos (mais recente primeiro, sem repetir, até 6). */

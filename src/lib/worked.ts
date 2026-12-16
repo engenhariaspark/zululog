@@ -1,5 +1,6 @@
 /** "Já trabalhado / confirmado" por país, banda e modo, como o quadro do Logger32. */
-import type { CallInfo, Qso } from './types';
+import type { CallInfo, Entity, Qso } from './types';
+import { entityKeys, isSat } from './entity';
 import { MATRIX_BANDS, modeGroup } from './bands';
 import { t } from './i18n';
 
@@ -37,6 +38,7 @@ export function entityMatrix(log: Qso[], info: Pick<CallInfo, 'dxcc' | 'name'>):
   for (const q of log) {
     if (!sameEntity(q, info)) continue;
     n++;
+    if (isSat(q)) continue; // satélite não conta no DXCC comum: continua sendo país novo
     const st: Cell = isConfirmed(q) ? 'confirmed' : 'worked';
     if (entity !== 'confirmed') entity = st === 'confirmed' ? 'confirmed' : 'worked';
     const row = cells[q.band];
@@ -69,12 +71,13 @@ export interface Totals {
   dxccConfirmed: number;
 }
 
-export function totals(log: Qso[]): Totals {
+export function totals(log: Qso[], entities: Entity[] = []): Totals {
+  const key = entityKeys(log, entities);
   const worked = new Set<string>();
   const conf = new Set<string>();
   for (const q of log) {
-    const k = q.dxcc ? `#${q.dxcc}` : norm(q.country);
-    if (!k) continue;
+    const k = key(q);
+    if (!k || isSat(q)) continue;
     worked.add(k);
     if (isConfirmed(q)) conf.add(k);
   }
@@ -89,7 +92,7 @@ const EMPTY: Matrix = (() => {
 
 /**
  * Quadro de todas as entidades de uma vez (para colorir os spots sem varrer o log a cada um).
- * Chave: "#<dxcc>" e também o nome do país.
+ * Cada QSO entra uma vez: no número DXCC ou, sem número, no nome; a consulta junta os dois.
  */
 export function matrixIndex(log: Qso[]): (info: Pick<CallInfo, 'dxcc' | 'name'>) => Matrix {
   const byKey = new Map<string, Matrix>();
@@ -104,19 +107,36 @@ export function matrixIndex(log: Qso[]): (info: Pick<CallInfo, 'dxcc' | 'name'>)
     return m;
   };
   for (const q of log) {
-    const keys = [q.dxcc ? `#${q.dxcc}` : '', norm(q.country)].filter(Boolean);
+    const k = q.dxcc ? `#${q.dxcc}` : norm(q.country);
+    if (!k) continue;
     const st: Cell = isConfirmed(q) ? 'confirmed' : 'worked';
-    for (const k of keys) {
-      const m = get(k);
-      m.qsos++;
-      if (m.entity !== 'confirmed') m.entity = st === 'confirmed' ? 'confirmed' : 'worked';
-      const row = m.cells[q.band];
-      if (!row) continue;
-      const g = modeGroup(q.mode);
-      if (row[g] !== 'confirmed') row[g] = st;
-    }
+    const m = get(k);
+    m.qsos++;
+    if (isSat(q)) continue;
+    if (m.entity !== 'confirmed') m.entity = st;
+    const row = m.cells[q.band];
+    if (!row) continue;
+    const g = modeGroup(q.mode);
+    if (row[g] !== 'confirmed') row[g] = st;
   }
-  return (info) => (info.dxcc ? byKey.get(`#${info.dxcc}`) : undefined) ?? byKey.get(norm(info.name)) ?? EMPTY;
+  const merged = new Map<string, Matrix>();
+  return (info) => {
+    const a = info.dxcc ? byKey.get(`#${info.dxcc}`) : undefined;
+    const b = byKey.get(norm(info.name));
+    if (!a || !b) return a ?? b ?? EMPTY;
+    const id = `#${info.dxcc}|${norm(info.name)}`;
+    let m = merged.get(id);
+    if (!m) merged.set(id, (m = join(a, b)));
+    return m;
+  };
+}
+
+const best = (a: Cell, b: Cell): Cell => (a === 'confirmed' || b === 'confirmed' ? 'confirmed' : a === 'worked' || b === 'worked' ? 'worked' : 'none');
+function join(a: Matrix, b: Matrix): Matrix {
+  const cells: Matrix['cells'] = {};
+  for (const band of MATRIX_BANDS) cells[band] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
+  for (const band of MATRIX_BANDS) for (const g of GROUPS) cells[band][g] = best(a.cells[band][g], b.cells[band][g]);
+  return { cells, entity: best(a.entity, b.entity), qsos: a.qsos + b.qsos };
 }
 
 // ---------------------------------------------------------------- tela clássica

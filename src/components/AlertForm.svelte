@@ -8,7 +8,7 @@
   let { a }: { a: AlertSettings } = $props();
   const LEVELS = Object.keys(LEVEL_LABEL) as Level[];
   const GROUPS: [Group, string][] = [['PHONE', 'Fonia'], ['CW', 'CW'], ['DIGI', 'Digital']];
-  const HF = BANDS.map((b) => b.band).filter((b) => !['2190m', '630m', '1.25m', '23cm'].includes(b));
+  const HF = BANDS.filter((b) => b.lo >= 1.8 && b.hi <= 450 && b.band !== '1.25m').map((b) => b.band);
   let testMsg = $state('');
 
   function toggle<T>(list: T[], v: T): T[] {

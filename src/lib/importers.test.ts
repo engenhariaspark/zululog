@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectFormat, normDate, normTime, parseCabrillo, parseCsv } from './importers';
+import { detectFormat, normDate, normTime, parseCabrillo, parseCsv, timeOffset } from './importers';
 import { recordToQso } from './adif';
 
 describe('CSV', () => {
@@ -74,5 +74,34 @@ END-OF-LOG:`;
     expect(detectFormat('x.log', CAB)).toBe('cabrillo');
     expect(detectFormat('x.txt', '<CALL:4>PY2X <EOR>')).toBe('adif');
     expect(detectFormat('x.csv', 'call,date')).toBe('csv');
+  });
+});
+
+describe('CSV com fuso na hora', () => {
+  const one = (csv: string) => recordToQso(parseCsv(csv).records[0])!;
+  it('reconhece o fuso', () => {
+    expect(timeOffset('19:00-03:00')).toBe(-180);
+    expect(timeOffset('19:00:30 -0300')).toBe(-180);
+    expect(timeOffset('1900+0530')).toBe(330);
+    expect(timeOffset('19:00Z')).toBe(0);
+    expect(timeOffset('19:00')).toBe(0);
+    expect(timeOffset('190000')).toBe(0);
+  });
+  it('passa para UTC e vira o dia quando precisa', () => {
+    expect(one('CALL,QSO_DATE,TIME_ON,BAND,MODE\nPY2XX,2026-12-10,19:00-03:00,20m,CW\n').start).toBe('2026-12-10T22:00:00Z');
+    expect(one('CALL,TIME_ON,QSO_DATE,BAND,MODE\nPY2XX,22:30-03:00,2026-12-31,20m,CW\n').start).toBe('2027-01-01T01:30:00Z');
+    expect(one('CALL,QSO_DATE,TIME_ON,BAND,MODE\nPY2XX,2026-12-10,02:00+05:30,20m,CW\n').start).toBe('2026-12-09T20:30:00Z');
+  });
+  it('data e hora na mesma coluna', () => {
+    for (const dt of ['2026-12-10T19:00:00-03:00', '2026-12-10 19:00 -03:00', '2026-12-10T22:00:00Z', '2026-12-10 22:00 UTC', '2026-12-10T22:00:00.000Z'])
+      expect(one(`CALL,datetime,BAND,MODE\nPY2XX,${dt},20m,CW\n`).start).toBe('2026-12-10T22:00:00Z');
+  });
+  it('fim com fuso, sem data de fim', () => {
+    const q = one('CALL,QSO_DATE,TIME_ON,TIME_OFF,BAND,MODE\nPY2XX,2026-12-10,20:50-03:00,21:10-03:00,20m,CW\n');
+    expect(q.start).toBe('2026-12-10T23:50:00Z');
+    expect(q.end).toBe('2026-12-11T00:10:00Z');
+  });
+  it('sem fuso continua UTC', () => {
+    expect(one('CALL,QSO_DATE,TIME_ON,BAND,MODE\nPY2XX,2026-12-10,19:00,20m,CW\n').start).toBe('2026-12-10T19:00:00Z');
   });
 });

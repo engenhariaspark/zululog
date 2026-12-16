@@ -50,3 +50,12 @@ describe('estatísticas do log', () => {
     expect(summary(LOG)).toEqual({ qsos: 5, calls: 4, countries: 4, days: 5 - 1, busiestDay: { day: '2024-07-02', n: 2 } });
   });
 });
+
+it('últimos 12 meses: o total é a soma das barras do gráfico', () => {
+  const now = new Date('2026-12-16T12:00:00Z');
+  const log = [q('A1A', '2025-12-20T10:00:00Z', '20m', 'CW'), q('B1B', '2026-01-01T00:00:00Z', '20m', 'CW'), q('C1C', '2026-12-16T11:00:00Z', '20m', 'CW')];
+  const part = periodFilter(log, '12m', now);
+  const keys = monthKeys('12m', now);
+  expect(part.map((x) => x.call)).toEqual(['B1B', 'C1C']);
+  expect(byMonth(part, keys, Array(12).fill('')).reduce((s, b) => s + b.value, 0)).toBe(summary(part).qsos);
+});

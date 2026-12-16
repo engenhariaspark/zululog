@@ -4,8 +4,11 @@ import { bandOf } from './bands';
 /** "2026-12-10" + "1432" → "2026-12-10T14:32:00Z". Data vazia = hoje (UTC). null = inválida. */
 export function parseUtc(date: string, time: string, now = new Date()): string | null {
   const d = date.trim() || now.toISOString().slice(0, 10);
-  const digits = time.replace(/\D/g, '');
-  const hhmmss = (digits || now.toISOString().slice(11, 19).replace(/\D/g, '')).padEnd(4, '0').slice(0, 6).padEnd(6, '0');
+  const txt = time.trim() || now.toISOString().slice(11, 19);
+  // "14", "1432", "143205", "14:32", "14:32:05", com ou sem Z; o resto é erro de digitação
+  const m = /^(\d{2})(?::?(\d{2}))?(?::?(\d{2}))?\s*Z?$/i.exec(txt) ?? /^(\d):(\d{2})(?::(\d{2}))?$/.exec(txt);
+  if (!m) return null;
+  const hhmmss = m[1].padStart(2, '0') + (m[2] ?? '00') + (m[3] ?? '00');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
   const iso = `${d}T${hhmmss.slice(0, 2)}:${hhmmss.slice(2, 4)}:${hhmmss.slice(4, 6)}Z`;
   const ms = Date.parse(iso);
@@ -16,17 +19,31 @@ export function parseUtc(date: string, time: string, now = new Date()): string |
 /**
  * Fim do QSO: o digitado; sem nada digitado, a hora de gravar — mas se o início
  * foi digitado à mão (QSO antigo), o fim fica igual ao início.
- * Fim antes do início vira undefined. null = fim digitado inválido.
+ * Só a hora digitada, menor que a do início, é o dia seguinte (começou 23:58 e acabou 00:03).
+ * null = fim digitado inválido ou antes do início.
  */
-export function endIso(start: string, endDate: string, endTime: string, startTyped: boolean, now = new Date()): string | undefined | null {
+export function endIso(start: string, endDate: string, endTime: string, startTyped: boolean, now = new Date()): string | null {
   let end: string | null;
   if (endDate.trim() || endTime.trim()) {
     end = parseUtc(endDate || start.slice(0, 10), endTime, now);
     if (!end) return null;
+    if (end < start && !endDate.trim()) {
+      const next = new Date(Date.parse(end) + 86_400_000).toISOString().slice(0, 19) + 'Z';
+      // mais de 12 h de QSO não é virada de dia, é hora digitada errada
+      if (Date.parse(next) - Date.parse(start) <= 12 * 3600_000) end = next;
+    }
+    if (end < start) return null;
   } else {
     end = startTyped ? start : now.toISOString().slice(0, 19) + 'Z';
   }
-  return end < start ? undefined : end;
+  return end < start ? start : end;
+}
+
+/** Frequência digitada em MHz: vazia = undefined; null = não é uma frequência (letras, zero, negativa). */
+export function typedMhz(v: string): number | undefined | null {
+  if (!v.trim()) return undefined;
+  const n = Number(v.trim().replace(',', '.'));
+  return isFinite(n) && n > 0 ? n : null;
 }
 
 /** Campos extras do ADIF: nota e frequência/banda de recepção. */

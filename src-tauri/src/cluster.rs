@@ -65,14 +65,20 @@ pub fn parse_spot(line: &str) -> Option<Spot> {
     let rest = l.strip_prefix("DX de ").or_else(|| l.strip_prefix("DX DE "))?;
     let colon = rest.find(':')?;
     let spotter = rest[..colon].trim().trim_end_matches("-#").to_string();
-    let mut it = rest[colon + 1..].split_whitespace();
-    let freq_khz: f64 = it.next()?.parse().ok()?;
-    let call = it.next()?.to_string();
-    // o resto: comentário e a hora "2130Z" no fim
-    let after_call = {
-        let idx = rest.find(&call)? + call.len();
-        rest[idx..].trim()
+    // frequência, indicativo e o resto (comentário e a hora "2130Z" no fim), cada um no seu lugar:
+    // o indicativo pode ser igual ao de quem mandou o spot
+    let word = |s: &str| -> Option<(String, String)> {
+        let s = s.trim_start();
+        if s.is_empty() {
+            return None;
+        }
+        let end = s.find(char::is_whitespace).unwrap_or(s.len());
+        Some((s[..end].to_string(), s[end..].to_string()))
     };
+    let (freq, after_freq) = word(&rest[colon + 1..])?;
+    let freq_khz: f64 = freq.parse().ok()?;
+    let (call, after_call) = word(&after_freq)?;
+    let after_call = after_call.trim();
     let (comment, time) = match after_call.rsplit_once(char::is_whitespace) {
         Some((c, t)) if t.len() == 5 && t.ends_with('Z') && t[..4].chars().all(|c| c.is_ascii_digit()) => {
             (c.trim().to_string(), t[..4].to_string())
@@ -285,6 +291,15 @@ pub fn cluster_send(mgr: State<'_, ClusterManager>, text: String) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spot_de_si_mesmo() {
+        // o indicativo do spot dentro do de quem mandou: o comentário não pode levar o resto da linha
+        let s = parse_spot("DX de PR8EP-2:    14025.0  PR8EP        CQ DX                  2130Z").unwrap();
+        assert_eq!((s.call.as_str(), s.comment.as_str(), s.time.as_str()), ("PR8EP", "CQ DX", "2130"));
+        let s = parse_spot("DX de PR8EP:      14025.0  PR8EP                               2130Z").unwrap();
+        assert_eq!((s.comment.as_str(), s.time.as_str()), ("", "2130"));
+    }
 
     #[test]
     fn spot_dxspider() {

@@ -31,8 +31,12 @@
   async function logAll() {
     if (!counts.pend) return;
     if (!(await ask(t('Gravar {0} QSOs da rodada no log?', counts.pend)))) return;
-    const n = await net.logAll();
-    app.notify(t('{0} QSOs da rodada gravados', n));
+    try {
+      const n = await net.logAll();
+      app.notify(t('{0} QSOs da rodada gravados', n));
+    } catch (e) {
+      app.notify(t('A gravação da rodada parou ({0}). Quem já entrou está marcado; grave de novo os que faltam.', e instanceof Error ? e.message : String(e)), 'erro');
+    }
   }
   async function clear() {
     if (counts.pend && !(await ask(t('{0} participantes ainda não foram para o log. Começar uma rodada nova mesmo assim?', counts.pend), true))) return;
@@ -47,7 +51,7 @@
       page(
         `@page{size:210mm 297mm;margin:12mm}body{font-family:Arial,sans-serif}h1{font-size:15pt;margin:0}p{margin:1mm 0 4mm;font-size:9pt}
         table{border-collapse:collapse;width:100%;font-size:9pt}th{text-align:left;background:#eee;font-size:7.5pt}td,th{padding:1mm 1.5mm;border-bottom:0.2mm solid #ccc}`,
-        `<h1>NET ${esc(net.info.name)} — ${esc(app.station.call)}</h1><p>${esc(net.info.freq)} MHz · ${esc(net.info.mode)} · ${net.info.started.slice(0, 10)} ${net.info.started.slice(11, 16)}Z · ${net.list.length} participantes</p>` +
+        `<h1>NET ${esc(net.info.name)} — ${esc(net.info.station?.call || app.station.call)}</h1><p>${esc(net.info.freq)} MHz · ${esc(net.info.mode)} · ${net.info.started.slice(0, 10)} ${net.info.started.slice(11, 16)}Z · ${net.list.length} participantes</p>` +
           `<table><tr><th>#</th><th>UTC</th><th>INDICATIVO</th><th>NOME</th><th>QTH</th><th>SITUAÇÃO</th><th>OBS.</th></tr>${rows}</table>`,
       ),
       t('ZuluLog — Rodada'),

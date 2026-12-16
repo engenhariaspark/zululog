@@ -1,6 +1,7 @@
 import { PRED_BANDS, bestHours, type HourPred } from './hfpred';
 import { bearing, distanceKm } from './geo';
 import { isConfirmed } from './worked';
+import { entityKeys, isSat } from './entity';
 import type { Entity, Qso } from './types';
 
 /** "O que falta": entidades DXCC que faltam trabalhar ou confirmar, no todo ou numa banda. */
@@ -20,7 +21,6 @@ export interface NeedRow {
 export function entityKey(e: Pick<Entity, 'dxcc' | 'name'>): string {
   return e.dxcc ? String(e.dxcc) : e.name.toUpperCase();
 }
-const qsoKey = (q: Qso) => (q.dxcc ? String(q.dxcc) : q.country ? q.country.toUpperCase() : '');
 
 /** Só as entidades que contam no DXCC (com número e fora da lista só-WAE). */
 export function dxccEntities(entities: Entity[]): Entity[] {
@@ -41,11 +41,12 @@ export function neededEntities(
   band = '',
   me?: { lat: number; lon: number },
 ): NeedRow[] {
+  const qsoKey = entityKeys(log, entities);
   const worked = new Map<string, Set<string>>();
   const conf = new Set<string>();
   for (const q of log) {
     const k = qsoKey(q);
-    if (!k) continue;
+    if (!k || isSat(q)) continue;
     const b = q.band?.toLowerCase() ?? '';
     if (!worked.has(k)) worked.set(k, new Set());
     worked.get(k)!.add(b);
@@ -71,11 +72,12 @@ export function neededEntities(
 /** Quantas entidades do DXCC: trabalhadas e confirmadas (LoTW ou papel). */
 export function dxccCount(log: Qso[], entities: Entity[]): { total: number; worked: number; confirmed: number } {
   const valid = new Set(dxccEntities(entities).map(entityKey));
+  const qsoKey = entityKeys(log, entities);
   const w = new Set<string>();
   const c = new Set<string>();
   for (const q of log) {
     const k = qsoKey(q);
-    if (!valid.has(k)) continue;
+    if (!valid.has(k) || isSat(q)) continue;
     w.add(k);
     if (isConfirmed(q)) c.add(k);
   }

@@ -76,8 +76,9 @@ class Links {
       const call = s.call.trim().toUpperCase();
       // indicativo novo na tela do FLDigi: vai para o QSO (sem atropelar o que o operador digitou)
       if (call && call !== this.lastCall && (!app.draft.call || app.draft.call === this.lastCall)) {
-        app.draft.call = call;
-        if (s.name.trim() && !app.draft.name) app.draft.name = s.name.trim();
+        // troca também a ficha: o nome e o QTH preenchidos para o anterior não ficam neste
+        app.setCall(call);
+        if (s.name.trim()) app.fillAuto(call, { name: s.name.trim() });
       }
       this.lastCall = call;
       // sem CAT no ZuluLog, a frequência e o modo vêm do FLDigi

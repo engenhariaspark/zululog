@@ -1,7 +1,11 @@
 <script lang="ts">
   import { LOCALE, t } from '../../lib/i18n';
   import { app, VERSION } from '../../lib/app.svelte';
-  import { BANDS, MODES } from '../../lib/bands';
+  import { BANDS, MODES, fmtMhz } from '../../lib/bands';
+  import { fieldOk, setField, type FieldId } from '../../lib/bulkedit';
+  import { dupGroups } from '../../lib/logcheck';
+  import { qrzlogConfirmed } from '../../lib/online';
+  import { fold } from '../../lib/text';
   import { writeAdif } from '../../lib/adif';
   import { saveTextFile } from '../../lib/fileio';
   import { ask } from '../../lib/ask.svelte';
@@ -21,7 +25,7 @@
   let band = $state('');
   let mode = $state('');
   let country = $state('');
-  let conf = $state<'' | 'any' | 'none' | 'lotw' | 'qsl' | 'eqsl' | 'nolotw' | 'wait' | 'card'>('');
+  let conf = $state<'' | 'any' | 'none' | 'lotw' | 'qsl' | 'eqsl' | 'qrz' | 'nolotw' | 'wait' | 'card'>('');
   let only = $state<'' | 'dup' | 'nocountry' | 'nogrid' | 'noname' | 'nostate' | 'nocounty'>('');
 
   const CONF: [typeof conf, string][] = [
@@ -31,9 +35,10 @@
     ['lotw', t('Confirmados pelo LoTW')],
     ['qsl', t('Cartão recebido')],
     ['eqsl', t('eQSL recebido')],
+    ['qrz', t('Confirmados no QRZ.com')],
     ['nolotw', t('Não enviados ao LoTW')],
-    ['wait', t('Sem confirmação, DX usa o LoTW (esperar)')],
-    ['card', t('Sem confirmação, DX não usa o LoTW (cartão)')],
+    ['wait', t('Sem LoTW nem cartão, DX usa o LoTW (esperar)')],
+    ['card', t('Sem LoTW nem cartão, DX não usa o LoTW (mandar cartão)')],
   ];
   const ONLY: [typeof only, string][] = [
     ['', t('Todos')],
@@ -47,26 +52,12 @@
   const US = new Set([291, 6, 110]);
   const lotwMap = $derived(conf === 'wait' || conf === 'card' ? lotwActivity.list() : undefined);
 
-  /** QSOs repetidos: mesmo indicativo, banda e modo com menos de 10 minutos de diferença. */
-  const dupIds = $derived.by(() => {
-    if (only !== 'dup') return new Set<number>();
-    const ids = new Set<number>();
-    const last = new Map<string, Qso>();
-    for (const q of app.log) {
-      const k = `${q.call}|${q.band}|${q.mode}`;
-      const p = last.get(k);
-      if (p && Date.parse(q.start) - Date.parse(p.start) < 10 * 60_000) {
-        if (p.id !== undefined) ids.add(p.id);
-        if (q.id !== undefined) ids.add(q.id);
-      }
-      last.set(k, q);
-    }
-    return ids;
-  });
+  /** QSOs repetidos: a mesma regra de Conferir o log. */
+  const dupIds = $derived(only === 'dup' ? new Set([...dupGroups(app.log, 10 * 60_000).keys()].map((q) => q.id)) : new Set<number | undefined>());
 
   const list = $derived.by(() => {
     const c = call.trim().toUpperCase();
-    const ct = country.trim().toLowerCase();
+    const ct = fold(country.trim());
     return app.log.filter((q) => {
       if (c && !(c.includes('*') ? new RegExp('^' + c.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(q.call) : q.call.includes(c))) return false;
       const d = q.start.slice(0, 10);
@@ -74,15 +65,17 @@
       if (to && d > to) return false;
       if (band && q.band !== band) return false;
       if (mode && q.mode !== mode) return false;
-      if (ct && !(q.country ?? '').toLowerCase().includes(ct)) return false;
+      if (ct && !fold(q.country).includes(ct)) return false;
       const L = q.lotwRcvd === 'Y';
       const Q = q.qslRcvd === 'Y';
       const E = q.eqslRcvd === 'Y';
-      if (conf === 'any' && !(L || Q || E)) return false;
-      if (conf === 'none' && (L || Q || E)) return false;
+      const Z = qrzlogConfirmed(q);
+      if (conf === 'any' && !(L || Q || E || Z)) return false;
+      if (conf === 'none' && (L || Q || E || Z)) return false;
       if (conf === 'lotw' && !L) return false;
       if (conf === 'qsl' && !Q) return false;
       if (conf === 'eqsl' && !E) return false;
+      if (conf === 'qrz' && !Z) return false;
       if (conf === 'nolotw' && q.lotwSent === 'Y') return false;
       if (conf === 'wait' || conf === 'card') {
         if (!lotwMap || L || Q) return false;
@@ -103,8 +96,9 @@
 
   /** null = todos da lista */
   let picked = $state<Set<number> | null>(null);
+  // só os filtros refazem a escolha: um QSO novo no log (WSJT-X) não desmarca nem marca nada
   $effect(() => {
-    void list;
+    void [call, from, to, band, mode, country, conf, only];
     picked = null;
   });
   const chosen = $derived(picked === null ? list : list.filter((q) => q.id !== undefined && picked!.has(q.id)));
@@ -117,7 +111,6 @@
   }
 
   // ---- mudar um campo em todos os escolhidos
-  type FieldId = 'band' | 'mode' | 'rstSent' | 'rstRcvd' | 'comment' | 'stationCall' | 'myGrid' | 'txPwr' | 'qslSent' | 'qslRcvd' | 'lotwSent' | 'eqslSent' | 'QSL_VIA' | 'OPERATOR' | 'CONTEST_ID' | 'MY_RIG' | 'MY_ANTENNA';
   const FIELDS: [FieldId, string][] = [
     ['band', t('Banda')],
     ['mode', t('Modo')],
@@ -137,46 +130,39 @@
     ['eqslSent', t('Enviado ao eQSL (Y/N)')],
     ['QSL_VIA', t('QSL via')],
   ];
-  const EXTRA = new Set<FieldId>(['QSL_VIA', 'OPERATOR', 'CONTEST_ID', 'MY_RIG', 'MY_ANTENNA']);
   let field = $state<FieldId>('comment');
   let value = $state('');
   let busy = $state(false);
 
-  function setField(q: Qso, f: FieldId, v: string): Qso {
-    const val = v.trim();
-    if (EXTRA.has(f)) {
-      const extra = { ...q.extra };
-      if (val) extra[f] = f === 'QSL_VIA' ? val.toUpperCase() : val;
-      else delete extra[f];
-      return { ...q, extra };
-    }
-    if (f === 'txPwr') return { ...q, txPwr: val ? Number(val.replace(',', '.')) || undefined : undefined };
-    if (f === 'stationCall' || f === 'qslSent' || f === 'qslRcvd' || f === 'lotwSent' || f === 'eqslSent') return { ...q, [f]: val.toUpperCase() || undefined };
-    if (f === 'band' || f === 'mode') return val ? { ...q, [f]: val } : q;
-    return { ...q, [f]: val || undefined };
-  }
-
   async function applyField() {
-    if (!chosen.length) return;
+    // quem estava escolhido na hora do clique: o log pode mudar com a pergunta aberta
+    const sel = [...chosen];
+    if (!sel.length) return;
+    if (!fieldOk(field, value)) return app.notify(t('"{0}" não serve para esse campo.', value || t('(vazio)')), 'erro');
     const label = FIELDS.find((x) => x[0] === field)?.[1] ?? field;
-    if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, value || t('(vazio)'), chosen.length)))) return;
+    if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, value || t('(vazio)'), sel.length)))) return;
     busy = true;
     try {
-      await app.updateMany(chosen.map((q) => setField(q, field, value)));
-      app.notify(t('{0} QSOs alterados', chosen.length));
+      await app.updateMany(sel.map((q) => setField(q, field, value)), true, sel);
+      app.notify(t('{0} QSOs alterados', sel.length));
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       busy = false;
     }
   }
 
   async function refreshCountry() {
-    if (!chosen.length) return;
-    if (!(await ask(t('Recalcular país, continente e zonas de {0} QSOs pela base de países?', chosen.length)))) return;
+    const sel = [...chosen];
+    if (!sel.length) return;
+    if (!(await ask(t('Recalcular país, continente e zonas de {0} QSOs pela base de países?', sel.length)))) return;
     busy = true;
     try {
-      const changed = chosen.map((q) => app.refreshEntity(q)).filter((q, i) => JSON.stringify(q) !== JSON.stringify(chosen[i]));
-      await app.updateMany(changed);
-      app.notify(t('{0} QSOs corrigidos', changed.length));
+      const pairs = sel.map((q) => [q, app.refreshEntity(q)]).filter(([a, b]) => a !== b);
+      await app.updateMany(pairs.map((p) => p[1]), true, pairs.map((p) => p[0]));
+      app.notify(t('{0} QSOs corrigidos', pairs.length));
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       busy = false;
     }
@@ -209,10 +195,12 @@
     if (!(await ask(t('Consultar {0} indicativos no {1} para completar {2} QSOs? Só os campos vazios são preenchidos; pode levar alguns minutos.', byCall.size, lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH', todo.length)))) return;
     fillRun = { done: 0, total: byCall.size, changed: 0, calls: 0, stop: false, msg: '' };
     let pending: Qso[] = [];
+    let before: Qso[] = [];
     const flush = async () => {
       if (!pending.length) return;
-      await app.updateMany(pending);
+      await app.updateMany(pending, true, before);
       pending = [];
+      before = [];
     };
     try {
       for (const [c, qs] of byCall) {
@@ -229,6 +217,7 @@
           const r = completeFromLookup(q, d, want);
           if (r.fields.length) {
             pending.push(r.qso);
+            before.push(q);
             fillRun.changed++;
           }
         }
@@ -253,11 +242,12 @@
   }
 
   async function deleteSel() {
-    if (!chosen.length) return;
-    if (!(await ask(t('Excluir {0} QSOs do log? Antes é feita uma cópia do banco na pasta de backup, mas no log eles somem.', chosen.length), true))) return;
+    const sel = [...chosen];
+    if (!sel.length) return;
+    if (!(await ask(t('Excluir {0} QSOs do log? Antes é feita uma cópia do banco na pasta de backup, mas no log eles somem.', sel.length), true))) return;
     busy = true;
     try {
-      await app.deleteMany(chosen);
+      await app.deleteMany(sel);
     } finally {
       busy = false;
     }
@@ -269,7 +259,7 @@
     only = '';
   }
   const fmt = (q: Qso) => `${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
-  const qsl = (q: Qso) => [q.lotwRcvd === 'Y' ? 'L' : '', q.qslRcvd === 'Y' ? 'Q' : '', q.eqslRcvd === 'Y' ? 'E' : ''].join('') || '—';
+  const qsl = (q: Qso) => [q.lotwRcvd === 'Y' ? 'L' : '', q.qslRcvd === 'Y' ? 'Q' : '', q.eqslRcvd === 'Y' ? 'E' : '', qrzlogConfirmed(q) ? 'Z' : ''].join('') || '—';
 </script>
 
 <div class="tool">
@@ -305,7 +295,7 @@
   <div class="scroll">
     <table class="grid">
       <thead>
-        <tr><th></th><th>{t('Data / UTC')}</th><th>{t('Indicativo')}</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>MHz</th><th>RST</th><th>{t('Nome')}</th><th>{t('País')}</th><th>Grid</th><th>QSL</th><th></th></tr>
+        <tr><th></th><th>{t('Data / UTC')}</th><th>{t('Indicativo')}</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>MHz</th><th>RST</th><th>{t('Nome')}</th><th>{t('País')}</th><th>Grid</th><th title={t('L = LoTW, Q = cartão, E = eQSL, Z = QRZ.com')}>QSL</th><th></th></tr>
       </thead>
       <tbody>
         {#each shown as q (q.id)}
@@ -315,7 +305,7 @@
             <td class="c">{q.call}</td>
             <td>{q.band}</td>
             <td>{q.mode}</td>
-            <td class="mono">{q.freq?.toFixed(3) ?? ''}</td>
+            <td class="mono">{fmtMhz(q.freq)}</td>
             <td class="mono">{q.rstSent ?? ''}/{q.rstRcvd ?? ''}</td>
             <td>{q.name ?? ''}</td>
             <td>{q.country ?? ''}</td>

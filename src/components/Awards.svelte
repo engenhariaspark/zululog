@@ -1,13 +1,14 @@
 <script lang="ts">
   import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
-  import { AWARDS, VUCC_BANDS, awardBands, awardTotals, computeAward, gridsWorked, isClosed, isSat, type AwardDef, type ConfirmBy } from '../lib/awards';
+  import { AWARDS, VUCC_BANDS, awardBands, awardProgress, awardTotals, computeAward, gridsWorked, isClosed, isSat, type AwardDef, type ConfirmBy } from '../lib/awards';
   import { REF_SOURCES } from '../lib/reflists';
   import { refLists } from '../lib/reflists.svelte';
   import { customAwards } from '../lib/customawards.svelte';
   import { CUSTOM_TEMPLATES, importCustom, type CustomAward } from '../lib/customawards';
   import { pickTextFile } from '../lib/fileio';
   import { ask } from '../lib/ask.svelte';
+  import { fold } from '../lib/text';
   import CustomAwardForm from './CustomAwardForm.svelte';
   import GridMap from './GridMap.svelte';
 
@@ -31,13 +32,16 @@
   }
 
   const refs = $derived(def.refList ? refLists.get(def.refList) : undefined);
-  const bands = $derived(awardBands(def));
+  const allBands = $derived(awardBands(def));
   const items = $derived(computeAward(def, app.log, by, app.cty.entities, refs));
-  const tot = $derived(awardTotals(items, bands));
+  const tot = $derived(awardTotals(items, allBands));
+  /** No VUCC as bandas de micro-ondas só aparecem quando há QSO nelas. */
+  const bands = $derived(def.bandGoals ? allBands.filter((b) => def.bandGoals![b] >= 25 || tot.perBand[b].w) : allBands);
+  const progress = $derived(awardProgress(def, tot));
   const total = $derived(isClosed(def, refs) ? items.length : def.total);
   const filtered = $derived(
     items.filter((it) => {
-      if (search && !it.label.toUpperCase().includes(search.toUpperCase()) && !it.key.includes(search.toUpperCase())) return false;
+      if (search && !fold(it.label).includes(fold(search)) && !fold(it.key).includes(fold(search))) return false;
       if (show === 'faltam') return it.status === 'none';
       if (show === 'semconf') return it.status === 'W';
       if (show === 'tenho') return it.status !== 'none';
@@ -129,8 +133,8 @@
         >{view === 'mapa' ? t('grids trabalhados') : t('trabalhados{0}', total ? t(' de {0}', total.toLocaleString(LOCALE)) : '')}</span
       >
       <span class="goal" title={def.hint}>
-        <span class="track"><span class="fill" style:width="{Math.min(100, (tot.confirmed / Math.max(1, def.goal)) * 100)}%"></span></span>
-        <small>{def.hint}</small>
+        <span class="track"><span class="fill" style:width="{progress.pct}%"></span></span>
+        <small>{progress.band ? `${progress.band === 'SAT' ? t('Satélite') : progress.band}: ${progress.have}/${progress.goal} · ` : ''}{def.hint}</small>
       </span>
     </div>
     <div class="filters">

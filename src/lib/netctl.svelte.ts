@@ -31,7 +31,13 @@ export interface NetInfo {
   freq: string;
   mode: string;
   started: string;
+  /** A estação como estava ao começar: trocar de perfil depois não muda quem fez a rodada. */
+  station?: { call: string; grid: string; txPwr: number; extra: Record<string, string> };
+  /** Banda de quando começou, se a frequência não disser. */
+  band?: string;
 }
+
+const stationNow = () => ({ call: app.station.call, grid: app.station.grid, txPwr: app.station.txPwr, extra: stationExtra(app.station) });
 
 const KEY = 'zululog.net';
 
@@ -60,6 +66,8 @@ class NetControl {
     this.info.started = new Date().toISOString().slice(0, 19) + 'Z';
     if (!this.info.freq && app.draft.freq) this.info.freq = app.draft.freq;
     if (!this.info.mode) this.info.mode = app.draft.mode;
+    this.info.station = stationNow();
+    this.info.band = app.draft.band;
     this.save();
   }
 
@@ -131,45 +139,62 @@ class NetControl {
     this.save();
   }
 
-  /** QSOs da rodada (quem não saiu sem falar conta igual: entrou na frequência). */
-  toQsos(): Qso[] {
+  /** O QSO de um participante (quem não saiu sem falar conta igual: entrou na frequência). */
+  private toQso(c: CheckIn): Qso {
     const mhz = Number(this.info.freq.replace(',', '.'));
     const freq = isFinite(mhz) && mhz > 0 ? mhz : undefined;
-    const band = bandOf(freq) ?? app.draft.band;
+    const band = bandOf(freq) ?? this.info.band ?? app.draft.band;
+    const st = this.info.station?.call ? this.info.station : stationNow();
     const mode = this.info.mode || 'SSB';
     const rst = defaultRst(mode);
-    return this.list
-      .filter((c) => !c.logged)
-      .map((c) => ({
-        call: c.call,
-        start: c.time,
-        band,
-        mode,
-        freq,
-        rstSent: rst,
-        rstRcvd: rst,
-        name: c.name || undefined,
-        qth: c.qth || undefined,
-        grid: c.grid || undefined,
-        comment: [this.info.name ? `NET ${this.info.name}` : 'NET', c.note].filter(Boolean).join(' · '),
-        stationCall: app.station.call || undefined,
-        myGrid: app.station.grid || undefined,
-        txPwr: app.station.txPwr || undefined,
-        extra: { ...stationExtra(app.station) },
-      }));
+    return {
+      call: c.call,
+      start: c.time,
+      band,
+      mode,
+      freq,
+      rstSent: rst,
+      rstRcvd: rst,
+      name: c.name || undefined,
+      qth: c.qth || undefined,
+      grid: c.grid || undefined,
+      comment: [this.info.name ? `NET ${this.info.name}` : 'NET', c.note].filter(Boolean).join(' · '),
+      stationCall: st.call || undefined,
+      myGrid: st.grid || undefined,
+      txPwr: st.txPwr || undefined,
+      extra: { ...st.extra },
+    };
   }
 
+  private busy = false;
+
+  /**
+   * Grava no log quem ainda não foi. Cada um é marcado assim que entra: se parar no meio, a próxima
+   * tentativa segue de onde parou, e quem fez check-in durante a gravação fica para a próxima.
+   */
   async logAll(): Promise<number> {
-    const qs = this.toQsos();
-    for (const q of qs) await app.addQso(q);
-    for (const c of this.list) c.logged = true;
-    this.save();
-    return qs.length;
+    if (this.busy) return 0;
+    this.busy = true;
+    let n = 0;
+    try {
+      for (const id of this.list.filter((c) => !c.logged).map((c) => c.id)) {
+        const c = this.list.find((x) => x.id === id);
+        if (!c || c.logged) continue;
+        await app.addQso(this.toQso($state.snapshot(c) as CheckIn));
+        const now = this.list.find((x) => x.id === id);
+        if (now) now.logged = true;
+        this.save();
+        n++;
+      }
+      return n;
+    } finally {
+      this.busy = false;
+    }
   }
 
   clear() {
     this.list = [];
-    this.info = { ...this.info, started: '' };
+    this.info = { ...this.info, started: '', station: undefined, band: undefined };
     this.save();
   }
 }

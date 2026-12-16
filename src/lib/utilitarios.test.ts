@@ -77,14 +77,14 @@ describe('relatórios', () => {
 
 describe('página web', () => {
   it('traz números, recentes e a busca', () => {
-    const html = buildWebPage([q('PY2AA', '2026-01-01T10:00:00Z', { dxcc: 108, country: 'Brazil', lotwRcvd: 'Y' })], st, { title: '', recent: 10, search: true, hideTime: false, lang: 'pt' });
+    const html = buildWebPage([q('PY2AA', '2026-01-01T10:00:00Z', { dxcc: 108, country: 'Brazil', lotwRcvd: 'Y' })], st, { title: '', recent: 10, search: true, hideTime: false, lang: 'pt', station: '' });
     expect(html).toContain('<h1>PR8EP</h1>');
     expect(html).toContain('PY2AA|2026-01-01|20m|SSB');
     expect(html).toContain('10:00Z');
     expect(html).not.toContain('</script><script'); // um só script
   });
   it('não deixa fechar o script pelo conteúdo do log', () => {
-    const html = buildWebPage([q('PY2AA', '2026-01-01T10:00:00Z', { country: '</script>' })], st, { title: '', recent: 0, search: true, hideTime: true, lang: 'en' });
+    const html = buildWebPage([q('PY2AA', '2026-01-01T10:00:00Z', { country: '</script>' })], st, { title: '', recent: 0, search: true, hideTime: true, lang: 'en', station: '' });
     expect(html.split('</script>').length).toBe(2);
   });
 });

@@ -6,10 +6,9 @@ import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
 import { AlertDedupe, DEFAULT_RULES, alertText, ruleMatches, type AlertRule } from './clusteralert';
-import { alertFor, matrixIndex, type Alert, type Matrix } from './worked';
+import { alertFor, matrixIndex, type Alert } from './worked';
 import { beep, flash } from './decodes.svelte';
 import type { SpotItem } from './spots';
-import type { CallInfo } from './types';
 import { t } from './i18n';
 
 export interface AlertSettings {
@@ -45,8 +44,8 @@ class AlertStore {
   /** Alertas que ainda não foram vistos (para o número no botão). */
   unseen = $state(0);
   private dedupe = new AlertDedupe();
-  private index: ((info: Pick<CallInfo, 'dxcc' | 'name'>) => Matrix) | null = null;
-  private indexLen = -1;
+  /** Refeito sempre que o log muda: QSO novo, editado, confirmado ou outro arquivo de log. */
+  private index = $derived(matrixIndex(app.log));
 
   save() {
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
@@ -55,11 +54,6 @@ class AlertStore {
   private worth(s: SpotItem): { alert?: Alert; country: string } {
     const info = app.lookup(s.call);
     if (!info) return { country: '' };
-    // o índice do log só é refeito quando o log muda de tamanho
-    if (!this.index || this.indexLen !== app.log.length) {
-      this.index = matrixIndex(app.log);
-      this.indexLen = app.log.length;
-    }
     return { alert: alertFor(this.index(info), s.band, s.mode), country: info.name };
   }
 

@@ -254,7 +254,15 @@
       ctx.strokeStyle = '#22d3ee';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
-      for (const off of offs) {
+      // a rota que cruza ±180° continua do outro lado do mapa, mesmo com uma cópia só do mundo
+      const whole = offs.length === 1 && 360 * s <= W + 1;
+      ctx.save();
+      if (whole) {
+        ctx.beginPath();
+        ctx.rect(X(-180), 0, 360 * s, H);
+        ctx.clip();
+      }
+      for (const off of whole ? [-360, 0, 360] : offs) {
         ctx.beginPath();
         let prev: number | undefined;
         let base = 0;
@@ -270,6 +278,7 @@
         }
         ctx.stroke();
       }
+      ctx.restore();
       ctx.setLineDash([]);
     }
 
@@ -366,6 +375,7 @@
   }
 
   function down(e: MouseEvent) {
+    if (e.button !== 0) return;
     const p = rel(e);
     drag = { x: p.x, y: p.y, cx, cy, moved: false };
   }
@@ -383,9 +393,11 @@
     tip = n ? { x: p.x, y: p.y, text: n.label + (n.kind === 'spot' ? t(' — clique para ir') : '') } : null;
   }
   function up(e: MouseEvent) {
+    // só o botão esquerdo leva o rádio para o spot
+    if (e.button !== 0) return;
     const was = drag;
     drag = null;
-    if (was?.moved) return;
+    if (!was || was.moved) return;
     const p = rel(e);
     const n = nearest(p.x, p.y);
     if (n?.spot) app.takeSpot(n.spot);

@@ -1,6 +1,7 @@
 /** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
 import { parseAdif, recordToQso, qsoToRecord } from './adif';
 import { modeGroup } from './bands';
+import { isSat } from './entity';
 import type { Qso } from './types';
 
 export interface QslSettings {
@@ -8,12 +9,11 @@ export interface QslSettings {
   lotwPassword: string;
   tqslPath: string;
   location: string;
-  /** última data (AAAA-MM-DD) em que baixamos confirmações do LoTW */
-  lotwSince: string;
+  /** última busca de confirmações (AAAA-MM-DD) de cada serviço + conta + arquivo de log */
+  since: Record<string, string>;
   eqslUser: string;
   eqslPassword: string;
   eqslNick: string;
-  eqslSince: string;
   /** token pessoal do Club Log (cl_…), criado em Settings → API */
   clublogToken: string;
   /** indicativo do log no ClubLog (vazio = o da estação) */
@@ -24,11 +24,12 @@ export interface QslSettings {
   clublogWait: number;
   /** chave de API do logbook do QRZ.com (não é a senha) */
   qrzlogKey: string;
-  qrzlogSince: string;
   /** Wavelog/Cloudlog no servidor do próprio radioamador */
   wavelogUrl: string;
   wavelogKey: string;
   wavelogStation: string;
+  /** destino usado até a 0.31.5, quando a marca no QSO não dizia para onde foi */
+  wavelogFirst?: string;
   /** Ham365 (antigo HRDlog.net): indicativo e código de envio (upload code) */
   hrdlogCall: string;
   hrdlogCode: string;
@@ -39,17 +40,15 @@ export const emptyQsl: QslSettings = {
   lotwPassword: '',
   tqslPath: '',
   location: '',
-  lotwSince: '',
+  since: {},
   eqslUser: '',
   eqslPassword: '',
   eqslNick: '',
-  eqslSince: '',
   clublogToken: '',
   clublogCall: '',
   clublogStop: '',
   clublogWait: 0,
   qrzlogKey: '',
-  qrzlogSince: '',
   wavelogUrl: '',
   wavelogKey: '',
   wavelogStation: '1',
@@ -68,6 +67,10 @@ export interface Confirmation {
   date?: string;
   /** campos que a confirmação traz e o QSO pode não ter */
   fields: Record<string, string>;
+  /** dois QSOs do log servem igualmente: fica para o operador decidir */
+  ambiguous?: boolean;
+  /** satélite (SAT_NAME) quando a confirmação é de QSO por satélite; '' = não disse qual */
+  sat?: string;
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
@@ -78,7 +81,7 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
     const q = recordToQso(r);
     if (!q) continue;
     const fields: Record<string, string> = {};
-    for (const k of ['STATE', 'CNTY', 'IOTA', 'GRIDSQUARE', 'CQZ', 'ITUZ', 'DXCC']) if (r[k]) fields[k] = r[k];
+    for (const k of ['STATE', 'CNTY', 'IOTA', 'GRIDSQUARE', 'CQZ', 'ITUZ', 'DXCC', 'COUNTRY']) if (r[k]) fields[k] = r[k];
     out.push({
       call: q.call,
       start: q.start,
@@ -86,10 +89,13 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
       mode: q.mode,
       date: which === 'lotw' ? r.QSLRDATE : r.QSLRDATE ?? r.RCVD_DATE,
       fields,
+      ...(isSat(q) || r.SAT_NAME ? { sat: satKey(r.SAT_NAME) } : {}),
     });
   }
   return out;
 }
+
+const satKey = (s: string | undefined) => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 const base = (c: string) => {
   const parts = c.toUpperCase().split('/');
@@ -98,22 +104,36 @@ const base = (c: string) => {
 
 /**
  * Acha no log o QSO da confirmação: mesmo indicativo (sem /P etc.), mesma banda,
- * mesmo grupo de modo e horário com diferença de até 30 minutos.
+ * mesmo grupo de modo e horário com diferença de até 30 minutos. Vale o mais perto no horário;
+ * no empate, o de indicativo igual e depois o de modo igual. Se ainda sobrar mais de um, com
+ * horários diferentes (ou satélites diferentes), devolve 'ambiguous': escolher pela ordem da lista confirmaria o QSO errado.
  */
-export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | undefined {
-  const list = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
+export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | 'ambiguous' | undefined {
+  const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
+  const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
+  // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa
+  const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat));
+  const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!qSat(q));
+  return nearest(list.filter(alike), c) ?? nearest(list.filter((q) => !alike(q)), c);
+}
+
+function nearest(list: Qso[], c: Confirmation): Qso | 'ambiguous' | undefined {
   const t = Date.parse(c.start);
-  let best: Qso | undefined;
+  let best: Qso[] = [];
   let bestDiff = 30 * 60_000 + 1;
   for (const q of list) {
     if (q.band !== c.band || modeGroup(q.mode) !== modeGroup(c.mode)) continue;
     const d = Math.abs(Date.parse(q.start) - t);
     if (d < bestDiff) {
       bestDiff = d;
-      best = q;
-    }
+      best = [q];
+    } else if (d === bestDiff) best.push(q);
   }
-  return best;
+  for (const same of [(q: Qso) => q.call.toUpperCase() === c.call.toUpperCase(), (q: Qso) => q.mode === c.mode]) {
+    if (best.length > 1 && best.some(same)) best = best.filter(same);
+  }
+  // o mesmo QSO gravado duas vezes (mesmo horário) não é dúvida: vale o primeiro
+  return best.some((q) => q.start !== best[0].start || satKey(q.extra?.SAT_NAME) !== satKey(best[0].extra?.SAT_NAME)) ? 'ambiguous' : best[0];
 }
 
 export function indexByCall(log: Qso[]): Map<string, Qso[]> {
@@ -127,7 +147,6 @@ export function indexByCall(log: Qso[]): Map<string, Qso[]> {
   return m;
 }
 
-/** Aplica as confirmações; devolve só os QSOs que mudaram (cópias novas). */
 /** O QSO já estava confirmado por este serviço? */
 export function confirmedBy(q: Qso, which: QslService): boolean {
   if (which === 'lotw') return q.lotwRcvd === 'Y';
@@ -135,6 +154,7 @@ export function confirmedBy(q: Qso, which: QslService): boolean {
   return q.extra?.QRZCOM_QSO_DOWNLOAD_STATUS === 'Y';
 }
 
+/** Aplica as confirmações; devolve só os QSOs que mudaram (cópias novas). */
 export function applyConfirmations(
   log: Qso[],
   confs: Confirmation[],
@@ -145,8 +165,8 @@ export function applyConfirmations(
   const missing: Confirmation[] = [];
   for (const c of confs) {
     const orig = matchConfirmation(log, c, idx);
-    if (!orig) {
-      missing.push(c);
+    if (!orig || orig === 'ambiguous') {
+      missing.push(orig ? { ...c, ambiguous: true } : c);
       continue;
     }
     const cur = changed.get(orig) ?? { ...orig, extra: { ...orig.extra } };
@@ -159,18 +179,32 @@ export function applyConfirmations(
       cur.extra.QRZCOM_QSO_DOWNLOAD_STATUS = 'Y';
       if (c.date) cur.extra.QRZCOM_QSO_DOWNLOAD_DATE = c.date;
     } else {
+      // só o recebido: o nosso cartão pode nunca ter sido mandado
       cur.eqslRcvd = 'Y';
-      cur.eqslSent = 'Y';
       if (c.date) cur.extra.EQSL_QSLRDATE = c.date;
     }
     if (c.fields.STATE && !cur.extra.STATE) cur.extra.STATE = c.fields.STATE;
     if (c.fields.CNTY && !cur.extra.CNTY) cur.extra.CNTY = c.fields.CNTY;
     if (c.fields.IOTA && !cur.extra.IOTA) cur.extra.IOTA = c.fields.IOTA;
     if (c.fields.GRIDSQUARE && !cur.grid) cur.grid = c.fields.GRIDSQUARE;
+    const num = (k: string, max: number) => {
+      const n = Number(c.fields[k]);
+      return Number.isInteger(n) && n > 0 && n <= max ? n : undefined;
+    };
+    if (!cur.dxcc && num('DXCC', 999)) {
+      cur.dxcc = num('DXCC', 999);
+      cur.country ||= c.fields.COUNTRY || undefined;
+    }
+    cur.cqz ||= num('CQZ', 40);
+    cur.ituz ||= num('ITUZ', 90);
     const same =
       orig.lotwRcvd === cur.lotwRcvd &&
       orig.eqslRcvd === cur.eqslRcvd &&
       orig.grid === cur.grid &&
+      orig.dxcc === cur.dxcc &&
+      orig.country === cur.country &&
+      orig.cqz === cur.cqz &&
+      orig.ituz === cur.ituz &&
       JSON.stringify(orig.extra) === JSON.stringify(cur.extra) &&
       orig.lotwSent === cur.lotwSent &&
       orig.eqslSent === cur.eqslSent;

@@ -33,7 +33,8 @@ function num(s: string): number | undefined {
 
 /** Lê o solarxml.php do hamqsl.com. */
 export function parseSolarXml(xml: string): Solar | null {
-  if (!/<solardata>/i.test(xml)) return null;
+  // sem o fechamento, a resposta veio cortada: melhor ficar com a leitura anterior
+  if (!/<solardata>[\s\S]*<\/solardata>/i.test(xml)) return null;
   const by = new Map<string, BandCond>();
   for (const m of xml.matchAll(/<band name="([^"]+)" time="(day|night)">([^<]*)<\/band>/gi)) {
     const b = by.get(m[1]) ?? { band: m[1], day: '', night: '' };

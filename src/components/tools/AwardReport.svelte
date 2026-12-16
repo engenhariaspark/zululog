@@ -5,6 +5,7 @@
   import { AWARDS, awardBands, type AwardDef, type ConfirmBy } from '../../lib/awards';
   import { customAwards } from '../../lib/customawards.svelte';
   import { refLists } from '../../lib/reflists.svelte';
+  import { fromStation, ownCalls } from '../../lib/entity';
   import { awardReport, awardReportCsv, awardReportHtml } from '../../lib/reports';
   import { printHtml } from '../../lib/qslprint';
   import { saveTextFile } from '../../lib/fileio';
@@ -21,13 +22,18 @@
   let onlyConf = $state(true);
   let band = $state('');
   let group = $state<'' | 'PHONE' | 'CW' | 'DIGI'>('');
+  // QSOs feitos com outro indicativo próprio (portátil, outro titular): todos, com a coluna, ou só um
+  let own = $state('');
+  const owns = $derived(ownCalls(app.log));
+  const log = $derived(fromStation(app.log, own));
+  const st = $derived(own ? { ...app.station, call: own } : app.station);
   function pick(a: string) {
     id = a;
     by = { ...(defs.find((x) => x.id === a) ?? AWARDS[0]).confirm };
     if (band && !awardBands(def).includes(band)) band = '';
   }
 
-  const rows = $derived(awardReport(def, app.log, by, onlyConf, band, group ? (q) => modeGroup(q.mode) === group : undefined, refs));
+  const rows = $derived(awardReport(def, log, by, onlyConf, band, group ? (q) => modeGroup(q.mode) === group : undefined, refs, app.cty.entities));
   const conf = $derived(rows.filter((r) => r.confirmed).length);
   const name = $derived(def.name);
   const subtitle = $derived(
@@ -35,7 +41,7 @@
   );
 
   async function csv() {
-    const f = `${name}-${app.station.call || 'zululog'}-${new Date().toISOString().slice(0, 10)}.csv`.replace(/[\\/]/g, '-');
+    const f = `${name}-${st.call || 'zululog'}-${new Date().toISOString().slice(0, 10)}.csv`.replace(/[\\/]/g, '-');
     const p = await saveTextFile(t('Salvar relatório'), f, 'csv', awardReportCsv(rows));
     if (p) app.notify(t('Relatório salvo em {0}', p));
   }
@@ -56,6 +62,7 @@
         ><option value="">{t('Todos')}</option><option value="PHONE">{t('Fonia')}</option><option value="CW">CW</option><option value="DIGI">{t('Digitais')}</option></select
       ></label
     >
+    {#if owns.length > 1}<label>{t('Estação')}<select bind:value={own}><option value="">{t('Todas')}</option>{#each owns as c (c)}<option>{c}</option>{/each}</select></label>{/if}
     <span class="hint">{t('Vale:')}</span>
     {#if def.refList || def.custom}<label class="ck"><input type="checkbox" bind:checked={by.worked} /> {t('Só o QSO')}</label>{/if}
     <label class="ck"><input type="checkbox" bind:checked={by.lotw} /> LoTW</label>
@@ -66,7 +73,7 @@
 
   <div class="scroll">
     <table class="grid">
-      <thead><tr><th>#</th><th>{t('Item')}</th><th>{t('Código')}</th><th>{t('Indicativo')}</th><th>{t('Data')}</th><th>UTC</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>{t('Confirmação')}</th></tr></thead>
+      <thead><tr><th>#</th><th>{t('Item')}</th><th>{t('Código')}</th><th>{t('Indicativo')}</th>{#if owns.length > 1}<th>{t('Estação')}</th>{/if}<th>{t('Data')}</th><th>UTC</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>{t('Confirmação')}</th></tr></thead>
       <tbody>
         {#each rows as r, i (r.key)}
           <tr>
@@ -74,6 +81,7 @@
             <td>{r.label}</td>
             <td class="mono">{r.key}</td>
             <td class="c">{r.qso.call}</td>
+            {#if owns.length > 1}<td class="mono">{r.qso.stationCall ?? ''}</td>{/if}
             <td class="mono">{r.qso.start.slice(0, 10)}</td>
             <td class="mono">{r.qso.start.slice(11, 16)}</td>
             <td>{r.qso.band}</td>
@@ -81,7 +89,7 @@
             <td class:ok={r.confirmed}>{r.confirmed ? r.via : '—'}</td>
           </tr>
         {:else}
-          <tr><td colspan="9" class="hint" style="padding:14px">{t('Nada para este diploma com esses filtros.')}</td></tr>
+          <tr><td colspan="10" class="hint" style="padding:14px">{t('Nada para este diploma com esses filtros.')}</td></tr>
         {/each}
       </tbody>
     </table>
@@ -90,7 +98,7 @@
   <div class="row">
     <span class="hint grow">{t('{0}: {1} itens · {2} confirmados', name, rows.length.toLocaleString(LOCALE), conf)}</span>
     <button disabled={!rows.length} onclick={csv}>{t('Salvar CSV (Excel)')}</button>
-    <button class="primary" disabled={!rows.length} onclick={() => printHtml(awardReportHtml(def, rows, app.station, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
+    <button class="primary" disabled={!rows.length} onclick={() => printHtml(awardReportHtml(def, rows, st, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
   </div>
 </div>
 

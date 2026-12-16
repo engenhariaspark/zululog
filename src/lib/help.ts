@@ -60,7 +60,7 @@ export const HELP: HelpTopic[] = [
     group: 'Log',
     title: 'Importar e exportar ADIF',
     body: `<p><b>Importar log</b> junta o arquivo ao log, sem duplicar (mesmo indicativo, data/hora até o minuto, banda e modo). As confirmações (LoTW, eQSL, cartão) que vierem no arquivo são mantidas.</p>
-<p>Aceita <b>ADIF</b>, <b>CSV</b> (planilha do Excel: a primeira linha diz as colunas — Indicativo/Call, Data, Hora, Frequência ou Banda, Modo, RST, Nome… em português ou inglês, com vírgula ou ponto e vírgula; data como 10/12/2026 ou 2026-12-10) e <b>Cabrillo</b> (log de concurso: a troca vai em STX/SRX e o nome do concurso em CONTEST_ID). Colunas que o ZuluLog não reconhece são avisadas no fim.</p>
+<p>Aceita <b>ADIF</b>, <b>CSV</b> (planilha do Excel: a primeira linha diz as colunas — Indicativo/Call, Data, Hora, Frequência ou Banda, Modo, RST, Nome… em português ou inglês, com vírgula ou ponto e vírgula; data como 10/12/2026 ou 2026-12-10; hora em UTC, ou com o fuso junto, como 19:00-03:00, que o ZuluLog passa para UTC) e <b>Cabrillo</b> (log de concurso: a troca vai em STX/SRX e o nome do concurso em CONTEST_ID). Colunas que o ZuluLog não reconhece são avisadas no fim.</p>
 <p><b>Exportar ADIF</b> grava o log inteiro. Para exportar só uma parte, use <b>Utilitários → Gerenciador de QSOs</b>, filtre e clique em <b>Exportar ADIF</b>.</p>`,
   },
   {
@@ -87,8 +87,8 @@ export const HELP: HelpTopic[] = [
     id: 'perfis',
     group: 'Começando',
     title: 'Perfis de estação e outro arquivo de log',
-    body: `<p><b>Perfis</b>: em <b>Configurações → Estação</b>, <b>+ Novo perfil</b> copia a estação atual; dê um nome (Casa, Portátil, POTA, outro indicativo) e mude o que for diferente — indicativo, grid, local, equipamento, POTA/SOTA/IOTA. Com mais de um perfil aparece um seletor na barra de cima para trocar com um clique. Cada perfil lembra o <b>Station Location</b> do TQSL usado no LoTW. Os QSOs novos levam os dados do perfil ativo; os já gravados não mudam.</p>
-<p><b>Outro arquivo de log</b>: em <b>Configurações → Banco de dados</b>, <b>Novo log…</b> cria um arquivo separado (expedição, concurso, outro indicativo) e <b>Abrir outro log…</b> abre um existente. O ZuluLog recarrega com ele; o nome aparece no rodapé, e o backup dele vai numa subpasta com o mesmo nome. <b>Voltar ao log principal</b> volta ao <code>zululog.db</code>. Banco de outro programa (como o do Log4OM) não é aberto: exporte um ADIF nele e importe aqui.</p>`,
+    body: `<p><b>Perfis</b>: em <b>Configurações → Estação</b>, <b>+ Novo perfil</b> copia a estação atual; dê um nome (Casa, Portátil, POTA, outro indicativo) e mude o que for diferente — indicativo, grid, local, equipamento, POTA/SOTA/IOTA. Com mais de um perfil aparece um seletor na barra de cima para trocar com um clique. Cada perfil lembra o <b>Station Location</b> do TQSL usado no LoTW; num perfil novo, escolha o dele no QSL Manager antes de enviar. Os QSOs novos levam os dados do perfil ativo; os já gravados não mudam.</p>
+<p><b>Outro arquivo de log</b>: em <b>Configurações → Banco de dados</b>, <b>Novo log…</b> cria um arquivo separado (expedição, concurso, outro indicativo) e <b>Abrir outro log…</b> abre um existente. O ZuluLog recarrega com ele; o nome aparece no rodapé, e o backup dele vai numa subpasta só dele (o nome do log e um código do caminho, para dois logs de mesmo nome não se misturarem). <b>Voltar ao log principal</b> volta ao <code>zululog.db</code>. Banco de outro programa (como o do Log4OM) não é aberto: exporte um ADIF nele e importe aqui.</p>`,
   },
   {
     id: 'radio',
@@ -213,9 +213,9 @@ export const HELP: HelpTopic[] = [
     id: 'diplomas',
     group: 'QSL e diplomas',
     title: 'Diplomas e relatório',
-    body: `<p>A aba <b>Diplomas</b> mostra DXCC, WAZ, WAS, WAC, WPX, IOTA, POTA, SOTA, WWFF, USA-CA (condados dos EUA) e VUCC por banda: <b>W</b> = trabalhado, <b>C</b> = confirmado. Escolha o que vale como confirmação (LoTW, cartão, eQSL; no POTA/SOTA/WWFF basta o QSO, porque vale o log do ativador).</p>
+    body: `<p>A aba <b>Diplomas</b> mostra DXCC, DXCC Satélite (QSOs por satélite contam só nele), WAZ, WAS, WAC, WPX, IOTA, POTA, SOTA, WWFF, USA-CA (condados dos EUA) e VUCC por banda: <b>W</b> = trabalhado, <b>C</b> = confirmado. Escolha o que vale como confirmação (LoTW, cartão, eQSL; no POTA/SOTA/WWFF basta o QSO, porque vale o log do ativador).</p>
 <p><b>POTA, SOTA e WWFF</b>: a referência vem dos campos POTA_REF, SOTA_REF e WWFF_REF (ou SIG + SIG_INFO); parque duplo ("US-0001,US-0002") conta os dois. O botão <b>Baixar lista</b> traz a lista oficial (pota.app, sota.org.uk, wwff.co) com os nomes e os que faltam; ela fica guardada no computador. Sem a lista aparecem só os trabalhados.</p>
-<p><b>VUCC</b>: grids de 4 letras em 6 m para cima, com a coluna <b>SAT</b> para satélite (PROP_MODE = SAT). <b>Mapa de grids</b> pinta os quadrados no mapa (azul trabalhado, verde confirmado); dá para ver também HF ou uma banda só. Roda do mouse aproxima, duplo clique volta para a sua região.</p>
+<p><b>VUCC</b>: grids de 4 letras em 6 m para cima, com a coluna <b>SAT</b> para satélite (PROP_MODE = SAT). A meta é de cada banda (100 em 6 m, 2 m e satélite; 50 em 1,25 m e 70 cm…), como a ARRL pede. <b>Mapa de grids</b> pinta os quadrados no mapa (azul trabalhado, verde confirmado); dá para ver também HF ou uma banda só. Roda do mouse aproxima, duplo clique volta para a sua região.</p>
 <p><b>Diplomas seus</b>: o <b>＋</b> depois das abas cria um diploma (da LABRE, de um clube, de um estado…): escolha o campo do QSO que conta (STATE, CNTY, SIG_INFO, indicativo, grid, comentário ou outro campo ADIF), como compara (igual, começa com, contém), filtros (SIG, país, data) e cole a lista "CÓDIGO;Nome". Há modelos prontos (Estados do Brasil, Áreas de prefixo do Brasil). <b>Exportar</b> salva um .json para mandar a outros colegas, que abrem pelo <b>＋</b>.</p>
 <p><b>Utilitários → Relatório de diplomas</b> lista, para cada item, o QSO que comprova (preferindo o LoTW), por banda e modo, para imprimir em PDF ou salvar em CSV (abre no Excel).</p>`,
   },

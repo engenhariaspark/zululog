@@ -13,7 +13,7 @@
   let showMissing = $state(false);
 
   const r = $derived(qsl.report);
-  const rows = $derived(r ? (onlyNew ? r.rows.filter((x) => x.tags.length) : r.rows) : []);
+  const rows = $derived(r ? (onlyNew && r.service !== 'eqsl' ? r.rows.filter((x) => x.tags.length) : r.rows) : []);
   const close = () => (qsl.report = null);
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit' });
 
@@ -69,10 +69,13 @@
     {#if r.missing.length}
       <div class="miss">
         <button class="ghost small" onclick={() => (showMissing = !showMissing)}
-          >{showMissing ? t('Esconder') : r.missing.length === 1 ? t('1 confirmação sem QSO no log') : t('{0} confirmações sem QSO no log', r.missing.length)}</button
+          >{showMissing ? t('Esconder') : r.missing.length === 1 ? t('1 confirmação sem QSO certo no log') : t('{0} confirmações sem QSO certo no log', r.missing.length)}</button
         >
         {#if showMissing}
           <p class="note">{t('O serviço confirmou, mas o ZuluLog não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.')}</p>
+          {#if r.missing.some((c) => c.ambiguous)}
+            <p class="note">{t('“Dois QSOs possíveis”: há dois QSOs no log à mesma distância desse horário. Veja qual é o certo e marque a confirmação nele (editar o QSO).')}</p>
+          {/if}
           <div class="wrap small">
             <table>
               <tbody>
@@ -83,6 +86,7 @@
                     <td class="mono call">{c.call}</td>
                     <td class="mono">{c.band}</td>
                     <td class="mono">{c.mode}</td>
+                    <td>{c.ambiguous ? t('Dois QSOs possíveis') : ''}</td>
                   </tr>
                 {/each}
               </tbody>

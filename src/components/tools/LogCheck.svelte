@@ -4,6 +4,7 @@
   import { ask } from '../../lib/ask.svelte';
   import { ISSUE_LABEL, checkLog, countByKind, fixBand, type IssueKind } from '../../lib/logcheck';
   import type { Qso } from '../../lib/types';
+  import { fmtMhz } from '../../lib/bands';
 
   /** Conferir o log: repetidos e QSOs com cara de erro, com a correção de cada tipo. */
   let minutes = $state(10);
@@ -16,9 +17,9 @@
   let busy = $state(false);
 
   const HELP: Record<IssueKind, string> = {
-    dup: t('Mesmo indicativo, banda e modo a poucos minutos um do outro (acontece ao importar o mesmo ADIF duas vezes). O primeiro de cada grupo fica.'),
+    dup: t('Mesmo indicativo, banda e modo a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). O primeiro de cada grupo fica.'),
     freq: t('A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário.'),
-    future: t('A data é depois de hoje: relógio do PC errado no dia do QSO ou data digitada errada.'),
+    future: t('A data ou a hora é depois de agora: relógio do PC errado no dia do QSO ou data digitada errada.'),
     old: t('Data vazia ou muito antiga: erro de importação.'),
     call: t('O indicativo não tem cara de indicativo (falta o número, tem espaço ou letra demais).'),
     grid: t('O grid não está no formato Maidenhead (ex.: GI75 ou GI75os).'),
@@ -48,6 +49,8 @@
     try {
       await app.updateMany(fixed);
       app.notify(t('{0} QSOs corrigidos', fixed.length));
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       busy = false;
     }
@@ -60,6 +63,8 @@
     try {
       await app.updateMany(fixed);
       app.notify(t('{0} QSOs corrigidos', fixed.length));
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       busy = false;
     }
@@ -67,7 +72,11 @@
 
   async function del(q: Qso) {
     if (!(await ask(t('Excluir o QSO com {0} de {1}? Vai para a lixeira.', q.call, fmt(q)), true))) return;
-    await app.deleteQso(q);
+    try {
+      await app.deleteQso(q);
+    } catch (e) {
+      app.notify(t('Não consegui excluir: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+    }
   }
 </script>
 
@@ -105,7 +114,7 @@
             <td class="c">{i.qso.call}</td>
             <td>{i.qso.band}</td>
             <td>{i.qso.mode}</td>
-            <td class="mono">{i.qso.freq?.toFixed(3) ?? ''}</td>
+            <td class="mono">{fmtMhz(i.qso.freq)}</td>
             <td>{i.qso.country ?? ''}</td>
             <td class="mono">{[i.qso.lotwRcvd === 'Y' ? 'L' : '', i.qso.qslRcvd === 'Y' ? 'Q' : '', i.qso.eqslRcvd === 'Y' ? 'E' : ''].join('') || '—'}</td>
             <td class:ok={i.keep}>{i.why}</td>

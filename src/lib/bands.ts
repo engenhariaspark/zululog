@@ -17,7 +17,18 @@ export const BANDS: { band: string; lo: number; hi: number; dial: number }[] = [
   { band: '2m', lo: 144.0, hi: 148.0, dial: 144.174 },
   { band: '1.25m', lo: 222.0, hi: 225.0, dial: 222.065 },
   { band: '70cm', lo: 420.0, hi: 450.0, dial: 432.174 },
+  { band: '33cm', lo: 902.0, hi: 928.0, dial: 902.1 },
   { band: '23cm', lo: 1240.0, hi: 1300.0, dial: 1296.174 },
+  { band: '13cm', lo: 2300.0, hi: 2450.0, dial: 2304.1 },
+  { band: '9cm', lo: 3300.0, hi: 3500.0, dial: 3400.1 },
+  { band: '6cm', lo: 5650.0, hi: 5925.0, dial: 5760.1 },
+  { band: '3cm', lo: 10000.0, hi: 10500.0, dial: 10368.1 },
+  { band: '1.25cm', lo: 24000.0, hi: 24250.0, dial: 24048.1 },
+  { band: '6mm', lo: 47000.0, hi: 47200.0, dial: 47088.1 },
+  { band: '4mm', lo: 75500.0, hi: 81000.0, dial: 76032.1 },
+  { band: '2.5mm', lo: 119980.0, hi: 123000.0, dial: 122250.1 },
+  { band: '2mm', lo: 134000.0, hi: 149000.0, dial: 134928.1 },
+  { band: '1mm', lo: 241000.0, hi: 250000.0, dial: 241000.0 },
 ];
 
 /** Bandas que aparecem no quadro de "já trabalhado" (HF + 6 m + 2 m). */
@@ -26,6 +37,21 @@ export const MATRIX_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '
 export function bandOf(mhz: number | undefined): string | undefined {
   if (mhz === undefined || !isFinite(mhz)) return undefined;
   return BANDS.find((b) => mhz >= b.lo && mhz <= b.hi)?.band;
+}
+
+/** Frequência como foi gravada: 3 casas no mínimo (14.200), até 6 quando há (14.074025). */
+export function fmtMhz(mhz: number | undefined): string {
+  if (mhz === undefined || !isFinite(mhz)) return '';
+  return mhz.toFixed(6).replace(/0{1,3}$/, '');
+}
+
+/**
+ * Frequência escrita sem dizer a unidade: MHz ("14.074") ou kHz ("14074"). Um número grande é kHz,
+ * a não ser que só caia numa banda de micro-ondas em MHz ("2400.05", "10489.6").
+ */
+export function toMhz(n: number): number {
+  if (n <= 1000) return n;
+  return !bandOf(n / 1000) && bandOf(n) ? n : n / 1000;
 }
 
 export interface ModeDef {
@@ -67,6 +93,13 @@ export function modeGroup(mode: string): 'PHONE' | 'CW' | 'DIGI' {
   return 'DIGI';
 }
 
+/** Submodos do ADIF que aparecem como nome do modo (PSK63, MFSK16, FST4…): de quem são. */
+const MFSK_SUB = /^(FSQCALL|FST4W?|FT[24]|JS8|JTMS|MFSK\d+L?|Q65)$/;
+const PSK_SUB = /^(8PSK\d\w*|Q?PSK\d\w*|PSKAM\d+|PSKFEC31|FSK31|SIM31)$/;
+function parentMode(sub: string): string | undefined {
+  return MFSK_SUB.test(sub) ? 'MFSK' : PSK_SUB.test(sub) ? 'PSK' : undefined;
+}
+
 /** Converte modo/submodo do ADIF para o modo que mostramos. */
 export function fromAdifMode(mode: string, submode?: string): { mode: string; submode?: string } {
   const m = mode.toUpperCase();
@@ -74,8 +107,8 @@ export function fromAdifMode(mode: string, submode?: string): { mode: string; su
   if (s) {
     const bySub = MODES.find((d) => d.adifMode === m && d.adifSubmode === s);
     if (bySub) return { mode: bySub.mode };
-    // MFSK e PSK sem tabela: usa o submodo como nome do modo
-    if (m === 'MFSK' || m === 'PSK') return { mode: s };
+    // outros submodos conhecidos de MFSK e PSK: o submodo vira o nome do modo (toAdifMode desfaz)
+    if (parentMode(s) === m) return { mode: s };
   }
   return { mode: m, submode: s };
 }
@@ -84,7 +117,9 @@ export function fromAdifMode(mode: string, submode?: string): { mode: string; su
 export function toAdifMode(mode: string, submode?: string): { mode: string; submode?: string } {
   const def = modeDef(mode);
   if (def) return { mode: def.adifMode, submode: def.adifSubmode ?? submode };
-  return { mode: mode.toUpperCase(), submode };
+  const up = mode.toUpperCase();
+  const parent = parentMode(up);
+  return parent ? { mode: parent, submode: up } : { mode: up, submode };
 }
 
 export function defaultRst(mode: string): string {

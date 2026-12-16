@@ -2,12 +2,13 @@
   import { t } from '../../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../../lib/app.svelte';
-  import { KOCH, MORSE, duration, kochGroups, play, qsoDrill, randomCall, score } from '../../lib/cw';
+  import { KOCH, MORSE, duration, kochGroups, play, qsoDrill, randomCall, score, trainerSettings } from '../../lib/cw';
 
   /** Treino de CW: método Koch, indicativos (do seu log também), trechos de QSO e texto livre. */
   type Mode = 'koch' | 'calls' | 'qso' | 'free';
-  const KEY = 'zululog.cw';
-  let s = $state({ mode: 'koch' as Mode, lesson: 2, wpm: 20, eff: 12, hz: 650, groups: 10, vol: 40, free: 'CQ CQ DE PR8EP PR8EP K', ...JSON.parse(localStorage.getItem(KEY) ?? '{}') });
+  const KEY = 'zululog.cw.treino';
+  const DEF = { mode: 'koch' as Mode, lesson: 2, wpm: 20, eff: 12, hz: 650, groups: 10, vol: 40, free: 'CQ CQ DE PR8EP PR8EP K' };
+  let s = $state(trainerSettings(DEF, localStorage.getItem(KEY) ?? localStorage.getItem('zululog.cw')));
   $effect(() => localStorage.setItem(KEY, JSON.stringify(s)));
 
   let sent = $state('');

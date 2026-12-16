@@ -25,23 +25,32 @@ export function sunAltitude(lat: number, lon: number, sun: { lat: number; lon: n
   return Math.asin(Math.max(-1, Math.min(1, s))) / RAD;
 }
 
-/** Pontos do círculo máximo entre a e b (para desenhar o caminho curto). */
+/**
+ * Pontos do círculo máximo entre a e b (para desenhar o caminho curto). Anda de `a` na direção de `b`
+ * com vetores perpendiculares: não perde precisão perto do antípoda, onde dividir por sen(d) daria lixo.
+ * No antípoda exato qualquer direção serve: vai pelo norte.
+ */
 export function greatCircle(a: { lat: number; lon: number }, b: { lat: number; lon: number }, n = 96): { lat: number; lon: number }[] {
-  const φ1 = a.lat * RAD,
-    λ1 = a.lon * RAD,
-    φ2 = b.lat * RAD,
-    λ2 = b.lon * RAD;
-  const dd =
-    2 * Math.asin(Math.sqrt(Math.sin((φ2 - φ1) / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin((λ2 - λ1) / 2) ** 2));
-  if (dd < 1e-9) return [a, b];
+  type V = [number, number, number];
+  const vec = (p: { lat: number; lon: number }): V => [Math.cos(p.lat * RAD) * Math.cos(p.lon * RAD), Math.cos(p.lat * RAD) * Math.sin(p.lon * RAD), Math.sin(p.lat * RAD)];
+  const dot = (p: V, q: V) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const u = vec(a);
+  const v = vec(b);
+  const cos = dot(u, v);
+  // parte de b perpendicular a a
+  let w: V = [v[0] - cos * u[0], v[1] - cos * u[1], v[2] - cos * u[2]];
+  let sin = Math.hypot(...w);
+  const dist = Math.atan2(sin, cos);
+  if (dist < 1e-9) return [a, b];
+  if (sin < 1e-9) {
+    // norte visto de a (no polo, qualquer lado)
+    w = [-Math.sin(a.lat * RAD) * Math.cos(a.lon * RAD), -Math.sin(a.lat * RAD) * Math.sin(a.lon * RAD), Math.cos(a.lat * RAD)];
+    sin = Math.hypot(...w);
+  }
   const out: { lat: number; lon: number }[] = [];
   for (let i = 0; i <= n; i++) {
-    const f = i / n;
-    const A = Math.sin((1 - f) * dd) / Math.sin(dd);
-    const B = Math.sin(f * dd) / Math.sin(dd);
-    const x = A * Math.cos(φ1) * Math.cos(λ1) + B * Math.cos(φ2) * Math.cos(λ2);
-    const y = A * Math.cos(φ1) * Math.sin(λ1) + B * Math.cos(φ2) * Math.sin(λ2);
-    const z = A * Math.sin(φ1) + B * Math.sin(φ2);
+    const t = (i / n) * dist;
+    const [x, y, z] = [0, 1, 2].map((k) => Math.cos(t) * u[k] + (Math.sin(t) / sin) * w[k]);
     out.push({ lat: Math.atan2(z, Math.hypot(x, y)) / RAD, lon: Math.atan2(y, x) / RAD });
   }
   return out;

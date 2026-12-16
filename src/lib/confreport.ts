@@ -4,6 +4,7 @@
  */
 import { modeGroup } from './bands';
 import type { Confirmation, QslService } from './qsl';
+import { entityKeys, isSat } from './entity';
 import type { Qso } from './types';
 import { isConfirmed } from './worked';
 
@@ -28,12 +29,11 @@ export interface ConfReport {
   newMode: number;
 }
 
-const entity = (q: Qso): string => (q.dxcc ? `#${q.dxcc}` : (q.country ?? '').trim().toUpperCase());
-
 /**
  * `before`: o log antes do download; `fresh`: os QSOs (já atualizados) que confirmaram agora.
  * Conta como "novo" quando, antes, nenhum QSO daquele país (e banda/grupo de modo) estava
- * confirmado para o DXCC (LoTW ou cartão). Confirmação só do eQSL não conta para o DXCC.
+ * confirmado para o DXCC (LoTW ou cartão). Confirmação só do eQSL não conta para o DXCC, nem QSO por
+ * satélite (é outro diploma). Sem banda ou modo no QSO, não há "banda nova" nem "modo novo".
  */
 export function confirmationReport(
   service: QslService,
@@ -42,11 +42,12 @@ export function confirmationReport(
   missing: Confirmation[] = [],
   when = new Date().toISOString(),
 ): ConfReport {
+  const entity = entityKeys([...before, ...fresh]);
   const ent = new Set<string>();
   const band = new Set<string>();
   const mode = new Set<string>();
   for (const q of before) {
-    if (!isConfirmed(q)) continue;
+    if (!isConfirmed(q) || isSat(q)) continue;
     const e = entity(q);
     if (!e) continue;
     ent.add(e);
@@ -60,7 +61,7 @@ export function confirmationReport(
   for (const q of [...fresh].sort((a, b) => a.start.localeCompare(b.start))) {
     const tags: ConfTag[] = [];
     const e = entity(q);
-    if (e && isConfirmed(q)) {
+    if (e && isConfirmed(q) && !isSat(q)) {
       const kb = `${e}|${q.band}`;
       const km = `${e}|${modeGroup(q.mode)}`;
       if (!ent.has(e)) {
@@ -68,12 +69,12 @@ export function confirmationReport(
         ent.add(e);
         newDxcc++;
       }
-      if (!band.has(kb)) {
+      if (q.band && !band.has(kb)) {
         tags.push('banda');
         band.add(kb);
         newBand++;
       }
-      if (!mode.has(km)) {
+      if (q.mode && !mode.has(km)) {
         tags.push('modo');
         mode.add(km);
         newMode++;

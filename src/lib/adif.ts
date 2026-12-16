@@ -9,11 +9,40 @@ export interface AdifFile {
   records: AdifRecord[];
 }
 
+/** Fim do valor que começa em `from`, com o tamanho contado em letras ou em bytes UTF-8 (-1 = passa do fim do texto). */
+function valueEnd(text: string, from: number, len: number, unit: 'letra' | 'byte'): number {
+  let i = from;
+  let n = 0;
+  while (n < len && i < text.length) {
+    const c = text.codePointAt(i)!;
+    n += unit === 'letra' ? 1 : c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    i += c > 0xffff ? 2 : 1;
+  }
+  return n < len ? -1 : i;
+}
+
+/** Depois do valor só pode vir espaço e outro campo (ou o fim do arquivo). */
+const NEXT_FIELD = /\s*(?:<[A-Za-z0-9_]+[:>]|$)/y;
+function endsWell(text: string, at: number): boolean {
+  NEXT_FIELD.lastIndex = at;
+  return NEXT_FIELD.test(text);
+}
+
 /**
- * Lê um texto ADIF. O tamanho de cada campo é contado em caracteres;
- * se o arquivo vier com tamanho em bytes (UTF-8 com acento), o valor é
- * corrigido procurando o próximo '<' de campo.
+ * Onde termina o valor. Cada programa conta o tamanho de um jeito (letras, letras do Windows em que um
+ * emoji vale 2, ou bytes do UTF-8): vale a contagem que cai certinho no próximo campo. Se nenhuma cai,
+ * o tamanho está errado, e o valor para no próximo campo.
  */
+function fieldEnd(text: string, from: number, len: number): number {
+  const byLetter = valueEnd(text, from, len, 'letra');
+  for (const end of [byLetter, from + len, valueEnd(text, from, len, 'byte')]) if (end >= 0 && end <= text.length && endsWell(text, end)) return end;
+  const value = text.slice(from, byLetter < 0 ? undefined : byLetter);
+  for (let lt = value.indexOf('<'); lt >= 0; lt = value.indexOf('<', lt + 1))
+    if (/^<[A-Za-z0-9_]+[:>]/.test(text.slice(from + lt, from + lt + 60))) return from + lt;
+  return from + value.length;
+}
+
+/** Lê um texto ADIF. */
 export function parseAdif(text: string): AdifFile {
   const header: AdifRecord = {};
   const records: AdifRecord[] = [];
@@ -36,11 +65,9 @@ export function parseAdif(text: string): AdifFile {
     if (m[2] === undefined) continue;
     const len = Number(m[2]);
     const startData = tag.lastIndex;
-    let value = text.substr(startData, len);
-    // tamanho em bytes: o valor por caracteres "come" o próximo campo
-    const lt = value.indexOf('<');
-    if (lt >= 0 && /^<[A-Za-z0-9_]+[:>]/.test(text.slice(startData + lt))) value = value.slice(0, lt);
-    tag.lastIndex = startData + value.length;
+    const end = fieldEnd(text, startData, len);
+    const value = text.slice(startData, end);
+    tag.lastIndex = end;
     (inHeader ? header : cur)[name] = value.trim();
   }
   if (!inHeader && Object.keys(cur).length && cur.CALL) records.push(cur);
@@ -85,7 +112,9 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
   const call = r.CALL?.toUpperCase();
   const start = adifDateTime(r.QSO_DATE, r.TIME_ON);
   if (!call || !start) return undefined;
-  const freq = num(r.FREQ);
+  // 0 é como alguns programas gravam "não sei"; negativa não existe
+  const mhz = num(r.FREQ);
+  const freq = mhz !== undefined && mhz > 0 ? mhz : undefined;
   const { mode, submode } = fromAdifMode(r.MODE ?? '', r.SUBMODE);
   const extra: Record<string, string> = {};
   for (const [k, v] of Object.entries(r)) if (!KNOWN.has(k) && v !== '') extra[k] = v;
@@ -190,6 +219,11 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
     lines.push(Object.entries(r).map(([k, v]) => field(k, v)).join(' ') + ' <EOR>');
   }
   return lines.join('\n') + '\n';
+}
+
+/** Chave sem o modo, para o QSO que veio só como "digital" (DG do Cabrillo). */
+export function dupKeyNoMode(q: Pick<Qso, 'call' | 'start' | 'band'>): string {
+  return `${q.call}|${q.start.slice(0, 16)}|${q.band}`;
 }
 
 /** Chave para achar QSO repetido na importação: indicativo, data/hora (minuto), banda e modo. */

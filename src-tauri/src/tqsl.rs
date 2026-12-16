@@ -112,10 +112,19 @@ fn station_blocks(xml: &str) -> Vec<(usize, usize, String)> {
 /// grava no station_data uma cópia do local com o nome sem acento e devolve esse nome.
 /// A cópia é refeita a cada envio, para seguir o local original se ele for alterado.
 pub fn alias_in_xml(xml: &str, location: &str) -> Option<(String, String)> {
-    let alias = ascii_name(location);
+    let mut alias = ascii_name(location);
     let blocks = station_blocks(xml);
     let (s, e, _) = blocks.iter().find(|b| b.2 == location)?.clone();
     let original = &xml[s..e];
+    // já existe um local com o nome sem acento: igual, serve; diferente, pode ser um que o
+    // operador criou no TQSL, então não mexemos nele e a cópia ganha outro nome
+    let body = |b: &(usize, usize, String)| xml[b.0..b.1].split_once('>').map(|x| x.1.trim().to_string());
+    if let Some(b) = blocks.iter().find(|b| b.2 == alias) {
+        if body(b) == body(&(s, e, String::new())) {
+            return Some((alias, xml.to_string()));
+        }
+        alias.push_str(" ZuluLog");
+    }
     // troca só o atributo name da cópia
     let n = original.find("name=\"")? + 6;
     let q = original[n..].find('"')? + n;
@@ -244,5 +253,12 @@ mod tests {
         let (_, de_novo) = alias_in_xml(&novo, loc).unwrap();
         assert_eq!(parse_locations(&de_novo).len(), 3);
         assert!(alias_in_xml(&x, "Não existe").is_none());
+        // o local sem acento é outro, do operador: fica como está
+        let y = "<StationDataFile>\n<StationData name=\"São Luís\"><CALL>PR8EP</CALL></StationData>\n<StationData name=\"Sao Luis\"><CALL>PR8XX</CALL></StationData>\n</StationDataFile>\n";
+        let (a, n) = alias_in_xml(y, "São Luís").unwrap();
+        assert_eq!(a, "Sao Luis ZuluLog");
+        assert!(n.contains("<StationData name=\"Sao Luis\"><CALL>PR8XX</CALL>"));
+        assert!(n.contains("<StationData name=\"Sao Luis ZuluLog\"><CALL>PR8EP</CALL>"));
+        assert_eq!(alias_in_xml(&n, "São Luís").unwrap().1, n);
     }
 }

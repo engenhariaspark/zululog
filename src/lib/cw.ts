@@ -15,6 +15,22 @@ export const MORSE: Record<string, string> = {
 /** Ordem do método Koch (a mesma do LCWO). */
 export const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'.split('');
 
+/** O texto como sai em Morse: sem acento e sem os caracteres que não têm código (os espaços ficam). */
+export function morseText(text: string): string {
+  return [...text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()].filter((c) => MORSE[c] || /\s/.test(c)).join('');
+}
+
+/** Configuração do treino guardada → só os campos dele, do tipo certo (a chave antiga era a do manipulador). */
+export function trainerSettings<T extends Record<string, unknown>>(def: T, saved: string | null): T {
+  let v: Record<string, unknown> = {};
+  try {
+    v = (JSON.parse(saved ?? 'null') as Record<string, unknown> | null) ?? {};
+  } catch {
+    /* começa do padrão */
+  }
+  return Object.fromEntries(Object.entries(def).map(([k, d]) => [k, typeof v[k] === typeof d ? v[k] : d])) as T;
+}
+
 /** Elementos com duração em "unidades": tom (true) ou silêncio (false). */
 export interface Element {
   on: boolean;
@@ -27,7 +43,7 @@ export interface Element {
  */
 export function toElements(text: string): Element[] {
   const out: Element[] = [];
-  const words = text.toUpperCase().trim().split(/\s+/).filter(Boolean);
+  const words = morseText(text).trim().split(/\s+/).filter(Boolean);
   words.forEach((w, wi) => {
     const letters = [...w].filter((c) => MORSE[c]);
     letters.forEach((c, li) => {
@@ -98,12 +114,12 @@ export function qsoDrill(my: string, r: Rand = Math.random, fromLog: string[] = 
 }
 
 /**
- * Compara o que foi enviado com o que o aluno escreveu, letra a letra (sem contar espaços).
+ * Compara o que foi tocado com o que o aluno escreveu, letra a letra (sem contar espaços).
  * Usa a distância de edição para não punir duas vezes uma letra pulada.
  */
 export function score(sent: string, typed: string): { right: number; total: number; pct: number } {
-  const a = sent.toUpperCase().replace(/\s+/g, '');
-  const b = typed.toUpperCase().replace(/\s+/g, '');
+  const a = morseText(sent).replace(/\s+/g, '');
+  const b = morseText(typed).replace(/\s+/g, '');
   const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
   for (let j = 1; j <= b.length; j++) dp[0][j] = j;
   for (let i = 1; i <= a.length; i++)

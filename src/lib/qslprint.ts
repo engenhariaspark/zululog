@@ -5,6 +5,7 @@
 import { t } from './i18n';
 import { isTauri } from './store';
 import { addressLines } from './station';
+import { fmtMhz } from './bands';
 import type { Qso, Station } from './types';
 
 // ---------- folhas de etiquetas ----------
@@ -104,11 +105,14 @@ export function maxRowsFor(l: LabelLayout): number {
   return Math.max(1, Math.floor((l.h - 13) / 3.6));
 }
 
-/** Junta os QSOs do mesmo indicativo (e do mesmo QSL via) em grupos de até `per`. */
-export function groupForLabels(qsos: Qso[], per: number): Qso[][] {
+/** O indicativo usado no QSO (PR8EP/P…); sem ele gravado, o da estação ativa. */
+export const ownCall = (q: Qso, active = '') => (q.stationCall?.trim() || active).toUpperCase();
+
+/** Junta os QSOs do mesmo indicativo, do mesmo QSL via e feitos com o mesmo indicativo nosso, em grupos de até `per`. */
+export function groupForLabels(qsos: Qso[], per: number, active = ''): Qso[][] {
   const by = new Map<string, Qso[]>();
   for (const q of [...qsos].sort((a, b) => a.call.localeCompare(b.call) || a.start.localeCompare(b.start))) {
-    const k = `${q.call}|${qslVia(q)}`;
+    const k = `${q.call}|${qslVia(q)}|${ownCall(q, active)}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(q);
   }
   const out: Qso[][] = [];
@@ -137,16 +141,17 @@ export function footerFor(group: Qso[], custom: string): string {
   return group.every((q) => q.qslRcvd === 'Y') ? 'TNX QSL · 73' : 'PSE QSL TNX · 73';
 }
 
+/** Só o RST gravado: sem ele vai um traço, nunca um 59 inventado. */
 function rstOf(q: Qso) {
-  return q.rstSent || (/^(SSB|AM|FM)$/.test(q.mode) ? '59' : /^(FT8|FT4|JT65|JT9|MSK144|Q65)$/.test(q.mode) ? '' : '599');
+  return q.rstSent?.trim() || '—';
 }
 
 export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions, layouts: LabelLayout[] = allLayouts()): string {
   const l = layouts.find((x) => x.id === o.layout) ?? LABEL_LAYOUTS[0];
   const showRst = o.showRst !== false;
-  const band = (q: Qso) => (o.showFreq && q.freq ? q.freq.toFixed(3) : q.band.toUpperCase());
+  const band = (q: Qso) => (o.showFreq && q.freq ? fmtMhz(q.freq) : q.band.toUpperCase());
   const per = Math.max(1, Math.min(o.perLabel, maxRowsFor(l)));
-  const groups = groupForLabels(qsos, per);
+  const groups = groupForLabels(qsos, per, station.call);
   const perPage = l.cols * l.rows;
   const skip = Math.max(0, Math.min(perPage - 1, Math.floor(o.skip)));
   const slots = groups.length + skip;
@@ -171,7 +176,7 @@ export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions, layou
         `<div class="lb" style="left:${(l.left + c * l.hPitch + o.dx).toFixed(2)}mm;top:${(l.top + r * l.vPitch + o.dy).toFixed(2)}mm;width:${l.w}mm;height:${l.h}mm">` +
           `<div class="to"><span>To: <b>${esc(g[0].call)}</b></span>${via ? `<span class="via">via ${esc(via)}</span>` : ''}</div>` +
           `<table><tr><th>DATE</th><th>UTC</th><th>${o.showFreq ? 'MHz' : 'BAND'}</th><th>MODE</th>${showRst ? '<th>RST</th>' : ''}</tr>${rows}</table>` +
-          `<div class="ft"><span>${esc(footerFor(g, o.footer))}</span><span>de ${esc(station.call)}</span></div></div>`,
+          `<div class="ft"><span>${esc(footerFor(g, o.footer))}</span><span>de ${esc(ownCall(g[0], station.call))}</span></div></div>`,
       );
     }
     out.push(`<section class="pg">${cells.join('')}</section>`);
@@ -273,7 +278,7 @@ function cardHtml(g: Qso[], st: Station, d: CardDesign): string {
   const rows = g
     .map(
       (q) =>
-        `<tr><td>${qslDate(q.start)}</td><td>${qslTime(q.start)}</td><td>${esc(q.freq ? q.freq.toFixed(3) : q.band.toUpperCase())}</td><td>${esc(qslMode(q))}</td><td>${esc(rstOf(q))}</td><td>${q.qslRcvd === 'Y' ? 'TNX' : 'PSE'}</td></tr>`,
+        `<tr><td>${qslDate(q.start)}</td><td>${qslTime(q.start)}</td><td>${esc(q.freq ? fmtMhz(q.freq) : q.band.toUpperCase())}</td><td>${esc(qslMode(q))}</td><td>${esc(rstOf(q))}</td><td>${q.qslRcvd === 'Y' ? 'TNX' : 'PSE'}</td></tr>`,
     )
     .join('');
   const shade = Math.max(0, Math.min(100, d.boxShade)) / 100;
@@ -282,7 +287,7 @@ function cardHtml(g: Qso[], st: Station, d: CardDesign): string {
     : `<div class="bg def"></div>`;
   return (
     `<div class="card">${bg}` +
-    `<div class="call" style="${callPos};${side};color:${esc(d.callColor)};${mv(d.callDx, d.callDy)}${d.font ? `font-family:${esc(d.font)};` : ''}${d.callSize ? `font-size:${Number(d.callSize)}pt;` : ''}">${esc(st.call)}</div>` +
+    `<div class="call" style="${callPos};${side};color:${esc(d.callColor)};${mv(d.callDx, d.callDy)}${d.font ? `font-family:${esc(d.font)};` : ''}${d.callSize ? `font-size:${Number(d.callSize)}pt;` : ''}">${esc(ownCall(g[0], st.call))}</div>` +
     `<div class="lines" style="${linesPos};${side};color:${esc(d.textColor)};${mv(d.linesDx, d.linesDy)}${d.linesSize ? `font-size:${Number(d.linesSize)}pt;` : ''}">${d.lines
       .split('\n')
       .filter((x) => x.trim())
@@ -296,7 +301,7 @@ function cardHtml(g: Qso[], st: Station, d: CardDesign): string {
 }
 
 export function cardsHtml(qsos: Qso[], st: Station, d: CardDesign): string {
-  const groups = groupForLabels(qsos, 4);
+  const groups = groupForLabels(qsos, 4, st.call);
   const cards = groups.map((g) => cardHtml(g, st, d));
   let body: string;
   let pageCss: string;

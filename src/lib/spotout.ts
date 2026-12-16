@@ -1,5 +1,15 @@
 /** Mandar spot para o cluster: "DX <kHz> <indicativo> <comentário>". */
 
+/** O que o formulário traz: tudo do QSO de agora ou tudo do último gravado, nunca meio a meio. */
+export function spotDefaults(
+  draft: { call: string; freq: string; mode: string },
+  last: { call: string; freq?: number; mode: string } | undefined,
+  rigMhz: number,
+): { call: string; mhz: number; mode: string } {
+  if (draft.call) return { call: draft.call, mhz: Number(draft.freq.replace(',', '.')) || rigMhz, mode: draft.mode };
+  return { call: last?.call ?? '', mhz: last?.freq ?? 0, mode: last?.mode ?? '' };
+}
+
 /** Monta o comando; devolve '' se faltar algo. */
 export function spotCommand(freqMhz: number, call: string, comment: string): string {
   const c = call.trim().toUpperCase();

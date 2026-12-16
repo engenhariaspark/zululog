@@ -9,7 +9,17 @@
 
   let trash = $state<TrashItem[]>([]);
   let trashAll = $state(false);
-  const loadTrash = async () => (trash = await app.trash().catch(() => []));
+  let trashErr = $state('');
+  let trashBad = $state(0);
+  const loadTrash = async () => {
+    try {
+      trash = await app.trash();
+      trashBad = app.trashSkipped;
+      trashErr = '';
+    } catch (e) {
+      trashErr = e instanceof Error ? e.message : String(e);
+    }
+  };
 
   async function restore(id: number | undefined) {
     if (id === undefined) return;
@@ -17,7 +27,7 @@
   }
 
   async function emptyTrash() {
-    if (!(await ask(t('Apagar de vez os {0} QSOs da lixeira? Não tem volta (só pelos backups).', trash.length), true))) return;
+    if (!(await ask(t('Apagar de vez os {0} QSOs da lixeira? Não tem volta (só pelos backups).', trash.length + trashBad), true))) return;
     await app.emptyTrash();
     await loadTrash();
   }
@@ -113,7 +123,7 @@
 
   <h3>{t('Outro arquivo de log')}</h3>
   <p class="note">
-    {#if app.logFile}{t('Aberto agora: {0}. O backup dele vai numa subpasta com esse nome.', app.logLabel)}
+    {#if app.logFile}{t('Aberto agora: {0}. O backup dele vai numa subpasta só dele.', app.logLabel)}
     {:else}{t('Aberto agora: o log principal (zululog.db).')}{/if}
     {t('Um log separado serve para expedição, concurso ou outro indicativo sem misturar com o principal. O ZuluLog recarrega ao trocar.')}
   </p>
@@ -199,6 +209,8 @@
 <LockForm />
 
 <h3>{t('Lixeira')}</h3>
+{#if trashErr}<p class="error">{t('Não consegui ler a lixeira: {0}', trashErr)}</p>{/if}
+{#if trashBad}<p class="hint">{t('{0} itens da lixeira não puderam ser lidos (dado estragado no banco); os outros aparecem normalmente.', trashBad)}</p>{/if}
 {#if trash.length}
   <p class="note">{t('QSOs apagados ficam aqui por {0} dias e podem voltar para o log.', KEEP_DAYS)}</p>
   <table class="list">

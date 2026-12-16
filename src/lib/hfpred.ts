@@ -98,6 +98,7 @@ export function predict(a: Pos, b: Pos, sfi: number, k = 2, date = new Date()): 
 export function bestHours(p: HourPred[], band: string, min = 0.5): string {
   const ok = p.filter((x) => (x.bands[band] ?? 0) >= min).map((x) => x.hour);
   if (!ok.length) return '';
+  if (new Set(ok).size === 24) return '24 h';
   // junta horas seguidas (com a volta da meia-noite)
   const runs: [number, number][] = [];
   for (const h of ok) {

@@ -121,14 +121,19 @@ pub fn backup_prune(dir: String, keep: usize) -> Result<Vec<BackupFile>, String>
 /// Copia um backup já feito para outra pasta (nuvem, pendrive) e limpa os antigos de lá.
 /// A cópia vai primeiro para um nome temporário: um pendrive arrancado no meio não deixa
 /// um `zululog-….db` pela metade com cara de backup bom.
+/// `sub`: subpasta de um log que não é o principal, para um não apagar os backups do outro.
 #[tauri::command]
-pub fn backup_copy(src: String, dir: String, keep: usize) -> Result<Vec<BackupFile>, String> {
-    let d = PathBuf::from(dir.trim());
+pub fn backup_copy(src: String, dir: String, sub: Option<String>, keep: usize) -> Result<Vec<BackupFile>, String> {
+    let mut d = PathBuf::from(dir.trim());
     if d.as_os_str().is_empty() {
         return Err("pasta da cópia extra vazia".into());
     }
     if !d.is_dir() {
         return Err(format!("a pasta {} não existe (pendrive fora?)", d.display()));
+    }
+    if let Some(s) = sub.filter(|s| !s.trim().is_empty()) {
+        d = d.join(s.trim());
+        std::fs::create_dir_all(&d).map_err(|e| format!("não criei {}: {e}", d.display()))?;
     }
     let s = PathBuf::from(&src);
     let name = s.file_name().ok_or("backup sem nome")?;
@@ -307,14 +312,20 @@ mod tests {
         }
         let src = a.join("zululog-2026-12-09_1200.db");
         std::fs::write(&src, b"novo-backup").unwrap();
-        let ficou = backup_copy(src.display().to_string(), b.display().to_string(), 2).unwrap();
+        let ficou = backup_copy(src.display().to_string(), b.display().to_string(), None, 2).unwrap();
         let nomes: Vec<_> = ficou.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(nomes, ["zululog-2026-12-09_1200.db", "zululog-2026-12-03_1200.db"]);
         assert_eq!(std::fs::read(b.join("zululog-2026-12-09_1200.db")).unwrap(), b"novo-backup");
         assert!(!b.join("zululog-2026-12-09_1200.db.parcial").exists());
         // pasta que não existe (pendrive fora): erro claro, nada criado
-        let e = backup_copy(src.display().to_string(), base.join("x").display().to_string(), 2).err().expect("devia dar erro");
+        let e = backup_copy(src.display().to_string(), base.join("x").display().to_string(), Some("radio-1".into()), 2).err().expect("devia dar erro");
         assert!(e.contains("não existe"));
+        assert!(!base.join("x").exists());
+        // outro log vai na subpasta dele e não tira os backups do principal
+        let outro = backup_copy(src.display().to_string(), b.display().to_string(), Some("radio-1".into()), 1).unwrap();
+        assert_eq!(outro.len(), 1);
+        assert!(b.join("radio-1").join("zululog-2026-12-09_1200.db").exists());
+        assert_eq!(list_backups(&b.display().to_string()).len(), 2);
         std::fs::remove_dir_all(&base).unwrap();
     }
 }

@@ -2,6 +2,9 @@
   import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import type { Qso } from '../lib/types';
+  import { fold } from '../lib/text';
+  import { fmtMhz } from '../lib/bands';
+  import { qrzlogConfirmed } from '../lib/online';
 
   /** Só os QSOs deste indicativo (aba "Já trabalhado" da tela clássica). */
   let { only = '' }: { only?: string } = $props();
@@ -10,7 +13,7 @@
   let limit = $state(300);
 
   const filtered = $derived.by(() => {
-    const s = search.trim().toUpperCase();
+    const s = fold(search.trim());
     const out: Qso[] = [];
     for (let i = app.log.length - 1; i >= 0; i--) {
       const q = app.log[i];
@@ -20,8 +23,8 @@
         q.call.includes(s) ||
         q.band.toUpperCase() === s ||
         q.mode === s ||
-        (q.country ?? '').toUpperCase().includes(s) ||
-        (q.name ?? '').toUpperCase().includes(s)
+        fold(q.country).includes(s) ||
+        fold(q.name).includes(s)
       )
         out.push(q);
     }
@@ -71,7 +74,7 @@
             <td class="mono call">{q.call}</td>
             <td class="mono">{q.band}</td>
             <td>{q.mode}</td>
-            <td class="mono dim">{q.freq?.toFixed(3) ?? ''}</td>
+            <td class="mono dim">{fmtMhz(q.freq)}</td>
             <td class="mono">{q.rstSent ?? ''}</td>
             <td class="mono">{q.rstRcvd ?? ''}</td>
             <td>{q.name ?? ''}</td>
@@ -81,7 +84,8 @@
               {#if q.lotwRcvd === 'Y'}<span class="tag lotw">{t('LoTW')}</span>{/if}
               {#if q.qslRcvd === 'Y'}<span class="tag qsl">QSL</span>{/if}
               {#if q.eqslRcvd === 'Y'}<span class="tag eqsl">{t('eQSL')}</span>{/if}
-              {#if !confirmed(q) && q.eqslRcvd !== 'Y'}<span class="dim">—</span>{/if}
+              {#if qrzlogConfirmed(q)}<span class="tag eqsl" title={t('Confirmado no QRZ.com Logbook')}>QRZ</span>{/if}
+              {#if !confirmed(q) && q.eqslRcvd !== 'Y' && !qrzlogConfirmed(q)}<span class="dim">—</span>{/if}
             </td>
             <td><button class="ghost edit" onclick={() => (app.editing = { ...q })} title={t('Editar')}>{t('Editar')}</button></td>
           </tr>

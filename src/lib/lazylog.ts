@@ -8,7 +8,7 @@
  *   07 pu8xyz               só os minutos: 13:07 (a hora vem da linha de cima)
  *   7.074 ft8 1320 lu1aaa -10 -12
  */
-import { BANDS, bandOf, defaultRst, modeDef, MODES } from './bands';
+import { BANDS, bandOf, defaultRst, modeDef, MODES, toMhz } from './bands';
 import type { Qso } from './types';
 
 export interface LazyDefaults {
@@ -30,17 +30,24 @@ export function isCall(s: string): boolean {
   return CALL.test(s) && /[A-Z]/.test(s) && /\d/.test(s);
 }
 
+/** A data existe no calendário? (2026-13-01 e 2026-02-31 não) */
+function realDate(d: string): string | undefined {
+  const ms = Date.parse(d + 'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === d ? d : undefined;
+}
+
 function parseDate(s: string): string | undefined {
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) return realDate(`${m[1]}-${m[2]}-${m[3]}`);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if (m) return realDate(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`);
   m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) return realDate(`${m[1]}-${m[2]}-${m[3]}`);
   return undefined;
 }
 
 function nextDay(d: string): string {
+  if (!realDate(d)) return d;
   const x = new Date(d + 'T00:00:00Z');
   x.setUTCDate(x.getUTCDate() + 1);
   return x.toISOString().slice(0, 10);
@@ -114,7 +121,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
       if (/^\d+\.\d+$/.test(tok)) {
         const f = Number(tok);
         // 14.205 = MHz; 14205.0 = kHz
-        const mhz = f > 1000 ? f / 1000 : f;
+        const mhz = toMhz(f);
         const b = bandOf(mhz);
         if (!b) {
           err = `frequência fora das bandas: ${tok}`;
@@ -167,6 +174,10 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
       return;
     }
     if (!call) return; // linha só com banda/modo/hora
+    if (!realDate(date)) {
+      errors.push({ line: lineNo, text: raw, msg: 'falta a data (ex.: date 2026-12-08)' });
+      return;
+    }
     if (hh < 0) {
       errors.push({ line: lineNo, text: raw, msg: 'falta a hora (ex.: 1305)' });
       return;

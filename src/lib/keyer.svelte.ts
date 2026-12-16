@@ -38,7 +38,9 @@ function load(): KeyerSettings {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!v) return def;
     const mem = Array.isArray(v.memories) ? v.memories : [];
-    return { ...def, ...v, memories: DEFAULT_MEMORIES.map((d, i) => ({ ...d, ...(mem[i] ?? {}) })) };
+    // só os campos do manipulador: até a 0.31.5 o treino de CW gravava os dele na mesma chave
+    const own = Object.fromEntries(Object.keys(def).filter((k) => v[k] !== undefined).map((k) => [k, v[k]]));
+    return { ...def, ...own, memories: DEFAULT_MEMORIES.map((d, i) => ({ ...d, ...(mem[i] ?? {}) })) };
   } catch {
     return def;
   }
@@ -51,7 +53,8 @@ class KeyerStore {
   error = $state<string | null>(null);
   /** Texto que está saindo agora (para mostrar na barra). */
   sending = $state('');
-  private pendingLog = false;
+  /** Indicativo do QSO que o {LOG} vai gravar quando a mensagem acabar ('' = nenhum). */
+  private pendingLog = '';
   private started = false;
 
   get viaRig() {
@@ -78,11 +81,19 @@ class KeyerStore {
       this.busy = p.busy;
       if (was && !p.busy) {
         this.sending = '';
-        if (this.pendingLog && !p.error) app.saveSignal++;
-        this.pendingLog = false;
+        this.finishLog(!p.error);
       }
     });
     await this.apply();
+  }
+
+  /** Fim da mensagem com {LOG}: grava, se na tela ainda estiver o QSO de quando ela começou. */
+  private finishLog(ok: boolean) {
+    const call = this.pendingLog;
+    this.pendingLog = '';
+    if (!call || !ok) return;
+    if (app.draft.call === call) app.saveSignal++;
+    else app.notify(t('Não gravei {0}: o indicativo mudou enquanto a mensagem de CW saía', call), 'erro');
   }
 
   /** Liga o manipulador conforme a configuração. */
@@ -121,15 +132,16 @@ class KeyerStore {
     }
     if (!text) return;
     this.sending = text;
-    this.pendingLog = log;
+    // outra mensagem por cima não cancela o {LOG} da que ainda está saindo
+    if (log) this.pendingLog = d.call;
+    else if (!this.busy) this.pendingLog = '';
     if (!isTauri()) {
       // modo navegador: só mostra o que sairia
       this.busy = true;
       setTimeout(() => {
         this.busy = false;
         this.sending = '';
-        if (this.pendingLog) app.saveSignal++;
-        this.pendingLog = false;
+        this.finishLog(true);
       }, 800);
       return;
     }
@@ -143,7 +155,7 @@ class KeyerStore {
       }
     } catch (e) {
       this.sending = '';
-      this.pendingLog = false;
+      this.pendingLog = '';
       this.error = String(e);
       app.notify(t('CW: {0}', String(e)), 'erro');
     }
@@ -155,7 +167,7 @@ class KeyerStore {
   }
 
   async stop() {
-    this.pendingLog = false;
+    this.pendingLog = '';
     this.sending = '';
     if (!isTauri()) {
       this.busy = false;

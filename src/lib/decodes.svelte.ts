@@ -100,7 +100,7 @@ class DecodeStore {
   lastAt = $state(0);
   private seq = 0;
   private highlighted = new Set<string>();
-  private periodAlert: { time: number; best: number } = { time: -1, best: 99 };
+  private periodAlert = { time: -1, best: 99, sound: 99 };
 
   private index = $derived(matrixIndex(app.log));
   private calls = $derived(callIndex(app.log));
@@ -162,11 +162,15 @@ class DecodeStore {
     // só CQ ou me chamando contam como "dá para trabalhar"
     if (!row.msg!.cq && w !== 'ME') return;
     const rank = WORTH_ORDER.indexOf(w);
-    if (this.periodAlert.time !== row.raw.timeMs) this.periodAlert = { time: row.raw.timeMs, best: 99 };
+    if (this.periodAlert.time !== row.raw.timeMs) this.periodAlert = { time: row.raw.timeMs, best: 99, sound: 99 };
+    // o som tem a sua própria vez: um aviso mais importante sem som não cala o seguinte, que tem
+    if (this.cfg.sound && this.cfg.soundOn.includes(w) && rank < this.periodAlert.sound) {
+      this.periodAlert.sound = rank;
+      beep(w);
+    }
     if (rank >= this.periodAlert.best) return;
     this.periodAlert.best = rank;
     this.lastAlert = row;
-    if (this.cfg.sound && this.cfg.soundOn.includes(w)) beep(w);
     if (w === 'ME' || w === 'NEW_ONE') {
       app.notify(`${WORTH_LABEL[w]}: ${row.msg!.call}${row.country ? ' · ' + row.country : ''}`);
       void flash();

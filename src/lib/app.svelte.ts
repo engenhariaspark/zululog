@@ -7,13 +7,14 @@ import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
-import { dupKey, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { rebaseQso } from './qsodiff';
+import { dupKey, dupKeyNoMode, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
-import { bandOf, defaultRst, rigModeFor } from './bands';
+import { bandOf, defaultRst, modeGroup, rigModeFor } from './bands';
 import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
@@ -148,7 +149,14 @@ class AppState {
     this.settingsOpen = true;
   }
 
-  private store!: LogStore;
+  private store: LogStore | undefined;
+  /** O log abriu? Sem ele nada pode ser gravado (a tela avisa). */
+  dbOpen = $state(true);
+  /** O banco, ou um erro que diz o que fazer (nunca perder um QSO calado). */
+  private need(): LogStore {
+    if (!this.store) throw new Error(t('o log não está aberto, nada foi gravado. Feche e abra o ZuluLog'));
+    return this.store;
+  }
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   async init() {
@@ -157,25 +165,28 @@ class AppState {
     const useSaved = saved && saved.date >= BUNDLED_CTY_DATE && CtyDb.parse(saved.text).size > 0;
     this.cty = CtyDb.parse(useSaved ? saved.text : bundledCty);
     this.ctyDate = useSaved ? saved.date : BUNDLED_CTY_DATE;
+    const open = async () => {
+      const s = await openStore();
+      this.log = await s.all();
+      this.store = s;
+      this.storeKind = s.kind;
+    };
     try {
-      this.store = await openStore();
-      this.storeKind = this.store.kind;
-      this.log = await this.store.all();
+      await open();
     } catch (e) {
       if (this.logFile) {
         // o outro arquivo não abriu: volta ao log principal
         localStorage.removeItem(LOGFILE_KEY);
         this.logFile = '';
         try {
-          this.store = await openStore();
-          this.storeKind = this.store.kind;
-          this.log = await this.store.all();
-        } catch {
-          /* o aviso abaixo basta */
+          await open();
+          this.notify(t('Não consegui abrir aquele log ({0}). Voltei ao log principal.', String(e)), 'erro');
+        } catch (e2) {
+          this.notify(t('Não consegui abrir aquele log ({0}) nem o log principal ({1}).', String(e), String(e2)), 'erro');
         }
-        this.notify(t('Não consegui abrir aquele log ({0}). Voltei ao log principal.', String(e)), 'erro');
       } else this.notify(t('Não consegui abrir o log: ') + String(e), 'erro');
     }
+    this.dbOpen = !!this.store;
     this.ready = true;
     const bad = this.store?.skipped ?? [];
     if (bad.length) this.notify(t('{0} QSOs do banco não puderam ser lidos e ficaram de fora (números {1}). O arquivo não foi mexido; os backups guardam esses QSOs.', bad.length, bad.slice(0, 10).join(', ') + (bad.length > 10 ? '…' : '')), 'erro');
@@ -251,6 +262,31 @@ class AppState {
     this.queueWsjtx(adif, null, source);
   }
 
+  /** QSOs que chegaram há pouco de outro programa: chave → número e hora. */
+  private fromOther = new Map<string, { id: number; at: number }>();
+
+  /** A segunda mensagem do mesmo QSO (o ADIF) traz o que a primeira não tinha: concurso, satélite… Só completa. */
+  private async completeFromOther(q: Qso) {
+    const it = this.fromOther.get(dupKey(q));
+    if (!it || Date.now() - it.at > 5 * 60_000) return;
+    await this.locked(async () => {
+      const cur = this.log.find((x) => x.id === it.id);
+      if (!cur) return;
+      const fill = <T extends object>(a: T, b: T): T => {
+        const out = { ...a } as Record<string, unknown>;
+        for (const [k, v] of Object.entries(b)) if (k !== 'id' && k !== 'extra' && v !== undefined && v !== '' && (out[k] === undefined || out[k] === '')) out[k] = v;
+        return out as T;
+      };
+      const out: Qso = { ...fill(cur, q), extra: fill(cur.extra, q.extra) };
+      if (JSON.stringify(out) === JSON.stringify(cur)) return;
+      await this.need().update(out, false);
+      this.log = this.log.map((x) => (x.id === out.id ? out : x));
+    });
+  }
+
+  /** Muda quando o QSO digitado é limpo por fora (WSJT-X): a entrada acerta a RX Freq e a hora de início. */
+  draftCleared = $state(0);
+
   private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null, source = 'WSJT-X') {
     const list: Qso[] = [];
     if (adif) {
@@ -285,7 +321,11 @@ class AppState {
     }
     const seen = new Set(this.log.map(dupKey));
     for (let q of list) {
-      if (!q.band || seen.has(dupKey(q))) continue;
+      if (!q.band) continue;
+      if (seen.has(dupKey(q))) {
+        await this.completeFromOther(q);
+        continue;
+      }
       // o que o operador escreveu no campo vale; o resto vem do QRZ/HamQTH
       if (this.draft.call === q.call) {
         q.name ||= this.draft.name || undefined;
@@ -301,12 +341,15 @@ class AppState {
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;
       seen.add(dupKey(q));
-      const saved = await this.store.add(this.fillEntity(q));
+      const saved = await this.need().add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
+      if (saved.id !== undefined) this.fromOther.set(dupKey(saved), { id: saved.id, at: Date.now() });
+      if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
       for (const h of this.qsoAddedHooks) h(saved);
       if (this.draft.call === q.call && this.wsjtxDraft === q.call) {
         this.clearDraft();
+        this.draftCleared++;
         this.wsjtxDraft = '';
       }
     }
@@ -341,26 +384,58 @@ class AppState {
   qsoAddedHooks: ((q: Qso) => void)[] = [];
 
   async addQso(q: Qso) {
-    const saved = await this.store.add(this.fillEntity(q));
+    const saved = await this.need().add(this.fillEntity(q));
     this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
     this.notify(t('QSO com {0} gravado', q.call));
     for (const h of this.qsoAddedHooks) h(saved);
   }
 
-  async updateQso(q: Qso) {
-    await this.store.update(q);
-    this.log = this.log.map((x) => (x.id === q.id ? q : x)).sort((a, b) => a.start.localeCompare(b.start));
+  /** Uma gravação de cada vez: o operador e a sincronização podem mexer no mesmo QSO. */
+  private writeChain: Promise<unknown> = Promise.resolve();
+  private locked<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.writeChain.then(fn);
+    this.writeChain = p.catch(() => undefined);
+    return p;
+  }
+  private logIdx: { log: Qso[]; map: Map<number | undefined, Qso> } | null = null;
+  /** O QSO como está agora. */
+  private current(id: number | undefined): Qso | undefined {
+    if (id === undefined) return undefined;
+    if (this.logIdx?.log !== this.log) this.logIdx = { log: this.log, map: new Map(this.log.map((x) => [x.id, x])) };
+    return this.logIdx.map.get(id);
+  }
+
+  /** `base`: o QSO como estava ao abrir a edição; só o que mudou dali para cá é gravado. */
+  async updateQso(q: Qso, base?: Qso) {
+    await this.locked(async () => {
+      const cur = this.current(q.id);
+      const out = base && cur ? rebaseQso(base, q, cur) : q;
+      await this.need().update(out);
+      this.log = this.log.map((x) => (x.id === q.id ? out : x)).sort((a, b) => a.start.localeCompare(b.start));
+    });
     this.notify(t('QSO com {0} alterado', q.call));
   }
 
   /**
-   * Grava vários QSOs alterados de uma vez. `history: false` nas confirmações automáticas
+   * Grava vários QSOs alterados de uma vez: se falhar, nenhum é alterado. `history: false` nas confirmações automáticas
    * (LoTW/eQSL/ClubLog/QRZ), que mexem em milhares de QSOs e não precisam de "desfazer".
+   * Grava só o que mudou em relação a `base` (na mesma ordem de `qs`; sem ela, o log de agora):
+   * o que o operador editou enquanto o serviço respondia continua valendo, e QSO apagado não volta.
    */
-  async updateMany(qs: Qso[], history = true) {
-    for (const q of qs) await this.store.update(q, history);
-    const m = new Map(qs.map((q) => [q.id, q]));
-    this.log = this.log.map((x) => m.get(x.id) ?? x);
+  async updateMany(qs: Qso[], history = true, base?: Qso[]) {
+    const from = base ?? qs.map((q) => this.current(q.id));
+    await this.locked(async () => {
+      const outs = new Map<number, Qso>();
+      for (const [i, q] of qs.entries()) {
+        const cur = this.current(q.id);
+        const b = from[i];
+        if (!cur || !b || q.id === undefined) continue;
+        outs.set(q.id, rebaseQso(b, q, outs.get(q.id) ?? cur));
+      }
+      if (!outs.size) return;
+      await this.need().updateMany([...outs.values()], history);
+      this.log = this.log.map((x) => (x.id !== undefined && outs.get(x.id)) || x).sort((a, b) => a.start.localeCompare(b.start));
+    });
   }
 
   /**
@@ -369,19 +444,21 @@ class AppState {
    */
   async deleteMany(qs: Qso[]): Promise<boolean> {
     if (!qs.length) return false;
-    if (this.store.backupTo) {
+    const store = this.need();
+    if (store.backupTo) {
       try {
-        await db.backupNow(this.store.backupTo.bind(this.store), true);
+        await db.backupNow(store.backupTo.bind(store), true);
       } catch (e) {
         this.notify(t('Não apaguei nada: o backup antes de apagar falhou ({0})', String(e)), 'erro');
         return false;
       }
     }
-    const ids = new Set<number>();
-    for (const q of qs) {
-      if (q.id === undefined) continue;
-      await this.store.remove(q.id);
-      ids.add(q.id);
+    const ids = new Set(qs.flatMap((q) => (q.id === undefined ? [] : [q.id])));
+    try {
+      await store.removeMany([...ids]);
+    } catch (e) {
+      this.notify(t('Não apaguei nada: {0}', String(e)), 'erro');
+      return false;
     }
     this.log = this.log.filter((x) => x.id === undefined || !ids.has(x.id));
     this.notify(t('{0} QSOs excluídos (estão na lixeira e no backup)', ids.size));
@@ -392,12 +469,14 @@ class AppState {
   refreshEntity(q: Qso): Qso {
     const info = this.cty.lookup(q.call);
     if (!info) return q;
+    // sem mudança devolve o mesmo QSO: quem chama conta só os que mudaram
+    if (q.country === info.name && q.dxcc === (info.dxcc ?? q.dxcc) && q.cont === info.cont && q.cqz === info.cqz && q.ituz === info.ituz) return q;
     return { ...q, dxcc: info.dxcc ?? q.dxcc, country: info.name, cont: info.cont, cqz: info.cqz, ituz: info.ituz };
   }
 
   async deleteQso(q: Qso) {
     if (q.id === undefined) return;
-    await this.store.remove(q.id);
+    await this.need().remove(q.id);
     this.log = this.log.filter((x) => x.id !== q.id);
     this.notify(t('QSO com {0} excluído (está na lixeira)', q.call));
   }
@@ -407,8 +486,13 @@ class AppState {
     return this.store ? this.store.trash() : Promise.resolve([]);
   }
 
+  /** Itens da lixeira que não deu para ler. */
+  get trashSkipped(): number {
+    return this.store?.trashSkipped ?? 0;
+  }
+
   async restoreQso(id: number): Promise<boolean> {
-    const q = await this.store.restore(id);
+    const q = await this.need().restore(id);
     if (!q) {
       this.notify(t('Esse QSO não está mais na lixeira.'), 'erro');
       return false;
@@ -419,7 +503,7 @@ class AppState {
   }
 
   async emptyTrash() {
-    await this.store.emptyTrash();
+    await this.need().emptyTrash();
     this.notify(t('Lixeira esvaziada'));
   }
 
@@ -452,15 +536,21 @@ class AppState {
     const p = activeProfile(this.profiles);
     this.station = { ...p.station };
     saveStation(this.station);
-    if (p.lotwLocation) this.lotwLocation.set(p.lotwLocation);
+    // vazio também: o local do perfil que saiu assinaria os QSOs deste com a estação errada
+    const had = !!this.lotwLocation.get();
+    this.lotwLocation.set(p.lotwLocation);
     this.saveProfiles();
-    this.notify(t('Perfil: {0} ({1})', p.name, p.station.call || '—'));
+    this.notify(
+      t('Perfil: {0} ({1})', p.name, p.station.call || '—') +
+        (had && !p.lotwLocation ? '. ' + t('Escolha o Station Location do LoTW deste perfil antes de enviar (QSL Manager).') : ''),
+    );
   }
 
-  /** Novo perfil copiando a estação dada; fica ativo. */
+  /** Novo perfil copiando a estação dada; fica ativo. O Station Location do LoTW não é copiado: ele é de outra estação. */
   newProfile(name: string, from: Station) {
     this.profiles = updateProfile(this.profiles, this.profiles.active, { lotwLocation: this.lotwLocation.get() });
-    this.profiles = addProfile(this.profiles, name, from, this.lotwLocation.get());
+    this.profiles = addProfile(this.profiles, name, from);
+    this.lotwLocation.set('');
     this.station = { ...from };
     saveStation(this.station);
     this.saveProfiles();
@@ -478,7 +568,7 @@ class AppState {
       const p = activeProfile(this.profiles);
       this.station = { ...p.station };
       saveStation(this.station);
-      if (p.lotwLocation) this.lotwLocation.set(p.lotwLocation);
+      this.lotwLocation.set(p.lotwLocation);
     }
     this.saveProfiles();
   }
@@ -516,13 +606,17 @@ class AppState {
   async importAdif() {
     const f = await pickTextFile(t('Importar log (ADIF, CSV ou Cabrillo)'), ['adi', 'adif', 'csv', 'txt', 'cbr', 'log']);
     if (!f) return;
+    if (!this.store) return this.notify(t('Não importei nada: o log não está aberto.'), 'erro');
     const fmt = detectFormat(f.name, f.text);
     let records: AdifRecord[];
     let ignored: string[] = [];
-    if (fmt === 'csv') ({ records, ignored } = parseCsv(f.text));
+    let badQuotes: number[] = [];
+    if (fmt === 'csv') ({ records, ignored, badQuotes } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
     else records = parseAdif(f.text).records;
     const seen = new Set(this.log.map(dupKey));
+    const seenDigi = new Set(this.log.filter((q) => modeGroup(q.mode) === 'DIGI').map(dupKeyNoMode));
+    let generic = 0;
     const fresh: Qso[] = [];
     let dups = 0;
     let bad = 0;
@@ -533,11 +627,13 @@ class AppState {
         continue;
       }
       const k = dupKey(q);
-      if (seen.has(k)) {
+      // "digital" sem dizer qual (Cabrillo): já no log como FT8, RTTY… é o mesmo QSO
+      if (seen.has(k) || (q.mode === 'DATA' && seenDigi.has(dupKeyNoMode(q)))) {
         dups++;
         continue;
       }
       seen.add(k);
+      if (q.mode === 'DATA') generic++;
       fresh.push(this.fillEntity(q));
     }
     if (fresh.length) {
@@ -553,17 +649,19 @@ class AppState {
       try {
         this.log = await this.store.addMany(fresh);
       } catch (e) {
-        // parte pode ter entrado: recarrega, senão importar de novo repetiria esses QSOs
+        // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
         const before = this.log.length;
         this.log = await this.store.all().catch(() => this.log);
-        this.notify(t('A importação parou no meio ({0}). Entraram {1} de {2} QSOs; importe o arquivo de novo que os que já entraram são pulados.', String(e), this.log.length - before, fresh.length), 'erro');
+        this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), this.log.length - before, fresh.length), 'erro');
         return;
       }
     }
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (dups) parts.push(t('{0} já estavam no log', dups));
-    if (bad) parts.push(t('{0} sem indicativo, data, banda ou modo', bad));
+    if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
+    if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));
     if (ignored.length) parts.push(t('colunas ignoradas: {0}', ignored.join(', ')));
+    if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));
     if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
     this.notify(parts.join(' · '), fresh.length || !bad ? 'ok' : 'erro');
   }

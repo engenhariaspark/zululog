@@ -1,4 +1,5 @@
 /** Perfis de estação (casa, portátil, POTA, outro indicativo…): cada um com a sua estação. */
+import { emptyStation } from './settings';
 import type { Station } from './types';
 
 export interface Profile {
@@ -18,13 +19,17 @@ export const PROFILES_KEY = 'zululog.perfis';
 
 const newId = () => Math.random().toString(36).slice(2, 9);
 
-/** Lê os perfis; na primeira vez cria o "Principal" com a estação que já existia. */
+/**
+ * Perfil gravado por versão antiga pode não ter todos os campos: o ativo completa com a estação atual (é ele
+ * mesmo); os outros ficam em branco, sem herdar o endereço de outro perfil.
+ *
+ * Lê os perfis; na primeira vez cria o "Principal" com a estação que já existia. */
 export function loadProfiles(raw: string | null, current: Station, lotwLocation = ''): ProfileSet {
   try {
     const v = JSON.parse(raw ?? 'null') as ProfileSet | null;
     if (v && Array.isArray(v.list) && v.list.length) {
       const active = v.list.some((p) => p.id === v.active) ? v.active : v.list[0].id;
-      return { active, list: v.list.map((p) => ({ ...p, station: { ...current, ...p.station }, lotwLocation: p.lotwLocation ?? '' })) };
+      return { active, list: v.list.map((p) => ({ ...p, station: { ...emptyStation, ...(p.id === active ? current : {}), ...p.station }, lotwLocation: p.lotwLocation ?? '' })) };
     }
   } catch {
     /* estragado: recomeça */

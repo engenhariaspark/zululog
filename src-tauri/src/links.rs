@@ -119,7 +119,8 @@ pub fn parse_contactinfo(xml: &str) -> Option<(String, String)> {
         a += &field("FREQ", &format!("{f:.6}"));
     }
     if let (Some(t), Some(r)) = (tx, rx) {
-        if (t - r).abs() > 0.0005 {
+        // qualquer diferença que o N1MM sabe dizer (10 Hz) é split: em CW são poucas centenas de Hz
+        if (t - r).abs() > 0.000_005 {
             a += &field("FREQ_RX", &format!("{r:.6}"));
         }
     }
@@ -304,6 +305,37 @@ pub async fn fldigi_poll(host: String, port: u16) -> Result<FldigiState, String>
 
 // ---------------------------------------------------------------- abrir programas
 
+/// Argumentos separados por espaço; entre aspas vale o espaço ("C:\Meus logs\a.ini").
+/// A barra invertida fica como está: aqui ela é de caminho do Windows.
+pub fn split_args(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut quoted = false;
+    let mut any = false;
+    for c in s.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if any {
+                    out.push(std::mem::take(&mut cur));
+                    any = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        out.push(cur);
+    }
+    out
+}
+
 /// Abre o programa, se ainda não estiver aberto. Devolve true se abriu agora.
 #[tauri::command]
 pub fn launch_program(path: String, args: String) -> Result<bool, String> {
@@ -326,13 +358,27 @@ pub fn launch_program(path: String, args: String) -> Result<bool, String> {
     if let Some(dir) = p.parent() {
         cmd.current_dir(dir);
     }
-    cmd.args(args.split_whitespace());
+    cmd.args(split_args(&args));
     cmd.spawn().map(|_| true).map_err(|e| format!("não abri {exe}: {e}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn argumentos_com_aspas() {
+        assert_eq!(split_args(r#"-c "C:\Meus logs\a.ini"  --x=1 "" "#), [r"-c", r"C:\Meus logs\a.ini", "--x=1", ""]);
+        assert_eq!(split_args(r#"--dir="C:\Meus logs" fim"#), [r"--dir=C:\Meus logs", "fim"]);
+        assert!(split_args("   ").is_empty());
+    }
+
+    #[test]
+    fn n1mm_split_pequeno() {
+        let x = |rx: &str| format!("<contactinfo><app>N1MM</app><timestamp>2026-12-10 13:45:07</timestamp><call>W1AW</call><mode>CW</mode><txfreq>1402500</txfreq><rxfreq>{rx}</rxfreq></contactinfo>");
+        assert!(parse_contactinfo(&x("1402530")).unwrap().1.contains("14.025300"));
+        assert!(!parse_contactinfo(&x("1402500")).unwrap().1.contains("FREQ_RX"));
+    }
 
     const N1MM: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <contactinfo>

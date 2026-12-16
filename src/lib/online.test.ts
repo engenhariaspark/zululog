@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseAdif } from './adif';
 import { applyConfirmations, parseConfirmations } from './qsl';
-import { adifLine, clublogBatchItems, clublogFail, clublogLogPath, clublogSent, clublogTokenOk, clublogUpload, clublogUserAgent, qrzlogConfirmedAdif, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
+import { adifLine, clublogBatchItems, clublogFail, clublogFileOutcome, clublogLogPath, clublogSent, clublogTokenOk, clublogUpload, clublogUserAgent, qrzlogConfirmedAdif, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
 import type { Qso } from './types';
 
 const qso = (over: Partial<Qso> = {}): Qso => ({
@@ -130,5 +130,20 @@ describe('ClubLog', () => {
     expect(clublogUpload('{"upload_id":77,"status":"queued"}')).toMatchObject({ id: '77', finished: false });
     expect(clublogUpload('{"upload_id":77,"status":"finished","accepted":10,"duplicates":2,"faults":1}')).toMatchObject({ finished: true, accepted: 10, duplicates: 2, faults: 1 });
     expect(clublogUpload('{"upload_id":null,"status":"test"}')).toMatchObject({ id: '', status: 'test' });
+  });
+});
+
+describe('ClubLog: arquivo com recusados', () => {
+  const st = (accepted: number, duplicates: number, faults: number) => clublogUpload(JSON.stringify({ upload_id: 1, status: 'finished', accepted, duplicates, faults }));
+  it('só marca o arquivo inteiro quando entraram todos', () => {
+    expect(clublogFileOutcome(st(600, 0, 0), 600)).toBe('all');
+    expect(clublogFileOutcome(st(400, 200, 0), 600)).toBe('all');
+  });
+  it('um recusado no meio manda conferir QSO a QSO', () => {
+    expect(clublogFileOutcome(st(599, 0, 1), 600)).toBe('check');
+    expect(clublogFileOutcome(st(598, 0, 0), 600)).toBe('check');
+  });
+  it('tudo recusado: ninguém é marcado', () => {
+    expect(clublogFileOutcome(st(0, 0, 600), 600)).toBe('none');
   });
 });

@@ -49,7 +49,10 @@ describe('arquivo de log', () => {
     expect(sqliteUrl('D:\\Logs\\PY0F.db')).toBe('sqlite:D:\\Logs\\PY0F.db');
     expect(logName('D:\\Logs\\Expedição PY0F.db')).toBe('Expedição PY0F');
     expect(logName('/x/y/teste.sqlite')).toBe('teste');
-    expect(backupSubdir('D:\\Logs\\Expedição PY0F.db')).toBe('Expedi_o_PY0F');
+    expect(backupSubdir('D:\\Logs\\Expedição PY0F.db')).toMatch(/^Expedi_o_PY0F-[0-9a-f]{8}$/);
+    // mesmo nome em pastas diferentes: backups separados
+    expect(backupSubdir('C:\\Logs\\Principal\\radio.db')).not.toBe(backupSubdir('D:\\Logs\\Viagem\\radio.db'));
+    expect(backupSubdir('C:\\Logs\\radio.db')).toBe(backupSubdir('c:/logs/RADIO.db').replace('RADIO', 'radio'));
   });
   it('recentes', () => {
     expect(pushRecent(['a', 'B'], 'b')).toEqual(['b', 'a']);

@@ -66,8 +66,13 @@ describe('conferir o log', () => {
     expect(d.map((i) => [i.qso.id, i.group, i.keep])).toEqual([
       [1, 1, true],
       [2, 1, false],
-      [3, 1, false],
     ]);
+    // contatos de 9 em 9 minutos não são todos repetidos do primeiro
+    const chain = ['12:00', '12:09', '12:18'].map((h, i) => q({ id: i + 1, start: `2026-01-01T${h}:00Z` }));
+    expect(checkLog(chain, { now: new Date('2026-12-12') }).map((i) => [i.qso.id, i.keep])).toEqual([[1, true], [2, false]]);
+    // a mesma pessoa por duas estações minhas não é repetido
+    const two = [q({ id: 1, stationCall: 'PR8EP' }), q({ id: 2, stationCall: 'PR8ABC' }), q({ id: 3 })];
+    expect(checkLog(two, { now: new Date('2026-12-12') }).map((i) => [i.qso.id, i.keep])).toEqual([[1, true], [3, false]]);
   });
 
   it('frequência, futuro, data, indicativo, grid, fim e país', () => {

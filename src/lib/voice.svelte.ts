@@ -56,10 +56,12 @@ function idb(): Promise<IDBDatabase> {
 async function idbDo<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await idb();
   return new Promise((res, rej) => {
-    const req = f(db.transaction('clips', mode).objectStore('clips'));
-    req.onsuccess = () => res(req.result);
-    req.onerror = () => rej(req.error);
-  });
+    const tx = db.transaction('clips', mode);
+    const req = f(tx.objectStore('clips'));
+    // só está gravado quando a transação termina (disco cheio falha aqui)
+    tx.oncomplete = () => res(req.result);
+    tx.onabort = tx.onerror = () => rej(tx.error ?? req.error ?? new Error('IndexedDB'));
+  }).finally(() => db.close()) as Promise<T>;
 }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -101,6 +103,7 @@ class Voice {
   error = $state('');
   private audio: HTMLAudioElement | null = null;
   private recorder: MediaRecorder | null = null;
+  private opening: { cancel: boolean } | null = null;
   private stopReq = false;
   private loaded = false;
 
@@ -179,9 +182,19 @@ class Voice {
   /** Começa a gravar a memória i pelo microfone; chame de novo (ou stopRecording) para parar. */
   async record(i: number) {
     if (this.recording !== null) return this.stopRecording();
+    // segundo clique enquanto o microfone abre: desiste, em vez de abrir outro que ficaria ligado
+    if (this.opening) {
+      this.opening.cancel = true;
+      return;
+    }
     this.error = '';
+    const job = (this.opening = { cancel: false });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: this.cfg.inputId ? { deviceId: { exact: this.cfg.inputId } } : true });
+      if (job.cancel) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
       const rec = new MediaRecorder(stream);
       const parts: Blob[] = [];
       rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
@@ -189,7 +202,7 @@ class Voice {
         stream.getTracks().forEach((tr) => tr.stop());
         this.recording = null;
         this.recorder = null;
-        if (parts.length) await this.store(i, new Blob(parts, { type: rec.mimeType }), t('gravação'));
+        if (parts.length) await this.store(i, new Blob(parts, { type: rec.mimeType }), t('gravação')).catch((e) => (this.error = String(e)));
       };
       this.recorder = rec;
       this.recording = i;
@@ -199,6 +212,8 @@ class Voice {
     } catch (e) {
       this.recording = null;
       this.error = t('Não consegui abrir o microfone: {0}', String(e));
+    } finally {
+      this.opening = null;
     }
   }
 

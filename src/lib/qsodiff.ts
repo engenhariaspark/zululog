@@ -7,26 +7,72 @@ export interface FieldChange {
   after: string;
 }
 
-const show = (v: unknown): string => (v === undefined || v === null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const empty = (v: unknown) => v === undefined || v === null || v === '';
+const show = (v: unknown): string => (empty(v) ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-/** Campos diferentes entre `before` e `after` (ignora o id), em ordem alfabética. */
+/** Campos diferentes entre `before` e `after` (ignora o id), em ordem alfabética; os do ADIF (`extra`), um por um. */
 export function diffQso(before: Qso, after: Qso): FieldChange[] {
-  const a = before as unknown as Record<string, unknown>;
-  const b = after as unknown as Record<string, unknown>;
-  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => k !== 'id').sort();
+  const flat = (q: Qso): Record<string, unknown> => {
+    const { id: _id, extra, ...rest } = q;
+    return { ...extra, ...rest };
+  };
+  const a = flat(before);
+  const b = flat(after);
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
   const out: FieldChange[] = [];
   for (const k of keys) {
-    const x = show(a[k]);
-    const y = show(b[k]);
-    if (x !== y) out.push({ field: k, before: x, after: y });
+    if (a[k] === b[k] || (empty(a[k]) && empty(b[k]))) continue;
+    out.push({ field: k, before: show(a[k]), after: show(b[k]) });
   }
   return out;
+}
+
+/**
+ * Aplica em `cur` só o que mudou de `base` para `next`. Serve para dois que mexem no mesmo QSO
+ * ao mesmo tempo (o operador editando e o envio ao eQSL marcando "enviado"): um não desfaz o outro.
+ */
+export function rebaseQso(base: Qso, next: Qso, cur: Qso): Qso {
+  const merge = (b: Record<string, unknown>, n: Record<string, unknown>, c: Record<string, unknown>) => {
+    const out = { ...c };
+    for (const k of new Set([...Object.keys(b), ...Object.keys(n)])) {
+      if (k === 'id' || k === 'extra' || b[k] === n[k]) continue;
+      if (n[k] === undefined) delete out[k];
+      else out[k] = n[k];
+    }
+    return out;
+  };
+  const rec = (q: Qso) => q as unknown as Record<string, unknown>;
+  return { ...merge(rec(base), rec(next), rec(cur)), extra: merge(base.extra ?? {}, next.extra ?? {}, cur.extra ?? {}) } as unknown as Qso;
+}
+
+/** Campos de confirmação e de envio (menos o cartão enviado): valem para o QSO como ele estava ao sair daqui. */
+const STATUS_EXTRA = /^(CLUBLOG_QSO_|QRZCOM_QSO_|HRDLOG_QSO_|LOTW_QSL|EQSL_QSL|EQSL_AG|QSLRDATE|QSL_RCVD|CREDIT_|APP_ZULULOG_WAVELOG|APP_CLUBLOG_QSOID|APP_LOTW|APP_QRZLOG)/;
+export function hasStatus(q: Qso): boolean {
+  return [q.lotwRcvd, q.lotwSent, q.eqslRcvd, q.eqslSent, q.qslRcvd].some((v) => v === 'Y') || Object.keys(q.extra ?? {}).some((k) => STATUS_EXTRA.test(k));
+}
+/**
+ * Versão antiga `old` com as confirmações e os envios de agora (`cur`): eles chegam sem entrar no
+ * histórico, e voltar a uma versão antiga apagaria o LoTW recebido depois dela.
+ */
+export function keepStatus(old: Qso, cur: Qso): Qso {
+  const b = clearStatus(old);
+  const st = Object.fromEntries(Object.entries(cur.extra ?? {}).filter(([k]) => STATUS_EXTRA.test(k)));
+  return { ...b, lotwRcvd: cur.lotwRcvd, lotwSent: cur.lotwSent, eqslRcvd: cur.eqslRcvd, eqslSent: cur.eqslSent, qslRcvd: cur.qslRcvd, extra: { ...b.extra, ...st } };
+}
+export function clearStatus(q: Qso): Qso {
+  return {
+    ...q,
+    lotwRcvd: undefined, lotwSent: undefined, eqslRcvd: undefined, eqslSent: undefined, qslRcvd: undefined,
+    extra: Object.fromEntries(Object.entries(q.extra ?? {}).filter(([k]) => !STATUS_EXTRA.test(k))),
+  };
 }
 
 /** Nome do campo como aparece na tela (o resto mostra o nome interno). */
 export const FIELD_LABEL: Record<string, string> = {
   call: 'Indicativo',
   start: 'Data/hora UTC',
+  end: 'Fim UTC',
+  submode: 'Submodo',
   band: 'Banda',
   mode: 'Modo',
   freq: 'Frequência',

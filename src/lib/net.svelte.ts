@@ -140,10 +140,16 @@ class ClusterStore {
     this.addLine('Desconectado.');
   }
 
-  async send(text: string) {
-    if (!text.trim()) return;
-    this.addLine('> ' + text);
-    await invoke('cluster_send', { text }).catch((e) => this.addLine('⚠ ' + String(e)));
+  /** Manda uma linha ao cluster principal; devolve '' ou o motivo de não ter ido. */
+  async send(text: string): Promise<string> {
+    if (!text.trim()) return '';
+    let err = this.state.connected ? '' : t('o cluster não está conectado');
+    if (!err) {
+      this.addLine('> ' + text);
+      err = await invoke('cluster_send', { text }).then(() => '', (e) => String(e));
+    }
+    if (err) this.addLine('⚠ ' + err);
+    return err;
   }
 }
 
@@ -176,6 +182,9 @@ class LookupStore {
     this.cfg = { ...cfg, user: cfg.user.trim() };
     localStorage.setItem(LOOKUP_KEY, JSON.stringify(this.cfg));
     this.client = new CallLookup($state.snapshot(this.cfg) as LookupSettings, httpGet);
+    // consulta em andamento com a conta antiga não vale mais
+    this.seq++;
+    this.loading = false;
     this.data = undefined;
     this.error = '';
   }
@@ -309,15 +318,22 @@ class DbStore {
     const m = this.cfg.mirror?.trim();
     if (!m) return;
     try {
-      this.mirrorFiles = await invoke<BackupFile[]>('backup_copy', { src: path, dir: m, keep });
+      this.mirrorFiles = await invoke<BackupFile[]>('backup_copy', { src: path, dir: m, sub: this.mirrorSub(), keep });
     } catch (e) {
       this.mirrorError = String(e);
     }
   }
 
+  /** Na cópia extra também: cada log que não é o principal tem a sua subpasta. */
+  private mirrorSub(): string {
+    const f = currentLogFile();
+    return f ? backupSubdir(f) : '';
+  }
+
   async refreshMirror() {
-    const m = this.cfg.mirror?.trim();
-    this.mirrorFiles = m && isTauri() ? await invoke<BackupFile[]>('backup_prune', { dir: m, keep: 10_000 }).catch(() => []) : [];
+    const m = this.cfg.mirror?.trim().replace(/[\\/]+$/, '');
+    const sub = this.mirrorSub();
+    this.mirrorFiles = m && isTauri() ? await invoke<BackupFile[]>('backup_prune', { dir: sub ? `${m}\\${sub}` : m, keep: 10_000 }).catch(() => []) : [];
   }
 
   /** Backup do dia, se ainda não foi feito. */

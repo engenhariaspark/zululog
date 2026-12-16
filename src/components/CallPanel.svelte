@@ -22,7 +22,7 @@
   const matrix = $derived(info ? entityMatrix(app.log, info) : undefined);
   const alert = $derived(matrix ? alertFor(matrix, app.draft.band, app.draft.mode) : undefined);
   const previous = $derived(call ? app.log.filter((q) => q.call === call).slice(-8).reverse() : []);
-  const tot = $derived(totals(app.log));
+  const tot = $derived(totals(app.log, app.cty.entities));
 
   const path = $derived(dx.path);
   const dxLocal = $derived(

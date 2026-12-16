@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
-  import { endIso, entryExtra, parseUtc } from '../lib/qsoentry';
+  import { endIso, entryExtra, parseUtc, typedMhz } from '../lib/qsoentry';
+  import { completeFromLookup } from '../lib/bulkfill';
   import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
   import { BANDS, MODES, bandOf, defaultRst } from '../lib/bands';
@@ -12,17 +13,13 @@
   import { lookup } from '../lib/net.svelte';
   import { stationExtra } from '../lib/station';
 
-  /** Campos do QRZ.com/HamQTH que vão para o ADIF (estado, condado, IOTA, e-mail, QSL via). */
+  /** Campos do QRZ.com/HamQTH que vão para o ADIF (estado, condado dos EUA, IOTA, e-mail, QSL via). */
   function qrzExtra(call: string): Record<string, string> {
     const d = lookup.data;
-    const x: Record<string, string> = {};
-    if (!d || d.call !== call) return x;
-    if (d.state) x.STATE = d.state.toUpperCase();
-    if (d.county) x.CNTY = d.county;
-    if (d.iota) x.IOTA = d.iota.toUpperCase();
-    if (d.email) x.EMAIL = d.email;
-    if (d.qslVia) x.QSL_VIA = d.qslVia;
-    return x;
+    if (!d || d.call !== call) return {};
+    const q: Qso = { call, start: '', band: '', mode: '', dxcc: app.lookup(call)?.dxcc, extra: {} };
+    const x = completeFromLookup(q, d, ['state', 'county', 'qslVia', 'iota']).qso.extra;
+    return d.email ? { ...x, EMAIL: d.email } : x;
   }
 
   let { variant = 'moderna' }: { variant?: 'moderna' | 'classica' } = $props();
@@ -91,6 +88,16 @@
     }
   });
 
+  // o QSO digitado foi limpo por fora (WSJT-X gravou): em split a RX Freq volta, e a hora começa de novo
+  let lastCleared = app.draftCleared;
+  $effect(() => {
+    const n = app.draftCleared;
+    if (n === lastCleared) return;
+    lastCleared = n;
+    startedAt = null;
+    untrack(rxFromRig);
+  });
+
   function onCall(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
     const v = el.value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
@@ -147,7 +154,9 @@
     return (startedAt ?? new Date()).toISOString().slice(0, 19) + 'Z';
   }
 
+  let saving = false;
   async function save() {
+    if (saving) return;
     const dr = app.draft;
     if (!isCall(dr.call)) {
       error = t('Indicativo inválido');
@@ -161,21 +170,35 @@
     }
     const end = endIso(start, dr.endDate, dr.endTime, !!(dr.date || dr.time));
     if (end === null) {
-      error = t('Fim do QSO inválido (use AAAA-MM-DD e HHMM)');
+      error = t('Fim do QSO inválido ou antes do início (use AAAA-MM-DD e HHMM)');
       return;
     }
     if (dr.grid && !isGrid(dr.grid)) {
       error = t('Grid inválido (ex.: GI85 ou GI85ma)');
       return;
     }
-    const freq = dr.freq ? Number(dr.freq.replace(',', '.')) : undefined;
+    const freq = typedMhz(dr.freq);
+    if (freq === null || typedMhz(dr.rxFreq) === null) {
+      error = t('Frequência inválida (em MHz, ex.: 14.074).');
+      return;
+    }
+    const pwr = dr.txPwr.trim() ? Number(dr.txPwr.replace(',', '.')) : undefined;
+    if (pwr !== undefined && !(pwr >= 0 && isFinite(pwr))) {
+      error = t('Potência inválida.');
+      return;
+    }
+    const sat = satExtra(dr.propMode, dr.satName, dr.satMode);
+    if (sat.PROP_MODE === 'SAT' && !sat.SAT_NAME) {
+      error = t('Falta o nome do satélite (o LoTW recusa QSO por satélite sem ele).');
+      return;
+    }
     const q: Qso = {
       call: dr.call,
       start,
       end,
       band: dr.band,
       mode: dr.mode,
-      freq: freq && isFinite(freq) ? freq : undefined,
+      freq,
       rstSent: dr.rstSent || undefined,
       rstRcvd: dr.rstRcvd || undefined,
       name: dr.name.trim() || undefined,
@@ -184,11 +207,19 @@
       comment: dr.comment.trim() || undefined,
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
-      txPwr: Number(dr.txPwr) || app.station.txPwr || undefined,
-      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...satExtra(dr.propMode, dr.satName, dr.satMode), ...clubs.extraFor(dr.call) },
+      txPwr: pwr || app.station.txPwr || undefined,
+      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...sat, ...clubs.extraFor(dr.call) },
     };
-    await app.addQso(q);
-    clear();
+    saving = true;
+    try {
+      await app.addQso(q);
+      clear();
+    } catch (e) {
+      // o que foi digitado fica na tela
+      error = t('Não consegui gravar: {0}', e instanceof Error ? e.message : String(e));
+    } finally {
+      saving = false;
+    }
   }
 
   function clear() {
@@ -202,7 +233,8 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) {
+    // Enter com o foco num botão é o clique dele (Limpar, cadeado…), não "gravar"
+    if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
       if (e.target === callEl) fillFromLog();
       save();

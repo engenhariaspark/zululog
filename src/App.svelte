@@ -74,7 +74,7 @@
     setTimeout(() => updater.check(), 8000);
     registro.init();
   }
-  const tot = $derived(totals(app.log));
+  const tot = $derived(totals(app.log, app.cty.entities));
 
   /** Ctrl+R vira o rotor para o rumo curto do indicativo; Ctrl+Shift+R para o longo. */
   function keys(e: KeyboardEvent) {
@@ -94,6 +94,7 @@
 {#if !unlocked && lockData}<LockScreen lock={lockData} onunlock={unlock} />{:else}
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
+  {#if app.ready && !app.dbOpen}<div class="nodb" role="alert">{t('O log não abriu: nada do que você digitar vai ser gravado. Feche e abra o ZuluLog; se continuar, veja Configurações → Banco de dados.')}</div>{/if}
   {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><CwBar /><VoiceBar /></div>{/if}
 
   {#if app.ready && app.layout === 'classica'}
@@ -164,6 +165,12 @@
 {/if}
 
 <style>
+  .nodb {
+    background: #b3261e;
+    color: #fff;
+    padding: 8px 14px;
+    font-weight: 600;
+  }
   .cwwrap:not(:empty) {
     padding: 4px 8px 0;
   }

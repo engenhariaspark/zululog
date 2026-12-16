@@ -1,6 +1,6 @@
 /** Números do QSL Manager: quanto foi enviado, falta enviar e voltou confirmado em cada meio. */
 import type { Qso } from './types';
-import { clublogSent, qrzlogConfirmed, qrzlogSent } from './online';
+import { clublogSent, eqslPending, lotwPending, qrzlogConfirmed, qrzlogSent } from './online';
 
 export interface QslLine {
   id: 'papel' | 'lotw' | 'eqsl' | 'clublog' | 'qrz';
@@ -27,10 +27,10 @@ export function qslSummary(log: Qso[]): QslLine[] {
     else if (ps === 'R' || ps === 'Q' || q.qslRcvd === 'Y') papel.pending++;
     if (q.qslRcvd === 'Y') papel.confirmed!++;
     if (up(q.lotwSent) === 'Y') lotw.sent++;
-    else lotw.pending++;
+    if (lotwPending(q)) lotw.pending++;
     if (q.lotwRcvd === 'Y') lotw.confirmed!++;
     if (up(q.eqslSent) === 'Y') eqsl.sent++;
-    else eqsl.pending++;
+    if (eqslPending(q)) eqsl.pending++;
     if (q.eqslRcvd === 'Y') eqsl.confirmed!++;
     if (clublogSent(q)) club.sent++;
     else club.pending++;

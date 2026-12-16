@@ -18,7 +18,11 @@ interface Alias {
 }
 
 /** Sufixos que não mudam o país. */
-const IGNORE_SUFFIX = new Set(['P', 'M', 'QRP', 'QRPP', 'A', 'R', 'B', 'LH', 'J']);
+const IGNORE_SUFFIX = new Set(['P', 'M', 'QRP', 'QRPP', 'A', 'R', 'B', 'LH', 'J', 'JOTA', 'POTA', 'SOTA', 'IOTA', 'WWFF', 'LGT']);
+/** Argentina: a letra depois da barra é a província (LU1ABC/D), não um país; /Z é a Antártida. */
+const LU_CALL = /^(L[2-9O-W]|A[YZ])\d/;
+/** Alasca, Havaí, Porto Rico…: com /número estão no continente dos EUA. */
+const US_ISLES = /^[AKNW][HLP]\d/;
 /** Marítimo e aeronáutico móvel: não contam país. */
 const NO_ENTITY_SUFFIX = new Set(['MM', 'AM']);
 
@@ -143,9 +147,14 @@ export class CtyDb {
     const digit = rest.find((p) => /^\d$/.test(p));
     if (digit) {
       const main = rest.find((p) => p !== digit) ?? parts[0];
-      return main.replace(/\d/, digit);
+      // o número da área é o último antes das letras finais: 9A1AA/3 é 9A3AA (Croácia), não 3A1AA (Mônaco)
+      const at = /\d(?=\D*$)/.exec(main)?.index;
+      if (at === undefined || main[at] === digit) return main;
+      if (US_ISLES.test(main)) return 'W' + digit + main.slice(at + 1);
+      return main.slice(0, at) + digit + main.slice(at + 1);
     }
     if (rest.length === 1) return rest[0];
+    if (LU_CALL.test(rest[0]) && /^[A-Z]$/.test(rest[1])) return rest[1] === 'Z' ? undefined : rest[0];
     rest = rest.slice(0, 2);
     // a parte mais curta é o prefixo; empate: a primeira
     return rest[1].length < rest[0].length ? rest[1] : rest[0];
@@ -159,6 +168,11 @@ export class CtyDb {
       const base = CtyDb.basePart(call);
       if (!base) return undefined;
       a = this.exact.get(base) ?? this.longest(base);
+      // sufixo que não é país nenhum (/5 fora das áreas, /TEST…): vale o indicativo
+      if (!a) {
+        const main = call.split('/').reduce((x, y) => (y.length > x.length ? y : x), '');
+        if (main !== base) a = this.exact.get(main) ?? this.longest(main);
+      }
     }
     if (!a) return undefined;
     const e = a.entity;

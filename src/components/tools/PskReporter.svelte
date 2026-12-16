@@ -69,8 +69,10 @@
     psk.busy = true;
     psk.error = '';
     psk.last = Date.now();
+    // o indicativo do pedido: ele pode mudar (outro perfil) enquanto a resposta não chega
+    const call = app.station.call.toUpperCase();
     try {
-      const url = pskQueryUrl(app.station.call, psk.minutes);
+      const url = pskQueryUrl(call, psk.minutes);
       let text: string;
       if (isTauri()) {
         const { fetch } = await import('@tauri-apps/plugin-http');
@@ -79,10 +81,11 @@
         text = await r.text();
       } else {
         const r = await fetch(url);
+        if (!r.ok) throw new Error(t('o PSK Reporter respondeu {0}', r.status));
         text = await r.text();
       }
       psk.list = parsePskXml(text);
-      psk.call = app.station.call.toUpperCase();
+      psk.call = call;
     } catch (e) {
       psk.error = String(e instanceof Error ? e.message : e);
     } finally {

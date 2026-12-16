@@ -109,7 +109,7 @@
   });
   const chosen = $derived(list.filter((q) => q.id !== undefined && (picked === null || picked.has(q.id))));
   const layout = $derived(sheet ?? layouts.find((l) => l.id === lab.layout) ?? LABEL_LAYOUTS[0]);
-  const groups = $derived(groupForLabels(chosen, tab === 'cartao' ? 4 : Math.min(lab.perLabel, maxRowsFor(layout))).length);
+  const groups = $derived(groupForLabels(chosen, tab === 'cartao' ? 4 : Math.min(lab.perLabel, maxRowsFor(layout)), app.station.call).length);
 
   // amostra para a prévia quando nada está escolhido
   const sample: Qso[] = [
@@ -165,7 +165,12 @@
   async function markPrinted() {
     const ids = new Set(printedIds);
     const qs = app.log.filter((q) => q.id !== undefined && ids.has(q.id)).map((q) => markSent(q));
-    await app.updateMany(qs);
+    try {
+      await app.updateMany(qs);
+    } catch (e) {
+      app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+      return;
+    }
     printedIds = [];
     picked = null;
     app.notify(t('{0} QSOs marcados como cartão enviado', qs.length));
@@ -200,7 +205,7 @@
       <label class="d">{t('Até')} <input type="date" bind:value={to} onchange={() => (picked = null)} /></label>
     </div>
     <div class="count">
-      <span>{t('{0} QSOs escolhidos de {1}', chosen.length, list.length)}</span>
+      <span>{t('{0} QSOs escolhidos de {1}', chosen.length, list.length)}{list.length === 2000 ? ' · ' + t('a lista mostra os 2000 mais novos: use as datas para os outros') : ''}</span>
       <button class="ghost small" onclick={() => (picked = null)}>{t('Todos')}</button>
       <button class="ghost small" onclick={() => (picked = new Set())}>{t('Nenhum')}</button>
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyConfirmations, eqslAdif, eqslDownloadLink, eqslErrorPt, eqslReply, eqslResult, eqslSettle, parseConfirmations } from './qsl';
+import { applyConfirmations, eqslAdif, eqslDownloadLink, eqslErrorPt, eqslReply, eqslResult, eqslSettle, matchConfirmation, parseConfirmations } from './qsl';
 import type { Qso } from './types';
 
 const q = (p: Partial<Qso>): Qso => ({ call: 'X', start: '2026-01-01T00:00:00Z', band: '20m', mode: 'SSB', extra: {}, ...p });
@@ -110,5 +110,31 @@ describe('resposta do envio ao eQSL', () => {
   });
   it('resposta sem Result nem Error vira erro', () => {
     expect(eqslResult('<html>Manutenção</html>').error).toBe('Manutenção');
+  });
+});
+
+describe('confirmação que serve a dois QSOs', () => {
+  const conf = { call: 'W1AW', start: '2026-11-30T12:05:00Z', band: '20m', mode: 'FT8', fields: {} };
+  const a = q({ id: 1, call: 'W1AW', start: '2026-11-30T12:04:00Z', mode: 'FT8' });
+  const b = q({ id: 2, call: 'W1AW', start: '2026-11-30T12:06:00Z', mode: 'FT8' });
+  it('empate fica pendente, em qualquer ordem da lista', () => {
+    for (const log of [[a, b], [b, a]]) {
+      const r = applyConfirmations(log, [conf], 'lotw');
+      expect(r.changed).toHaveLength(0);
+      expect(r.unmatched).toBe(1);
+      expect(r.missing[0].ambiguous).toBe(true);
+    }
+  });
+  it('o mais perto no horário continua valendo', () => {
+    expect(matchConfirmation([a, b], { ...conf, start: '2026-11-30T12:05:30Z' })).toBe(b);
+  });
+  it('desempata pelo indicativo igual e pelo modo igual', () => {
+    const p = { ...a, call: 'W1AW/P' };
+    const ft4 = { ...a, mode: 'FT4' };
+    expect(matchConfirmation([p, b], conf)).toBe(b);
+    expect(matchConfirmation([ft4, b], conf)).toBe(b);
+  });
+  it('o mesmo QSO gravado duas vezes ainda é confirmado', () => {
+    expect(matchConfirmation([a, { ...a, id: 3 }], conf)).toBe(a);
   });
 });

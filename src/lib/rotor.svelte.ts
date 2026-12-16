@@ -87,7 +87,7 @@ export const isSerialRotor = (k: RotorKind) => k === 'gs232' || k === 'spid';
 export const longPath = (az: number) => (az + 180) % 360;
 
 /** 0–359 sem casas. */
-export const fmtAz = (az: number) => String(Math.round(((az % 360) + 360) % 360)).padStart(3, '0');
+export const fmtAz = (az: number) => String(Math.round(((az % 360) + 360) % 360) % 360).padStart(3, '0');
 
 /** Ponto cardeal em português (N, NE, ENE...). */
 export function cardinal(az: number): string {
