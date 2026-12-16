@@ -135,6 +135,11 @@ class SqliteStore implements LogStore {
       quando TEXT NOT NULL
     )`);
     await db.execute('CREATE INDEX IF NOT EXISTS qso_hist_qso ON qso_hist(qso_id)');
+    // apagar e guardar na lixeira num comando só: ou acontecem os dois, ou nenhum
+    await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_vai_lixeira BEFORE DELETE ON qso BEGIN
+      INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado)
+      VALUES (OLD.id, OLD.call, OLD.start, OLD.band, OLD.mode, OLD.data, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    END`);
     // o que passou do prazo sai sozinho
     const lim = cutoffIso();
     await db.execute('DELETE FROM qso_lixeira WHERE apagado < $1', [lim]);
@@ -190,13 +195,8 @@ class SqliteStore implements LogStore {
   }
 
   async removeMany(ids: number[]): Promise<void> {
-    const p = JSON.stringify(ids);
-    // primeiro a lixeira, depois apaga: se cair no meio, o QSO fica nos dois, nunca em nenhum
-    await this.db.execute(
-      'INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado) SELECT id, call, start, band, mode, data, $2 FROM qso WHERE id IN (SELECT value FROM json_each($1))',
-      [p, nowIso()],
-    );
-    await this.db.execute('DELETE FROM qso WHERE id IN (SELECT value FROM json_each($1))', [p]);
+    // o gatilho qso_vai_lixeira guarda cada um na lixeira, no mesmo comando
+    await this.db.execute('DELETE FROM qso WHERE id IN (SELECT value FROM json_each($1))', [JSON.stringify(ids)]);
   }
 
   trashSkipped = 0;
@@ -214,13 +214,18 @@ class SqliteStore implements LogStore {
   }
 
   async restore(id: number): Promise<Qso | undefined> {
-    await this.db.execute(
-      'INSERT OR IGNORE INTO qso (id, call, start, band, mode, data) SELECT qso_id, call, start, band, mode, data FROM qso_lixeira WHERE qso_id = $1',
-      [id],
-    );
-    const back = await this.db.select<{ id: number; data: string }[]>('SELECT id, data FROM qso WHERE id = $1', [id]);
-    const q = back.length ? readQso(back[0].data, back[0].id) : undefined;
-    if (!q) return undefined;
+    const [it] = await this.db.select<{ data: string }[]>('SELECT data FROM qso_lixeira WHERE qso_id = $1', [id]);
+    let q = it && readQso(it.data, id);
+    if (!q) return undefined; // não dá para ler: continua na lixeira
+    const [live] = await this.db.select<{ data: string }[]>('SELECT data FROM qso WHERE id = $1', [id]);
+    if (!live)
+      await this.db.execute(
+        'INSERT INTO qso (id, call, start, band, mode, data) SELECT qso_id, call, start, band, mode, data FROM qso_lixeira WHERE qso_id = $1',
+        [id],
+      );
+    // o número já é de outro QSO (banco mexido por fora): volta com número novo, sem tocar no outro
+    else if (live.data !== it.data) q = await this.add(q);
+    // só sai da lixeira depois de estar mesmo no log
     await this.db.execute('DELETE FROM qso_lixeira WHERE qso_id = $1', [id]);
     return q;
   }

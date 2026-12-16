@@ -7,7 +7,7 @@
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
   import Modal from './Modal.svelte';
-  import { clearStatus, diffQso, keepStatus, FIELD_LABEL, hasStatus } from '../lib/qsodiff';
+  import { clearStatus, diffQso, keepStatus, sameContact, FIELD_LABEL, hasStatus } from '../lib/qsodiff';
   import type { HistItem } from '../lib/store';
 
   let { qso }: { qso: Qso } = $props();
@@ -35,9 +35,14 @@
     if (qso.id !== undefined) app.qsoHistory(qso.id).then((h) => (hist = h)).catch(() => undefined);
   });
 
+  /** A versão escolhida é de outro contato: as confirmações de agora não foram junto. */
+  let otherContact = $state(false);
+
   /** Põe uma versão antiga no formulário; só grava quando clicar em Salvar. */
   function useVersion(h: Qso) {
-    const old = h.call === qso.call ? keepStatus(h, qso) : h;
+    const same = sameContact(h, qso);
+    const old = same ? keepStatus(h, qso) : h;
+    otherContact = !same && hasStatus(qso);
     from = old;
     q = form({ ...old, id: qso.id });
     showHist = false;
@@ -198,6 +203,10 @@
   <p class="info">{place.country ?? t('País não definido')}{place.dxcc ? t(' · DXCC {0}', place.dxcc) : ''}{place.cqz ? t(' · CQ {0}', place.cqz) : ''}{place.ituz ? t(' · ITU {0}', place.ituz) : ''}</p>
   {#if callChanged && hasStatus(q)}
     <label class="ck"><input type="checkbox" bind:checked={wipe} /> {t('Tirar as confirmações e os envios: eram do {0}', from.call)}</label>
+  {/if}
+
+  {#if otherContact}
+    <p class="info">⚠ {t('Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.')}</p>
   {/if}
 
   {#if hist.length}

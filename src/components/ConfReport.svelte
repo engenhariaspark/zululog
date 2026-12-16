@@ -86,7 +86,7 @@
                     <td class="mono call">{c.call}</td>
                     <td class="mono">{c.band}</td>
                     <td class="mono">{c.mode}</td>
-                    <td>{c.ambiguous ? t('Dois QSOs possíveis') : ''}</td>
+                    <td>{c.ambiguous ? t('Dois QSOs possíveis') : c.sat !== undefined ? `${t('Satélite')} ${c.sat}` : ''}</td>
                   </tr>
                 {/each}
               </tbody>

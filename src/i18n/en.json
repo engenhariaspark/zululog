@@ -1210,5 +1210,8 @@
  "vazio = não sei": "blank = unknown",
  "{0} entraram com o modo DATA: o arquivo só diz \"digital\" (troque no Gerenciador de QSOs)": "{0} were added with mode DATA: the file only says \"digital\" (change it in the QSO Manager)",
  "{0} itens da lixeira não puderam ser lidos (dado estragado no banco); os outros aparecem normalmente.": "{0} trash items could not be read (damaged data in the database); the others are shown normally.",
- "a lista mostra os 2000 mais novos: use as datas para os outros": "the list shows the 2000 newest: use the dates for the others"
+ "a lista mostra os 2000 mais novos: use as datas para os outros": "the list shows the 2000 newest: use the dates for the others",
+ "{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.": "{0} changed while being sent and stays pending; the service has it as it was before: check there.",
+ "datas que não existem: {0}": "dates that do not exist: {0}",
+ "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "This version has a different callsign, date, band or mode: the current confirmations and uploads did not come along. Check the marks above before saving."
 }

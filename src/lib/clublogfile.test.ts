@@ -18,7 +18,7 @@ const log: Qso[] = Array.from({ length: 600 }, (_, i) => ({ id: i + 1, call: `PY
 /** Envio por arquivo ao Club Log com o servidor simulado: devolve os QSOs marcados como enviados. */
 async function send(counts: object, refused: (adif: string) => boolean) {
   const marked: Qso[] = [];
-  vi.spyOn(app, 'updateMany').mockImplementation(async (qs: Qso[]) => void marked.push(...qs));
+  vi.spyOn(app, 'updateMany').mockImplementation(async (qs: Qso[]) => (marked.push(...qs), []));
   fetch.mockImplementation(async (url: string, init: { body?: string }) => {
     if (url.endsWith('/uploads')) return reply(202, { upload_id: 7, status: 'queued' });
     if (url.includes('/uploads/7')) return reply(200, { upload_id: 7, status: 'finished', ...counts });

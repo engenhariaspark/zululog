@@ -1125,5 +1125,8 @@
  "vazio = não sei": "vacío = no sé",
  "{0} entraram com o modo DATA: o arquivo só diz \"digital\" (troque no Gerenciador de QSOs)": "{0} entraron con el modo DATA: el archivo solo dice \"digital\" (cámbielo en el Gestor de QSOs)",
  "{0} itens da lixeira não puderam ser lidos (dado estragado no banco); os outros aparecem normalmente.": "{0} elementos de la papelera no se pudieron leer (dato dañado en la base); los demás aparecen normalmente.",
- "a lista mostra os 2000 mais novos: use as datas para os outros": "la lista muestra los 2000 más nuevos: use las fechas para los demás"
+ "a lista mostra os 2000 mais novos: use as datas para os outros": "la lista muestra los 2000 más nuevos: use las fechas para los demás",
+ "{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.": "{0} cambió durante el envío y sigue pendiente; en el servicio quedó como estaba antes: revíselo allí.",
+ "datas que não existem: {0}": "fechas que no existen: {0}",
+ "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "Esta versión tiene indicativo, fecha, banda o modo diferentes: las confirmaciones y los envíos actuales no vinieron con ella. Revise las marcas de arriba antes de guardar."
 }

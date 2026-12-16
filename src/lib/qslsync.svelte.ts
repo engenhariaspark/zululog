@@ -263,7 +263,9 @@ class QslSync {
             : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } },
     );
     // `qs` é como estavam ao enviar: grava só a marca e a data, sem desfazer edição feita no meio
-    await app.updateMany(upd, false, qs);
+    const changed = await app.updateMany(upd, false, qs, true);
+    if (changed.length)
+      app.notify(t('{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.', changed.map((q) => q.call).slice(0, 5).join(', ')), 'erro');
   }
 
   /** Para o envio ao QRZ no meio. */

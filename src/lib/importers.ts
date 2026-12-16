@@ -164,9 +164,20 @@ export function timeOffset(v: string): number {
   return m[1] === '-' ? -min : min;
 }
 
-/** Passa data (AAAAMMDD, pode faltar) e hora (HHMMSS) locais para UTC. */
+/** A data AAAAMMDD existe no calendário? (20260231 não) */
+export function isRealDate(d: string): boolean {
+  const iso = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+  const ms = Date.parse(iso + 'T00:00:00Z');
+  return d.length === 8 && Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === iso;
+}
+
+/**
+ * Passa data (AAAAMMDD, pode faltar) e hora (HHMMSS) locais para UTC. Data que não existe volta como veio:
+ * a conta do fuso faria 31/02 virar março, e quem lê depois não veria o erro.
+ */
 function toUtc(date: string | undefined, time: string, offset: number): { date?: string; time: string } {
   const d = date || '20000101';
+  if (!isRealDate(d)) return { date, time };
   const ms = Date.parse(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}Z`);
   if (!Number.isFinite(ms)) return { date, time };
   const iso = new Date(ms - offset * 60_000).toISOString();
@@ -232,7 +243,8 @@ export function parseCsv(text: string): CsvResult {
       } else if (f === 'QSO_DATE' || f === 'QSO_DATE_OFF') {
         const [d, ...rest] = val.replace(/(\d)T(\d)/, '$1 $2').split(/\s+/);
         r[f] = normDate(d, us);
-        if (rest.length && f === 'QSO_DATE' && !r.TIME_ON) setTime('TIME_ON', rest.join(' '));
+        const tf = f === 'QSO_DATE' ? 'TIME_ON' : 'TIME_OFF';
+        if (rest.length && !r[tf]) setTime(tf, rest.join(' '));
       } else if (f === 'TIME_ON' || f === 'TIME_OFF') setTime(f, val);
       else if (f === 'FREQ') r.FREQ = normFreq(val);
       else if (f === '_KHZ') r.FREQ = normFreq(val, true);

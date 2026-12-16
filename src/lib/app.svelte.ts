@@ -7,9 +7,9 @@ import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
-import { rebaseQso } from './qsodiff';
+import { keepStatus, rebaseQso, sameContact } from './qsodiff';
 import { dupKey, dupKeyNoMode, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
-import { detectFormat, parseCabrillo, parseCsv } from './importers';
+import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
 import { rig } from './rig.svelte';
@@ -409,7 +409,9 @@ class AppState {
   async updateQso(q: Qso, base?: Qso) {
     await this.locked(async () => {
       const cur = this.current(q.id);
-      const out = base && cur ? rebaseQso(base, q, cur) : q;
+      let out = base && cur ? rebaseQso(base, q, cur) : q;
+      // marca que chegou com a edição aberta era do contato como ele estava antes
+      if (base && !sameContact(base, q)) out = keepStatus(out, q);
       await this.need().update(out);
       this.log = this.log.map((x) => (x.id === q.id ? out : x)).sort((a, b) => a.start.localeCompare(b.start));
     });
@@ -421,8 +423,10 @@ class AppState {
    * (LoTW/eQSL/ClubLog/QRZ), que mexem em milhares de QSOs e não precisam de "desfazer".
    * Grava só o que mudou em relação a `base` (na mesma ordem de `qs`; sem ela, o log de agora):
    * o que o operador editou enquanto o serviço respondia continua valendo, e QSO apagado não volta.
+   * `sameOnly`: pula o QSO que virou outro contato desde a `base` (a marca de enviado era do antigo). Devolve os pulados.
    */
-  async updateMany(qs: Qso[], history = true, base?: Qso[]) {
+  async updateMany(qs: Qso[], history = true, base?: Qso[], sameOnly = false): Promise<Qso[]> {
+    const skipped: Qso[] = [];
     const from = base ?? qs.map((q) => this.current(q.id));
     await this.locked(async () => {
       const outs = new Map<number, Qso>();
@@ -430,12 +434,17 @@ class AppState {
         const cur = this.current(q.id);
         const b = from[i];
         if (!cur || !b || q.id === undefined) continue;
+        if (sameOnly && !sameContact(b, cur)) {
+          skipped.push(cur);
+          continue;
+        }
         outs.set(q.id, rebaseQso(b, q, outs.get(q.id) ?? cur));
       }
       if (!outs.size) return;
       await this.need().updateMany([...outs.values()], history);
       this.log = this.log.map((x) => (x.id !== undefined && outs.get(x.id)) || x).sort((a, b) => a.start.localeCompare(b.start));
     });
+    return skipped;
   }
 
   /**
@@ -620,10 +629,12 @@ class AppState {
     const fresh: Qso[] = [];
     let dups = 0;
     let bad = 0;
+    const badDates: string[] = [];
     for (const r of records) {
       const q = recordToQso(r);
       if (!q || !q.band || !q.mode) {
         bad++;
+        if (r.QSO_DATE && !isRealDate(r.QSO_DATE)) badDates.push(`${r.CALL ?? '?'} ${r.QSO_DATE}`);
         continue;
       }
       const k = dupKey(q);
@@ -659,6 +670,7 @@ class AppState {
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (dups) parts.push(t('{0} já estavam no log', dups));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
+    if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));
     if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));
     if (ignored.length) parts.push(t('colunas ignoradas: {0}', ignored.join(', ')));
     if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));

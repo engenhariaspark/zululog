@@ -111,10 +111,14 @@ const base = (c: string) => {
 export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | 'ambiguous' | undefined {
   const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
   const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
-  // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa
+  // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
+  // Confirmação que não fala de satélite ainda pode ser de um QSO por satélite (o eQSL às vezes omite)
   const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat));
   const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!qSat(q));
-  return nearest(list.filter(alike), c) ?? nearest(list.filter((q) => !alike(q)), c);
+  const hit = nearest(list.filter(alike), c);
+  // confirmação por satélite nunca vale para um QSO terrestre: contaria no DXCC errado
+  if (hit || c.sat !== undefined) return hit;
+  return nearest(list.filter((q) => !alike(q)), c);
 }
 
 function nearest(list: Qso[], c: Confirmation): Qso | 'ambiguous' | undefined {
