@@ -60,3 +60,55 @@ describe('banda vazia no ADIF', () => {
     expect(recordToQso(r)?.band).toBe('20m');
   });
 });
+
+describe('datas e horários ADIF', () => {
+  const record = { CALL: 'PY8A', QSO_DATE: '20261231', TIME_ON: '235505', BAND: '40m', MODE: 'CW' };
+
+  it('não inventa nem exporta um horário de fim ausente', () => {
+    const q = recordToQso({ ...record, QSO_DATE_OFF: '20270101' })!;
+    expect(q.end).toBeUndefined();
+    const [saved] = parseAdif(writeAdif([q])).records;
+    expect(saved.TIME_ON).toBe('235505');
+    expect(saved.TIME_OFF).toBeUndefined();
+    expect(saved.QSO_DATE_OFF).toBeUndefined();
+  });
+
+  it('aceita meia-noite quando informada no arquivo', () => {
+    const q = recordToQso({ ...record, TIME_ON: '0000', TIME_OFF: '000000' })!;
+    expect(q.start).toBe('2026-12-31T00:00:00Z');
+    expect(q.end).toBe(q.start);
+  });
+
+  it('deduz o dia seguinte quando o horário de fim cruza meia-noite sem data de fim', () => {
+    const q = recordToQso({ ...record, TIME_OFF: '0100' })!;
+    expect(q.end).toBe('2027-01-01T01:00:00Z');
+    const [saved] = parseAdif(writeAdif([q])).records;
+    expect(saved.QSO_DATE_OFF).toBe('20270101');
+    expect(saved.TIME_OFF).toBe('010000');
+  });
+
+  it('respeita a data de fim explícita, inclusive em QSOs que duram mais de 24 h', () => {
+    expect(recordToQso({ ...record, QSO_DATE_OFF: '20270102', TIME_OFF: '010030' })?.end)
+      .toBe('2027-01-02T01:00:30Z');
+  });
+
+  it.each(['', '2400', '1260', '120060', '12000', '12:00'])('rejeita o início inválido %j', (time) => {
+    expect(recordToQso({ ...record, TIME_ON: time })).toBeUndefined();
+  });
+
+  it('rejeita um início ausente em vez de assumir meia-noite', () => {
+    const { TIME_ON: _, ...noTime } = record;
+    expect(recordToQso(noTime)).toBeUndefined();
+  });
+
+  it('valida o calendário, inclusive anos bissextos', () => {
+    expect(recordToQso({ ...record, QSO_DATE: '20260231' })).toBeUndefined();
+    expect(recordToQso({ ...record, QSO_DATE: '20260229' })).toBeUndefined();
+    expect(recordToQso({ ...record, QSO_DATE: '20240229' })?.start).toBe('2024-02-29T23:55:05Z');
+  });
+
+  it('preserva o QSO quando o fim é inválido ou contradiz a data explícita', () => {
+    expect(recordToQso({ ...record, TIME_OFF: '2561' })?.end).toBeUndefined();
+    expect(recordToQso({ ...record, QSO_DATE_OFF: '20261230', TIME_OFF: '0100' })?.end).toBeUndefined();
+  });
+});

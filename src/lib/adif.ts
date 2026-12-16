@@ -48,9 +48,23 @@ export function parseAdif(text: string): AdifFile {
 }
 
 function adifDateTime(date?: string, time?: string): string | undefined {
-  if (!date || !/^\d{8}$/.test(date)) return undefined;
-  const t = (time ?? '0000').padEnd(6, '0');
-  return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}Z`;
+  if (!date || !/^\d{8}$/.test(date) || date.slice(0, 4) < '1930') return undefined;
+  if (!time || !/^(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d)?$/.test(time)) return undefined;
+  const t = time.padEnd(6, '0');
+  const iso = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}Z`;
+  const ms = Date.parse(iso);
+  // Date.parse pode normalizar um dia inexistente (ex.: 31 de fevereiro).
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 19) !== iso.slice(0, 19)) return undefined;
+  return iso;
+}
+
+function adifEnd(r: AdifRecord, start: string): string | undefined {
+  const end = adifDateTime(r.QSO_DATE_OFF || r.QSO_DATE, r.TIME_OFF);
+  if (!end || end >= start) return end;
+  // ADIF: sem QSO_DATE_OFF, o QSO dura menos de 24 h e pode cruzar meia-noite.
+  if (r.QSO_DATE_OFF) return undefined;
+  const nextDay = new Date(Date.parse(end) + 86_400_000).toISOString();
+  return nextDay.length === 24 ? nextDay.slice(0, 19) + 'Z' : undefined;
 }
 
 function num(v?: string): number | undefined {
@@ -78,7 +92,7 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
   return {
     call,
     start,
-    end: adifDateTime(r.QSO_DATE_OFF ?? r.QSO_DATE, r.TIME_OFF),
+    end: adifEnd(r, start),
     band: (r.BAND || bandOf(freq) || '').toLowerCase(),
     mode,
     submode,
