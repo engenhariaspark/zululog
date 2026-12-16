@@ -36,7 +36,18 @@ export function outsideCert(q: Qso, certs: LotwCert[], myCall: string): boolean 
 
 // o TQSL fala o idioma do Windows: "N QSO records were outside the selected date range"
 const OUTSIDE = /outside|außerhalb|fuera del rango|ulkopuolella|en dehors|al di fuori|範囲外|fora do intervalo|вне выбранного|超出/i;
-const DUP = /duplic|duplik|doublon|重複|重复|повтор|already uploaded/i;
+// "Duplicate QSO detected" (repetido no arquivo) e "Previously Signed QSO detected" (já foi antes), nos idiomas do TQSL 2.8
+const DUP = new RegExp(
+  [
+    'dupli[ckq]|doublon|doppelt|yinelenen|डुप्लिकेट|重複|重复|повтор|already uploaded',
+    'previously signed|previamente assinad|assinad[oa]s? anteriormente',
+    'firmad[oa]s? anterior?mente|previamente firmad|signats? prèviament|prèviament signat',
+    '(?:précédemment|déjà) signé|precedentemente firmat|bereits (?:hochgeladen|signiert)',
+    'aiemmin allekirjoitet|wcześniej podpisan|tidigare signera|daha önce [iİ]mzalan',
+    'पहले से हस्ताक्षरित|ранее подписан|以前に署名|先前签名|之前已签名|以前簽名',
+  ].join('|'),
+  'i',
+);
 
 /** Lê a saída do TQSL. `unsure`: ficou gente de fora e não deu para saber quem. */
 export function lotwSettle(part: Qso[], code: number, output: string): { sent: Qso[]; rejected: { q: Qso; why: string }[]; unsure: Qso[] } {
