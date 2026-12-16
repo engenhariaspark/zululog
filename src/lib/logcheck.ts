@@ -5,6 +5,7 @@
 import { t } from './i18n';
 import { BANDS, bandOf, fmtMhz } from './bands';
 import { isGrid } from './geo';
+import { hasStatus, sameContact } from './qsodiff';
 import type { Qso } from './types';
 
 export type IssueKind = 'dup' | 'freq' | 'future' | 'old' | 'call' | 'grid' | 'end' | 'country';
@@ -101,6 +102,25 @@ export function countByKind(issues: Issue[]): Record<IssueKind, number> {
   const c = { dup: 0, freq: 0, future: 0, old: 0, call: 0, grid: 0, end: 0, country: 0 } as Record<IssueKind, number>;
   for (const i of issues) c[i.kind]++;
   return c;
+}
+
+/**
+ * As trocas de banda, refeitas com o log de agora. `seen`: os QSOs como estavam ao montar a lista; quem mudou
+ * de indicativo, data, banda, modo ou frequência de lá para cá fica de fora (o motivo da correção pode ter sumido).
+ */
+export function bandFixes(seen: Qso[], log: Qso[]): { from: Qso[]; to: Qso[]; marked: number } {
+  const now = new Map(log.map((q) => [q.id, q]));
+  const from: Qso[] = [];
+  const to: Qso[] = [];
+  for (const s of seen) {
+    const cur = now.get(s.id);
+    if (!cur || s.id === undefined || !sameContact(s, cur) || s.freq !== cur.freq) continue;
+    const f = fixBand(cur);
+    if (!f) continue;
+    from.push(cur);
+    to.push(f);
+  }
+  return { from, to, marked: from.filter(hasStatus).length };
 }
 
 /** A banda certa pela frequência (para o botão "corrigir banda"). */

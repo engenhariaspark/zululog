@@ -620,7 +620,8 @@ class AppState {
     let records: AdifRecord[];
     let ignored: string[] = [];
     let badQuotes: number[] = [];
-    if (fmt === 'csv') ({ records, ignored, badQuotes } = parseCsv(f.text));
+    let badZones: string[] = [];
+    if (fmt === 'csv') ({ records, ignored, badQuotes, badZones } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
     else records = parseAdif(f.text).records;
     const seen = new Set(this.log.map(dupKey));
@@ -673,9 +674,10 @@ class AppState {
     if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));
     if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));
     if (ignored.length) parts.push(t('colunas ignoradas: {0}', ignored.join(', ')));
+    if (badZones.length) parts.push(t('{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}', badZones.length, badZones.slice(0, 5).join(', ') + (badZones.length > 5 ? '…' : '')));
     if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));
     if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
-    this.notify(parts.join(' · '), fresh.length || !bad ? 'ok' : 'erro');
+    this.notify(parts.join(' · '), fresh.length || !(bad || badZones.length) ? 'ok' : 'erro');
   }
 
   async exportAdif() {

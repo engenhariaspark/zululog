@@ -88,7 +88,8 @@
   let search = $state('');
   /** ids marcados; null = todos os da lista */
   let picked = $state<Set<number> | null>(null);
-  let printedIds = $state<number[]>([]);
+  /** Os QSOs como estavam ao imprimir: a marca vale para o cartão que saiu no papel. */
+  let printed = $state.raw<Qso[]>([]);
 
   const FILTERS: [PaperFilter, string][] = [
     ['recebidos', t('Recebi o cartão e não respondi')],
@@ -150,12 +151,12 @@
           t('Nenhum QSO escolhido neste filtro. Imprimir uma página de teste com os QSOs de exemplo da prévia? Serve para conferir o alinhamento no papel.'),
         );
         if (!ok) return;
-        printedIds = [];
+        printed = [];
         await printHtml(tab === 'etiquetas' ? labelsHtml(sample, app.station, lab) : cardsHtml(sample, app.station, card));
         return;
       }
       const html = tab === 'etiquetas' ? labelsHtml(chosen, app.station, lab) : cardsHtml(chosen, app.station, card);
-      printedIds = chosen.map((q) => q.id!);
+      printed = [...chosen];
       await printHtml(html);
     } catch (e) {
       app.notify(t('Não consegui abrir a impressão: {0}', e instanceof Error ? e.message : String(e)), 'erro');
@@ -163,17 +164,19 @@
   }
 
   async function markPrinted() {
-    const ids = new Set(printedIds);
-    const qs = app.log.filter((q) => q.id !== undefined && ids.has(q.id)).map((q) => markSent(q));
+    const there = new Set(app.log.map((q) => q.id));
+    const base = printed.filter((q) => there.has(q.id));
+    let changed: Qso[];
     try {
-      await app.updateMany(qs);
+      changed = await app.updateMany(base.map((q) => markSent(q)), true, base, true);
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
       return;
     }
-    printedIds = [];
+    printed = [];
     picked = null;
-    app.notify(t('{0} QSOs marcados como cartão enviado', qs.length));
+    app.notify(t('{0} QSOs marcados como cartão enviado', base.length - changed.length));
+    if (changed.length) app.notify(t('{0} mudou depois da impressão e não foi marcado: confira o cartão.', changed.map((q) => q.call).slice(0, 5).join(', ')), 'erro');
   }
 
   async function pickImage(e: Event) {
@@ -376,8 +379,8 @@
       <span class="muted">
         {tab === 'etiquetas' ? t('{0} etiquetas', groups.toLocaleString(LOCALE)) : t('{0} cartões', groups.toLocaleString(LOCALE))}
       </span>
-      {#if printedIds.length}
-        <button onclick={markPrinted}>{t('Marcar {0} QSOs como cartão enviado', printedIds.length)}</button>
+      {#if printed.length}
+        <button onclick={markPrinted}>{t('Marcar {0} QSOs como cartão enviado', printed.length)}</button>
       {/if}
       <button class="primary" onclick={print} title={chosen.length ? '' : t('Sem QSO escolhido: imprime uma página de teste')}>{chosen.length ? t('Imprimir / PDF') : t('Imprimir teste')}</button>
     </div>

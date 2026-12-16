@@ -135,12 +135,17 @@ class SqliteStore implements LogStore {
       quando TEXT NOT NULL
     )`);
     await db.execute('CREATE INDEX IF NOT EXISTS qso_hist_qso ON qso_hist(qso_id)');
-    // o gatilho da 0.31.7 trocava o que já estivesse na lixeira com o mesmo número
-    const [trg] = await db.select<{ sql: string }[]>("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'qso_vai_lixeira'");
-    if (trg && !trg.sql.includes('MIN(qso_id)')) await db.execute('DROP TRIGGER qso_vai_lixeira');
+    // gatilhos da 0.31.7 e da 0.31.8: não levavam o histórico junto
+    const trgs = await db.select<{ name: string; sql: string }[]>("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('qso_vai_lixeira', 'qso_volta_lixeira')");
+    for (const x of trgs) if (!x.sql.includes("'lixeira:'")) await db.execute(`DROP TRIGGER ${x.name}`);
+    // o histórico de quem está na lixeira fica guardado como 'lixeira:número': se o número for de outro QSO, não aparece nele
+    await db.execute("UPDATE qso_hist SET qso_id = 'lixeira:' || qso_id WHERE qso_id IN (SELECT qso_id FROM qso_lixeira WHERE qso_id NOT IN (SELECT id FROM qso))");
     // apagar e guardar na lixeira num comando só: ou acontecem os dois, ou nenhum.
     // Outro QSO já na lixeira com esse número (banco mexido por fora) ganha um número negativo e continua lá
     await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_vai_lixeira BEFORE DELETE ON qso BEGIN
+      UPDATE qso_hist SET qso_id = 'lixeira:' || (SELECT MIN(0, MIN(qso_id)) - 1 FROM qso_lixeira)
+      WHERE qso_id = 'lixeira:' || OLD.id AND EXISTS (SELECT 1 FROM qso_lixeira WHERE qso_id = OLD.id AND data <> OLD.data);
+      UPDATE qso_hist SET qso_id = 'lixeira:' || OLD.id WHERE qso_id = OLD.id;
       UPDATE qso_lixeira SET qso_id = (SELECT MIN(0, MIN(qso_id)) - 1 FROM qso_lixeira) WHERE qso_id = OLD.id AND data <> OLD.data;
       INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado)
       VALUES (OLD.id, OLD.call, OLD.start, OLD.band, OLD.mode, OLD.data, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
@@ -152,7 +157,13 @@ class SqliteStore implements LogStore {
       SELECT CASE WHEN NEW.qso_id > 0 AND NOT EXISTS (SELECT 1 FROM qso WHERE id = NEW.qso_id) THEN NEW.qso_id END,
         NEW.call, NEW.start, NEW.band, NEW.mode, NEW.data
       WHERE NOT EXISTS (SELECT 1 FROM qso WHERE id = NEW.qso_id AND data = NEW.data);
+      UPDATE qso_hist SET qso_id = (SELECT id FROM qso WHERE call = NEW.call AND data = NEW.data ORDER BY id = NEW.qso_id DESC, id DESC LIMIT 1)
+      WHERE qso_id = 'lixeira:' || NEW.qso_id;
       DELETE FROM qso_lixeira WHERE qso_id = NEW.qso_id;
+    END`);
+    // saiu de vez da lixeira: o histórico sai junto
+    await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_sai_lixeira AFTER DELETE ON qso_lixeira BEGIN
+      DELETE FROM qso_hist WHERE qso_id = 'lixeira:' || OLD.qso_id;
     END`);
     // o que passou do prazo sai sozinho
     const lim = cutoffIso();

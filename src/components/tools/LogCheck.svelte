@@ -2,8 +2,7 @@
   import { LOCALE, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import { ask } from '../../lib/ask.svelte';
-  import { ISSUE_LABEL, checkLog, countByKind, fixBand, type IssueKind } from '../../lib/logcheck';
-  import { hasStatus } from '../../lib/qsodiff';
+  import { ISSUE_LABEL, checkLog, countByKind, bandFixes, type IssueKind } from '../../lib/logcheck';
   import type { Qso } from '../../lib/types';
   import { fmtMhz } from '../../lib/bands';
 
@@ -43,15 +42,23 @@
   }
 
   async function fixBands() {
-    const fixed = rows.map((i) => fixBand(i.qso)).filter((q): q is Qso => !!q);
-    if (!fixed.length) return;
-    const marked = fixed.filter(hasStatus).length;
-    const warn = marked ? ' ' + t('{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.', marked) : '';
-    if (!(await ask(t('Trocar a banda de {0} QSOs pela banda da frequência gravada?', fixed.length) + warn))) return;
+    const seen = rows.map((i) => i.qso);
+    let fix = bandFixes(seen, app.log);
+    const asked = fix.to.length;
+    for (;;) {
+      const { to, marked } = fix;
+      if (!to.length) return;
+      const warn = marked ? ' ' + t('{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.', marked) : '';
+      if (!(await ask(t('Trocar a banda de {0} QSOs pela banda da frequência gravada?', to.length) + warn))) return;
+      // o log pode ter mudado com a pergunta aberta (envio automático, por exemplo): refaz, e avisa se há marca nova
+      fix = bandFixes(seen, app.log);
+      if (fix.marked <= marked) break;
+    }
     busy = true;
     try {
-      await app.updateMany(fixed);
-      app.notify(t('{0} QSOs corrigidos', fixed.length));
+      const out = await app.updateMany(fix.to, true, fix.from, true);
+      const n = fix.to.length - out.length;
+      app.notify(t('{0} QSOs corrigidos', n) + (n < asked ? ' · ' + t('{0} mudaram enquanto isso e ficaram como estão', asked - n) : ''));
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {

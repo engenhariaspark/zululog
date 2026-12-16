@@ -109,9 +109,9 @@ const base = (c: string) => {
 
 /**
  * Acha no log o QSO da confirmação: mesmo indicativo (sem /P etc.), mesma banda,
- * mesmo grupo de modo e horário com diferença de até 30 minutos. Vale o mais perto no horário;
- * no empate, o de indicativo igual e depois o de modo igual. Se ainda sobrar mais de um, com
- * horários, satélites ou indicativos seus diferentes, devolve 'ambiguous': escolher pela ordem da lista confirmaria o QSO errado.
+ * mesmo grupo de modo e horário com diferença de até 30 minutos. Primeiro vale a identidade (o seu indicativo,
+ * o satélite, o indicativo e o modo exatamente iguais), depois o mais perto no horário. Pistas que se contradizem, ou
+ * empate entre QSOs diferentes, devolvem 'ambiguous': escolher por conta própria confirmaria o QSO errado.
  * Se a confirmação diz qual era o seu indicativo, QSO feito com outro não serve (PR8EP não é PR8EP/P).
  */
 export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | 'ambiguous' | undefined {
@@ -131,19 +131,23 @@ const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
 
 function nearest(list: Qso[], c: Confirmation): Qso | 'ambiguous' | undefined {
   const t = Date.parse(c.start);
-  let best: Qso[] = [];
-  let bestDiff = 30 * 60_000 + 1;
-  for (const q of list) {
-    if (q.band !== c.band || modeGroup(q.mode) !== modeGroup(c.mode)) continue;
-    const d = Math.abs(Date.parse(q.start) - t);
-    if (d < bestDiff) {
-      bestDiff = d;
-      best = [q];
-    } else if (d === bestDiff) best.push(q);
-  }
-  for (const same of [(q: Qso) => !!c.own && mine(q) === c.own, (q: Qso) => q.call.toUpperCase() === c.call.toUpperCase(), (q: Qso) => q.mode === c.mode]) {
-    if (best.length > 1 && best.some(same)) best = best.filter(same);
-  }
+  const cand = list
+    .filter((q) => q.band === c.band && modeGroup(q.mode) === modeGroup(c.mode))
+    .map((q) => ({
+      q,
+      d: Math.abs(Date.parse(q.start) - t),
+      // pistas que batem exatamente
+      hits: [!!c.own && mine(q) === c.own, !!c.sat && satKey(q.extra?.SAT_NAME) === c.sat, q.call.toUpperCase() === c.call.toUpperCase(), q.mode === c.mode],
+    }))
+    .filter((x) => x.d <= 30 * 60_000);
+  if (!cand.length) return undefined;
+  // os que batem em tudo o que algum outro bate; nenhum assim = as pistas se contradizem
+  const top = cand.filter((x) => x.hits.every((h, i) => h || !cand.some((y) => y.hits[i])));
+  if (!top.length) return 'ambiguous';
+  const bestDiff = Math.min(...top.map((x) => x.d));
+  // o de identidade certa está longe e há outro bem mais perto no horário: também é contradição
+  if (cand.some((x) => x.d < bestDiff - 10 * 60_000)) return 'ambiguous';
+  const best = top.filter((x) => x.d === bestDiff).map((x) => x.q);
   // o mesmo QSO gravado duas vezes (mesmo horário) não é dúvida: vale o primeiro
   if (best.some((q) => q.start !== best[0].start || satKey(q.extra?.SAT_NAME) !== satKey(best[0].extra?.SAT_NAME))) return 'ambiguous';
   return new Set(best.map(mine).filter(Boolean)).size > 1 ? 'ambiguous' : best[0];

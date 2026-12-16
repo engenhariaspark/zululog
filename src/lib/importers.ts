@@ -152,17 +152,30 @@ export function normTime(v: string): string {
   return '';
 }
 
+/** Hora (com AM/PM, se houver) e o que vem depois dela. */
+const TIME_REST = /^(\d{1,2}(?::\d{2}){1,2}|\d{3,6}|\d{1,2}(?=\s*[ap]\.?\s*m))(?:[.,]\d+)?(\s*[ap]\.?\s*m\b\.?)?\s*(.*)$/i;
+
 /**
- * Fuso escrito junto da hora, em minutos: "19:00-03:00", "19:00:00 -0300", "19:00-03" → -180; "19:00Z" → 0.
- * Sem fuso devolve 0: a hora já está em UTC.
+ * Fuso escrito junto da hora, em minutos: "19:00-03:00", "7:00 PM -0300", "19:00-3" → -180; "19:00Z" → 0.
+ * Sem fuso devolve 0: a hora já está em UTC. Fuso que não existe (+15:00) ou escrito por nome (BRT, EST)
+ * devolve null: ler como UTC gravaria a hora errada sem ninguém ver.
  */
-export function timeOffset(v: string): number {
-  const m = v.trim().match(/^\d{1,2}:?\d{2}(?::?\d{2}(?:[.,]\d+)?)?\s*(?:UTC|GMT)?\s*([+-])(\d{2})(?::?(00|15|30|45))?$/i);
-  if (!m) return 0;
+export function timeOffset(v: string): number | null {
+  const rest = v.trim().replace(/\u2212/g, '-').match(TIME_REST)?.[3].replace(/[()]/g, '').trim();
+  // o que começa com número não é fuso
+  if (!rest || /^(\d|(Z|UTC|GMT|UT|h|hs|hrs)\.?$)/i.test(rest)) return 0;
+  const m = rest.match(/^(?:UTC|GMT)?\s*([+-])\s*(\d{1,2})(?::?(00|15|30|45))?$/i);
+  if (!m) return null;
   const min = Number(m[2]) * 60 + Number(m[3] ?? 0);
-  if (min > 14 * 60) return 0;
-  return m[1] === '-' ? -min : min;
+  if (min > 14 * 60) return null;
+  return m[1] === '-' ? 0 - min : min;
 }
+
+/** Só a hora, sem o fuso. */
+const onlyTime = (v: string): string => {
+  const m = v.trim().match(TIME_REST);
+  return m ? m[1] + (m[2] ?? '') : v;
+};
 
 /** A data AAAAMMDD existe no calendário? (20260231 não) */
 export function isRealDate(d: string): boolean {
@@ -198,6 +211,8 @@ export interface CsvResult {
   ignored: string[];
   /** Linhas do arquivo com aspas que não fecham (a aspa foi lida como letra). */
   badQuotes: number[];
+  /** QSOs com fuso que não deu para entender (ficam de fora). */
+  badZones: string[];
 }
 
 /**
@@ -219,17 +234,20 @@ export function parseCsv(text: string): CsvResult {
   const firstLine = text.replace(/^﻿/, '').split(/\r?\n/, 1)[0] ?? '';
   const badQuotes: number[] = [];
   const rows = splitCsv(text, guessSep(firstLine), badQuotes);
-  if (rows.length < 2) return { records: [], ignored: [], badQuotes };
+  if (rows.length < 2) return { records: [], ignored: [], badQuotes, badZones: [] };
   const fields = rows[0].map(headerField);
   const ignored = rows[0].filter((_, i) => !fields[i]).map((h) => h.trim()).filter(Boolean);
   const dateCols = fields.flatMap((f, i) => (f === '_DT' || f === 'QSO_DATE' || f === 'QSO_DATE_OFF' ? [i] : []));
   const us = isUsDates(rows.slice(1).flatMap((r) => dateCols.map((i) => r[i] ?? '')));
   const records: AdifRecord[] = [];
+  const badZones: string[] = [];
   for (const row of rows.slice(1)) {
     const r: AdifRecord = {};
-    const offset = { TIME_ON: 0, TIME_OFF: 0 };
+    const offset: Record<'TIME_ON' | 'TIME_OFF', number | null> = { TIME_ON: 0, TIME_OFF: 0 };
+    const typed = { TIME_ON: '', TIME_OFF: '' };
     const setTime = (k: 'TIME_ON' | 'TIME_OFF', raw: string) => {
-      r[k] = normTime(raw.replace(/\s*(?:UTC|GMT)?\s*[+-]\d{2}(?::?\d{2})?$/i, (z) => (timeOffset(raw) ? '' : z)));
+      r[k] = normTime(onlyTime(raw));
+      typed[k] = raw;
       offset[k] = timeOffset(raw);
     };
     row.forEach((v, i) => {
@@ -253,10 +271,15 @@ export function parseCsv(text: string): CsvResult {
       else if (f === 'MODE') r.MODE = val.toUpperCase();
       else r[f] = val;
     });
+    const bad = (['TIME_ON', 'TIME_OFF'] as const).find((k) => offset[k] === null);
+    if (bad) {
+      badZones.push(`${r.CALL ?? '?'} ${typed[bad]}`);
+      continue;
+    }
     // só depois da linha inteira: a coluna da data pode vir depois da hora
     for (const [k, day] of [['TIME_ON', 'QSO_DATE'], ['TIME_OFF', 'QSO_DATE_OFF']] as const) {
       if (!offset[k] || !r[k]) continue;
-      const u = toUtc(r[day], r[k], offset[k]);
+      const u = toUtc(r[day], r[k], offset[k] ?? 0);
       r[k] = u.time;
       if (u.date) r[day] = u.date;
     }
@@ -267,7 +290,7 @@ export function parseCsv(text: string): CsvResult {
     }
     if (Object.keys(r).length) records.push(r);
   }
-  return { records, ignored, badQuotes };
+  return { records, ignored, badQuotes, badZones };
 }
 
 // ---------------------------------------------------------------- Cabrillo
