@@ -1,11 +1,11 @@
 {
-  "version": "0.31.8",
-  "notes": "ZuluLog 0.31.8 — seis correções da revisão da 0.31.7\n\n- Editar QSO: ao mudar a data, a hora, a banda ou o modo de um QSO já enviado ou confirmado, o programa pergunta se mantém ou tira essas marcas. Mudar só o comentário não pergunta nada.\n- Gerenciador de QSOs e Conferir o log: ao trocar a banda, o modo ou o indicativo da estação de vários QSOs, a pergunta avisa quantos já têm confirmação ou envio.\n- Confirmações do LoTW e do QRZ.com agora usam o seu próprio indicativo: um cartão para PR8EP/P não marca mais o QSO feito como PR8EP. Se o serviço não informar e houver dúvida, ela aparece em Confirmações recebidas para você decidir.\n- Confirmação baixada enquanto um QSO é editado não cai mais no QSO que virou outro contato.\n- Lixeira: excluir um QSO nunca mais substitui outro que já estava lá, e restaurar é uma operação só (não duplica se algo falhar no meio).\n- Importação de planilha (CSV): 24:00 é recusado sempre, com ou sem fuso.\n",
-  "pub_date": "2026-12-16T19:20:13Z",
+  "version": "0.31.9",
+  "notes": "ZuluLog 0.31.9 — correções da revisão da 0.31.8\n\n- Conferir o log: corrigir a banda não apaga mais um comentário ou uma confirmação que chegou com a pergunta aberta. QSO que mudou nesse meio tempo fica como está, e o aviso diz quantos foram.\n- Confirmações recebidas: o seu indicativo, o satélite, o indicativo e o modo exatos valem mais que o minuto mais próximo. Se as pistas se contradizem, a confirmação fica para você decidir.\n- Importação de planilha (CSV): hora com AM/PM e fuso (\"7:00 PM -03:00\") agora entra certa; antes perdia 12 horas. Fuso que o programa não entende (BRT, EST, +15:00) deixa o QSO de fora, com aviso, em vez de virar UTC.\n- QSL em papel: \"marcar como enviado\" não marca um QSO que mudou depois da impressão.\n- Histórico do QSO: acompanha o QSO na lixeira e na volta, e nunca aparece em outro contato.\n",
+  "pub_date": "2026-12-16T19:35:57Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2Z3TllORUZ2QndzeGtFU0crRkhDUmgya2gyR0RrdE5vL0pHRkZ0SUJDQlFiRTRMR3dpU1JZdlcrdlFiZ1hrRmJJalQzbFdHUU53OVg2UzRyQlRhNkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDQ4ODEzCWZpbGU6WnVsdUxvZ18wLjMxLjhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuOAp4ODd6Rlp3dGx0dzFlSGJMdFV0UFZsbTRPdFplY2RiaXVPM01LbmNCd3JiR3hDYlNyTm56SEt3bXNleGsydEpraXFJaEdEaC9uK2xCOTFmT3BHZzFCUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.8/ZuluLog_0.31.8_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1NlVTNSVDBlSnBQL21ocmNEVUk1ZGZtWE5yNDM0OG02a0FucHFVNHRTeXdTRjRQVndjYUpwS1JHRThla1l2NVNxQ3R5RUNaQXI5REVuSXEyd0NLOFFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDQ5NzU2CWZpbGU6WnVsdUxvZ18wLjMxLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzEuOQpBK2JpUk5rMVlML3JKSDVHSGRJM3RKcUYwYzNqTnlGeUdGWmlMSDZDWkJJSXdJVTJlczJldHdDcmo3Z2NndXB1M0NRdDhDcEpyUmlDSXZoN2VoWnpEQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.9/ZuluLog_0.31.9_x64-setup.exe"
     }
   }
 }
