@@ -75,7 +75,7 @@
   async function apply(fn: (q: Qso) => Qso, msg: string) {
     if (!chosen.length) return app.notify(t('Marque pelo menos um QSO.'), 'erro');
     try {
-      await app.updateMany(chosen.map(fn));
+      await app.changeMany(chosen, fn);
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
       return;
@@ -85,11 +85,13 @@
   }
   const setField = (k: 'qslSent' | 'qslRcvd', v: string) => (q: Qso): Qso => ({ ...q, [k]: v || undefined });
   async function setVia(q: Qso, via: string) {
-    const extra = { ...q.extra };
-    if (via.trim()) extra.QSL_VIA = via.trim().toUpperCase();
-    else delete extra.QSL_VIA;
     try {
-      await app.updateMany([{ ...q, extra }]);
+      await app.changeMany([q], (cur) => {
+        const extra = { ...cur.extra };
+        if (via.trim()) extra.QSL_VIA = via.trim().toUpperCase();
+        else delete extra.QSL_VIA;
+        return { ...cur, extra };
+      });
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     }

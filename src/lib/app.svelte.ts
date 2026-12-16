@@ -341,8 +341,7 @@ class AppState {
       q.myGrid ||= this.station.grid || undefined;
       q.txPwr ??= this.station.txPwr || undefined;
       seen.add(dupKey(q));
-      const saved = await this.need().add(this.fillEntity(q));
-      this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
+      const saved = await this.addToLog(q);
       if (saved.id !== undefined) this.fromOther.set(dupKey(saved), { id: saved.id, at: Date.now() });
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
@@ -384,8 +383,7 @@ class AppState {
   qsoAddedHooks: ((q: Qso) => void)[] = [];
 
   async addQso(q: Qso) {
-    const saved = await this.need().add(this.fillEntity(q));
-    this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
+    const saved = await this.addToLog(q);
     this.notify(t('QSO com {0} gravado', q.call));
     for (const h of this.qsoAddedHooks) h(saved);
   }
@@ -396,6 +394,13 @@ class AppState {
     const p = this.writeChain.then(fn);
     this.writeChain = p.catch(() => undefined);
     return p;
+  }
+  private addToLog(q: Qso): Promise<Qso> {
+    return this.locked(async () => {
+      const saved = await this.need().add(this.fillEntity(q));
+      this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
+      return saved;
+    });
   }
   private logIdx: { log: Qso[]; map: Map<number | undefined, Qso> } | null = null;
   /** O QSO como está agora. */
@@ -419,32 +424,40 @@ class AppState {
   }
 
   /**
-   * Grava vários QSOs alterados de uma vez: se falhar, nenhum é alterado. `history: false` nas confirmações automáticas
-   * (LoTW/eQSL/ClubLog/QRZ), que mexem em milhares de QSOs e não precisam de "desfazer".
-   * Grava só o que mudou em relação a `base` (na mesma ordem de `qs`; sem ela, o log de agora):
-   * o que o operador editou enquanto o serviço respondia continua valendo, e QSO apagado não volta.
-   * `sameOnly`: pula o QSO que virou outro contato desde a `base` (a marca de enviado era do antigo). Devolve os pulados.
+   * Altera o log em lote. `fn` roda na vez da gravação, com o log como ele está naquele momento, e devolve só os QSOs
+   * mudados: nada calculado antes (banda pela frequência, país pelo indicativo…) é gravado sobre um QSO que já mudou.
+   * Se falhar, nenhum é alterado. `history: false` nas marcas automáticas, que mexem em milhares e não precisam de "desfazer".
    */
-  async updateMany(qs: Qso[], history = true, base?: Qso[], sameOnly = false): Promise<Qso[]> {
-    const skipped: Qso[] = [];
-    const from = base ?? qs.map((q) => this.current(q.id));
-    await this.locked(async () => {
+  async changeLog(fn: (log: Qso[]) => Qso[], history = true): Promise<Qso[]> {
+    return this.locked(async () => {
       const outs = new Map<number, Qso>();
-      for (const [i, q] of qs.entries()) {
-        const cur = this.current(q.id);
-        const b = from[i];
-        if (!cur || !b || q.id === undefined) continue;
-        if (sameOnly && !sameContact(b, cur)) {
-          skipped.push(cur);
-          continue;
-        }
-        outs.set(q.id, rebaseQso(b, q, outs.get(q.id) ?? cur));
-      }
-      if (!outs.size) return;
+      for (const q of fn(this.log)) if (q.id !== undefined && this.current(q.id)) outs.set(q.id, q);
+      if (!outs.size) return [];
       await this.need().updateMany([...outs.values()], history);
       this.log = this.log.map((x) => (x.id !== undefined && outs.get(x.id)) || x).sort((a, b) => a.start.localeCompare(b.start));
+      return [...outs.values()];
     });
-    return skipped;
+  }
+
+  /**
+   * O mesmo, para uma lista de QSOs escolhida antes (`seen`, como estavam). `fn` recebe o QSO de agora e o visto:
+   * devolve o novo, o mesmo (nada a mudar) ou undefined (não serve mais: volta em `skipped`). Apagado não volta.
+   */
+  async changeMany(seen: Qso[], fn: (cur: Qso, seen: Qso, i: number) => Qso | undefined, history = true): Promise<{ done: Qso[]; skipped: Qso[] }> {
+    const skipped: Qso[] = [];
+    const done = await this.changeLog(() => {
+      const outs = new Map<number, Qso>();
+      for (const [i, s] of seen.entries()) {
+        if (s.id === undefined) continue;
+        const cur = outs.get(s.id) ?? this.current(s.id);
+        if (!cur) continue;
+        const out = fn(cur, s, i);
+        if (!out) skipped.push(cur);
+        else if (out !== cur) outs.set(s.id, out);
+      }
+      return [...outs.values()];
+    }, history);
+    return { done, skipped };
   }
 
   /**
@@ -464,12 +477,14 @@ class AppState {
     }
     const ids = new Set(qs.flatMap((q) => (q.id === undefined ? [] : [q.id])));
     try {
-      await store.removeMany([...ids]);
+      await this.locked(async () => {
+        await store.removeMany([...ids]);
+        this.log = this.log.filter((x) => x.id === undefined || !ids.has(x.id));
+      });
     } catch (e) {
       this.notify(t('Não apaguei nada: {0}', String(e)), 'erro');
       return false;
     }
-    this.log = this.log.filter((x) => x.id === undefined || !ids.has(x.id));
     this.notify(t('{0} QSOs excluídos (estão na lixeira e no backup)', ids.size));
     return true;
   }
@@ -485,8 +500,11 @@ class AppState {
 
   async deleteQso(q: Qso) {
     if (q.id === undefined) return;
-    await this.need().remove(q.id);
-    this.log = this.log.filter((x) => x.id !== q.id);
+    const id = q.id;
+    await this.locked(async () => {
+      await this.need().remove(id);
+      this.log = this.log.filter((x) => x.id !== id);
+    });
     this.notify(t('QSO com {0} excluído (está na lixeira)', q.call));
   }
 
@@ -501,12 +519,15 @@ class AppState {
   }
 
   async restoreQso(id: number): Promise<boolean> {
-    const q = await this.need().restore(id);
+    const q = await this.locked(async () => {
+      const back = await this.need().restore(id);
+      if (back && !this.log.some((x) => x.id === back.id)) this.log = [...this.log, back].sort((a, b) => a.start.localeCompare(b.start));
+      return back;
+    });
     if (!q) {
       this.notify(t('Esse QSO não está mais na lixeira.'), 'erro');
       return false;
     }
-    if (!this.log.some((x) => x.id === q.id)) this.log = [...this.log, q].sort((a, b) => a.start.localeCompare(b.start));
     this.notify(t('QSO com {0} voltou para o log', q.call));
     return true;
   }
@@ -659,7 +680,10 @@ class AppState {
         }
       }
       try {
-        this.log = await this.store.addMany(fresh);
+        const store = this.store;
+        await this.locked(async () => {
+          this.log = await store.addMany(fresh);
+        });
       } catch (e) {
         // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
         const before = this.log.length;

@@ -1214,7 +1214,6 @@
  "{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.": "{0} changed while being sent and stays pending; the service has it as it was before: check there.",
  "datas que não existem: {0}": "dates that do not exist: {0}",
  "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "This version has a different callsign, date, band or mode: the current confirmations and uploads did not come along. Check the marks above before saving.",
- "o log mudou muitas vezes durante a gravação; tente de novo": "the log changed too many times while saving; try again",
  "seu indicativo: {0}": "your callsign: {0}",
  "Escolha o que fazer com as confirmações e os envios deste QSO.": "Choose what to do with this QSO's confirmations and uploads.",
  "Este QSO já foi enviado ou confirmado com a data, a hora, a banda ou o modo de antes. O que fazer com essas marcas?": "This QSO was already uploaded or confirmed with the previous date, time, band or mode. What should happen to those marks?",
@@ -1223,5 +1222,6 @@
  "{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.": "{0} of them were already uploaded or confirmed, and those marks stay: check them afterwards.",
  "{0} mudaram enquanto isso e ficaram como estão": "{0} changed meanwhile and were left as they are",
  "{0} mudou depois da impressão e não foi marcado: confira o cartão.": "{0} changed after printing and was not marked: check the card.",
- "{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}": "{0} were left out because I could not read the time zone (use -03:00 or UTC): {1}"
+ "{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}": "{0} were left out because I could not read the time zone (use -03:00 or UTC): {1}",
+ "no log está como {0}": "in the log it is {0}"
 }

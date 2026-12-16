@@ -2,7 +2,7 @@
   import { LOCALE, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import { ask } from '../../lib/ask.svelte';
-  import { ISSUE_LABEL, checkLog, countByKind, bandFixes, type IssueKind } from '../../lib/logcheck';
+  import { ISSUE_LABEL, checkLog, countByKind, bandFix, bandFixCount, type IssueKind } from '../../lib/logcheck';
   import type { Qso } from '../../lib/types';
   import { fmtMhz } from '../../lib/bands';
 
@@ -43,21 +43,20 @@
 
   async function fixBands() {
     const seen = rows.map((i) => i.qso);
-    let fix = bandFixes(seen, app.log);
-    const asked = fix.to.length;
+    let fix = bandFixCount(seen, app.log);
+    const asked = fix.total;
     for (;;) {
-      const { to, marked } = fix;
-      if (!to.length) return;
+      const { total, marked } = fix;
+      if (!total) return;
       const warn = marked ? ' ' + t('{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.', marked) : '';
-      if (!(await ask(t('Trocar a banda de {0} QSOs pela banda da frequência gravada?', to.length) + warn))) return;
+      if (!(await ask(t('Trocar a banda de {0} QSOs pela banda da frequência gravada?', total) + warn))) return;
       // o log pode ter mudado com a pergunta aberta (envio automático, por exemplo): refaz, e avisa se há marca nova
-      fix = bandFixes(seen, app.log);
+      fix = bandFixCount(seen, app.log);
       if (fix.marked <= marked) break;
     }
     busy = true;
     try {
-      const out = await app.updateMany(fix.to, true, fix.from, true);
-      const n = fix.to.length - out.length;
+      const n = (await app.changeMany(seen, bandFix)).done.length;
       app.notify(t('{0} QSOs corrigidos', n) + (n < asked ? ' · ' + t('{0} mudaram enquanto isso e ficaram como estão', asked - n) : ''));
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
@@ -67,12 +66,11 @@
   }
 
   async function fixCountries() {
-    const fixed = rows.map((i) => app.refreshEntity(i.qso)).filter((q, n) => q.country && q !== rows[n].qso);
-    if (!fixed.length) return app.notify(t('A base de países não reconheceu nenhum desses indicativos.'), 'erro');
     busy = true;
     try {
-      await app.updateMany(fixed);
-      app.notify(t('{0} QSOs corrigidos', fixed.length));
+      const { done } = await app.changeMany(rows.map((i) => i.qso), (cur) => app.refreshEntity(cur));
+      if (!done.length) return app.notify(t('A base de países não reconheceu nenhum desses indicativos.'), 'erro');
+      app.notify(t('{0} QSOs corrigidos', done.length));
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {

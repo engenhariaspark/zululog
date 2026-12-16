@@ -92,7 +92,7 @@ describe('gravar sem desfazer o que mudou no meio', () => {
   it('lote que falha não altera nem apaga nada', async () => {
     broken = true;
     const log = app.log;
-    await expect(app.updateMany(log.map((q) => ({ ...q, comment: 'x' })))).rejects.toThrow('disco cheio');
+    await expect(app.changeMany(log, (q) => ({ ...q, comment: 'x' }))).rejects.toThrow('disco cheio');
     expect(app.log).toBe(log);
     expect(await app.deleteMany([...log])).toBe(false);
     expect(app.log).toHaveLength(3);

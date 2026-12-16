@@ -28,6 +28,7 @@
   import type { Qso } from '../lib/types';
   import { tools } from '../lib/tools.svelte';
   import { ask } from '../lib/ask.svelte';
+  import { sameContact } from '../lib/qsodiff';
 
   /** QSL de papel: escolher os QSOs, imprimir etiquetas ou cartões e marcar como enviados. */
   const LKEY = 'zululog.labels';
@@ -90,6 +91,8 @@
   let picked = $state<Set<number> | null>(null);
   /** Os QSOs como estavam ao imprimir: a marca vale para o cartão que saiu no papel. */
   let printed = $state.raw<Qso[]>([]);
+  /** O que sai no papel para um QSO, com a folha, o desenho e a estação daquela impressão. */
+  let paper: (q: Qso) => string = () => '';
 
   const FILTERS: [PaperFilter, string][] = [
     ['recebidos', t('Recebi o cartão e não respondi')],
@@ -156,6 +159,9 @@
         return;
       }
       const html = tab === 'etiquetas' ? labelsHtml(chosen, app.station, lab) : cardsHtml(chosen, app.station, card);
+      const st = $state.snapshot(app.station);
+      const [l, c, sheets] = [$state.snapshot(lab), { ...$state.snapshot(card), bg: '' }, $state.snapshot(layouts)];
+      paper = tab === 'etiquetas' ? (q) => labelsHtml([q], st, l, sheets) : (q) => cardsHtml([q], st, c);
       printed = [...chosen];
       await printHtml(html);
     } catch (e) {
@@ -164,19 +170,17 @@
   }
 
   async function markPrinted() {
-    const there = new Set(app.log.map((q) => q.id));
-    const base = printed.filter((q) => there.has(q.id));
-    let changed: Qso[];
+    let r: { done: Qso[]; skipped: Qso[] };
     try {
-      changed = await app.updateMany(base.map((q) => markSent(q)), true, base, true);
+      r = await app.changeMany(printed, (cur, seen) => (sameContact(cur, seen) && paper(cur) === paper(seen) ? markSent(cur) : undefined));
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
       return;
     }
     printed = [];
     picked = null;
-    app.notify(t('{0} QSOs marcados como cartão enviado', base.length - changed.length));
-    if (changed.length) app.notify(t('{0} mudou depois da impressão e não foi marcado: confira o cartão.', changed.map((q) => q.call).slice(0, 5).join(', ')), 'erro');
+    app.notify(t('{0} QSOs marcados como cartão enviado', r.done.length));
+    if (r.skipped.length) app.notify(t('{0} mudou depois da impressão e não foi marcado: confira o cartão.', r.skipped.map((q) => q.call).slice(0, 5).join(', ')), 'erro');
   }
 
   async function pickImage(e: Event) {

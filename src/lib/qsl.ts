@@ -1,6 +1,6 @@
 /** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
 import { parseAdif, recordToQso, qsoToRecord } from './adif';
-import { modeGroup } from './bands';
+import { modeGroup, toAdifMode } from './bands';
 import { isSat } from './entity';
 import type { Qso } from './types';
 
@@ -73,6 +73,8 @@ export interface Confirmation {
   sat?: string;
   /** o seu indicativo nesse QSO, quando o serviço diz (LoTW, QRZ) */
   own?: string;
+  /** o QSO do log que casaria se não fosse o modo, que é outro (FT8 × FT4) */
+  otherMode?: string;
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
@@ -109,30 +111,47 @@ const base = (c: string) => {
 
 /**
  * Acha no log o QSO da confirmação: mesmo indicativo (sem /P etc.), mesma banda,
- * mesmo grupo de modo e horário com diferença de até 30 minutos. Primeiro vale a identidade (o seu indicativo,
+ * modo compatível e horário com diferença de até 30 minutos. Primeiro vale a identidade (o seu indicativo,
  * o satélite, o indicativo e o modo exatamente iguais), depois o mais perto no horário. Pistas que se contradizem, ou
  * empate entre QSOs diferentes, devolvem 'ambiguous': escolher por conta própria confirmaria o QSO errado.
  * Se a confirmação diz qual era o seu indicativo, QSO feito com outro não serve (PR8EP não é PR8EP/P).
  */
-export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | 'ambiguous' | undefined {
+export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk = modesAgree): Qso | 'ambiguous' | undefined {
   const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
   const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
   // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
   // Confirmação que não fala de satélite ainda pode ser de um QSO por satélite (o eQSL às vezes omite)
   const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat) && !(c.own && mine(q) && mine(q) !== c.own));
   const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!qSat(q));
-  const hit = nearest(list.filter(alike), c);
+  const hit = nearest(list.filter(alike), c, modeOk);
   // confirmação por satélite nunca vale para um QSO terrestre: contaria no DXCC errado
   if (hit || c.sat !== undefined) return hit;
-  return nearest(list.filter((q) => !alike(q)), c);
+  return nearest(list.filter((q) => !alike(q)), c, modeOk);
 }
 
 const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
 
-function nearest(list: Qso[], c: Confirmation): Qso | 'ambiguous' | undefined {
+const sameGroup = (a: string, b: string) => modeGroup(a) === modeGroup(b);
+/** Nomes que só dizem a família do modo. */
+const GENERIC = /^(DATA|DIGI(TAL)?|MFSK|PSK|SSB|USB|LSB)$/;
+/**
+ * Os dois modos podem ser o mesmo QSO? FT8 e FT4 não; FT8 e DATA, PSK31 e BPSK31, JT65 e JT65B, SSB e USB sim.
+ */
+export function modesAgree(a: string, b: string): boolean {
+  const [x, y] = [a.trim().toUpperCase(), b.trim().toUpperCase()];
+  if (!sameGroup(x, y)) return false;
+  if (x.includes(y) || y.includes(x)) return true;
+  const g = modeGroup(x);
+  if (g === 'PHONE') return GENERIC.test(x) && GENERIC.test(y);
+  // MFSK e PSK são famílias: só valem para os modos delas
+  const fam = (m: string, o: string) => (/^(DATA|DIGI(TAL)?)$/.test(m) ? true : GENERIC.test(m) && toAdifMode(o).mode === m);
+  return fam(x, y) || fam(y, x);
+}
+
+function nearest(list: Qso[], c: Confirmation, modeOk: (a: string, b: string) => boolean): Qso | 'ambiguous' | undefined {
   const t = Date.parse(c.start);
   const cand = list
-    .filter((q) => q.band === c.band && modeGroup(q.mode) === modeGroup(c.mode))
+    .filter((q) => q.band === c.band && modeOk(q.mode, c.mode))
     .map((q) => ({
       q,
       d: Math.abs(Date.parse(q.start) - t),
@@ -183,7 +202,8 @@ export function applyConfirmations(
   for (const c of confs) {
     const orig = matchConfirmation(log, c, idx);
     if (!orig || orig === 'ambiguous') {
-      missing.push(orig ? { ...c, ambiguous: true } : c);
+      const near = orig ? undefined : matchConfirmation(log, c, idx, sameGroup);
+      missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.mode } : c);
       continue;
     }
     const cur = changed.get(orig) ?? { ...orig, extra: { ...orig.extra } };

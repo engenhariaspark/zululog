@@ -86,7 +86,7 @@
                     <td class="mono call">{c.call}</td>
                     <td class="mono">{c.band}</td>
                     <td class="mono">{c.mode}</td>
-                    <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : ''].filter(Boolean).join(' · ')}</td>
+                    <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : '', c.otherMode ? t('no log está como {0}', c.otherMode) : ''].filter(Boolean).join(' · ')}</td>
                   </tr>
                 {/each}
               </tbody>

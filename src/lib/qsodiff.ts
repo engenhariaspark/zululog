@@ -27,9 +27,12 @@ export function diffQso(before: Qso, after: Qso): FieldChange[] {
   return out;
 }
 
+const TOGETHER = [['band', 'freq'], ['mode', 'submode'], ['call', 'country', 'dxcc', 'cont', 'cqz', 'ituz']];
+
 /**
  * Aplica em `cur` só o que mudou de `base` para `next`. Serve para dois que mexem no mesmo QSO
  * ao mesmo tempo (o operador editando e o envio ao eQSL marcando "enviado"): um não desfaz o outro.
+ * Campos que dependem um do outro (banda e frequência; indicativo e país) vão juntos, para não misturar os dois.
  */
 export function rebaseQso(base: Qso, next: Qso, cur: Qso): Qso {
   const merge = (b: Record<string, unknown>, n: Record<string, unknown>, c: Record<string, unknown>) => {
@@ -42,7 +45,15 @@ export function rebaseQso(base: Qso, next: Qso, cur: Qso): Qso {
     return out;
   };
   const rec = (q: Qso) => q as unknown as Record<string, unknown>;
-  return { ...merge(rec(base), rec(next), rec(cur)), extra: merge(base.extra ?? {}, next.extra ?? {}, cur.extra ?? {}) } as unknown as Qso;
+  const out = merge(rec(base), rec(next), rec(cur));
+  for (const g of TOGETHER) {
+    if (g.some((k) => rec(base)[k] !== rec(next)[k]))
+      for (const k of g) {
+        if (rec(next)[k] === undefined) delete out[k];
+        else out[k] = rec(next)[k];
+      }
+  }
+  return { ...out, extra: merge(base.extra ?? {}, next.extra ?? {}, cur.extra ?? {}) } as unknown as Qso;
 }
 
 /** Campos de confirmação e de envio (menos o cartão enviado): valem para o QSO como ele estava ao sair daqui. */

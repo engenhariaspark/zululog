@@ -138,6 +138,13 @@ class SqliteStore implements LogStore {
     // gatilhos da 0.31.7 e da 0.31.8: não levavam o histórico junto
     const trgs = await db.select<{ name: string; sql: string }[]>("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('qso_vai_lixeira', 'qso_volta_lixeira')");
     for (const x of trgs) if (!x.sql.includes("'lixeira:'")) await db.execute(`DROP TRIGGER ${x.name}`);
+    // número que já estava no log e na lixeira ao mesmo tempo (banco mexido por fora): cada versão vai para quem tem o
+    // indicativo dela; sem como saber, fica guardada como 'duvida:número' e não aparece em ninguém
+    const of = (tab: string, id: string) => `(SELECT call FROM ${tab} WHERE ${id} = qso_hist.qso_id)`;
+    const call = "CASE WHEN json_valid(qso_hist.data) THEN qso_hist.data->>'$.call' END";
+    await db.execute(`UPDATE qso_hist SET qso_id = CASE WHEN ${call} IS ${of('qso_lixeira', 'qso_id')} AND ${call} IS NOT ${of('qso', 'id')} THEN 'lixeira:' ELSE 'duvida:' END || qso_id
+      WHERE qso_id IN (SELECT l.qso_id FROM qso_lixeira l JOIN qso q ON q.id = l.qso_id WHERE l.data <> q.data)
+      AND NOT (${call} IS ${of('qso', 'id')} AND ${call} IS NOT ${of('qso_lixeira', 'qso_id')})`);
     // o histórico de quem está na lixeira fica guardado como 'lixeira:número': se o número for de outro QSO, não aparece nele
     await db.execute("UPDATE qso_hist SET qso_id = 'lixeira:' || qso_id WHERE qso_id IN (SELECT qso_id FROM qso_lixeira WHERE qso_id NOT IN (SELECT id FROM qso))");
     // apagar e guardar na lixeira num comando só: ou acontecem os dois, ou nenhum.

@@ -2,6 +2,7 @@
 import { app, VERSION } from './app.svelte';
 import { writeAdif } from './adif';
 import { isTauri } from './store';
+import { sameContact } from './qsodiff';
 import type { Qso } from './types';
 import { confirmationReport, type ConfReport } from './confreport';
 import {
@@ -129,28 +130,17 @@ class QslSync {
   /** a última, para reabrir pelo botão depois de fechar */
   lastReport = $state<ConfReport | null>(null);
 
-  /**
-   * Grava as confirmações baixadas e abre o relatório. QSO que virou outro contato (ou foi apagado) enquanto
-   * gravava não recebe a marca: a confirmação é procurada de novo no log como ele ficou.
-   */
+  /** Grava as confirmações baixadas e abre o relatório. O cruzamento é feito na vez da gravação, com o log como está nessa hora. */
   private async applyConfs(confs: Confirmation[], which: QslService): Promise<{ changed: number; unmatched: number }> {
-    const before = app.log;
-    const fresh = new Map<number, Qso>();
-    const done = new Set<number>();
-    for (let tries = 0; ; tries++) {
-      // não chega aqui no uso normal; o erro evita avançar a data da última busca
-      if (tries === 5) throw new Error(t('o log mudou muitas vezes durante a gravação; tente de novo'));
-      const r = applyConfirmations(app.log, confs, which);
-      const out = r.changed.length ? await app.updateMany(r.changed, false, undefined, true) : [];
-      const skipped = new Set(out.map((q) => q.id));
-      const there = new Set(app.log.map((q) => q.id));
-      const ok = (q: Qso) => q.id !== undefined && !skipped.has(q.id) && there.has(q.id);
-      for (const q of r.changed) if (ok(q)) done.add(q.id!);
-      for (const q of r.fresh) if (ok(q)) fresh.set(q.id!, q);
-      if (!r.changed.every(ok)) continue;
-      this.showReport(which, before, [...fresh.values()], r.missing);
-      return { changed: done.size, unmatched: r.unmatched };
-    }
+    let before: Qso[] = [];
+    let r = applyConfirmations([], [], which);
+    await app.changeLog((log) => {
+      before = log;
+      r = applyConfirmations(log, confs, which);
+      return r.changed;
+    }, false);
+    this.showReport(which, before, r.fresh, r.missing);
+    return { changed: r.changed.length, unmatched: r.unmatched };
   }
 
   private showReport(service: QslService, before: Qso[], fresh: Qso[], missing: Confirmation[]) {
@@ -273,7 +263,7 @@ class QslSync {
 
   private async markSent(qs: Qso[], which: UpSvc, ids?: string[], target = '') {
     const d = ymd();
-    const upd = qs.map((q, i) =>
+    const mark = (q: Qso, i: number): Qso =>
       which === 'wavelog'
         ? { ...q, extra: { ...q.extra, APP_ZULULOG_WAVELOG: weblogMark(q, target) } }
         : which === 'hrdlog'
@@ -284,10 +274,9 @@ class QslSync {
           ? { ...q, eqslSent: 'Y', extra: { ...q.extra, EQSL_QSLSDATE: d } }
           : which === 'clublog'
             ? { ...q, extra: { ...q.extra, CLUBLOG_QSO_UPLOAD_STATUS: 'Y', CLUBLOG_QSO_UPLOAD_DATE: d, ...(ids?.[i] ? { APP_CLUBLOG_QSOID: ids[i] } : {}) } }
-            : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } },
-    );
-    // `qs` é como estavam ao enviar: grava só a marca e a data, sem desfazer edição feita no meio
-    const changed = await app.updateMany(upd, false, qs, true);
+            : { ...q, extra: { ...q.extra, QRZCOM_QSO_UPLOAD_STATUS: 'Y', QRZCOM_QSO_UPLOAD_DATE: d } };
+    // `qs` é como estavam ao enviar: quem virou outro contato no meio não é marcado
+    const { skipped: changed } = await app.changeMany(qs, (cur, sent, i) => (sameContact(cur, sent) ? mark(cur, i) : undefined), false);
     if (changed.length)
       app.notify(t('{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.', changed.map((q) => q.call).slice(0, 5).join(', ')), 'erro');
   }

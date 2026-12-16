@@ -105,22 +105,21 @@ export function countByKind(issues: Issue[]): Record<IssueKind, number> {
 }
 
 /**
- * As trocas de banda, refeitas com o log de agora. `seen`: os QSOs como estavam ao montar a lista; quem mudou
- * de indicativo, data, banda, modo ou frequência de lá para cá fica de fora (o motivo da correção pode ter sumido).
+ * A troca de banda do QSO de agora (`cur`), pedida quando ele estava como `seen`. Se mudou de indicativo, data,
+ * banda, modo ou frequência de lá para cá, undefined: o motivo da correção pode ter sumido.
  */
-export function bandFixes(seen: Qso[], log: Qso[]): { from: Qso[]; to: Qso[]; marked: number } {
+export function bandFix(cur: Qso, seen: Qso): Qso | undefined {
+  return sameContact(seen, cur) && seen.freq === cur.freq ? fixBand(cur) : undefined;
+}
+
+/** Quantos dos vistos ainda têm a banda a corrigir, e quantos desses já foram enviados ou confirmados. */
+export function bandFixCount(seen: Qso[], log: Qso[]): { total: number; marked: number } {
   const now = new Map(log.map((q) => [q.id, q]));
-  const from: Qso[] = [];
-  const to: Qso[] = [];
-  for (const s of seen) {
+  const ok = seen.flatMap((s) => {
     const cur = now.get(s.id);
-    if (!cur || s.id === undefined || !sameContact(s, cur) || s.freq !== cur.freq) continue;
-    const f = fixBand(cur);
-    if (!f) continue;
-    from.push(cur);
-    to.push(f);
-  }
-  return { from, to, marked: from.filter(hasStatus).length };
+    return cur && bandFix(cur, s) ? [cur] : [];
+  });
+  return { total: ok.length, marked: ok.filter(hasStatus).length };
 }
 
 /** A banda certa pela frequência (para o botão "corrigir banda"). */

@@ -1129,7 +1129,6 @@
  "{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.": "{0} cambió durante el envío y sigue pendiente; en el servicio quedó como estaba antes: revíselo allí.",
  "datas que não existem: {0}": "fechas que no existen: {0}",
  "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "Esta versión tiene indicativo, fecha, banda o modo diferentes: las confirmaciones y los envíos actuales no vinieron con ella. Revise las marcas de arriba antes de guardar.",
- "o log mudou muitas vezes durante a gravação; tente de novo": "el log cambió muchas veces durante la grabación; inténtelo de nuevo",
  "seu indicativo: {0}": "su indicativo: {0}",
  "Escolha o que fazer com as confirmações e os envios deste QSO.": "Elija qué hacer con las confirmaciones y los envíos de este QSO.",
  "Este QSO já foi enviado ou confirmado com a data, a hora, a banda ou o modo de antes. O que fazer com essas marcas?": "Este QSO ya fue enviado o confirmado con la fecha, la hora, la banda o el modo anteriores. ¿Qué hacer con esas marcas?",
@@ -1138,5 +1137,6 @@
  "{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.": "{0} de ellos ya fueron enviados o confirmados, y esas marcas continúan: revíselas después.",
  "{0} mudaram enquanto isso e ficaram como estão": "{0} cambiaron mientras tanto y quedaron como están",
  "{0} mudou depois da impressão e não foi marcado: confira o cartão.": "{0} cambió después de la impresión y no fue marcado: revise la tarjeta.",
- "{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}": "{0} quedaron fuera porque no entendí la zona horaria (use -03:00 o UTC): {1}"
+ "{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}": "{0} quedaron fuera porque no entendí la zona horaria (use -03:00 o UTC): {1}",
+ "no log está como {0}": "en el log está como {0}"
 }

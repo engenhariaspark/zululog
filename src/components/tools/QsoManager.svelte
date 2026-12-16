@@ -13,6 +13,7 @@
   import type { Qso } from '../../lib/types';
   import { lookup } from '../../lib/net.svelte';
   import { completeFromLookup, lookupCall, needsFill, FILL_FIELDS, type FillField } from '../../lib/bulkfill';
+  import type { CallData } from '../../lib/qrz';
   import { lotwActivity } from '../../lib/lotwact.svelte';
   import { lotwStatus } from '../../lib/lotwact';
 
@@ -146,8 +147,9 @@
     if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, value || t('(vazio)'), sel.length) + warn))) return;
     busy = true;
     try {
-      await app.updateMany(sel.map((q) => setField(q, field, value)), true, sel);
-      app.notify(t('{0} QSOs alterados', sel.length));
+      const [f, v] = [field, value];
+      const { done } = await app.changeMany(sel, (cur) => setField(cur, f, v));
+      app.notify(t('{0} QSOs alterados', done.length));
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
@@ -161,9 +163,8 @@
     if (!(await ask(t('Recalcular país, continente e zonas de {0} QSOs pela base de países?', sel.length)))) return;
     busy = true;
     try {
-      const pairs = sel.map((q) => [q, app.refreshEntity(q)]).filter(([a, b]) => a !== b);
-      await app.updateMany(pairs.map((p) => p[1]), true, pairs.map((p) => p[0]));
-      app.notify(t('{0} QSOs corrigidos', pairs.length));
+      const { done } = await app.changeMany(sel, (cur) => app.refreshEntity(cur));
+      app.notify(t('{0} QSOs corrigidos', done.length));
     } catch (e) {
       app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
@@ -197,13 +198,18 @@
     }
     if (!(await ask(t('Consultar {0} indicativos no {1} para completar {2} QSOs? Só os campos vazios são preenchidos; pode levar alguns minutos.', byCall.size, lookup.cfg.service === 'qrz' ? 'QRZ.com' : 'HamQTH', todo.length)))) return;
     fillRun = { done: 0, total: byCall.size, changed: 0, calls: 0, stop: false, msg: '' };
-    let pending: Qso[] = [];
-    let before: Qso[] = [];
+    let jobs: { q: Qso; c: string; d: CallData }[] = [];
     const flush = async () => {
-      if (!pending.length) return;
-      await app.updateMany(pending, true, before);
-      pending = [];
-      before = [];
+      const now = jobs;
+      jobs = [];
+      if (!now.length) return;
+      const { done } = await app.changeMany(now.map((j) => j.q), (cur, _seen, i) => {
+        // a consulta leva minutos: se o indicativo mudou, a ficha não é mais dele
+        if (lookupCall(cur.call) !== now[i].c) return undefined;
+        const r = completeFromLookup(cur, now[i].d, want);
+        return r.fields.length ? r.qso : cur;
+      });
+      if (fillRun) fillRun.changed += done.length;
     };
     try {
       for (const [c, qs] of byCall) {
@@ -216,16 +222,9 @@
           break;
         }
         if (d) fillRun.calls++;
-        for (const q of qs) {
-          const r = completeFromLookup(q, d, want);
-          if (r.fields.length) {
-            pending.push(r.qso);
-            before.push(q);
-            fillRun.changed++;
-          }
-        }
+        if (d) for (const q of qs) if (completeFromLookup(q, d, want).fields.length) jobs.push({ q, c, d });
         fillRun.done++;
-        if (pending.length >= 25) await flush();
+        if (jobs.length >= 25) await flush();
         await new Promise((r) => setTimeout(r, 250)); // sem pressa: não sobrecarregar o serviço
       }
       await flush();

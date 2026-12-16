@@ -31,7 +31,7 @@ vi.mock('@tauri-apps/plugin-sql', () => ({
 import { app } from './app.svelte';
 import { recordToQso } from './adif';
 import { parseCsv, timeOffset } from './importers';
-import { bandFixes } from './logcheck';
+import { bandFix, bandFixCount } from './logcheck';
 import { matchConfirmation, type Confirmation } from './qsl';
 import { openStore, type LogStore } from './store';
 
@@ -58,15 +58,15 @@ describe('corrigir a banda com a pergunta aberta (item 1)', () => {
     noStore();
     app.log = list();
     const seen = [...app.log];
-    expect(bandFixes(seen, app.log)).toMatchObject({ marked: 0, to: { length: 5 } });
+    expect(bandFixCount(seen, app.log)).toEqual({ marked: 0, total: 5 });
     await app.updateQso({ ...seen[0], comment: 'nota', lotwRcvd: 'Y' }, seen[0]);
     await app.updateQso({ ...seen[1], call: 'PY9XX' }, seen[1]);
     await app.updateQso({ ...seen[2], freq: 7.1 }, seen[2]);
     app.log = app.log.filter((q) => q.id !== 4);
-    const fix = bandFixes(seen, app.log);
-    expect(fix.marked).toBe(1);
-    expect(fix.to.map((q) => q.id)).toEqual([1, 5]);
-    expect(await app.updateMany(fix.to, true, fix.from, true)).toEqual([]);
+    expect(bandFixCount(seen, app.log)).toEqual({ marked: 1, total: 2 });
+    const r = await app.changeMany(seen, bandFix);
+    expect(r.done.map((q) => q.id)).toEqual([1, 5]);
+    expect(r.skipped.map((q) => q.id)).toEqual([2, 3]);
     const at = (id: number) => app.log.find((q) => q.id === id)!;
     expect(at(1)).toMatchObject({ band: '20m', comment: 'nota', lotwRcvd: 'Y' });
     expect(at(2)).toMatchObject({ band: '40m', call: 'PY9XX' });
@@ -76,10 +76,10 @@ describe('corrigir a banda com a pergunta aberta (item 1)', () => {
   it('mudou já na fila de gravação: também fica de fora', async () => {
     noStore();
     app.log = list();
-    const fix = bandFixes(app.log, app.log);
-    const ed = app.updateQso({ ...fix.from[0], call: 'PY9XX' }, fix.from[0]);
-    const [, out] = await Promise.all([ed, app.updateMany(fix.to, true, fix.from, true)]);
-    expect(out.map((q) => q.call)).toEqual(['PY9XX']);
+    const a = app.log[0];
+    const ed = app.updateQso({ ...a, call: 'PY9XX' }, a);
+    const [, out] = await Promise.all([ed, app.changeMany(app.log, bandFix)]);
+    expect(out.skipped.map((q) => q.call)).toEqual(['PY9XX']);
     expect(app.log.find((q) => q.id === 1)!.band).toBe('40m');
   });
 });
