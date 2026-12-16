@@ -172,12 +172,12 @@ export function isRealDate(d: string): boolean {
 }
 
 /**
- * Passa data (AAAAMMDD, pode faltar) e hora (HHMMSS) locais para UTC. Data que não existe volta como veio:
- * a conta do fuso faria 31/02 virar março, e quem lê depois não veria o erro.
+ * Passa data (AAAAMMDD, pode faltar) e hora (HHMMSS) locais para UTC. Data ou hora que não existe volta como veio:
+ * a conta do fuso faria 31/02 virar março e 24:00 virar o dia seguinte, e quem lê depois não veria o erro.
  */
 function toUtc(date: string | undefined, time: string, offset: number): { date?: string; time: string } {
   const d = date || '20000101';
-  if (!isRealDate(d)) return { date, time };
+  if (!isRealDate(d) || !/^([01]\d|2[0-3])[0-5]\d[0-5]\d$/.test(time)) return { date, time };
   const ms = Date.parse(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}Z`);
   if (!Number.isFinite(ms)) return { date, time };
   const iso = new Date(ms - offset * 60_000).toISOString();

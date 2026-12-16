@@ -3,6 +3,7 @@
   import { app, VERSION } from '../../lib/app.svelte';
   import { BANDS, MODES, fmtMhz } from '../../lib/bands';
   import { fieldOk, setField, type FieldId } from '../../lib/bulkedit';
+  import { hasStatus, sameContact } from '../../lib/qsodiff';
   import { dupGroups } from '../../lib/logcheck';
   import { qrzlogConfirmed } from '../../lib/online';
   import { fold } from '../../lib/text';
@@ -140,7 +141,9 @@
     if (!sel.length) return;
     if (!fieldOk(field, value)) return app.notify(t('"{0}" não serve para esse campo.', value || t('(vazio)')), 'erro');
     const label = FIELDS.find((x) => x[0] === field)?.[1] ?? field;
-    if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, value || t('(vazio)'), sel.length)))) return;
+    const marked = field === 'band' || field === 'mode' || field === 'stationCall' ? sel.filter((q) => hasStatus(q) && !sameContact(q, setField(q, field, value))).length : 0;
+    const warn = marked ? ' ' + t('{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.', marked) : '';
+    if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, value || t('(vazio)'), sel.length) + warn))) return;
     busy = true;
     try {
       await app.updateMany(sel.map((q) => setField(q, field, value)), true, sel);

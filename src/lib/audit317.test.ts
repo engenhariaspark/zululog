@@ -76,7 +76,7 @@ describe('lixeira (itens 1 e 2)', () => {
     const { s } = await sqlite();
     const a = await s.add(Q('PY1AAA'));
     await s.remove(a.id!);
-    sql.fail = /^INSERT INTO qso /;
+    sql.fail = /^UPDATE qso_lixeira/;
     await expect(s.restore(a.id!)).rejects.toThrow();
     sql.fail = null;
     expect((await s.trash()).length).toBe(1);

@@ -43,7 +43,7 @@ export interface LogStore {
   trashSkipped?: number;
   /** Lixeira, mais recentes primeiro. */
   trash(): Promise<TrashItem[]>;
-  /** Volta da lixeira para o log, com o mesmo número. */
+  /** Volta da lixeira para o log, com o mesmo número (ou um novo, se ele já for de outro QSO). */
   restore(id: number): Promise<Qso | undefined>;
   /** Esvazia a lixeira (sem volta). */
   emptyTrash(): Promise<void>;
@@ -135,10 +135,24 @@ class SqliteStore implements LogStore {
       quando TEXT NOT NULL
     )`);
     await db.execute('CREATE INDEX IF NOT EXISTS qso_hist_qso ON qso_hist(qso_id)');
-    // apagar e guardar na lixeira num comando só: ou acontecem os dois, ou nenhum
+    // o gatilho da 0.31.7 trocava o que já estivesse na lixeira com o mesmo número
+    const [trg] = await db.select<{ sql: string }[]>("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'qso_vai_lixeira'");
+    if (trg && !trg.sql.includes('MIN(qso_id)')) await db.execute('DROP TRIGGER qso_vai_lixeira');
+    // apagar e guardar na lixeira num comando só: ou acontecem os dois, ou nenhum.
+    // Outro QSO já na lixeira com esse número (banco mexido por fora) ganha um número negativo e continua lá
     await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_vai_lixeira BEFORE DELETE ON qso BEGIN
+      UPDATE qso_lixeira SET qso_id = (SELECT MIN(0, MIN(qso_id)) - 1 FROM qso_lixeira) WHERE qso_id = OLD.id AND data <> OLD.data;
       INSERT OR REPLACE INTO qso_lixeira (qso_id, call, start, band, mode, data, apagado)
       VALUES (OLD.id, OLD.call, OLD.start, OLD.band, OLD.mode, OLD.data, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    END`);
+    // a volta também é um comando só: marcar "voltar" põe no log e tira da lixeira.
+    // Número negativo ou já usado por outro QSO: entra com número novo, sem tocar no outro
+    await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_volta_lixeira AFTER UPDATE OF apagado ON qso_lixeira WHEN NEW.apagado = 'voltar' BEGIN
+      INSERT INTO qso (id, call, start, band, mode, data)
+      SELECT CASE WHEN NEW.qso_id > 0 AND NOT EXISTS (SELECT 1 FROM qso WHERE id = NEW.qso_id) THEN NEW.qso_id END,
+        NEW.call, NEW.start, NEW.band, NEW.mode, NEW.data
+      WHERE NOT EXISTS (SELECT 1 FROM qso WHERE id = NEW.qso_id AND data = NEW.data);
+      DELETE FROM qso_lixeira WHERE qso_id = NEW.qso_id;
     END`);
     // o que passou do prazo sai sozinho
     const lim = cutoffIso();
@@ -214,20 +228,15 @@ class SqliteStore implements LogStore {
   }
 
   async restore(id: number): Promise<Qso | undefined> {
-    const [it] = await this.db.select<{ data: string }[]>('SELECT data FROM qso_lixeira WHERE qso_id = $1', [id]);
-    let q = it && readQso(it.data, id);
-    if (!q) return undefined; // não dá para ler: continua na lixeira
-    const [live] = await this.db.select<{ data: string }[]>('SELECT data FROM qso WHERE id = $1', [id]);
-    if (!live)
-      await this.db.execute(
-        'INSERT INTO qso (id, call, start, band, mode, data) SELECT qso_id, call, start, band, mode, data FROM qso_lixeira WHERE qso_id = $1',
-        [id],
-      );
-    // o número já é de outro QSO (banco mexido por fora): volta com número novo, sem tocar no outro
-    else if (live.data !== it.data) q = await this.add(q);
-    // só sai da lixeira depois de estar mesmo no log
-    await this.db.execute('DELETE FROM qso_lixeira WHERE qso_id = $1', [id]);
-    return q;
+    const [it] = await this.db.select<{ call: string; data: string }[]>('SELECT call, data FROM qso_lixeira WHERE qso_id = $1', [id]);
+    if (!it || !readQso(it.data, id)) return undefined; // não dá para ler: continua na lixeira
+    // o gatilho qso_volta_lixeira põe no log e tira da lixeira, no mesmo comando
+    await this.db.execute("UPDATE qso_lixeira SET apagado = 'voltar' WHERE qso_id = $1", [id]);
+    const [back] = await this.db.select<{ id: number; data: string }[]>(
+      'SELECT id, data FROM qso WHERE call = $1 AND data = $2 ORDER BY id = $3 DESC, id DESC LIMIT 1',
+      [it.call, it.data, id],
+    );
+    return back && readQso(back.data, back.id);
   }
 
   async emptyTrash(): Promise<void> {
@@ -320,7 +329,10 @@ class BrowserStore implements LogStore {
     const qs = this.load();
     const q = qs.find((x) => x.id === id);
     if (q) {
-      const tr = this.read<TrashItem>(this.key + '.lixeira').filter((x) => x.qso.id !== id);
+      let low = 0;
+      const tr = this.read<TrashItem>(this.key + '.lixeira');
+      for (const x of tr) low = Math.min(low, x.qso.id ?? 0);
+      for (const x of tr) if (x.qso.id === id) x.qso.id = --low;
       tr.push({ qso: q, deletedAt: nowIso() });
       this.put(this.key + '.lixeira', tr);
     }
@@ -334,10 +346,10 @@ class BrowserStore implements LogStore {
     const it = tr.find((x) => x.qso.id === id);
     if (!it) return undefined;
     const qs = this.load();
-    if (!qs.some((x) => x.id === id)) qs.push(it.qso);
-    this.save(qs);
+    const q = id > 0 && !qs.some((x) => x.id === id) ? it.qso : { ...it.qso, id: this.nextId(qs) };
+    this.save([...qs, q]);
     this.put(this.key + '.lixeira', tr.filter((x) => x.qso.id !== id));
-    return it.qso;
+    return q;
   }
   async emptyTrash() {
     this.put(this.key + '.lixeira', []);

@@ -129,6 +129,30 @@ class QslSync {
   /** a última, para reabrir pelo botão depois de fechar */
   lastReport = $state<ConfReport | null>(null);
 
+  /**
+   * Grava as confirmações baixadas e abre o relatório. QSO que virou outro contato (ou foi apagado) enquanto
+   * gravava não recebe a marca: a confirmação é procurada de novo no log como ele ficou.
+   */
+  private async applyConfs(confs: Confirmation[], which: QslService): Promise<{ changed: number; unmatched: number }> {
+    const before = app.log;
+    const fresh = new Map<number, Qso>();
+    const done = new Set<number>();
+    for (let tries = 0; ; tries++) {
+      // não chega aqui no uso normal; o erro evita avançar a data da última busca
+      if (tries === 5) throw new Error(t('o log mudou muitas vezes durante a gravação; tente de novo'));
+      const r = applyConfirmations(app.log, confs, which);
+      const out = r.changed.length ? await app.updateMany(r.changed, false, undefined, true) : [];
+      const skipped = new Set(out.map((q) => q.id));
+      const there = new Set(app.log.map((q) => q.id));
+      const ok = (q: Qso) => q.id !== undefined && !skipped.has(q.id) && there.has(q.id);
+      for (const q of r.changed) if (ok(q)) done.add(q.id!);
+      for (const q of r.fresh) if (ok(q)) fresh.set(q.id!, q);
+      if (!r.changed.every(ok)) continue;
+      this.showReport(which, before, [...fresh.values()], r.missing);
+      return { changed: done.size, unmatched: r.unmatched };
+    }
+  }
+
   private showReport(service: QslService, before: Qso[], fresh: Qso[], missing: Confirmation[]) {
     if (!fresh.length && !missing.length) return;
     this.report = this.lastReport = confirmationReport(service, before, fresh, missing);
@@ -558,13 +582,10 @@ class QslSync {
         after = page.maxLogId;
         this.say(t('QRZ: lidos {0} QSOs…', total));
       }
-      const before = app.log;
-      const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'qrz');
-      if (changed.length) await app.updateMany(changed, false);
-      this.showReport('qrz', before, fresh, missing);
+      const { changed, unmatched } = await this.applyConfs(confs, 'qrz');
       this.setSince(key);
       this.say(
-        t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
+        t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
       );
     } catch (e) {
@@ -612,17 +633,14 @@ class QslSync {
       const p = encodeURIComponent(this.cfg.lotwPassword);
       this.say(t('LoTW: baixando confirmações desde {0}…', since.split('-').reverse().join('/')));
       const text = await http(
-        `https://lotw.arrl.org/lotwuser/lotwreport.adi?login=${u}&password=${p}&qso_query=1&qso_qsl=yes&qso_qsldetail=yes&qso_qslsince=${since}`,
+        `https://lotw.arrl.org/lotwuser/lotwreport.adi?login=${u}&password=${p}&qso_query=1&qso_qsl=yes&qso_qsldetail=yes&qso_withown=yes&qso_qslsince=${since}`,
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       const confs = parseConfirmations(text, 'lotw');
-      const before = app.log;
-      const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'lotw');
-      if (changed.length) await app.updateMany(changed, false);
-      this.showReport('lotw', before, fresh, missing);
+      const { changed, unmatched } = await this.applyConfs(confs, 'lotw');
       this.setSince(key);
       this.say(
-        t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
+        t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
         'ok',
       );
     } catch (e) {
@@ -745,13 +763,10 @@ class QslSync {
       }
       const text = await http(link);
       const confs = parseConfirmations(text, 'eqsl');
-      const before = app.log;
-      const { changed, unmatched, fresh, missing } = applyConfirmations(before, confs, 'eqsl');
-      if (changed.length) await app.updateMany(changed, false);
-      this.showReport('eqsl', before, fresh, missing);
+      const { changed, unmatched } = await this.applyConfs(confs, 'eqsl');
       this.setSince(key);
       this.say(
-        t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed.length, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
+        t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
       );
     } catch (e) {

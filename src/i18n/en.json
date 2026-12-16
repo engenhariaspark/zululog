@@ -1213,5 +1213,12 @@
  "a lista mostra os 2000 mais novos: use as datas para os outros": "the list shows the 2000 newest: use the dates for the others",
  "{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.": "{0} changed while being sent and stays pending; the service has it as it was before: check there.",
  "datas que não existem: {0}": "dates that do not exist: {0}",
- "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "This version has a different callsign, date, band or mode: the current confirmations and uploads did not come along. Check the marks above before saving."
+ "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "This version has a different callsign, date, band or mode: the current confirmations and uploads did not come along. Check the marks above before saving.",
+ "o log mudou muitas vezes durante a gravação; tente de novo": "the log changed too many times while saving; try again",
+ "seu indicativo: {0}": "your callsign: {0}",
+ "Escolha o que fazer com as confirmações e os envios deste QSO.": "Choose what to do with this QSO's confirmations and uploads.",
+ "Este QSO já foi enviado ou confirmado com a data, a hora, a banda ou o modo de antes. O que fazer com essas marcas?": "This QSO was already uploaded or confirmed with the previous date, time, band or mode. What should happen to those marks?",
+ "Manter: só corrigi um erro de digitação": "Keep: I only fixed a typing mistake",
+ "Tirar: a confirmação era de outro contato, ou quero enviar de novo": "Remove: the confirmation was for another contact, or I want to upload it again",
+ "{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.": "{0} of them were already uploaded or confirmed, and those marks stay: check them afterwards."
 }

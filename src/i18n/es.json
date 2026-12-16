@@ -1128,5 +1128,12 @@
  "a lista mostra os 2000 mais novos: use as datas para os outros": "la lista muestra los 2000 más nuevos: use las fechas para los demás",
  "{0} mudou durante o envio e continua pendente; no serviço ficou como estava antes: confira lá.": "{0} cambió durante el envío y sigue pendiente; en el servicio quedó como estaba antes: revíselo allí.",
  "datas que não existem: {0}": "fechas que no existen: {0}",
- "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "Esta versión tiene indicativo, fecha, banda o modo diferentes: las confirmaciones y los envíos actuales no vinieron con ella. Revise las marcas de arriba antes de guardar."
+ "Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.": "Esta versión tiene indicativo, fecha, banda o modo diferentes: las confirmaciones y los envíos actuales no vinieron con ella. Revise las marcas de arriba antes de guardar.",
+ "o log mudou muitas vezes durante a gravação; tente de novo": "el log cambió muchas veces durante la grabación; inténtelo de nuevo",
+ "seu indicativo: {0}": "su indicativo: {0}",
+ "Escolha o que fazer com as confirmações e os envios deste QSO.": "Elija qué hacer con las confirmaciones y los envíos de este QSO.",
+ "Este QSO já foi enviado ou confirmado com a data, a hora, a banda ou o modo de antes. O que fazer com essas marcas?": "Este QSO ya fue enviado o confirmado con la fecha, la hora, la banda o el modo anteriores. ¿Qué hacer con esas marcas?",
+ "Manter: só corrigi um erro de digitação": "Mantener: solo corregí un error de escritura",
+ "Tirar: a confirmação era de outro contato, ou quero enviar de novo": "Quitar: la confirmación era de otro contacto, o quiero enviarlo de nuevo",
+ "{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.": "{0} de ellos ya fueron enviados o confirmados, y esas marcas continúan: revíselas después."
 }

@@ -71,6 +71,8 @@ export interface Confirmation {
   ambiguous?: boolean;
   /** satélite (SAT_NAME) quando a confirmação é de QSO por satélite; '' = não disse qual */
   sat?: string;
+  /** o seu indicativo nesse QSO, quando o serviço diz (LoTW, QRZ) */
+  own?: string;
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
@@ -80,6 +82,7 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
     if (which === 'lotw' && r.QSL_RCVD && r.QSL_RCVD.toUpperCase() !== 'Y') continue;
     const q = recordToQso(r);
     if (!q) continue;
+    const own = (r.STATION_CALLSIGN || r.APP_LOTW_OWNCALL || '').trim().toUpperCase();
     const fields: Record<string, string> = {};
     for (const k of ['STATE', 'CNTY', 'IOTA', 'GRIDSQUARE', 'CQZ', 'ITUZ', 'DXCC', 'COUNTRY']) if (r[k]) fields[k] = r[k];
     out.push({
@@ -89,6 +92,8 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
       mode: q.mode,
       date: which === 'lotw' ? r.QSLRDATE : r.QSLRDATE ?? r.RCVD_DATE,
       fields,
+      // igual ao do outro lado: o arquivo está contado do ponto de vista dele
+      ...(own && base(own) !== base(q.call) ? { own } : {}),
       ...(isSat(q) || r.SAT_NAME ? { sat: satKey(r.SAT_NAME) } : {}),
     });
   }
@@ -106,20 +111,23 @@ const base = (c: string) => {
  * Acha no log o QSO da confirmação: mesmo indicativo (sem /P etc.), mesma banda,
  * mesmo grupo de modo e horário com diferença de até 30 minutos. Vale o mais perto no horário;
  * no empate, o de indicativo igual e depois o de modo igual. Se ainda sobrar mais de um, com
- * horários diferentes (ou satélites diferentes), devolve 'ambiguous': escolher pela ordem da lista confirmaria o QSO errado.
+ * horários, satélites ou indicativos seus diferentes, devolve 'ambiguous': escolher pela ordem da lista confirmaria o QSO errado.
+ * Se a confirmação diz qual era o seu indicativo, QSO feito com outro não serve (PR8EP não é PR8EP/P).
  */
 export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>): Qso | 'ambiguous' | undefined {
   const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
   const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
   // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
   // Confirmação que não fala de satélite ainda pode ser de um QSO por satélite (o eQSL às vezes omite)
-  const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat));
+  const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat) && !(c.own && mine(q) && mine(q) !== c.own));
   const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!qSat(q));
   const hit = nearest(list.filter(alike), c);
   // confirmação por satélite nunca vale para um QSO terrestre: contaria no DXCC errado
   if (hit || c.sat !== undefined) return hit;
   return nearest(list.filter((q) => !alike(q)), c);
 }
+
+const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
 
 function nearest(list: Qso[], c: Confirmation): Qso | 'ambiguous' | undefined {
   const t = Date.parse(c.start);
@@ -133,11 +141,12 @@ function nearest(list: Qso[], c: Confirmation): Qso | 'ambiguous' | undefined {
       best = [q];
     } else if (d === bestDiff) best.push(q);
   }
-  for (const same of [(q: Qso) => q.call.toUpperCase() === c.call.toUpperCase(), (q: Qso) => q.mode === c.mode]) {
+  for (const same of [(q: Qso) => !!c.own && mine(q) === c.own, (q: Qso) => q.call.toUpperCase() === c.call.toUpperCase(), (q: Qso) => q.mode === c.mode]) {
     if (best.length > 1 && best.some(same)) best = best.filter(same);
   }
   // o mesmo QSO gravado duas vezes (mesmo horário) não é dúvida: vale o primeiro
-  return best.some((q) => q.start !== best[0].start || satKey(q.extra?.SAT_NAME) !== satKey(best[0].extra?.SAT_NAME)) ? 'ambiguous' : best[0];
+  if (best.some((q) => q.start !== best[0].start || satKey(q.extra?.SAT_NAME) !== satKey(best[0].extra?.SAT_NAME))) return 'ambiguous';
+  return new Set(best.map(mine).filter(Boolean)).size > 1 ? 'ambiguous' : best[0];
 }
 
 export function indexByCall(log: Qso[]): Map<string, Qso[]> {

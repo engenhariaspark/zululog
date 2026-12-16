@@ -44,6 +44,7 @@
     const old = same ? keepStatus(h, qso) : h;
     otherContact = !same && hasStatus(qso);
     from = old;
+    marks = '';
     q = form({ ...old, id: qso.id });
     showHist = false;
   }
@@ -62,6 +63,14 @@
     return { country: i?.name, dxcc: i?.dxcc, cont: i?.cont, cqz: i?.cqz, ituz: i?.ituz };
   });
   let wipe = $state(true);
+
+  /** Mudou data, hora, banda ou modo: pode ser correção de digitação ou outro contato; só o operador sabe. */
+  const moved = $derived.by(() => {
+    const s = q.date && q.time.trim() ? parseUtc(q.date, q.time) : null;
+    return (!!s && Date.parse(s) !== Date.parse(from.start)) || q.band !== from.band || q.mode !== from.mode;
+  });
+  const askMarks = $derived(moved && !callChanged && hasStatus(from) && hasStatus(q));
+  let marks = $state<'' | 'keep' | 'wipe'>('');
 
   function onFreq() {
     const b = bandOf(typedMhz(q.freqText) ?? undefined);
@@ -111,6 +120,10 @@
       error = t('Potência inválida.');
       return;
     }
+    if (askMarks && !marks) {
+      error = t('Escolha o que fazer com as confirmações e os envios deste QSO.');
+      return;
+    }
     const { date: _d, time: _t, endDate: _ed, endTime: _et, freqText: _f, ...rest } = q;
     let out: Qso = {
       ...rest,
@@ -122,7 +135,7 @@
       txPwr: pwr || undefined,
       submode: withMode({ ...from }, q.mode).submode,
     };
-    if (callChanged && wipe) out = clearStatus(out);
+    if (callChanged ? wipe : askMarks && marks === 'wipe') out = clearStatus(out);
     saving = true;
     try {
       await app.updateQso($state.snapshot(out) as Qso, $state.snapshot(qso) as Qso);
@@ -205,6 +218,14 @@
     <label class="ck"><input type="checkbox" bind:checked={wipe} /> {t('Tirar as confirmações e os envios: eram do {0}', from.call)}</label>
   {/if}
 
+  {#if askMarks}
+    <div class="marks">
+      <p class="info">⚠ {t('Este QSO já foi enviado ou confirmado com a data, a hora, a banda ou o modo de antes. O que fazer com essas marcas?')}</p>
+      <label class="ck"><input type="radio" value="keep" bind:group={marks} /> {t('Manter: só corrigi um erro de digitação')}</label>
+      <label class="ck"><input type="radio" value="wipe" bind:group={marks} /> {t('Tirar: a confirmação era de outro contato, ou quero enviar de novo')}</label>
+    </div>
+  {/if}
+
   {#if otherContact}
     <p class="info">⚠ {t('Esta versão tem indicativo, data, banda ou modo diferentes: as confirmações e os envios de agora não vieram junto. Confira as marcas acima antes de salvar.')}</p>
   {/if}
@@ -240,6 +261,14 @@
 </Modal>
 
 <style>
+  .marks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
   .hist ul {
     list-style: none;
     margin: 6px 0 0;

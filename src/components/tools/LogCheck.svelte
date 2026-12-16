@@ -3,6 +3,7 @@
   import { app } from '../../lib/app.svelte';
   import { ask } from '../../lib/ask.svelte';
   import { ISSUE_LABEL, checkLog, countByKind, fixBand, type IssueKind } from '../../lib/logcheck';
+  import { hasStatus } from '../../lib/qsodiff';
   import type { Qso } from '../../lib/types';
   import { fmtMhz } from '../../lib/bands';
 
@@ -44,7 +45,9 @@
   async function fixBands() {
     const fixed = rows.map((i) => fixBand(i.qso)).filter((q): q is Qso => !!q);
     if (!fixed.length) return;
-    if (!(await ask(t('Trocar a banda de {0} QSOs pela banda da frequência gravada?', fixed.length)))) return;
+    const marked = fixed.filter(hasStatus).length;
+    const warn = marked ? ' ' + t('{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.', marked) : '';
+    if (!(await ask(t('Trocar a banda de {0} QSOs pela banda da frequência gravada?', fixed.length) + warn))) return;
     busy = true;
     try {
       await app.updateMany(fixed);
