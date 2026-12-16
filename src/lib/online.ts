@@ -23,6 +23,9 @@ export const eqslPending = (q: Qso) => !yes(q.eqslSent) && !ignore(q.eqslSent);
 export const clublogSent = (q: Qso) => (q.extra.CLUBLOG_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
 /** Já foi para o logbook do QRZ.com? */
 export const qrzlogSent = (q: Qso) => (q.extra.QRZCOM_QSO_UPLOAD_STATUS ?? '').toUpperCase() === 'Y';
+/** Falta mandar? "Não enviar" (escolhido no Gerenciador) fica fora da fila. */
+export const clublogPending = (q: Qso) => !clublogSent(q) && !ignore(q.extra.CLUBLOG_QSO_UPLOAD_STATUS);
+export const qrzlogPending = (q: Qso) => !qrzlogSent(q) && !ignore(q.extra.QRZCOM_QSO_UPLOAD_STATUS);
 /** Confirmado no logbook do QRZ.com? */
 export const qrzlogConfirmed = (q: Qso) => (q.extra.QRZCOM_QSO_DOWNLOAD_STATUS ?? '').toUpperCase() === 'Y';
 

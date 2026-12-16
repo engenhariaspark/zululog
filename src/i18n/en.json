@@ -1248,5 +1248,15 @@
  "LoTW: {0} QSOs já tinham sido enviados antes.": "LoTW: {0} QSOs had already been sent before.",
  "LoTW: {0} QSOs entregues (os novos e os que já estavam lá).": "LoTW: {0} QSOs delivered (new ones and those already there).",
  "LoTW: o TQSL recusou {0} QSOs, que continuam pendentes: {1}": "LoTW: TQSL refused {0} QSOs, which remain pending: {1}",
- "LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}": "LoTW: TQSL left QSOs out without saying which; {0} were not marked as sent. Its answer: {1}"
+ "LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}": "LoTW: TQSL left QSOs out without saying which; {0} were not marked as sent. Its answer: {1}",
+ "{0} recusou {1} QSOs, que continuam a enviar: {2}": "{0} refused {1} QSOs, which are still to be sent: {2}",
+ "Se não adianta insistir, escolha Não enviar no Gerenciador de QSOs.": "If there is no point in retrying, choose Do not send in the QSO Manager.",
+ "{0} QSOs ficam de fora: são de datas que o seu certificado não cobre ({1}). O LoTW não aceita. Se são de antes, peça à ARRL um certificado com início mais antigo.": "{0} QSOs are left out: their dates are not covered by your certificate ({1}). LoTW does not accept them. If they are earlier, ask ARRL for a certificate with an earlier start date.",
+ "Não enviados ao QRZ.com": "Not sent to QRZ.com",
+ "Envio ao LoTW": "LoTW upload",
+ "Envio ao eQSL": "eQSL upload",
+ "Envio ao QRZ.com": "QRZ.com upload",
+ "Envio ao ClubLog": "ClubLog upload",
+ "A enviar": "To send",
+ "Não enviar": "Do not send"
 }

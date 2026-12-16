@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
+  import { qsl } from '../lib/qslsync.svelte';
   import { qslSummary, markReceived } from '../lib/qslstats';
   import { markSent, qslDate, qslTime } from '../lib/qslprint';
   import { totals } from '../lib/worked';
@@ -30,7 +31,7 @@
     ['marcar', t('Marcar enviados / recebidos')],
   ];
 
-  const sum = $derived(tab === 'resumo' ? qslSummary(app.log) : []);
+  const sum = $derived(tab === 'resumo' ? qslSummary(app.log, qsl.noCert) : []);
   const tot = $derived(totals(app.log, app.cty.entities));
   /** QSOs sem confirmação: o DX envia ao LoTW (esperar) ou não (mandar cartão). */
   const lotwSplit = $derived.by(() => {

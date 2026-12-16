@@ -28,7 +28,7 @@ import {
   clublogFail,
   clublogFileOutcome,
   clublogLogPath,
-  clublogSent,
+  clublogPending,
   clublogTokenOk,
   clublogUpload,
   clublogUserAgent,
@@ -39,7 +39,7 @@ import {
   qrzlogInsertOk,
   qrzlogReason,
   qrzlogReply,
-  qrzlogSent,
+  qrzlogPending,
   weblogMark,
   weblogSent,
   weblogTarget,
@@ -149,6 +149,18 @@ class QslSync {
     this.report = this.lastReport = confirmationReport(service, before, fresh, missing);
   }
 
+  /** Quais foram recusados, um a um e com o motivo: sem isso, o operador não sabe o que corrigir. */
+  private refused(name: string, list: { q: Qso; why: string }[]) {
+    if (!list.length) return;
+    const line = ({ q, why }: { q: Qso; why: string }) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.band} — ${why}`;
+    this.say(
+      t('{0} recusou {1} QSOs, que continuam a enviar: {2}', name, list.length, list.slice(0, 8).map(line).join('; ') + (list.length > 8 ? t(' e mais {0}', list.length - 8) : '')) +
+        // o Wavelog e o Ham365 não têm esse campo no Gerenciador
+        (/Wavelog|Ham365/.test(name) ? '' : '. ' + t('Se não adianta insistir, escolha Não enviar no Gerenciador de QSOs.')),
+      'erro',
+    );
+  }
+
   private say(text: string, kind: 'ok' | 'erro' | 'info' = 'info') {
     this.log = [{ t: new Date().toISOString().slice(11, 16) + 'Z', text, kind }, ...this.log].slice(0, 40);
   }
@@ -176,8 +188,17 @@ class QslSync {
     return weblogSent(q, this.weblogTarget, this.cfg.wavelogFirst);
   }
 
+  /** Certificados do TQSL: indicativo e datas. */
+  certs = $state.raw<LotwCert[]>([]);
+  private async loadCerts() {
+    this.certs = await invoke<LotwCert[]>('tqsl_certs').catch(() => this.certs);
+  }
+  /** Fora das datas do certificado: o LoTW não aceita, então o QSO não fica na fila. */
+  noCert = (q: Qso): boolean => outsideCert(q, this.certs, app.station.call);
+
   async findTqsl() {
     if (!isTauri()) return;
+    await this.loadCerts();
     const r = await invoke<{ path: string | null; locations: string[] }>('tqsl_info', { path: this.cfg.tqslPath || null });
     this.tqsl = r;
     // só escolhe sozinho quando não há dúvida: um local e um perfil
@@ -193,17 +214,17 @@ class QslSync {
   }
 
   pendingLotw(): Qso[] {
-    return app.log.filter(lotwPending);
+    return app.log.filter((q) => lotwPending(q) && !this.noCert(q));
   }
   pendingEqsl(): Qso[] {
     return app.log.filter(eqslPending);
   }
 
   pendingClublog(): Qso[] {
-    return app.log.filter((q) => !clublogSent(q));
+    return app.log.filter(clublogPending);
   }
   pendingQrz(): Qso[] {
-    return app.log.filter((q) => !qrzlogSent(q));
+    return app.log.filter(qrzlogPending);
   }
   pendingWavelog(): Qso[] {
     return app.log.filter((q) => !this.weblogSent(q));
@@ -309,9 +330,10 @@ class QslSync {
     try {
       if (qs.length <= CLUBLOG_FILE_FROM) {
         this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', qs.length, call));
-        const { ok, fail, test, lastErr } = await this.clublogBatches(call, token, qs);
+        const { ok, fail, test, bad } = await this.clublogBatches(call, token, qs);
         if (test) return this.say(t('ClubLog: token de teste — o Club Log conferiu {0} QSOs e não gravou nada.', test), 'ok');
-        this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, fail ? t(', {0} recusados ({1})', fail, lastErr) : ''), fail && !ok ? 'erro' : 'ok');
+        this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, fail ? t(', {0} recusados', fail) : ''), fail && !ok ? 'erro' : 'ok');
+        this.refused('ClubLog', bad);
       } else await this.clublogFiles(call, token, qs);
     } catch (e) {
       this.say(t('ClubLog: ') + (e instanceof Error ? e.message : String(e)), 'erro');
@@ -326,7 +348,7 @@ class QslSync {
     let ok = 0;
     let fail = 0;
     let test = 0;
-    let lastErr = '';
+    const bad: { q: Qso; why: string }[] = [];
     for (let i = 0; i < qs.length; i += CLUBLOG_BATCH) {
       if (i) await sleep(2000);
       const part = qs.slice(i, i + CLUBLOG_BATCH);
@@ -348,26 +370,26 @@ class QslSync {
           ids.push(it.qsoid);
         } else {
           fail++;
-          lastErr = `${q.call}: ${it.message}`;
+          bad.push({ q, why: it.message });
         }
       });
       ok += done.length;
       if (done.length) await this.markSent(done, 'clublog', ids);
       this.progress = `${Math.min(i + CLUBLOG_BATCH, qs.length)}/${qs.length}`;
     }
-    return { ok, fail, test, lastErr };
+    return { ok, fail, test, bad };
   }
 
   private async clublogFiles(call: string, token: string, qs: Qso[]) {
     let sent = 0;
     let refused = 0;
-    let lastErr = '';
+    const bad: { q: Qso; why: string }[] = [];
     const check = async (part: Qso[]) => {
       this.say(t('ClubLog: conferindo QSO a QSO quais o Club Log aceitou…'));
       const r = await this.clublogBatches(call, token, part);
       sent += r.ok;
       refused += part.length - r.ok;
-      lastErr = r.lastErr || lastErr;
+      bad.push(...r.bad);
     };
     for (let i = 0; i < qs.length; i += CLUBLOG_FILE_SIZE) {
       const part = qs.slice(i, i + CLUBLOG_FILE_SIZE);
@@ -411,10 +433,11 @@ class QslSync {
       else await check(part);
     }
     this.say(
-      t('ClubLog: {0} QSOs enviados{1}.', sent, refused ? (lastErr ? t(', {0} recusados ({1})', refused, lastErr) : t(', {0} recusados', refused)) : '') +
-        (refused ? ' ' + t('Os recusados continuam pendentes; veja o motivo no relatório de envio do Club Log.') : ''),
+      t('ClubLog: {0} QSOs enviados{1}.', sent, refused ? t(', {0} recusados', refused) : '') +
+        (refused > bad.length ? ' ' + t('Os recusados continuam pendentes; veja o motivo no relatório de envio do Club Log.') : ''),
       refused && !sent ? 'erro' : 'ok',
     );
+    this.refused('ClubLog', bad);
   }
 
   /** Um QSO por vez (Wavelog/Cloudlog e HRDlog), marcando os enviados de 25 em 25. */
@@ -432,6 +455,7 @@ class QslSync {
     let dup = 0;
     let fail = 0;
     let lastErr = '';
+    const bad: { q: Qso; why: string }[] = [];
     try {
       this.say(t('{0}: enviando {1} QSOs…', name, qs.length));
       const done: Qso[] = [];
@@ -440,8 +464,11 @@ class QslSync {
           const r = await send(qs[i]);
           if (r.res === 'erro') {
             fail++;
-            lastErr = r.message;
-            if (r.fatal) break;
+            if (r.fatal) {
+              lastErr = r.message;
+              break;
+            }
+            bad.push({ q: qs[i], why: r.message });
           } else {
             r.res === 'ok' ? ok++ : dup++;
             done.push(qs[i]);
@@ -453,8 +480,9 @@ class QslSync {
         // a internet caiu no meio: os que já entraram ficam marcados
         if (done.length) await this.markSent(done, which, undefined, target);
       }
-      const msg = t('{0}: {1} QSOs enviados{2}{3}{4}.', name, ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? t(', {0} recusados ({1})', fail, lastErr) : '', this.stop ? t(' — parado por você') : '');
+      const msg = t('{0}: {1} QSOs enviados{2}{3}{4}.', name, ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? (lastErr ? t(', {0} recusados ({1})', fail, lastErr) : t(', {0} recusados', fail)) : '', this.stop ? t(' — parado por você') : '');
       this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
+      this.refused(name, bad);
     } catch (e) {
       this.say(name + ': ' + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
@@ -514,6 +542,7 @@ class QslSync {
     let dup = 0;
     let fail = 0;
     let lastErr = '';
+    const bad: { q: Qso; why: string }[] = [];
     try {
       this.say(t('QRZ: enviando {0} QSOs, um por vez…', qs.length));
       const done: Qso[] = [];
@@ -523,9 +552,12 @@ class QslSync {
           const res = qrzlogInsertOk(r);
           if (res === 'erro') {
             fail++;
-            lastErr = qrzlogReason(r);
             // chave errada: não adianta continuar
-            if (qrzlogFatal(r)) break;
+            if (qrzlogFatal(r)) {
+              lastErr = qrzlogReason(r);
+              break;
+            }
+            bad.push({ q: qs[i], why: qrzlogReason(r) });
           } else {
             res === 'ok' ? ok++ : dup++;
             done.push(qs[i]);
@@ -536,8 +568,9 @@ class QslSync {
       } finally {
         if (done.length) await this.markSent(done, 'qrz');
       }
-      const msg = t('QRZ: {0} QSOs enviados{1}{2}{3}.', ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? t(', {0} recusados ({1})', fail, lastErr) : '', this.stop ? t(' — parado por você') : '');
+      const msg = t('QRZ: {0} QSOs enviados{1}{2}{3}.', ok, dup ? t(', {0} já estavam lá', dup) : '', fail ? (lastErr ? t(', {0} recusados ({1})', fail, lastErr) : t(', {0} recusados', fail)) : '', this.stop ? t(' — parado por você') : '');
       this.say(msg, fail && !ok && !dup ? 'erro' : 'ok');
+      this.refused('QRZ.com', bad);
     } catch (e) {
       this.say('QRZ: ' + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
@@ -592,6 +625,11 @@ class QslSync {
 
   /** `again`: manda de novo os que estão marcados como enviados e não confirmaram (o TQSL separa os que o LoTW já tem). */
   async uploadLotw(only: (q: Qso) => boolean = () => true, again = false) {
+    if (this.busy) return;
+    // o certificado pode ter sido renovado com o programa aberto: a fila depende das datas dele
+    this.busy = 'lotw-up';
+    await this.loadCerts();
+    this.busy = '';
     const all = (again ? this.sentNoConf() : this.pendingLotw()).filter(only);
     if (!all.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
     const path = this.tqsl.path;
@@ -601,9 +639,8 @@ class QslSync {
     try {
       const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)}`;
       const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
-      const certs = await invoke<LotwCert[]>('tqsl_certs').catch(() => [] as LotwCert[]);
-      const out = all.filter((q) => outsideCert(q, certs, app.station.call));
-      const qs = all.filter((q) => !outsideCert(q, certs, app.station.call));
+      const out = all.filter(this.noCert);
+      const qs = all.filter((q) => !this.noCert(q));
       /** Estavam marcados como enviados e não foram: voltam a pendentes. */
       const unmark = async (bad: Qso[]) => {
         if (again && bad.length) await app.changeMany(bad, (cur, seen) => (sameContact(cur, seen) && cur.lotwRcvd !== 'Y' ? { ...cur, lotwSent: undefined } : cur), false);
@@ -630,8 +667,7 @@ class QslSync {
         this.say(r.code === 8 ? t('LoTW: {0} QSOs já tinham sido enviados antes.', st.sent.length) : t('LoTW: {0} QSOs entregues (os novos e os que já estavam lá).', st.sent.length), 'ok');
       }
       await unmark(st.rejected.map((x) => x.q));
-      if (st.rejected.length)
-        this.say(t('LoTW: o TQSL recusou {0} QSOs, que continuam pendentes: {1}', st.rejected.length, list(st.rejected.map(({ q, why }) => `${label(q)} — ${why}`))), 'erro');
+      this.refused('LoTW (TQSL)', st.rejected);
       if (st.unsure.length)
         this.say(
           t('LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}', st.unsure.length, r.output.trim().split('\n').slice(-3).join(' ') || r.code),

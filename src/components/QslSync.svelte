@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
-  import { clublogSent, eqslPending, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogSent } from '../lib/online';
+  import { clublogPending, clublogSent, eqslPending, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogPending, qrzlogSent } from '../lib/online';
   import { autosync } from '../lib/autosync.svelte';
   import { UP_LABEL, type DownSvc, type UpSvc } from '../lib/autosync';
 
@@ -38,10 +38,12 @@
   onMount(() => qsl.findTqsl().catch(() => undefined));
 
   const lotw = $derived({
-    pend: app.log.filter(lotwPending).length,
+    pend: app.log.filter((q) => lotwPending(q) && !qsl.noCert(q)).length,
+    noCert: app.log.filter((q) => lotwPending(q) && qsl.noCert(q)),
     sent: app.log.filter((q) => q.lotwSent === 'Y').length,
     conf: app.log.filter((q) => q.lotwRcvd === 'Y').length,
   });
+  const certDates = $derived(qsl.certs.map((c) => `${c.call}: ${fmt(c.from)} a ${fmt(c.to)}`).join('; '));
   const lotwAgain = $derived(qsl.sentNoConf().length);
   const eqsl = $derived({
     pend: app.log.filter(eqslPending).length,
@@ -50,11 +52,11 @@
   });
 
   const club = $derived({
-    pend: app.log.filter((q) => !clublogSent(q)).length,
+    pend: app.log.filter(clublogPending).length,
     sent: app.log.filter(clublogSent).length,
   });
   const qrz = $derived({
-    pend: app.log.filter((q) => !qrzlogSent(q)).length,
+    pend: app.log.filter(qrzlogPending).length,
     sent: app.log.filter(qrzlogSent).length,
     conf: app.log.filter(qrzlogConfirmed).length,
   });
@@ -110,6 +112,11 @@
         {#if qsl.cancelDownload}<button class="ghost small" onclick={() => qsl.cancelDownload?.()}>{t('Cancelar')}</button>{/if}
         {#if lotwAgain}<button class="ghost small" onclick={() => qsl.uploadLotw(undefined, true)} disabled={!!qsl.busy} title={t('Manda de novo os QSOs marcados como enviados que não confirmaram. O TQSL separa os que o LoTW já tem; os que ele recusar voltam a pendentes.')}>{t('Reenviar {0} sem confirmação', lotwAgain)}</button>{/if}
       </div>
+      {#if lotw.noCert.length}
+        <p class="note out" title={lotw.noCert.slice(0, 20).map((q) => `${q.call} ${fmt(q.start.slice(0, 10))}`).join('\n')}>
+          {t('{0} QSOs ficam de fora: são de datas que o seu certificado não cobre ({1}). O LoTW não aceita. Se são de antes, peça à ARRL um certificado com início mais antigo.', lotw.noCert.length, certDates)}
+        </p>
+      {/if}
       {#if qsl.busy === 'lotw-down' && qsl.progress}<p class="note">{qsl.progress}</p>{/if}
       <p class="note">
         {t('Última busca: {0}. O envio usa o', fmt(qsl.since('lotw')))} <b>{t('TQSL')}</b> {t('com o seu certificado. A senha aqui é a do')} <b>{t('site')}</b> {t('do LoTW, para baixar as confirmações.')}
@@ -435,6 +442,9 @@
     flex-direction: column;
     gap: 4px;
     font-size: 12px;
+  }
+  .out {
+    color: #fcd34d;
   }
   .acts .ok {
     color: #86efac;

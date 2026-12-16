@@ -230,7 +230,8 @@ export const HELP: HelpTopic[] = [
 <li><b>Completar pela ficha</b>: consulta cada indicativo no QRZ.com/HamQTH (uma vez por indicativo, sem pressa) e preenche só o que está <b>vazio</b>: nome, QTH, grid, estado, condado dos EUA (CNTY), QSL via e IOTA. Bom para os QSOs importados contarem no WAS, USA-CA e VUCC. Dá para parar no meio; o que já foi completado fica gravado.</li>
 <li><b>Exportar ADIF</b> só dos escolhidos.</li>
 <li><b>Excluir</b>: pede confirmação e faz backup antes.</li></ul>
-<p>Em <b>Confirmação</b> há também "DX usa o LoTW (esperar)" e "DX não usa o LoTW (cartão)", depois de baixar a lista do LoTW no QSL Manager.</p>`,
+<p>Em <b>Confirmação</b> há também "DX usa o LoTW (esperar)" e "DX não usa o LoTW (cartão)", depois de baixar a lista do LoTW no QSL Manager.</p>
+<p><b>Envio aos serviços</b>: em <b>Campo</b>, escolha <b>Envio ao LoTW</b>, <b>eQSL</b>, <b>QRZ.com</b> ou <b>ClubLog</b> e o valor <b>A enviar</b>, <b>Enviado</b> ou <b>Não enviar</b>. Use <b>Não enviar</b> no contato que o serviço recusa: ele continua no log e sai da fila.</p>`,
   },
   {
     id: 'estatisticas',

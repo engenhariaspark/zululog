@@ -214,6 +214,8 @@ export function qsoToRecord(q: Qso): AdifRecord {
   put('MY_GRIDSQUARE', q.myGrid);
   put('TX_PWR', q.txPwr);
   for (const [k, v] of Object.entries(q.extra ?? {})) if (!(k in r)) put(k, v);
+  // "não enviar" a estes serviços, no ADIF, é N (o I só existe nos campos de QSL)
+  for (const k of ['QRZCOM_QSO_UPLOAD_STATUS', 'CLUBLOG_QSO_UPLOAD_STATUS']) if (r[k] === 'I') r[k] = 'N';
   return r;
 }
 

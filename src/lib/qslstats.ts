@@ -1,6 +1,6 @@
 /** Números do QSL Manager: quanto foi enviado, falta enviar e voltou confirmado em cada meio. */
 import type { Qso } from './types';
-import { clublogSent, eqslPending, lotwPending, qrzlogConfirmed, qrzlogSent } from './online';
+import { clublogPending, clublogSent, eqslPending, lotwPending, qrzlogConfirmed, qrzlogPending, qrzlogSent } from './online';
 
 export interface QslLine {
   id: 'papel' | 'lotw' | 'eqsl' | 'clublog' | 'qrz';
@@ -14,7 +14,8 @@ export interface QslLine {
 
 const up = (s: string | undefined) => (s ?? '').toUpperCase();
 
-export function qslSummary(log: Qso[]): QslLine[] {
+/** `noCert`: o LoTW não aceita esse QSO (fora das datas do certificado), então ele não conta como a enviar. */
+export function qslSummary(log: Qso[], noCert: (q: Qso) => boolean = () => false): QslLine[] {
   const z = (id: QslLine['id'], name: string, conf = true): QslLine => ({ id, name, sent: 0, pending: 0, confirmed: conf ? 0 : undefined });
   const papel = z('papel', 'QSL');
   const lotw = z('lotw', 'LoTW');
@@ -27,15 +28,15 @@ export function qslSummary(log: Qso[]): QslLine[] {
     else if (ps === 'R' || ps === 'Q' || q.qslRcvd === 'Y') papel.pending++;
     if (q.qslRcvd === 'Y') papel.confirmed!++;
     if (up(q.lotwSent) === 'Y') lotw.sent++;
-    if (lotwPending(q)) lotw.pending++;
+    if (lotwPending(q) && !noCert(q)) lotw.pending++;
     if (q.lotwRcvd === 'Y') lotw.confirmed!++;
     if (up(q.eqslSent) === 'Y') eqsl.sent++;
     if (eqslPending(q)) eqsl.pending++;
     if (q.eqslRcvd === 'Y') eqsl.confirmed!++;
     if (clublogSent(q)) club.sent++;
-    else club.pending++;
+    if (clublogPending(q)) club.pending++;
     if (qrzlogSent(q)) qrz.sent++;
-    else qrz.pending++;
+    if (qrzlogPending(q)) qrz.pending++;
     if (qrzlogConfirmed(q)) qrz.confirmed!++;
   }
   return [papel, lotw, eqsl, club, qrz];

@@ -2,10 +2,10 @@
   import { LOCALE, t } from '../../lib/i18n';
   import { app, VERSION } from '../../lib/app.svelte';
   import { BANDS, MODES, fmtMhz } from '../../lib/bands';
-  import { fieldOk, setField, type FieldId } from '../../lib/bulkedit';
+  import { fieldOk, SEND_FIELDS, setField, type FieldId } from '../../lib/bulkedit';
   import { hasStatus, sameContact } from '../../lib/qsodiff';
   import { dupGroups } from '../../lib/logcheck';
-  import { qrzlogConfirmed } from '../../lib/online';
+  import { qrzlogConfirmed, qrzlogSent } from '../../lib/online';
   import { fold } from '../../lib/text';
   import { writeAdif } from '../../lib/adif';
   import { saveTextFile } from '../../lib/fileio';
@@ -27,7 +27,7 @@
   let band = $state('');
   let mode = $state('');
   let country = $state('');
-  let conf = $state<'' | 'any' | 'none' | 'lotw' | 'qsl' | 'eqsl' | 'qrz' | 'nolotw' | 'wait' | 'card'>('');
+  let conf = $state<'' | 'any' | 'none' | 'lotw' | 'qsl' | 'eqsl' | 'qrz' | 'nolotw' | 'noqrz' | 'wait' | 'card'>('');
   let only = $state<'' | 'dup' | 'nocountry' | 'nogrid' | 'noname' | 'nostate' | 'nocounty'>('');
 
   const CONF: [typeof conf, string][] = [
@@ -39,6 +39,7 @@
     ['eqsl', t('eQSL recebido')],
     ['qrz', t('Confirmados no QRZ.com')],
     ['nolotw', t('Não enviados ao LoTW')],
+    ['noqrz', t('Não enviados ao QRZ.com')],
     ['wait', t('Sem LoTW nem cartão, DX usa o LoTW (esperar)')],
     ['card', t('Sem LoTW nem cartão, DX não usa o LoTW (mandar cartão)')],
   ];
@@ -78,6 +79,7 @@
       if (conf === 'qsl' && !Q) return false;
       if (conf === 'eqsl' && !E) return false;
       if (conf === 'qrz' && !Z) return false;
+      if (conf === 'noqrz' && qrzlogSent(q)) return false;
       if (conf === 'nolotw' && q.lotwSent === 'Y') return false;
       if (conf === 'wait' || conf === 'card') {
         if (!lotwMap || L || Q) return false;
@@ -128,9 +130,16 @@
     ['CONTEST_ID', t('Concurso (CONTEST_ID)')],
     ['qslSent', t('Cartão enviado (Y/N/R/Q)')],
     ['qslRcvd', t('Cartão recebido (Y/N)')],
-    ['lotwSent', t('Enviado ao LoTW (Y/N)')],
-    ['eqslSent', t('Enviado ao eQSL (Y/N)')],
+    ['lotwSent', t('Envio ao LoTW')],
+    ['eqslSent', t('Envio ao eQSL')],
+    ['QRZCOM_QSO_UPLOAD_STATUS', t('Envio ao QRZ.com')],
+    ['CLUBLOG_QSO_UPLOAD_STATUS', t('Envio ao ClubLog')],
     ['QSL_VIA', t('QSL via')],
+  ];
+  const SEND: [string, string][] = [
+    ['', t('A enviar')],
+    ['Y', t('Enviado')],
+    ['I', t('Não enviar')],
   ];
   let field = $state<FieldId>('comment');
   let value = $state('');
@@ -144,7 +153,7 @@
     const label = FIELDS.find((x) => x[0] === field)?.[1] ?? field;
     const marked = field === 'band' || field === 'mode' || field === 'stationCall' ? sel.filter((q) => hasStatus(q) && !sameContact(q, setField(q, field, value))).length : 0;
     const warn = marked ? ' ' + t('{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.', marked) : '';
-    if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, value || t('(vazio)'), sel.length) + warn))) return;
+    if (!(await ask(t('Trocar "{0}" para "{1}" em {2} QSOs?', label, (SEND_FIELDS.has(field) && SEND.find((x) => x[0] === value)?.[1]) || value || t('(vazio)'), sel.length) + warn))) return;
     busy = true;
     try {
       const [f, v] = [field, value];
@@ -325,7 +334,7 @@
   <div class="row actions">
     <label
       >{t('Campo')}
-      <select bind:value={field}>{#each FIELDS as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
+      <select bind:value={field} onchange={() => (value = '')}>{#each FIELDS as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
     </label>
     <label class="grow"
       >{t('Novo valor (vazio apaga o campo)')}
@@ -333,6 +342,8 @@
         <select bind:value>{#each BANDS as b (b.band)}<option>{b.band}</option>{/each}</select>
       {:else if field === 'mode'}
         <select bind:value>{#each MODES as m (m.mode)}<option>{m.mode}</option>{/each}</select>
+      {:else if SEND_FIELDS.has(field)}
+        <select bind:value>{#each SEND as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
       {:else}
         <input bind:value />
       {/if}
