@@ -1,11 +1,11 @@
 {
-  "version": "0.31.14",
-  "notes": "## Backup\n\n- **Voltar backup:** se você voltar dois backups no mesmo segundo, o ZuluLog agora recusa o segundo em vez de gravar por cima do log que tinha guardado.\n- **Cópia extra (nuvem, pendrive):** a cópia antiga de mesmo nome só sai quando a nova está inteira no lugar. Se a troca falhar, a antiga continua lá e não sobra arquivo pela metade.\n\n## LoTW\n\n- O arquivo temporário do envio é sempre apagado, mesmo quando o TQSL não abre.\n- Se algo falhar ao preparar o envio, o erro aparece na tela e o botão **Enviar** volta a funcionar.\n",
-  "pub_date": "2026-12-17T12:16:25Z",
+  "version": "0.31.15",
+  "notes": "Correções de uma varredura no código inteiro.\n\n## Cartões e etiquetas\n- O programa **travava** ao apagar o número de \"QSOs por etiqueta\", ou o de colunas e linhas no designer da folha.\n\n## Rádio, CW e voz\n- **rigctld:** uma resposta atrasada não troca mais a frequência pelo filtro (14.074 kHz virava 2,4 kHz).\n- **Mensagem de voz:** com o rádio sem responder, avisa e não toca. O PTT não fica mais na fila para quando o rádio voltar.\n- **Kenwood recebendo no VFO B:** clicar num spot muda o VFO B.\n- **CW pelo CAT:** trechos no limite exato do rádio (24 letras na Kenwood, 30 no Icom) não são mais recusados.\n\n## Rotor\n- **rotctld:** uma resposta atrasada não troca mais o azimute pela elevação.\n- **Gpredict:** quando o rotor volta, a antena não refaz as posições antigas que ficaram na fila.\n\n## Club Log\n- Uma queda da internet não para mais o envio até 00:00 UTC: o ZuluLog tenta de novo em 15 min (a espera dobra se continuar sem resposta, até 4 h).\n\n## Cluster e alertas\n- **Indicativo vigiado** que também é banda ou modo novo agora manda o Telegram.\n- Trocar ou desligar o cluster não congela mais a janela.\n- A hora do spot aparece mesmo quando o cluster manda o grid depois dela.\n\n## QSO e programas\n- O RST acompanha o modo depois de clicar num spot e quando o modo vem do FLDigi.\n- Programa de nome comprido não abre mais duas vezes.\n",
+  "pub_date": "2026-12-17T12:36:41Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2RWNjZQdUowU3ZyeWpRaHd3MHYrYXZabnB2VDAza01RZyt2c2lZK1VqSkRZWjVSVFVDNGRkR2VBdHJUbTIraE94YlZ1bTlaWURTZWRJVm9pcmIwdXdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTA5Nzg1CWZpbGU6WnVsdUxvZ18wLjMxLjE0X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE0CllmYmsySkxYTFVVSU1aYmFla2FOS005VXFWRkNxRzZLS0kyaGduQjRNRTQyN2Myb3p1bVZYOHNOUk9GWmJDNVpPd0ZWMm85TVF6Z3ZRblhqZlhiTUJ3PT0K",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.14/ZuluLog_0.31.14_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hSYkVqbjlVaHNzaDVFcDhyNkg5Qmk1QjR1blQ2cGw0cWMwaEN1dGNldlpHZnFsRjZ1VjBlMFFOd1BuTnFGWHo5N3FCaU9xMVU3R0FpMHg2eDZ6Y3dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMDAwCWZpbGU6WnVsdUxvZ18wLjMxLjE1X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE1CjIvLzhRWlg1dFRWdTF4cHNSazlCSjFEb3JMdXkxamR3VjBpbDM4eER2ZHZQUnlSQ1VPaUJqeVhDQUhHTDlobGtZZ3VsUU1vRzdUam9OOVRVME1JRkJRPT0K",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.15/ZuluLog_0.31.15_x64-setup.exe"
     }
   }
 }
