@@ -1785,7 +1785,6 @@
  "{0}: {1} QSOs enviados{2}{3}{4}.": "{0}: {1} QSOs uploaded{2}{3}{4}.",
  "{0}: nenhum QSO pendente de envio.": "{0}: no QSOs waiting to be uploaded.",
  "{0}: informe o endereço e a chave de API.": "{0}: enter the address and the API key.",
- "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). O QRZ não disse de onde continuar; a próxima busca começa da mesma data.": "QRZ: the check was incomplete (read {0} QSOs, {1} updated in the log). QRZ did not say where to continue; the next check starts from the same date.",
  "LoTW: ": "LoTW: ",
  "eQSL: ": "eQSL: ",
  "o eQSL não mandou o arquivo de cartões. Tente de novo mais tarde.": "eQSL did not send the card file. Try again later.",
@@ -1889,5 +1888,11 @@
  "Internet (EchoLink…)": "Internet (EchoLink…)",
  "{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.": "{0}: the log is not open; nothing was downloaded. Close and reopen ZuluLog.",
  "LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "LoTW: the file came incomplete ({0} of {1} records, {2} QSOs updated). The next search starts from the same date; try again.",
- "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} already in the log got the satellite given in the file"
+ "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} already in the log got the satellite given in the file",
+ "fica (o mais confirmado ou completo)": "kept (the most confirmed or complete)",
+ "tem confirmação que o outro não tem: confira à mão": "has a confirmation the other lacks: check by hand",
+ "só um dos dois diz o satélite: confira à mão": "only one of the two gives the satellite: check by hand",
+ "Mesmo indicativo, banda, modo e satélite a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). De cada grupo fica o mais confirmado; na dúvida, ficam os dois.": "Same callsign, band, mode and satellite within a few minutes of the first one (happens when the same ADIF is imported twice). The most confirmed of each group stays; when in doubt, both stay.",
+ "Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.": "Delete {0} duplicate QSOs and keep the most confirmed of each group? They go to the recycle bin, and a backup is made first.",
+ "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: the check was incomplete (read {0} QSOs, {1} updated in the log). The next one starts from the same date."
 }

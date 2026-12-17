@@ -1700,7 +1700,6 @@
  "{0}: {1} QSOs enviados{2}{3}{4}.": "{0}: {1} QSOs enviados{2}{3}{4}.",
  "{0}: nenhum QSO pendente de envio.": "{0}: ningún QSO pendiente de envío.",
  "{0}: informe o endereço e a chave de API.": "{0}: pon la dirección y la clave de API.",
- "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). O QRZ não disse de onde continuar; a próxima busca começa da mesma data.": "QRZ: la búsqueda quedó incompleta (leídos {0} QSOs, {1} actualizados en el log). QRZ no dijo desde dónde continuar; la próxima búsqueda empieza en la misma fecha.",
  "LoTW: ": "LoTW: ",
  "eQSL: ": "eQSL: ",
  "o eQSL não mandou o arquivo de cartões. Tente de novo mais tarde.": "eQSL no envió el archivo de tarjetas. Inténtalo más tarde.",
@@ -1887,5 +1886,11 @@
  "Internet (EchoLink…)": "Internet (EchoLink…)",
  "{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.": "{0}: el log no está abierto; no descargué nada. Cierre y abra ZuluLog.",
  "LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "LoTW: el archivo llegó incompleto ({0} de {1} registros, {2} QSOs actualizados). La próxima búsqueda empieza en la misma fecha; intente de nuevo.",
- "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} que ya estaban en el log recibieron el satélite que indica el archivo"
+ "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} que ya estaban en el log recibieron el satélite que indica el archivo",
+ "fica (o mais confirmado ou completo)": "queda (el más confirmado o completo)",
+ "tem confirmação que o outro não tem: confira à mão": "tiene una confirmación que el otro no tiene: revise a mano",
+ "só um dos dois diz o satélite: confira à mão": "solo uno de los dos indica el satélite: revise a mano",
+ "Mesmo indicativo, banda, modo e satélite a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). De cada grupo fica o mais confirmado; na dúvida, ficam os dois.": "Mismo indicativo, banda, modo y satélite a pocos minutos del primero (pasa al importar el mismo ADIF dos veces). De cada grupo queda el más confirmado; en caso de duda, quedan los dos.",
+ "Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.": "¿Borrar {0} QSOs repetidos y dejar el más confirmado de cada grupo? Van a la papelera, y antes se hace un respaldo.",
+ "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: la búsqueda quedó incompleta (leídos {0} QSOs, {1} actualizados en el log). La próxima empieza en la misma fecha."
 }

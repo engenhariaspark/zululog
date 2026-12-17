@@ -3,6 +3,7 @@
  * (ou mandar a alguém). Mostra a estação, números do log, QSOs por banda e modo, países
  * confirmados, os últimos QSOs e uma busca "fizemos QSO?" que roda no próprio navegador.
  */
+import { stationFor } from './profiles';
 import { MATRIX_BANDS } from './bands';
 import { fromStation, ownCalls } from './entity';
 import { esc, qslMode } from './qslprint';
@@ -68,21 +69,10 @@ function bars(items: [string, number][], num: (n: number) => string): string {
     .join('');
 }
 
-type Head = Pick<Station, 'call' | 'name' | 'qth' | 'grid'>;
-
-/** Nome, QTH e grid da estação escolhida, pelos perfis dela; sem perfil, ou com perfis que discordam, o campo não sai. */
-function pageStation(active: Station, call: string, stations: Station[]): Head {
-  const up = (s: string) => s.trim().toUpperCase();
-  if (!call || call === '*' || up(call) === up(active.call)) return active;
-  const own = stations.filter((s) => up(s.call) === up(call));
-  const same = (k: 'name' | 'qth' | 'grid') => (own.length && own.every((s) => s[k] === own[0][k]) ? own[0][k] : '');
-  return { call, name: same('name'), qth: same('qth'), grid: same('grid') };
-}
-
 /** `stations`: as estações dos perfis, para a página de outro indicativo não sair com o QTH do perfil ativo. */
 export function buildWebPage(all: Qso[], active: Station, o: WebOptions, now = new Date(), entities: Entity[] = [], stations: Station[] = []): string {
   // a página é de um indicativo: os QSOs de outro indicativo próprio não entram calados
-  const st = pageStation(active, o.station, stations);
+  const st = stationFor(active, o.station === '*' ? '' : o.station, stations);
   const log = o.station === '*' ? all : fromStation(all, st.call);
   const multi = ownCalls(log).length > 1;
   const L = TXT[o.lang];

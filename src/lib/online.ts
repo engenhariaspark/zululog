@@ -99,8 +99,8 @@ export function qrzlogReason(r: Record<string, string>): string {
 }
 
 /** Confirmações do FETCH do QRZ (APP_QRZLOG_STATUS = C), no formato do ADIF. */
-export function qrzlogConfirmedAdif(adif: string): { adif: string; total: number; maxLogId: number } {
-  const recs = parseAdif(adif).records;
+export function qrzlogConfirmedAdif(adif: string): { adif: string; total: number; maxLogId: number; cut: boolean } {
+  const { records: recs, cut } = parseAdif(adif, true);
   let maxLogId = 0;
   const keep: string[] = [];
   for (const r of recs) {
@@ -112,7 +112,7 @@ export function qrzlogConfirmedAdif(adif: string): { adif: string; total: number
     if (date && !r.QSLRDATE) parts.push(field('QSLRDATE', date));
     keep.push(parts.join(' ') + ' <EOR>');
   }
-  return { adif: '<EOH>\n' + keep.join('\n'), total: recs.length, maxLogId };
+  return { adif: '<EOH>\n' + keep.join('\n'), total: recs.length, maxLogId, cut };
 }
 
 // ---------------------------------------------------------------- Club Log (REST API v1, nov/2026)
@@ -254,8 +254,17 @@ export function clublogFileOutcome(st: ClublogUpload, sent: number): 'all' | 'no
 export function weblogTarget(url: string, stationId: string): string {
   const u = weblogApiUrl(url);
   if (!u) return '';
+  // só o servidor não distingue maiúsculas; o caminho (/Radio e /radio) sim
+  return hash(u.replace(/^https?:\/\/[^/]+/i, (s) => s.toLowerCase()), stationId);
+}
+/** A marca até a 0.31.20, com o endereço todo em minúsculas. */
+export function weblogOldTarget(url: string, stationId: string): string {
+  const u = weblogApiUrl(url);
+  return u ? hash(u.toLowerCase(), stationId) : '';
+}
+function hash(u: string, stationId: string): string {
   let h = 5381;
-  for (const c of `${u.toLowerCase()}|${stationId.trim() || '1'}`) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0;
+  for (const c of `${u}|${stationId.trim() || '1'}`) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0;
   return h.toString(36).toUpperCase();
 }
 
@@ -297,6 +306,8 @@ export function weblogReply(status: number, text: string): SendReply {
   }
   const msgs = Array.isArray(j.messages) ? j.messages.map(String).join(' ') : '';
   const why = (j.reason ?? '') + ' ' + msgs;
+  // servidor com defeito não prova nada, diga o texto o que disser
+  if (status >= 500) return { res: 'erro', message: t('{0} (código {1})', why.trim().slice(0, 120) || 'erro', status) };
   // recusa de acesso primeiro: "already" no texto dela não quer dizer que o QSO está lá
   if (status === 401 || status === 403 || /key|auth/i.test(j.reason ?? '')) return { res: 'erro', fatal: true, message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
   if (/duplicate|dupe|already/i.test(why)) return { res: 'dup', message: t('já estava lá') };

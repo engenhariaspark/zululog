@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LOCALE, t } from '../../lib/i18n';
+  import { stationFor } from '../../lib/profiles';
   import { app } from '../../lib/app.svelte';
   import { modeGroup } from '../../lib/bands';
   import { AWARDS, awardBands, type AwardDef, type ConfirmBy } from '../../lib/awards';
@@ -24,7 +25,7 @@
   let own = $state('');
   const owns = $derived(ownCalls(app.log));
   const log = $derived(fromStation(app.log, own));
-  const st = $derived(own ? { ...app.station, call: own } : app.station);
+  const st = $derived(stationFor(app.station, own, app.profiles.list.map((p) => p.station)));
   function pick(a: string) {
     id = a;
     by = { ...(defs.find((x) => x.id === a) ?? AWARDS[0]).confirm };

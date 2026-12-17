@@ -17,7 +17,7 @@
   let busy = $state(false);
 
   const HELP: Record<IssueKind, string> = {
-    dup: t('Mesmo indicativo, banda e modo a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). O primeiro de cada grupo fica.'),
+    dup: t('Mesmo indicativo, banda, modo e satélite a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). De cada grupo fica o mais confirmado; na dúvida, ficam os dois.'),
     freq: t('A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário.'),
     future: t('A data ou a hora é depois de agora: relógio do PC errado no dia do QSO ou data digitada errada.'),
     old: t('Data vazia ou muito antiga: erro de importação.'),
@@ -32,7 +32,7 @@
   async function deleteDups() {
     const extra = rows.filter((i) => !i.keep).map((i) => i.qso);
     if (!extra.length) return;
-    if (!(await ask(t('Apagar {0} QSOs repetidos e deixar o primeiro de cada grupo? Vão para a lixeira, e antes é feito um backup.', extra.length), true))) return;
+    if (!(await ask(t('Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.', extra.length), true))) return;
     busy = true;
     try {
       await app.deleteMany(extra);

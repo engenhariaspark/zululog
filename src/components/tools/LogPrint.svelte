@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LOCALE, t } from '../../lib/i18n';
+  import { stationFor } from '../../lib/profiles';
   import { app } from '../../lib/app.svelte';
   import { BANDS } from '../../lib/bands';
   import { fromStation, ownCalls } from '../../lib/entity';
@@ -12,7 +13,7 @@
   let call = $state('');
   let own = $state('');
   const owns = $derived(ownCalls(app.log));
-  const st = $derived(own ? { ...app.station, call: own } : app.station);
+  const st = $derived(stationFor(app.station, own, app.profiles.list.map((p) => p.station)));
   let o = $state<LogbookOptions>({ paper: 'a4l', title: '', wide: true });
 
   const list = $derived.by(() => {

@@ -38,6 +38,18 @@ export function loadProfiles(raw: string | null, current: Station, lotwLocation 
   return { active: id, list: [{ id, name: 'Principal', station: { ...current }, lotwLocation }] };
 }
 
+/**
+ * A estação de um indicativo próprio, para página, impressão e relatório: a ativa, ou a dos perfis dele. Sem perfil,
+ * ou com perfis que discordam, o campo sai vazio em vez de levar o QTH da estação ativa.
+ */
+export function stationFor(active: Station, call: string, stations: Station[]): Station {
+  const up = (s: string) => s.trim().toUpperCase();
+  if (!call || up(call) === up(active.call)) return active;
+  const own = stations.filter((s) => up(s.call) === up(call));
+  const same = (k: 'name' | 'qth' | 'grid') => (own.length && own.every((s) => s[k] === own[0][k]) ? own[0][k] : '');
+  return { ...emptyStation, call, name: same('name'), qth: same('qth'), grid: same('grid') };
+}
+
 export function activeProfile(s: ProfileSet): Profile {
   return s.list.find((p) => p.id === s.active) ?? s.list[0];
 }

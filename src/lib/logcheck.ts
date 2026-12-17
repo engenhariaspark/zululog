@@ -3,8 +3,10 @@
  * futuro, indicativo ou grid inválido, fim antes do início, sem país).
  */
 import { t } from './i18n';
-import { BANDS, bandOf, fmtMhz } from './bands';
+import { BANDS, bandOf, fmtMhz, submodesClash } from './bands';
 import { isGrid } from './geo';
+import { sameSat, sameStation } from './adif';
+import { isSat } from './entity';
 import { hasStatus, sameContact } from './qsodiff';
 import type { Qso } from './types';
 
@@ -26,7 +28,7 @@ export interface Issue {
   qso: Qso;
   /** explicação curta */
   why: string;
-  /** repetidos: número do grupo e se é o primeiro (o que fica) */
+  /** repetidos: número do grupo e se fica (o botão de apagar não leva) */
   group?: number;
   keep?: boolean;
 }
@@ -44,40 +46,75 @@ export interface CheckOptions {
   now: Date;
 }
 
+/** Serviços que confirmaram o QSO. */
+const confirms = (q: Qso) => [q.lotwRcvd === 'Y' && 'L', q.qslRcvd === 'Y' && 'Q', q.eqslRcvd === 'Y' && 'E', q.extra?.QRZCOM_QSO_DOWNLOAD_STATUS === 'Y' && 'Z'].filter(Boolean);
+const filled = (q: Qso) => Object.entries({ ...q, ...q.extra }).filter(([k, v]) => k !== 'id' && k !== 'extra' && v !== undefined && v !== '').length;
+
+/** `doubt`: parece repetido, mas apagar perderia algo. Fica, e o operador decide. */
+export interface Dup {
+  group: number;
+  keep: boolean;
+  first: boolean;
+  doubt?: 'confirm' | 'sat';
+}
+
 /**
- * Repetidos: mesmo indicativo, banda, modo e estação a menos de `ms` do PRIMEIRO do grupo (o que fica).
+ * Repetidos: mesmo indicativo, banda, modo, submodo, satélite e estação a menos de `ms` do PRIMEIRO do grupo.
  * Do primeiro, e não do anterior: 12:00, 12:09 e 12:18 são dois contatos e um repetido, não um só.
- * Estação vazia vale para qualquer uma.
+ * Estação vazia vale para qualquer uma. Fica o mais confirmado do grupo; no empate, o mais completo, e depois o primeiro.
  */
-export function dupGroups(log: Qso[], ms: number): Map<Qso, { group: number; keep: boolean }> {
+export function dupGroups(log: Qso[], ms: number): Map<Qso, Dup> {
+  const out = new Map<Qso, Dup>();
+  let n = 0;
+  for (const g of groupsOf(log, ms)) {
+    n++;
+    const best = g.reduce((a, b) => (confirms(b).length - confirms(a).length || filled(b) - filled(a)) > 0 ? b : a);
+    for (const q of g) {
+      const has = confirms(best);
+      const doubt =
+        q === best ? undefined : confirms(q).some((c) => !has.includes(c)) ? 'confirm' : isSat(q) !== isSat(best) && q.start.slice(0, 16) !== best.start.slice(0, 16) ? 'sat' : undefined;
+      out.set(q, { group: n, keep: q === best || !!doubt, first: q === g[0], ...(doubt ? { doubt } : {}) });
+    }
+  }
+  return out;
+}
+
+function groupsOf(log: Qso[], ms: number): Qso[][] {
   const sorted = [...log].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : (a.id ?? 0) - (b.id ?? 0)));
   const firsts = new Map<string, Qso[]>();
-  const out = new Map<Qso, { group: number; keep: boolean }>();
-  let groups = 0;
+  const groups = new Map<Qso, Qso[]>();
   for (const q of sorted) {
     const k = `${q.call.toUpperCase()}|${q.band}|${q.mode}`;
     const ts = Date.parse(q.start);
-    const st = (q.stationCall ?? '').toUpperCase();
     const near = (firsts.get(k) ?? []).filter((p) => ts - Date.parse(p.start) < ms);
-    const first = near.find((p) => !st || !p.stationCall || p.stationCall.toUpperCase() === st);
+    const first = near.find((p) => sameStation(p, q) && sameSat(p, q) && !submodesClash(p, q));
     if (!first) {
       firsts.set(k, [...near, q]);
       continue;
     }
-    let g = out.get(first);
-    if (!g) out.set(first, (g = { group: ++groups, keep: true }));
-    out.set(q, { group: g.group, keep: false });
+    groups.set(first, [...(groups.get(first) ?? [first]), q]);
     firsts.set(k, near);
   }
-  return out;
+  return [...groups.values()];
 }
+
+const dupWhy = (d: Dup) =>
+  d.doubt === 'confirm'
+    ? t('tem confirmação que o outro não tem: confira à mão')
+    : d.doubt === 'sat'
+      ? t('só um dos dois diz o satélite: confira à mão')
+      : !d.keep
+        ? t('repetido do grupo {0}', d.group)
+        : d.first
+          ? t('fica (o primeiro)')
+          : t('fica (o mais confirmado ou completo)');
 
 export function checkLog(log: Qso[], o: Partial<CheckOptions> = {}): Issue[] {
   const dupMs = (o.dupMinutes ?? 10) * 60_000;
   const now = (o.now ?? new Date()).getTime();
   const out: Issue[] = [];
 
-  for (const [q, d] of dupGroups(log, dupMs)) out.push({ kind: 'dup', qso: q, group: d.group, keep: d.keep, why: d.keep ? t('fica (o primeiro)') : t('repetido do grupo {0}', d.group) });
+  for (const [q, d] of dupGroups(log, dupMs)) out.push({ kind: 'dup', qso: q, group: d.group, keep: d.keep, why: dupWhy(d) });
   out.sort((a, b) => a.group! - b.group! || (a.qso.start < b.qso.start ? -1 : a.qso.start > b.qso.start ? 1 : (a.qso.id ?? 0) - (b.qso.id ?? 0)));
 
   for (const q of log) {

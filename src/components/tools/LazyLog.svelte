@@ -26,16 +26,18 @@
     if (!fresh.length) return;
     if (res.errors.length && !(await ask(t('Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?', res.errors.length, fresh.length)))) return;
     const bad = res.errors.length;
+    // a lista inteira é de uma estação só, mesmo que o perfil mude durante a gravação
+    const st = app.stationNow();
     busy = true;
     try {
       let n = 0;
       for (const q of [...fresh]) {
         const ok = await app.addQsoIfNew({
           ...q,
-          stationCall: app.station.call || undefined,
-          myGrid: app.station.grid || undefined,
-          txPwr: app.station.txPwr || undefined,
-          extra: { ...stationExtra(app.station), ...q.extra },
+          stationCall: st.call || undefined,
+          myGrid: st.grid || undefined,
+          txPwr: st.txPwr || undefined,
+          extra: { ...stationExtra(st), ...q.extra },
         });
         if (ok) n++;
       }

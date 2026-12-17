@@ -76,9 +76,9 @@ export function byBand(log: Qso[]): Bar[] {
 }
 
 /** Do maior para o menor; o que passar de `top` vira "Outros". */
-export function ranked(m: Map<string, number>, top: number, other: string): Bar[] {
-  const all = [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const out = all.slice(0, top).map(([k, v]) => ({ key: k, label: k, value: v }));
+export function ranked(m: Map<string, number>, top: number, other: string, label = (k: string) => k): Bar[] {
+  const all = [...m].sort((a, b) => b[1] - a[1] || label(a[0]).localeCompare(label(b[0])));
+  const out = all.slice(0, top).map(([k, v]) => ({ key: k, label: label(k), value: v }));
   const rest = all.slice(top).reduce((s, [, v]) => s + v, 0);
   if (rest) out.push({ key: '__outros', label: other, value: rest });
   return out;
@@ -121,9 +121,10 @@ export function byCountry(log: Qso[], top: number, other: string): Bar[] {
   // dois países com o mesmo nome (os dois Congos) continuam duas barras, cada uma com o seu número
   const used = new Map<string, number>();
   for (const k of n.keys()) used.set(label(k), (used.get(label(k)) ?? 0) + 1);
-  const out = new Map<string, number>();
-  for (const [k, v] of n) out.set(used.get(label(k))! > 1 ? `${label(k)} (${/^\d+$/.test(k) ? 'DXCC ' : ''}${k})` : label(k), v);
-  return ranked(out, top, other);
+  const shown = new Map<string, string>();
+  for (const k of n.keys()) shown.set(k, used.get(label(k))! > 1 ? `${label(k)} (${/^\d+$/.test(k) ? 'DXCC ' : ''}${k})` : label(k));
+  // a conta é por entidade até o fim; o nome é só o que aparece
+  return ranked(n, top, other, (k) => shown.get(k)!);
 }
 
 export function byContinent(log: Qso[], names: Record<string, string>): Bar[] {

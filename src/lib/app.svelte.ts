@@ -98,6 +98,8 @@ class AppState {
   /** Perfis de estação; `station` é sempre a do perfil ativo. */
   profiles = $state<ProfileSet>(loadProfiles(localStorage.getItem(PROFILES_KEY), loadStation()));
   /** Station Location do TQSL: quem guarda é o QSL Manager (ligado por ele). */
+  /** O log ganhou QSOs que as últimas buscas de confirmações não viram (`day`: o mais antigo; vazio = o log é outro). */
+  onLogBehind: (day?: string) => void = () => undefined;
   lotwLocation: { get: () => string; set: (v: string) => void } = { get: () => '', set: () => undefined };
   /** Arquivo de log aberto ('' = o principal). */
   logFile = currentLogFile();
@@ -273,8 +275,10 @@ class AppState {
 
   /** Grava em fila: o WSJT-X manda o mesmo QSO duas vezes (campos e ADIF). */
   private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null, source = 'WSJT-X') {
+    // a estação é a de quando o QSO chegou: trocar de perfil durante a consulta ao QRZ não muda quem o fez
+    const st = this.stationNow();
     this.wsjtxChain = this.wsjtxChain
-      .then(() => this.logFromWsjtx(adif, qso, source))
+      .then(() => this.logFromWsjtx(adif, qso, source, st))
       .catch((e) => this.notify(t('Não consegui gravar o QSO do {0}: ', source) + String(e), 'erro'));
   }
 
@@ -308,7 +312,21 @@ class AppState {
   /** Muda quando o QSO digitado é limpo por fora (WSJT-X): a entrada acerta a RX Freq e a hora de início. */
   draftCleared = $state(0);
 
-  private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null, source = 'WSJT-X') {
+  stationNow(): Station {
+    return $state.snapshot(this.station) as Station;
+  }
+
+  /** A estação de um QSO que já diz o indicativo: a ativa, a do perfil desse indicativo, ou nenhuma (não inventar o QTH). */
+  private stationOf(call: string | undefined, active: Station): Station | undefined {
+    const up = (s: string | undefined) => (s ?? '').trim().toUpperCase();
+    const root = (s: string | undefined) => up(s).split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
+    if (!up(call) || !up(active.call) || up(call) === up(active.call)) return active;
+    const own = this.profiles.list.filter((p) => up(p.station.call) === up(call));
+    if (own.length === 1) return $state.snapshot(own[0].station) as Station;
+    return root(call) === root(active.call) ? active : undefined;
+  }
+
+  private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null, source = 'WSJT-X', active = this.stationNow()) {
     const list: Qso[] = [];
     if (adif) {
       for (const r of parseAdif(adif).records) {
@@ -343,7 +361,8 @@ class AppState {
     const seen = new DupIndex(this.log);
     for (let q of list) {
       if (!q.band) continue;
-      q.stationCall ||= this.station.call || undefined;
+      q.stationCall ||= active.call || undefined;
+      const st = this.stationOf(q.stationCall, active);
       if (seen.find(q)) {
         await this.completeFromOther(q);
         continue;
@@ -358,9 +377,9 @@ class AppState {
         const d = lookup.data?.call.toUpperCase() === q.call ? lookup.data : await lookup.lookup(q.call).catch(() => undefined);
         q = fillQsoFromLookup(q, d);
       }
-      q.extra = { ...stationExtra(this.station), ...clubs.extraFor(q.call), ...q.extra };
-      q.myGrid ||= this.station.grid || undefined;
-      q.txPwr ??= this.station.txPwr || undefined;
+      q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...q.extra };
+      q.myGrid ||= st?.grid || undefined;
+      q.txPwr ??= st?.txPwr || undefined;
       seen.add(q);
       const saved = await this.addToLog(q, true);
       if (!saved) {
@@ -593,6 +612,7 @@ class AppState {
       this.notify(t('Esse QSO não está mais na lixeira.'), 'erro');
       return false;
     }
+    this.onLogBehind(q.start.slice(0, 10));
     this.notify(t('QSO com {0} voltou para o log', q.call));
     return true;
   }
@@ -693,6 +713,7 @@ class AppState {
       try {
         const old = await db.restore(path);
         localStorage.setItem(RESTORED_KEY, old);
+        this.onLogBehind();
       } catch (e) {
         this.notify(t('Não voltei o backup, e o log continua como estava: {0}', e instanceof Error ? e.message : String(e)), 'erro');
         this.store = await openStore().catch(() => undefined);
@@ -776,6 +797,7 @@ class AppState {
       }
     }
     const { fresh, named, sat, dups } = plan;
+    if (fresh.length) this.onLogBehind(fresh.reduce((m, q) => (q.start < m ? q.start : m), fresh[0].start).slice(0, 10));
     const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (named.length) parts.push(t('{0} que estavam como DATA ganharam o modo certo', named.length));

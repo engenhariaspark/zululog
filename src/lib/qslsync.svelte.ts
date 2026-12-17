@@ -1,6 +1,6 @@
 /** Enviar QSOs e baixar confirmações do LoTW (via TQSL) e do eQSL. */
 import { app, VERSION } from './app.svelte';
-import { writeAdif } from './adif';
+import { parseAdif, writeAdif } from './adif';
 import { isTauri } from './store';
 import { httpGo, HttpTimeout } from './nethttp';
 import { sameContact } from './qsodiff';
@@ -45,6 +45,7 @@ import {
   weblogMark,
   weblogSent,
   weblogTarget,
+  weblogOldTarget,
   hrdlogSent,
   qrzlogFatal,
   type SendReply,
@@ -68,6 +69,13 @@ function load(): QslSettings {
     for (const k of ['clublogEmail', 'clublogPassword', 'clublogApiKey', 'lotwSince', 'eqslSince', 'qrzlogSince']) delete saved[k];
     const c = { ...emptyQsl, since: {}, ...(saved as Partial<QslSettings>) };
     c.wavelogFirst ??= weblogTarget(c.wavelogUrl, c.wavelogStation);
+    if (!c.wavelogOld) {
+      // uma vez só: as marcas antigas valem para o endereço configurado na hora da atualização
+      const [target, mark] = [weblogTarget(c.wavelogUrl, c.wavelogStation), weblogOldTarget(c.wavelogUrl, c.wavelogStation)];
+      if (c.wavelogFirst === mark) c.wavelogFirst = target;
+      c.wavelogOld = target === mark ? { target: '', mark: '' } : { target, mark };
+      localStorage.setItem(KEY, JSON.stringify(c));
+    }
     return c;
   } catch {
     return { ...emptyQsl, since: {} };
@@ -125,6 +133,7 @@ class QslSync {
   /** progresso do envio ao QRZ (um QSO por vez) */
   progress = $state('');
   private stop = false;
+  private turn = 0;
   log = $state<{ t: string; text: string; kind: 'ok' | 'erro' | 'info' }[]>([]);
 
   save() {
@@ -142,7 +151,7 @@ class QslSync {
     let r = applyConfirmations([], [], which);
     await app.changeLog((log) => {
       before = log;
-      r = applyConfirmations(log, confs, which);
+      r = applyConfirmations(log, confs, which, (call) => app.cty.lookup(call)?.dxcc);
       return r.changed;
     }, false);
     this.showReport(which, before, r.fresh, r.missing);
@@ -182,8 +191,23 @@ class QslSync {
     // gravada com o relógio do PC adiantado: buscaria só o que ainda não aconteceu
     return d > today() ? '' : d;
   }
-  private setSince(key: string, day: string) {
+  /** `turn`: a vez em que a busca começou; se o log ganhou QSOs de lá para cá, ela não os viu e a data não anda. */
+  private setSince(key: string, day: string, turn = this.turn) {
+    if (turn !== this.turn) return;
     this.cfg.since = { ...this.cfg.since, [key]: day };
+    this.save();
+  }
+
+  /**
+   * O log ganhou QSOs que não estavam nele nas últimas buscas (backup de volta, importação, lixeira): as confirmações
+   * deles podem já ter passado, então a próxima busca é completa. `day`: o QSO mais antigo que entrou.
+   */
+  forgetSince(day = '') {
+    this.turn++;
+    const file = '|' + currentLogFile();
+    const keep = Object.entries(this.cfg.since).filter(([k, d]) => !k.endsWith(file) || (!!day && d <= day));
+    if (keep.length === Object.keys(this.cfg.since).length) return;
+    this.cfg.since = Object.fromEntries(keep);
     this.save();
   }
 
@@ -192,7 +216,8 @@ class QslSync {
     return weblogTarget(this.cfg.wavelogUrl, this.cfg.wavelogStation);
   }
   weblogSent(q: Qso): boolean {
-    return weblogSent(q, this.weblogTarget, this.cfg.wavelogFirst);
+    const [target, old] = [this.weblogTarget, this.cfg.wavelogOld];
+    return weblogSent(q, target, this.cfg.wavelogFirst) || (!!old?.mark && old.target === target && weblogSent(q, old.mark, '-'));
   }
 
   /** Certificados do TQSL: indicativo e datas. */
@@ -629,6 +654,7 @@ class QslSync {
     this.busy = 'qrz-down';
     try {
       const key = this.sinceKey('qrz');
+      const { turn } = this;
       const api = this.cfg.qrzlogKey.trim();
       let cut = false;
       // o dia em que o pedido saiu: se virar 00:00 UTC no meio, a próxima busca não pula nada
@@ -650,6 +676,11 @@ class QslSync {
         const page = qrzlogConfirmedAdif(r.ADIF ?? '');
         confs.push(...parseConfirmations(page.adif, 'qrz'));
         total += page.total;
+        // registro sem fim, ou menos QSOs do que ele diz: a resposta chegou cortada
+        if (page.cut || (page.total < 250 && Number(r.COUNT) > total)) {
+          cut = true;
+          break;
+        }
         if (page.total < 250) break;
         // página cheia sem dizer de onde continuar: há mais QSOs que não dá para pedir
         if (!page.maxLogId || page.maxLogId <= after) {
@@ -661,10 +692,10 @@ class QslSync {
       }
       const { changed, unmatched } = await this.applyConfs(confs, 'qrz');
       if (cut) {
-        this.say(t('QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). O QRZ não disse de onde continuar; a próxima busca começa da mesma data.', total, changed), 'erro');
+        this.say(t('QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.', total, changed), 'erro');
         return;
       }
-      this.setSince(key, day);
+      this.setSince(key, day, turn);
       this.say(
         t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
@@ -690,7 +721,9 @@ class QslSync {
       await this.loadCerts();
       const all = (again ? this.sentNoConf() : this.pendingLotw()).filter(only);
       if (!all.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
-      const path = this.tqsl.path;
+      // o local é o de quando o envio começou: trocar de perfil no meio só vale para o próximo
+      const { path } = this.tqsl;
+      const { location } = this.cfg;
       if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
       if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
       const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)}`;
@@ -706,10 +739,10 @@ class QslSync {
         this.say(t('LoTW: {0} QSOs ficaram de fora porque nenhum certificado seu cobre a data deles: {1}', out.length, list(out.map(label))), 'erro');
       }
       if (!qs.length) return;
-      this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, this.cfg.location || t('local padrão')));
+      this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, location || t('local padrão')));
       const r = await invoke<{ code: number; ok: boolean; message: string; output: string }>('tqsl_upload', {
         tqsl: path,
-        location: this.cfg.location,
+        location,
         adif: lotwAdif(qs),
       });
       if (!r.ok) {
@@ -795,6 +828,7 @@ class QslSync {
     this.busy = 'lotw-down';
     try {
       const key = this.sinceKey('lotw');
+      const { turn } = this;
       // o dia em que o pedido saiu: o que chegar enquanto baixa vem na próxima
       const day = today();
       const since = (!all && this.since('lotw')) || this.lotwFirstDay();
@@ -806,7 +840,7 @@ class QslSync {
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       // o LoTW termina o arquivo com <APP_LoTW_EOF>: sem ele, a conexão caiu no meio
-      if (/<APP_LoTW_NUMREC/i.test(text) && !/<APP_LoTW_EOF>/i.test(text)) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
+      if (/<APP_LoTW_NUMREC/i.test(text) && text.search(/<APP_LoTW_EOF>(?![\s\S]*<eor>)/i) < 0) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
       const confs = parseConfirmations(text, 'lotw');
       const { changed, unmatched } = await this.applyConfs(confs, 'lotw');
       // o que chegou inteiro vale, mas faltou registro: a próxima busca começa da mesma data
@@ -815,7 +849,7 @@ class QslSync {
         this.say(t('LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.', said.got, said.want, changed), 'erro');
         return;
       }
-      this.setSince(key, day);
+      this.setSince(key, day, turn);
       this.say(
         t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
         'ok',
@@ -935,6 +969,7 @@ class QslSync {
     this.busy = 'eqsl-down';
     try {
       const key = this.sinceKey('eqsl');
+      const { turn } = this;
       const day = today();
       const since = all || !this.since('eqsl') ? '' : this.since('eqsl').replace(/-/g, '') + '0000';
       const q = new URLSearchParams({ UserName: this.cfg.eqslUser.trim(), Password: this.cfg.eqslPassword });
@@ -954,10 +989,10 @@ class QslSync {
       const text = await http(link);
       // uma página de erro também vem com "200 OK"; e cada cartão termina em <EOR>
       if (!/<eoh>/i.test(text)) throw new Error(t('o eQSL não mandou o arquivo de cartões. Tente de novo mais tarde.'));
-      if (/<call:\d/i.test(text.slice(text.toLowerCase().lastIndexOf('<eor>') + 1))) throw new Error(t('o arquivo do eQSL chegou incompleto. Tente de novo.'));
+      if (parseAdif(text, true).cut) throw new Error(t('o arquivo do eQSL chegou incompleto. Tente de novo.'));
       const confs = parseConfirmations(text, 'eqsl');
       const { changed, unmatched } = await this.applyConfs(confs, 'eqsl');
-      this.setSince(key, day);
+      this.setSince(key, day, turn);
       this.say(
         t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
@@ -980,6 +1015,8 @@ app.lotwLocation = {
     qsl.save();
   },
 };
+
+app.onLogBehind = (day) => qsl.forgetSince(day);
 
 // só no modo de desenvolvimento: abrir a janela de confirmações pelo console para testar a tela
 if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__zuluQsl = { qsl, confirmationReport };

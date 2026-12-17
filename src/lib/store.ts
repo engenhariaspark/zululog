@@ -4,6 +4,7 @@
  * - No navegador (só para desenvolver a tela): localStorage.
  * O log inteiro também fica em memória: 100 mil QSOs cabem com folga.
  */
+import { cleanStatus } from './status';
 import { currentLogFile, sqliteUrl } from './logfile';
 import { t } from './i18n';
 import type { Qso } from './types';
@@ -82,7 +83,7 @@ function normalize(q: Qso): Qso {
   const x = o.extra;
   const fields = x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [];
   o.extra = Object.fromEntries(fields.map(([k, v]) => [k, text(v)]).filter(([, v]) => v !== undefined));
-  return o as unknown as Qso;
+  return cleanStatus(o as unknown as Qso);
 }
 
 /**

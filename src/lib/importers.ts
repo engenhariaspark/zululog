@@ -93,7 +93,7 @@ const HEADERS: Record<string, string> = {
   timeoff: 'TIME_OFF', fim: 'TIME_OFF', end: 'TIME_OFF',
   datetime: '_DT', qsodatetime: '_DT', datahora: '_DT', timestamp: '_DT',
   band: 'BAND', banda: 'BAND',
-  freq: 'FREQ', frequency: 'FREQ', frequencia: 'FREQ', freqmhz: 'FREQ', mhz: 'FREQ', freqkhz: '_KHZ', khz: '_KHZ', qrg: 'FREQ',
+  freq: 'FREQ', frequency: 'FREQ', frequencia: 'FREQ', freqmhz: '_MHZ', mhz: '_MHZ', freqrx: 'FREQ_RX', rxfreq: 'FREQ_RX', bandrx: 'BAND_RX', rxband: 'BAND_RX', freqkhz: '_KHZ', khz: '_KHZ', qrg: 'FREQ',
   mode: 'MODE', modo: 'MODE', submode: 'SUBMODE', submodo: 'SUBMODE',
   rstsent: 'RST_SENT', rsts: 'RST_SENT', rstsnt: 'RST_SENT', sent: 'RST_SENT', rstenviado: 'RST_SENT', his: 'RST_SENT', rsttx: 'RST_SENT',
   rstrcvd: 'RST_RCVD', rstr: 'RST_RCVD', rstrcv: 'RST_RCVD', rcvd: 'RST_RCVD', rstrecebido: 'RST_RCVD', my: 'RST_RCVD', mine: 'RST_RCVD', rstrx: 'RST_RCVD',
@@ -115,7 +115,7 @@ function headerField(h: string): string | undefined {
 
 /** Campos ADIF aceitos como nome de coluna (quem exporta com o nome do ADIF). */
 const ADIF_NAMES = new Set([
-  'CALL', 'QSO_DATE', 'TIME_ON', 'TIME_OFF', 'QSO_DATE_OFF', 'BAND', 'FREQ', 'FREQ_RX', 'MODE', 'SUBMODE', 'RST_SENT', 'RST_RCVD',
+  'CALL', 'QSO_DATE', 'TIME_ON', 'TIME_OFF', 'QSO_DATE_OFF', 'BAND', 'FREQ', 'BAND_RX', 'FREQ_RX', 'MODE', 'SUBMODE', 'RST_SENT', 'RST_RCVD',
   'NAME', 'QTH', 'GRIDSQUARE', 'COMMENT', 'NOTES', 'STATION_CALLSIGN', 'OPERATOR', 'TX_PWR', 'STATE', 'CNTY', 'COUNTRY', 'IOTA',
   'SOTA_REF', 'POTA_REF', 'WWFF_REF', 'SIG', 'SIG_INFO', 'QSL_SENT', 'QSL_RCVD', 'QSL_VIA', 'EMAIL', 'MY_GRIDSQUARE', 'CONTEST_ID',
   'SRX', 'STX', 'SRX_STRING', 'STX_STRING', 'PROP_MODE', 'SAT_NAME', 'SAT_MODE', 'DXCC', 'CQZ', 'ITUZ', 'CONT',
@@ -198,12 +198,26 @@ function toUtc(date: string | undefined, time: string, offset: number): { date?:
   return { date: date && iso.slice(0, 10).replaceAll('-', ''), time: iso.slice(11, 19).replaceAll(':', '') };
 }
 
-/** Frequência que pode vir em MHz ("14.074", "14,074") ou em kHz ("14074"). Devolve MHz em texto. */
-function normFreq(v: string, khz = false, band?: string): string {
-  const n = Number(v.trim().replace(',', '.'));
+/**
+ * Frequência que pode vir em MHz ("14.074", "14,074") ou em kHz ("14074"). Devolve MHz em texto. A unidade escrita
+ * no valor ("14074 kHz") ou no nome da coluna vale; só sem ela é que se adivinha pela banda.
+ */
+function normFreq(v: string, unit?: 'mhz' | 'khz', band?: string): string {
+  const m = v.trim().match(/^([\d.,]+)\s*([kmg]?hz)?$/i);
+  if (!m) return '';
+  // "14.074,5": ponto de milhar e vírgula decimal
+  const n = Number((/^\d{1,3}(\.\d{3})+,\d+$/.test(m[1]) ? m[1].replaceAll('.', '') : m[1]).replace(',', '.'));
   if (!isFinite(n) || n <= 0) return '';
-  const mhz = khz ? n / 1000 : toMhz(n, band);
+  const u = m[2]?.toLowerCase() ?? unit;
+  // coluna "MHz" com 14074 dentro: não há banda em 14074 MHz, é kHz mesmo
+  const mhz = u === 'khz' ? n / 1000 : u === 'hz' ? n / 1e6 : u === 'ghz' ? n * 1000 : u === 'mhz' && bandOf(n) ? n : toMhz(n, band);
   return String(Math.round(mhz * 1e6) / 1e6);
+}
+
+/** Potência: "0,5", "100 W" e "1,500" (mil e quinhentos, como nos EUA). */
+function normPower(v: string): string {
+  const s = v.trim().replace(/\s*w(atts?)?$/i, '');
+  return /^[1-9]\d{0,2},\d{3}$/.test(s) ? s.replace(',', '') : s.replace(',', '.');
 }
 
 /** "20 m", "20M", "20 metros", "20" ou "14 MHz" → "20m"; o que não reconhecer fica como veio. */
@@ -263,6 +277,7 @@ export function parseCsv(text: string): CsvResult {
     const offset: Record<'TIME_ON' | 'TIME_OFF', number | null> = { TIME_ON: 0, TIME_OFF: 0 };
     const typed = { TIME_ON: '', TIME_OFF: '' };
     let freq = '';
+    let unit: 'mhz' | undefined;
     const setTime = (k: 'TIME_ON' | 'TIME_OFF', raw: string) => {
       r[k] = normTime(onlyTime(raw));
       typed[k] = raw;
@@ -282,15 +297,22 @@ export function parseCsv(text: string): CsvResult {
         const tf = f === 'QSO_DATE' ? 'TIME_ON' : 'TIME_OFF';
         if (rest.length && !r[tf]) setTime(tf, rest.join(' '));
       } else if (f === 'TIME_ON' || f === 'TIME_OFF') setTime(f, val);
-      else if (f === 'FREQ') freq = val;
-      else if (f === '_KHZ') r.FREQ = normFreq(val, true);
+      else if (f === 'FREQ' || f === '_MHZ') {
+        freq = val;
+        unit = f === '_MHZ' ? 'mhz' : undefined;
+      } else if (f === '_KHZ') r.FREQ = normFreq(val, 'khz');
+      else if (f === 'TX_PWR') r.TX_PWR = normPower(val);
       else if (f === 'CALL') r.CALL = val.toUpperCase();
-      else if (f === 'BAND') r.BAND = normBand(val);
+      else if (f === 'BAND' || f === 'BAND_RX') r[f] = normBand(val);
       else if (f === 'MODE') r.MODE = val.toUpperCase();
       else r[f] = val;
     });
     // só depois da linha inteira: a coluna da banda diz se 10136 é MHz (3 cm) ou kHz (30 m)
-    if (freq) r.FREQ = normFreq(freq, false, r.BAND);
+    if (freq) r.FREQ = normFreq(freq, unit, r.BAND);
+    if (r.FREQ_RX) {
+      r.FREQ_RX = normFreq(r.FREQ_RX, undefined, r.BAND_RX);
+      r.BAND_RX ||= bandOf(Number(r.FREQ_RX)) ?? '';
+    }
     const bad = (['TIME_ON', 'TIME_OFF'] as const).find((k) => offset[k] === null);
     if (bad) {
       badZones.push(`${r.CALL ?? '?'} ${typed[bad]}`);

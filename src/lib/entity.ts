@@ -3,8 +3,14 @@ import type { Entity, Qso } from './types';
 
 const name = (s: string | undefined) => (s ?? '').trim().toUpperCase();
 
-/** QSO por satélite (PROP_MODE=SAT): conta no DXCC Satélite, não no DXCC comum (regra da ARRL). */
-export const isSat = (q: Qso) => (q.extra?.PROP_MODE ?? '').trim().toUpperCase() === 'SAT';
+/**
+ * QSO por satélite: conta no DXCC Satélite, não no DXCC comum (regra da ARRL). Vale o PROP_MODE; sem ele,
+ * o nome do satélite já diz.
+ */
+export const isSat = (q: Qso) => {
+  const prop = (q.extra?.PROP_MODE ?? '').trim().toUpperCase();
+  return prop ? prop === 'SAT' : !!q.extra?.SAT_NAME?.trim();
+};
 
 /**
  * Chave da entidade: o número DXCC; sem número, o número que o mesmo nome tem na base de países

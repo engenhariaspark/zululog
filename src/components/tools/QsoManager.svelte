@@ -54,7 +54,7 @@
   const US = new Set([291, 6, 110]);
   const lotwMap = $derived(conf === 'wait' || conf === 'card' ? lotwActivity.list() : undefined);
 
-  /** Só as cópias (o primeiro de cada grupo fica de fora): a mesma regra de Conferir o log. */
+  /** Só as cópias (o que fica e os casos de dúvida não entram): a mesma regra de Conferir o log. */
   const dupIds = $derived(only === 'dup' ? new Set([...dupGroups(app.log, 10 * 60_000)].filter(([, d]) => !d.keep).map(([q]) => q.id)) : new Set<number | undefined>());
 
   const list = $derived.by(() => {

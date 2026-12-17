@@ -1,4 +1,5 @@
 /** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
+import { CtyDb } from './dxcc';
 import { t } from './i18n';
 import { parseAdif, recordToQso, qsoToRecord } from './adif';
 import { DIGITAL_VOICE, modeGroup, modesAgree } from './bands';
@@ -34,6 +35,8 @@ export interface QslSettings {
   wavelogStation: string;
   /** destino usado até a 0.31.5, quando a marca no QSO não dizia para onde foi */
   wavelogFirst?: string;
+  /** até a 0.31.20 a marca não distinguia maiúsculas no caminho: a marca antiga e o destino para o qual ela vale */
+  wavelogOld?: { target: string; mark: string };
   /** Ham365 (antigo HRDlog.net): indicativo e código de envio (upload code) */
   hrdlogCall: string;
   hrdlogCode: string;
@@ -89,13 +92,13 @@ export interface Confirmation {
 export function lotwCount(adif: string): { want: number; got: number } | undefined {
   const want = /<APP_LoTW_NUMREC:\d+(?::[^>]*)?>\s*(\d+)/i.exec(adif)?.[1];
   if (want === undefined) return undefined;
-  const body = adif.slice(adif.search(/<eoh>/i) + 5);
-  return { want: Number(want), got: (body.match(/<eor>/gi) ?? []).length };
+  // contados pelo leitor de ADIF: um <EOR> solto, ou dentro de um comentário, não é registro
+  return { want: Number(want), got: parseAdif(adif, true).records.filter((r) => recordToQso(r)).length };
 }
 
 export function parseConfirmations(adif: string, which: QslService): Confirmation[] {
   const out: Confirmation[] = [];
-  for (const r of parseAdif(adif).records) {
+  for (const r of parseAdif(adif, true).records) {
     if (which === 'lotw' && r.QSL_RCVD && r.QSL_RCVD.toUpperCase() !== 'Y') continue;
     const q = recordToQso(r);
     if (!q) continue;
@@ -132,17 +135,36 @@ const base = (c: string) => {
  * empate entre QSOs diferentes, devolvem 'ambiguous': escolher por conta própria confirmaria o QSO errado.
  * Se a confirmação diz qual era o seu indicativo, QSO feito com outro não serve (PR8EP não é PR8EP/P).
  */
-export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk: ModeOk = modeFits): Qso | 'ambiguous' | undefined {
+export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk: ModeOk = modeFits, entityOf?: EntityOf): Qso | 'ambiguous' | undefined {
   const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
   const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
   // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
   // Confirmação que não fala de satélite ainda pode ser de um QSO por satélite (o eQSL às vezes omite)
-  const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat) && !(c.own && mine(q) && mine(q) !== c.own));
+  const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat) && !(c.own && mine(q) && mine(q) !== c.own) && !elsewhere(q, c, entityOf));
   const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!qSat(q));
   const hit = nearest(list.filter(alike), c, modeOk);
   // confirmação por satélite nunca vale para um QSO terrestre: contaria no DXCC errado
   if (hit || c.sat !== undefined) return hit;
   return nearest(list.filter((q) => !alike(q)), c, modeOk);
+}
+
+/** Número DXCC de um indicativo, pela base de países. */
+export type EntityOf = (call: string) => number | undefined;
+
+/** EA8/K1ABC e K1ABC são a mesma pessoa em países diferentes: uma confirmação não serve para o outro. /P, /QRP e /4 não mudam o país. */
+function elsewhere(q: Qso, c: Confirmation, entityOf?: EntityOf): boolean {
+  const [a, b] = [c.call, q.call].map((x) => x.trim().toUpperCase());
+  if (a === b) return false;
+  const [x, y] = [entityOf?.(a), entityOf?.(b)];
+  if (x || y) return x !== y;
+  const dxcc = Number(c.fields.DXCC) || 0;
+  if (dxcc && q.dxcc) return dxcc !== q.dxcc;
+  // sem número nenhum: o prefixo antes ou depois da barra
+  const place = (s: string) => {
+    const p = CtyDb.basePart(s.split('/').filter((z) => !/^\d$/.test(z)).join('/'));
+    return p === undefined ? 'MM' : p === base(s) ? '' : p;
+  };
+  return place(a) !== place(b);
 }
 
 const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
@@ -210,14 +232,15 @@ export function applyConfirmations(
   log: Qso[],
   confs: Confirmation[],
   which: QslService,
+  entityOf?: EntityOf,
 ): { changed: Qso[]; unmatched: number; fresh: Qso[]; missing: Confirmation[] } {
   const idx = indexByCall(log);
   const changed = new Map<Qso, Qso>();
   const missing: Confirmation[] = [];
   for (const c of confs) {
-    const orig = matchConfirmation(log, c, idx);
+    const orig = matchConfirmation(log, c, idx, undefined, entityOf);
     if (!orig || orig === 'ambiguous') {
-      const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => modeGroup(q.mode) === modeGroup(x.mode));
+      const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => modeGroup(q.mode) === modeGroup(x.mode), entityOf);
       missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.submode || near.mode } : c);
       continue;
     }

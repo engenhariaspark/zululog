@@ -252,7 +252,7 @@ export const HELP: HelpTopic[] = [
     id: 'conferir',
     group: 'Utilitários',
     title: 'Conferir o log (repetidos e erros)',
-    body: `<p><b>Utilitários → Conferir o log</b> procura: <b>repetidos</b> (mesmo indicativo, banda e modo a poucos minutos; o primeiro de cada grupo fica e o botão apaga os outros), <b>frequência fora da banda</b> (botão corrige a banda pela frequência), <b>data no futuro</b> ou impossível, <b>indicativo estranho</b>, <b>grid inválido</b>, <b>fim antes do início</b> e <b>sem país</b> (botão recalcula). Cada linha tem Editar e Excluir. O que é apagado vai para a lixeira, com backup antes.</p>`,
+    body: `<p><b>Utilitários → Conferir o log</b> procura: <b>repetidos</b> (mesmo indicativo, banda e modo a poucos minutos; fica o mais confirmado de cada grupo, o botão apaga os outros e, na dúvida, não apaga), <b>frequência fora da banda</b> (botão corrige a banda pela frequência), <b>data no futuro</b> ou impossível, <b>indicativo estranho</b>, <b>grid inválido</b>, <b>fim antes do início</b> e <b>sem país</b> (botão recalcula). Cada linha tem Editar e Excluir. O que é apagado vai para a lixeira, com backup antes.</p>`,
   },
   {
     id: 'lotwatividade',
