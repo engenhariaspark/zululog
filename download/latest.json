@@ -1,11 +1,11 @@
 {
-  "version": "0.33.0",
-  "notes": "**Filtros do cluster**\n- O botão **Filtros** esconde CW, fonia ou digital, tira o FT8/FT4, esconde quem já está no seu log nessa banda e nesse tipo de modo e procura por indicativo (ou parte dele).\n- **Direção da antena:** mostra só os spots de uma direção, 30° para cada lado, com ou sem o caminho longo. Com o rotor ligado, dá para escolher \"Para onde a antena aponta\".\n- Valem para a lista e para a régua da banda. Os alertas continuam vendo todos os spots.\n\n**Memórias de frequência** (Utilitários)\n- Guarde as frequências das suas rodadas, balizas e redes, em pastas. Um clique e o rádio vai para a frequência e troca o modo. O indicativo que você já digitou fica.\n\n**Horário de silêncio** (Configurações → Alertas)\n- No horário que você escolher, os alertas do cluster não tocam, não piscam e não vão ao Telegram: ficam só na lista 🔔. Dá para deixar o país novo avisar mesmo assim.\n",
-  "pub_date": "2026-12-17T20:19:56Z",
+  "version": "0.33.1",
+  "notes": "**Luz CONFIRMADO corrigida**\n- A luz verde **CONFIRMADO**, na aba Estatística (F1), acendia quando o **país** já estava confirmado nessa banda e modo, mesmo que a estação digitada nunca tivesse confirmado nada. Agora ela só acende quando um contato **com aquela estação** foi confirmado por LoTW, eQSL, QSL de papel ou QRZ.com. Passando o mouse, ela mostra por onde, em que banda e modo.\n- Os avisos do cluster e da tela moderna agora dizem \"**País** já confirmado\", e os quadros indicam o que é do país e o que é da estação.\n- O erro era só na tela: nada foi marcado no seu log.\n",
+  "pub_date": "2026-12-17T21:15:06Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2VoSmlRN0JWaEk0SmwwZXgyQ1lnNkxzTzFSQ2xVY0w5eDZTWGs4NHk4RWlxWHlSWGVUNlpjWVVBN3NoeVY2bjhOK0w1YU1McDRkTjZiNmZFOXVCNlF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM4Nzk1CWZpbGU6WnVsdUxvZ18wLjMzLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzMuMAp1MmRrNXRtTzg0eFA3aDEyZERwUHhFUUUxZzlJREIyUmdZRFNNSUpqR2t1QSt5SU9uUGl2UEtORStUNzRWaUVKTThmU3RDK0lqQ2lWWkF4WWU2TGZBUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.33.0/ZuluLog_0.33.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1Y5NURSbTVZaUZzbkY5UGFaWDYzZk9OQ2JIaUlOb3JsU0FNbnl5bGpBRERlK0lXSXUyMmNYVmJmSnlMakdCSEhoK0ZXbmJ6bEJ6bHhiVS9iUWJYVlFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTQyMTA2CWZpbGU6WnVsdUxvZ18wLjMzLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzMuMQpNeGRkY1c1MzhFY2JmRUpPZmdObFBocFFOKzd4TzRVYVUwQnN0Rml3Y3ZaS242OEt6V3lKeDlSYXJ2bE5kNWUyMWRqWnlDSWpiNWk2TU5kYmttR21Edz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.33.1/ZuluLog_0.33.1_x64-setup.exe"
     }
   }
 }
