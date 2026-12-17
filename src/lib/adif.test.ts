@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dupKey, parseAdif, recordToQso, writeAdif } from './adif';
+import { parseAdif, recordToQso, writeAdif } from './adif';
 
 const SAMPLE = `Exportado pelo Log4OM
 <ADIF_VER:5>3.1.4 <PROGRAMID:6>Log4OM <EOH>
@@ -46,11 +46,6 @@ describe('ADIF', () => {
     const q = recordToQso(parseAdif(t).records[0])!;
     expect(q.name).toBe('José Sá');
     expect(q.qth).toBe('Rio');
-  });
-  it('chave de repetido ignora os segundos', () => {
-    expect(dupKey({ call: 'A', start: '2026-01-01T12:00:59Z', band: '20m', mode: 'CW' })).toBe(
-      dupKey({ call: 'A', start: '2026-01-01T12:00:01Z', band: '20m', mode: 'CW' }),
-    );
   });
 });
 

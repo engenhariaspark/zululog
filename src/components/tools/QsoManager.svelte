@@ -4,7 +4,7 @@
   import { BANDS, MODES, fmtMhz } from '../../lib/bands';
   import { fieldOk, SEND_FIELDS, setField, type FieldId } from '../../lib/bulkedit';
   import { hasStatus, sameContact } from '../../lib/qsodiff';
-  import { dupGroups } from '../../lib/logcheck';
+  import { dupGroups, stillDups } from '../../lib/logcheck';
   import { qrzlogConfirmed, qrzlogSent } from '../../lib/online';
   import { fold } from '../../lib/text';
   import { writeAdif } from '../../lib/adif';
@@ -254,10 +254,11 @@
   async function deleteSel() {
     const sel = [...chosen];
     if (!sel.length) return;
+    const copies = only === 'dup';
     if (!(await ask(t('Excluir {0} QSOs do log? Antes é feita uma cópia do banco na pasta de backup, mas no log eles somem.', sel.length), true))) return;
     busy = true;
     try {
-      await app.deleteMany(sel);
+      await app.deleteMany(sel, copies ? (log) => stillDups(log, sel, 10 * 60_000) : undefined);
     } finally {
       busy = false;
     }

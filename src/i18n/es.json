@@ -1892,5 +1892,12 @@
  "só um dos dois diz o satélite: confira à mão": "solo uno de los dos indica el satélite: revise a mano",
  "Mesmo indicativo, banda, modo e satélite a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). De cada grupo fica o mais confirmado; na dúvida, ficam os dois.": "Mismo indicativo, banda, modo y satélite a pocos minutos del primero (pasa al importar el mismo ADIF dos veces). De cada grupo queda el más confirmado; en caso de duda, quedan los dos.",
  "Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.": "¿Borrar {0} QSOs repetidos y dejar el más confirmado de cada grupo? Van a la papelera, y antes se hace un respaldo.",
- "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: la búsqueda quedó incompleta (leídos {0} QSOs, {1} actualizados en el log). La próxima empieza en la misma fecha."
+ "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: la búsqueda quedó incompleta (leídos {0} QSOs, {1} actualizados en el log). La próxima empieza en la misma fecha.",
+ "pode ser cópia de dois contatos diferentes: confira à mão": "puede ser copia de dos contactos distintos: revise a mano",
+ "o servidor pediu para esperar (envios demais); tente mais tarde": "el servidor pidió esperar (demasiados envíos); intente más tarde",
+ "{0} trazem um satélite que serve a dois QSOs do log, e não completei nenhum; confira à mão: {1}": "{0} traen un satélite que sirve para dos QSOs del log, y no completé ninguno; revise a mano: {1}",
+ "{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}": "{0} frecuencias para revisar, porque la unidad (MHz o kHz) no está clara o no combina con la banda: {1}",
+ "Esse QSO mudou no log e não combina mais com a confirmação.": "Este QSO cambió en el log y ya no combina con la confirmación.",
+ "Usar {0} e confirmar": "Usar {0} y confirmar",
+ "País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.": "País distinto: el servicio confirmó el contacto en otro país, y ZuluLog no confirmó el que está en el log. Si el servicio tiene razón, use el botón; si no, déjelo como está."
 }

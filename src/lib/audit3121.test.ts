@@ -210,7 +210,7 @@ describe('o log ganhou QSOs: a próxima busca é completa', () => {
     app.onLogBehind(today());
     expect(qsl.since('lotw')).toBe(today());
     await app.restoreQso(5);
-    expect(qsl.since('lotw')).toBe('');
+    expect(qsl.since('lotw')).toBe('2014-12-31'); // desde a véspera dele
   });
   it('importação no meio de uma busca: a data não anda', async () => {
     net.h = () => (app.onLogBehind('2015-01-01'), lotw(0, ''));
@@ -251,7 +251,7 @@ describe('perfil trocado no meio', () => {
     expect(got()).toEqual([['PY2XYZ', 'GG66', 'cidade-PY2XYZ']]);
     app.log = [];
     await inner.logFromWsjtx(adif('PR8EP/P'), null);
-    expect(got()).toEqual([['PR8EP/P', 'GI75', 'cidade-PR8EP']]);
+    expect(got()).toEqual([['PR8EP/P', undefined, undefined]]); // portátil: em outro lugar
     app.profiles = before;
   });
   it('impressão e relatório de outro indicativo não levam o QTH do perfil ativo', () => {

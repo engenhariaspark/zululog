@@ -98,8 +98,8 @@ describe('confirmações', () => {
   it('DXCC e zonas do LoTW entram só onde falta', () => {
     const [a] = applyConfirmations([sat(1, '12:06', 'AO-91')], [ao], 'lotw').changed;
     expect(a).toMatchObject({ dxcc: 108, country: 'BRAZIL', cqz: 11, ituz: 13, extra: { STATE: 'MA' } });
-    const [b] = applyConfirmations([{ ...sat(1, '12:06', 'AO-91'), dxcc: 9, country: 'X', cqz: 1, ituz: 2 }], [ao], 'lotw').changed;
-    expect(b).toMatchObject({ dxcc: 9, country: 'X', cqz: 1, ituz: 2 });
+    const [b] = applyConfirmations([{ ...sat(1, '12:06', 'AO-91'), dxcc: 108, country: 'X', cqz: 1, ituz: 2 }], [ao], 'lotw').changed;
+    expect(b).toMatchObject({ dxcc: 108, country: 'X', cqz: 1, ituz: 2 });
   });
   it('receber eQSL não marca o nosso como enviado', () => {
     const [e] = parseConfirmations(adif(''), 'eqsl');

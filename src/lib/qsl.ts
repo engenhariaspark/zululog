@@ -1,5 +1,6 @@
 /** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
 import { CtyDb } from './dxcc';
+import { satKey } from './satname';
 import { t } from './i18n';
 import { parseAdif, recordToQso, qsoToRecord } from './adif';
 import { DIGITAL_VOICE, modeGroup, modesAgree } from './bands';
@@ -85,6 +86,8 @@ export interface Confirmation {
   own?: string;
   /** o QSO do log que casaria se não fosse o modo, que é outro (FT8 × FT4) */
   otherMode?: string;
+  /** o QSO do log que casaria se não fosse o país: o serviço diz outro (fields.DXCC) */
+  otherDxcc?: { id?: number; dxcc?: number; country?: string };
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
@@ -92,8 +95,9 @@ export interface Confirmation {
 export function lotwCount(adif: string): { want: number; got: number } | undefined {
   const want = /<APP_LoTW_NUMREC:\d+(?::[^>]*)?>\s*(\d+)/i.exec(adif)?.[1];
   if (want === undefined) return undefined;
-  // contados pelo leitor de ADIF: um <EOR> solto, ou dentro de um comentário, não é registro
-  return { want: Number(want), got: parseAdif(adif, true).records.filter((r) => recordToQso(r)).length };
+  // contados pelo leitor de ADIF: um <EOR> solto, ou dentro de um comentário, não é registro; e sem banda ou modo ele
+  // não serve para achar o QSO: chegou estragado
+  return { want: Number(want), got: parseAdif(adif, true).records.map(recordToQso).filter((q) => q?.band && q.mode).length };
 }
 
 export function parseConfirmations(adif: string, which: QslService): Confirmation[] {
@@ -120,8 +124,6 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
   }
   return out;
 }
-
-const satKey = (s: string | undefined) => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 const base = (c: string) => {
   const parts = c.toUpperCase().split('/');
@@ -153,12 +155,13 @@ export type EntityOf = (call: string) => number | undefined;
 
 /** EA8/K1ABC e K1ABC são a mesma pessoa em países diferentes: uma confirmação não serve para o outro. /P, /QRP e /4 não mudam o país. */
 function elsewhere(q: Qso, c: Confirmation, entityOf?: EntityOf): boolean {
+  // o país que o serviço diz manda: com o indicativo igual ou não, confirmar o outro daria o crédito à entidade errada
+  const dxcc = Number(c.fields.DXCC) || 0;
+  if (dxcc && q.dxcc) return dxcc !== q.dxcc;
   const [a, b] = [c.call, q.call].map((x) => x.trim().toUpperCase());
   if (a === b) return false;
   const [x, y] = [entityOf?.(a), entityOf?.(b)];
   if (x || y) return x !== y;
-  const dxcc = Number(c.fields.DXCC) || 0;
-  if (dxcc && q.dxcc) return dxcc !== q.dxcc;
   // sem número nenhum: o prefixo antes ou depois da barra
   const place = (s: string) => {
     const p = CtyDb.basePart(s.split('/').filter((z) => !/^\d$/.test(z)).join('/'));
@@ -241,6 +244,12 @@ export function applyConfirmations(
     const orig = matchConfirmation(log, c, idx, undefined, entityOf);
     if (!orig || orig === 'ambiguous') {
       const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => modeGroup(q.mode) === modeGroup(x.mode), entityOf);
+      const { DXCC, ...fields } = c.fields;
+      const abroad = !orig && !near && DXCC ? matchConfirmation(log, { ...c, fields }, idx, undefined, entityOf) : undefined;
+      if (abroad && abroad !== 'ambiguous') {
+        missing.push({ ...c, otherDxcc: { id: abroad.id, dxcc: abroad.dxcc, country: abroad.country } });
+        continue;
+      }
       missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.submode || near.mode } : c);
       continue;
     }

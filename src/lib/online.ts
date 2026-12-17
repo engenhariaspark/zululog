@@ -296,6 +296,8 @@ export function weblogBody(key: string, stationId: string, adif: string): string
   return JSON.stringify({ key: key.trim(), station_profile_id: stationId.trim(), type: 'adif', string: adif });
 }
 
+const DUPLICATE = /\b(duplicated?|dupe)\b(?! (request|submission|key|id)\b)|\balready (exists?|logged|uploaded|imported|present|in (the |your )?(log|logbook|database))\b/i;
+
 /** Resposta do Wavelog/Cloudlog. */
 export function weblogReply(status: number, text: string): SendReply {
   let j: { status?: string; reason?: string; messages?: unknown } = {};
@@ -308,11 +310,14 @@ export function weblogReply(status: number, text: string): SendReply {
   const why = (j.reason ?? '') + ' ' + msgs;
   // servidor com defeito não prova nada, diga o texto o que disser
   if (status >= 500) return { res: 'erro', message: t('{0} (código {1})', why.trim().slice(0, 120) || 'erro', status) };
+  // estes códigos já dizem o que houve: "already" no texto deles não é do QSO
+  if (status === 404 || status === 410) return { res: 'erro', fatal: true, message: t('endereço não achado (confira o endereço do Wavelog/Cloudlog)') };
+  if (status === 429) return { res: 'erro', fatal: true, message: t('o servidor pediu para esperar (envios demais); tente mais tarde') };
   // recusa de acesso primeiro: "already" no texto dela não quer dizer que o QSO está lá
   if (status === 401 || status === 403 || /key|auth/i.test(j.reason ?? '')) return { res: 'erro', fatal: true, message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
-  if (/duplicate|dupe|already/i.test(why)) return { res: 'dup', message: t('já estava lá') };
+  // só vale a frase que fala do QSO, e num código que responde sobre ele ("already processing" não prova que entrou)
+  if ([200, 201, 400, 409, 422].includes(status) && DUPLICATE.test(why)) return { res: 'dup', message: t('já estava lá') };
   if ((status === 200 || status === 201) && (j.status === 'created' || j.status === 'success' || j.status === 'ok')) return { res: 'ok', message: '' };
-  if (status === 404) return { res: 'erro', fatal: true, message: t('endereço não achado (confira o endereço do Wavelog/Cloudlog)') };
   const txt = why.trim() || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   return { res: 'erro', message: t('{0} (código {1})', txt || 'erro', status) };
 }

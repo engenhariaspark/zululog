@@ -158,9 +158,26 @@ class QslSync {
     return { changed: r.changed.length, unmatched: r.unmatched };
   }
 
+  /** O operador aceitou o país que o serviço diz: corrige o QSO e confirma. */
+  async acceptEntity(c: Confirmation) {
+    const r = this.report;
+    if (!r || !c.otherDxcc) return;
+    const dxcc = Number(c.fields.DXCC);
+    const e = app.cty.entities.find((x) => x.dxcc === dxcc && !x.waeOnly);
+    const done = await app.changeLog((log) => {
+      const q = log.find((x) => x.id !== undefined && x.id === c.otherDxcc?.id);
+      // as zonas e o estado eram do outro país: vêm da confirmação ou ficam em branco
+      const fixed = q && { ...q, dxcc, country: e?.name ?? c.fields.COUNTRY, cont: e?.cont, cqz: undefined, ituz: undefined, extra: { ...q.extra, STATE: '', CNTY: '' } };
+      return fixed ? applyConfirmations([fixed], [$state.snapshot(c) as Confirmation], r.service).changed : [];
+    });
+    if (!done.length) return app.notify(t('Esse QSO mudou no log e não combina mais com a confirmação.'), 'erro');
+    this.report = this.lastReport = { ...r, missing: r.missing.filter((x) => x !== c) };
+    app.notify(t('QSO com {0} alterado', c.call));
+  }
+
   private showReport(service: QslService, before: Qso[], fresh: Qso[], missing: Confirmation[]) {
     if (!fresh.length && !missing.length) return;
-    this.report = this.lastReport = confirmationReport(service, before, fresh, missing);
+    this.report = this.lastReport = confirmationReport(service, before, fresh, missing, undefined, app.cty.entities);
   }
 
   /** Quais foram recusados, um a um e com o motivo: sem isso, o operador não sabe o que corrigir. */
@@ -200,14 +217,24 @@ class QslSync {
 
   /**
    * O log ganhou QSOs que não estavam nele nas últimas buscas (backup de volta, importação, lixeira): as confirmações
-   * deles podem já ter passado, então a próxima busca é completa. `day`: o QSO mais antigo que entrou.
+   * deles podem já ter passado. `day`: o QSO mais antigo que entrou; a próxima busca começa na véspera dele (ninguém
+   * confirma antes do contato). Sem `day`, é completa. QSO de agora não muda nada.
    */
   forgetSince(day = '') {
+    if (day && day >= today()) return;
     this.turn++;
     const file = '|' + currentLogFile();
-    const keep = Object.entries(this.cfg.since).filter(([k, d]) => !k.endsWith(file) || (!!day && d <= day));
-    if (keep.length === Object.keys(this.cfg.since).length) return;
-    this.cfg.since = Object.fromEntries(keep);
+    const eve = day && new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
+    let moved = false;
+    const since: Record<string, string> = {};
+    for (const [k, d] of Object.entries(this.cfg.since)) {
+      const stays = !k.endsWith(file) || (!!day && d <= day);
+      moved ||= !stays;
+      if (stays) since[k] = d;
+      else if (eve) since[k] = eve;
+    }
+    if (!moved) return;
+    this.cfg.since = since;
     this.save();
   }
 
@@ -840,7 +867,8 @@ class QslSync {
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       // o LoTW termina o arquivo com <APP_LoTW_EOF>: sem ele, a conexão caiu no meio
-      if (/<APP_LoTW_NUMREC/i.test(text) && text.search(/<APP_LoTW_EOF>(?![\s\S]*<eor>)/i) < 0) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
+      const file = parseAdif(text, true);
+      if (file.cut || (/<APP_LoTW_NUMREC/i.test(text) && file.last !== 'APP_LOTW_EOF')) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
       const confs = parseConfirmations(text, 'lotw');
       const { changed, unmatched } = await this.applyConfs(confs, 'lotw');
       // o que chegou inteiro vale, mas faltou registro: a próxima busca começa da mesma data

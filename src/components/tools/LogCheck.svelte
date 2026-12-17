@@ -2,7 +2,7 @@
   import { LOCALE, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import { ask } from '../../lib/ask.svelte';
-  import { ISSUE_LABEL, checkLog, countByKind, bandFix, bandFixCount, type IssueKind } from '../../lib/logcheck';
+  import { ISSUE_LABEL, stillDups, checkLog, countByKind, bandFix, bandFixCount, type IssueKind } from '../../lib/logcheck';
   import type { Qso } from '../../lib/types';
   import { fmtMhz } from '../../lib/bands';
 
@@ -30,12 +30,13 @@
   const fmt = (q: Qso) => `${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
 
   async function deleteDups() {
+    const ms = Math.max(1, Number(minutes) || 10) * 60_000;
     const extra = rows.filter((i) => !i.keep).map((i) => i.qso);
     if (!extra.length) return;
     if (!(await ask(t('Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.', extra.length), true))) return;
     busy = true;
     try {
-      await app.deleteMany(extra);
+      await app.deleteMany(extra, (log) => stillDups(log, extra, ms));
     } finally {
       busy = false;
     }

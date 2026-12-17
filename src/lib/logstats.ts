@@ -1,6 +1,6 @@
 import { BANDS, modeGroup } from './bands';
 import { entityKeys } from './entity';
-import type { Qso } from './types';
+import type { Entity, Qso } from './types';
 
 /** Contas dos gráficos de estatística (Utilitários → Estatísticas). */
 
@@ -103,13 +103,14 @@ export function byHour(log: Qso[]): Bar[] {
   });
 }
 
-export function byCountry(log: Qso[], top: number, other: string): Bar[] {
+export function byCountry(log: Qso[], top: number, other: string, entities: Entity[] = []): Bar[] {
   // o mesmo país com nomes diferentes (BRAZIL, Brazil) é uma barra só, com o nome mais usado
-  const key = entityKeys(log);
+  const key = entityKeys(log, entities);
   const names = new Map<string, Map<string, number>>();
   const n = new Map<string, number>();
   for (const q of log) {
-    const k = key(q);
+    // nome que é de dois países e sem número: uma barra à parte, sem contar para nenhum dos dois
+    const k = key(q) || (q.country ?? '').trim().toUpperCase();
     if (!k) continue;
     n.set(k, (n.get(k) ?? 0) + 1);
     const c = q.country?.trim();
@@ -122,7 +123,7 @@ export function byCountry(log: Qso[], top: number, other: string): Bar[] {
   const used = new Map<string, number>();
   for (const k of n.keys()) used.set(label(k), (used.get(label(k)) ?? 0) + 1);
   const shown = new Map<string, string>();
-  for (const k of n.keys()) shown.set(k, used.get(label(k))! > 1 ? `${label(k)} (${/^\d+$/.test(k) ? 'DXCC ' : ''}${k})` : label(k));
+  for (const k of n.keys()) shown.set(k, used.get(label(k))! > 1 ? `${label(k)} (${/^\d+$/.test(k) ? 'DXCC ' + k : '?'})` : label(k));
   // a conta é por entidade até o fim; o nome é só o que aparece
   return ranked(n, top, other, (k) => shown.get(k)!);
 }
@@ -140,10 +141,10 @@ export interface Summary {
   busiestDay?: { day: string; n: number };
 }
 
-export function summary(log: Qso[]): Summary {
+export function summary(log: Qso[], entities: Entity[] = []): Summary {
   const calls = new Set<string>();
   const ents = new Set<string>();
-  const key = entityKeys(log);
+  const key = entityKeys(log, entities);
   const days = count(log, (q) => (/^\d{4}-\d{2}-\d{2}/.test(q.start) ? q.start.slice(0, 10) : undefined));
   for (const q of log) {
     calls.add(q.call.toUpperCase());

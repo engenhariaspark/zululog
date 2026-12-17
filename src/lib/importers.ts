@@ -1,6 +1,7 @@
 /** Importar QSOs de CSV (planilha) e de Cabrillo (concurso). Os dois viram registros ADIF. */
 import type { AdifRecord } from './adif';
 import { BANDS, bandOf, toMhz } from './bands';
+import { parseNumber, parsePower } from './numbers';
 
 export type ImportFormat = 'adif' | 'csv' | 'cabrillo';
 
@@ -93,7 +94,7 @@ const HEADERS: Record<string, string> = {
   timeoff: 'TIME_OFF', fim: 'TIME_OFF', end: 'TIME_OFF',
   datetime: '_DT', qsodatetime: '_DT', datahora: '_DT', timestamp: '_DT',
   band: 'BAND', banda: 'BAND',
-  freq: 'FREQ', frequency: 'FREQ', frequencia: 'FREQ', freqmhz: '_MHZ', mhz: '_MHZ', freqrx: 'FREQ_RX', rxfreq: 'FREQ_RX', bandrx: 'BAND_RX', rxband: 'BAND_RX', freqkhz: '_KHZ', khz: '_KHZ', qrg: 'FREQ',
+  freq: 'FREQ', frequency: 'FREQ', frequencia: 'FREQ', freqmhz: '_MHZ', mhz: '_MHZ', freqrx: 'FREQ_RX', rxfreq: 'FREQ_RX', freqrxmhz: '_RXMHZ', rxfreqmhz: '_RXMHZ', rxmhz: '_RXMHZ', freqrxkhz: '_RXKHZ', rxfreqkhz: '_RXKHZ', rxkhz: '_RXKHZ', bandrx: 'BAND_RX', rxband: 'BAND_RX', freqkhz: '_KHZ', khz: '_KHZ', qrg: 'FREQ',
   mode: 'MODE', modo: 'MODE', submode: 'SUBMODE', submodo: 'SUBMODE',
   rstsent: 'RST_SENT', rsts: 'RST_SENT', rstsnt: 'RST_SENT', sent: 'RST_SENT', rstenviado: 'RST_SENT', his: 'RST_SENT', rsttx: 'RST_SENT',
   rstrcvd: 'RST_RCVD', rstr: 'RST_RCVD', rstrcv: 'RST_RCVD', rcvd: 'RST_RCVD', rstrecebido: 'RST_RCVD', my: 'RST_RCVD', mine: 'RST_RCVD', rstrx: 'RST_RCVD',
@@ -205,19 +206,29 @@ function toUtc(date: string | undefined, time: string, offset: number): { date?:
 function normFreq(v: string, unit?: 'mhz' | 'khz', band?: string): string {
   const m = v.trim().match(/^([\d.,]+)\s*([kmg]?hz)?$/i);
   if (!m) return '';
-  // "14.074,5": ponto de milhar e vírgula decimal
-  const n = Number((/^\d{1,3}(\.\d{3})+,\d+$/.test(m[1]) ? m[1].replaceAll('.', '') : m[1]).replace(',', '.'));
-  if (!isFinite(n) || n <= 0) return '';
-  const u = m[2]?.toLowerCase() ?? unit;
+  const n = parseNumber(m[1]);
+  if (!n) return '';
+  // sem unidade e na casa dos milhões, é Hz
+  const u = m[2]?.toLowerCase() ?? unit ?? (n >= 1e6 ? 'hz' : undefined);
   // coluna "MHz" com 14074 dentro: não há banda em 14074 MHz, é kHz mesmo
   const mhz = u === 'khz' ? n / 1000 : u === 'hz' ? n / 1e6 : u === 'ghz' ? n * 1000 : u === 'mhz' && bandOf(n) ? n : toMhz(n, band);
   return String(Math.round(mhz * 1e6) / 1e6);
 }
 
-/** Potência: "0,5", "100 W" e "1,500" (mil e quinhentos, como nos EUA). */
-function normPower(v: string): string {
-  const s = v.trim().replace(/\s*w(atts?)?$/i, '');
-  return /^[1-9]\d{0,2},\d{3}$/.test(s) ? s.replace(',', '') : s.replace(',', '.');
+/** Serve como MHz e como kHz (10136: 3 cm ou 30 m), e a célula não diz qual. */
+function twoUnits(v: string): boolean {
+  const n = parseNumber(v);
+  return !!n && !!bandOf(n) && !!bandOf(n / 1000);
+}
+
+/** A unidade de uma coluna sem unidade no nome, quando as outras linhas só servem em uma delas. */
+function columnUnit(values: string[]): 'mhz' | 'khz' | undefined {
+  const seen = new Set<'mhz' | 'khz'>();
+  for (const v of values) {
+    const n = parseNumber(v);
+    if (n && !twoUnits(v) && (bandOf(n) || bandOf(n / 1000))) seen.add(bandOf(n) ? 'mhz' : 'khz');
+  }
+  return seen.size === 1 ? [...seen][0] : undefined;
 }
 
 /** "20 m", "20M", "20 metros", "20" ou "14 MHz" → "20m"; o que não reconhecer fica como veio. */
@@ -239,6 +250,8 @@ export interface CsvResult {
   badQuotes: number[];
   /** QSOs com fuso que não deu para entender (ficam de fora). */
   badZones: string[];
+  /** frequências sem unidade que servem em MHz e em kHz, ou que não combinam com a banda de recepção: conferir */
+  unsureFreqs: string[];
 }
 
 /**
@@ -265,19 +278,24 @@ export function parseCsv(text: string): CsvResult {
   const badQuotes: number[] = [];
   const rows = splitCsv(text, sepLine?.[1] ?? guessSep(firstLine), badQuotes);
   if (sepLine) badQuotes.forEach((n, i) => (badQuotes[i] = n + 1));
-  if (rows.length < 2) return { records: [], ignored: [], badQuotes, badZones: [] };
+  if (rows.length < 2) return { records: [], ignored: [], badQuotes, badZones: [], unsureFreqs: [] };
   const fields = rows[0].map(headerField);
   const ignored = rows[0].filter((_, i) => !fields[i]).map((h) => h.trim()).filter(Boolean);
   const dateCols = fields.flatMap((f, i) => (f === '_DT' || f === 'QSO_DATE' || f === 'QSO_DATE_OFF' ? [i] : []));
   const us = isUsDates(rows.slice(1).flatMap((r) => dateCols.map((i) => r[i] ?? '')));
   const records: AdifRecord[] = [];
   const badZones: string[] = [];
+  const unsureFreqs: string[] = [];
+  const units = new Map(['FREQ', 'FREQ_RX'].map((f) => [f, columnUnit(rows.slice(1).map((r) => r[fields.indexOf(f)] ?? ''))]));
+  const column = (f: 'FREQ' | 'FREQ_RX') => units.get(f);
   for (const row of rows.slice(1)) {
     const r: AdifRecord = {};
     const offset: Record<'TIME_ON' | 'TIME_OFF', number | null> = { TIME_ON: 0, TIME_OFF: 0 };
     const typed = { TIME_ON: '', TIME_OFF: '' };
     let freq = '';
     let unit: 'mhz' | undefined;
+    let rx = '';
+    let rxUnit: 'mhz' | 'khz' | undefined;
     const setTime = (k: 'TIME_ON' | 'TIME_OFF', raw: string) => {
       r[k] = normTime(onlyTime(raw));
       typed[k] = raw;
@@ -301,17 +319,31 @@ export function parseCsv(text: string): CsvResult {
         freq = val;
         unit = f === '_MHZ' ? 'mhz' : undefined;
       } else if (f === '_KHZ') r.FREQ = normFreq(val, 'khz');
-      else if (f === 'TX_PWR') r.TX_PWR = normPower(val);
+      else if (f === 'FREQ_RX' || f === '_RXMHZ' || f === '_RXKHZ') {
+        rx = val;
+        rxUnit = f === '_RXMHZ' ? 'mhz' : f === '_RXKHZ' ? 'khz' : undefined;
+      } else if (f === 'TX_PWR') r.TX_PWR = String(parsePower(val) ?? val);
       else if (f === 'CALL') r.CALL = val.toUpperCase();
       else if (f === 'BAND' || f === 'BAND_RX') r[f] = normBand(val);
       else if (f === 'MODE') r.MODE = val.toUpperCase();
       else r[f] = val;
     });
     // só depois da linha inteira: a coluna da banda diz se 10136 é MHz (3 cm) ou kHz (30 m)
-    if (freq) r.FREQ = normFreq(freq, unit, r.BAND);
-    if (r.FREQ_RX) {
-      r.FREQ_RX = normFreq(r.FREQ_RX, undefined, r.BAND_RX);
-      r.BAND_RX ||= bandOf(Number(r.FREQ_RX)) ?? '';
+    if (freq) {
+      const two = !unit && !r.BAND && twoUnits(freq);
+      r.FREQ = normFreq(freq, two ? column('FREQ') : unit, r.BAND);
+      if (two && !column('FREQ')) unsureFreqs.push(`${r.CALL ?? '?'} ${freq} → ${r.FREQ} MHz`);
+    }
+    if (rx) {
+      // sem unidade e servindo em MHz e em kHz: vale a banda (a de recepção ou a do QSO), as outras linhas, e por último MHz, como no ADIF
+      const two = !rxUnit && !r.BAND_RX && twoUnits(rx);
+      const [mhz, khz] = [normFreq(rx, 'mhz'), normFreq(rx, 'khz')];
+      const hint = two && (bandOf(Number(mhz)) === r.BAND ? 'mhz' : bandOf(Number(khz)) === r.BAND ? 'khz' : column('FREQ_RX'));
+      const out = normFreq(rx, two ? hint || 'mhz' : rxUnit, r.BAND_RX);
+      const band = bandOf(Number(out)) ?? '';
+      if (out) r.FREQ_RX = out;
+      if ((two && !hint) || (band && r.BAND_RX && band !== r.BAND_RX)) unsureFreqs.push(`${r.CALL ?? '?'} RX ${rx} → ${out} MHz`);
+      r.BAND_RX ||= band;
     }
     const bad = (['TIME_ON', 'TIME_OFF'] as const).find((k) => offset[k] === null);
     if (bad) {
@@ -332,7 +364,7 @@ export function parseCsv(text: string): CsvResult {
     }
     if (Object.keys(r).length) records.push(r);
   }
-  return { records, ignored, badQuotes, badZones };
+  return { records, ignored, badQuotes, badZones, unsureFreqs };
 }
 
 // ---------------------------------------------------------------- Cabrillo

@@ -1894,5 +1894,12 @@
  "só um dos dois diz o satélite: confira à mão": "only one of the two gives the satellite: check by hand",
  "Mesmo indicativo, banda, modo e satélite a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). De cada grupo fica o mais confirmado; na dúvida, ficam os dois.": "Same callsign, band, mode and satellite within a few minutes of the first one (happens when the same ADIF is imported twice). The most confirmed of each group stays; when in doubt, both stay.",
  "Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.": "Delete {0} duplicate QSOs and keep the most confirmed of each group? They go to the recycle bin, and a backup is made first.",
- "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: the check was incomplete (read {0} QSOs, {1} updated in the log). The next one starts from the same date."
+ "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: the check was incomplete (read {0} QSOs, {1} updated in the log). The next one starts from the same date.",
+ "pode ser cópia de dois contatos diferentes: confira à mão": "may be a copy of two different contacts: check by hand",
+ "o servidor pediu para esperar (envios demais); tente mais tarde": "the server asked to wait (too many uploads); try again later",
+ "{0} trazem um satélite que serve a dois QSOs do log, e não completei nenhum; confira à mão: {1}": "{0} bring a satellite that fits two QSOs in the log, and neither was completed; check by hand: {1}",
+ "{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}": "{0} frequencies to check, because the unit (MHz or kHz) is not clear or does not match the band: {1}",
+ "Esse QSO mudou no log e não combina mais com a confirmação.": "This QSO changed in the log and no longer matches the confirmation.",
+ "Usar {0} e confirmar": "Use {0} and confirm",
+ "País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.": "Different country: the service confirmed the contact in another country, and ZuluLog did not confirm the one in the log. If the service is right, use the button; if not, leave it as is."
 }

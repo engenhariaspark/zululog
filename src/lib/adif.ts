@@ -2,6 +2,8 @@
 import type { Qso } from './types';
 import { bandOf, modeGroup, fromAdifMode, submodesClash, toAdifMode } from './bands';
 import { isSat } from './entity';
+import { parsePower } from './numbers';
+import { satKey } from './satname';
 import { cleanStatus } from './status';
 
 export type AdifRecord = Record<string, string>;
@@ -11,6 +13,8 @@ export interface AdifFile {
   records: AdifRecord[];
   /** O texto acaba no meio de um registro (sem o <EOR> dele). */
   cut: boolean;
+  /** A última marca do texto (nome em maiúsculas). */
+  last: string;
 }
 
 /** Fim do valor que começa em `from`, com o tamanho contado em letras ou em bytes UTF-8 (-1 = passa do fim do texto). */
@@ -67,8 +71,11 @@ export function parseAdif(text: string, strict = false): AdifFile {
   };
   const tag = /<([A-Za-z0-9_]+)(?::(\d+)(?::[A-Za-z])?)?>/g;
   let m: RegExpExecArray | null;
+  let last = '';
+  let read = 0;
   while ((m = tag.exec(text))) {
-    const name = m[1].toUpperCase();
+    const name = (last = m[1].toUpperCase());
+    read = tag.lastIndex;
     if (name === 'EOH') {
       inHeader = false;
       cur = {};
@@ -85,12 +92,13 @@ export function parseAdif(text: string, strict = false): AdifFile {
     const startData = tag.lastIndex;
     const end = fieldEnd(text, startData, len);
     const value = text.slice(startData, end);
-    tag.lastIndex = end;
+    tag.lastIndex = read = end;
     (inHeader ? header : cur)[name] = value.trim();
   }
   if (inHeader) endHeader();
   if (cur.CALL && !strict) records.push(cur);
-  return { header, records, cut: Object.keys(cur).length > 0 };
+  // "<CAL" no fim: a conexão caiu no meio de uma marca
+  return { header, records, cut: Object.keys(cur).length > 0 || /<[A-Za-z0-9_]*(:[^<>]*)?$/.test(text.slice(read).trimEnd()), last };
 }
 
 function adifDateTime(date?: string, time?: string): string | undefined {
@@ -145,6 +153,10 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
   const extra: Record<string, string> = {};
   for (const [k, v] of Object.entries(r)) if (!KNOWN.has(k) && v !== '') extra[k] = v;
   if (extra.FREQ_RX) extra.FREQ_RX = String(num(extra.FREQ_RX) ?? extra.FREQ_RX);
+  const power = num(r.TX_PWR) ?? parsePower(r.TX_PWR ?? '');
+  const txPwr = power !== undefined && power >= 0 ? power : undefined;
+  // potência que não deu para entender ("QRP"): fica guardada como veio
+  if (r.TX_PWR?.trim() && txPwr === undefined) extra.APP_ZULULOG_TX_PWR = r.TX_PWR.trim();
   // só o nome do satélite já diz como foi o contato
   if (extra.SAT_NAME?.trim() && !extra.PROP_MODE?.trim()) extra.PROP_MODE = 'SAT';
   return cleanStatus<Qso>({
@@ -174,7 +186,7 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
     eqslRcvd: r.EQSL_QSL_RCVD,
     stationCall: r.STATION_CALLSIGN,
     myGrid: r.MY_GRIDSQUARE,
-    txPwr: num(r.TX_PWR),
+    txPwr,
     extra,
   });
 }
@@ -254,31 +266,26 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
   return lines.join('\n') + '\n';
 }
 
-/** Chave do QSO recém-chegado de outro programa: indicativo, data/hora (minuto), banda, modo e o seu indicativo. */
-export function dupKey(q: Pick<Qso, 'call' | 'start' | 'band' | 'mode' | 'stationCall'>): string {
-  return `${q.call}|${q.start.slice(0, 16)}|${q.band}|${q.mode}|${(q.stationCall ?? '').trim().toUpperCase()}`;
-}
-
 /** Feitos com indicativos seus diferentes (PR8EP e PR8EP/P) são dois QSOs; se um deles não diz, pode ser o mesmo. */
 export const sameStation = (a: Qso, b: Qso): boolean => {
   const [x, y] = [a, b].map((q) => (q.stationCall ?? '').trim().toUpperCase());
   return !x || !y || x === y;
 };
 
-/** Propagação ou satélite diferentes são dois QSOs. Se um deles não diz, pode ser o mesmo (digitado à mão, e depois chega do WSJT-X). */
+/**
+ * Propagação ou satélite diferentes são dois QSOs, mesmo na mesma hora. Se um deles não diz, pode ser o mesmo
+ * (digitado à mão, e depois chega do WSJT-X). "AO-91" e "RADFXSAT" são o mesmo satélite.
+ */
 export const sameSat = (a: Qso, b: Qso): boolean => {
   const [x, y] = [a, b].map((q) => ({
     prop: (q.extra?.PROP_MODE ?? '').trim().toUpperCase() || (q.extra?.SAT_NAME ? 'SAT' : ''),
-    sat: (q.extra?.SAT_NAME ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+    sat: satKey(q.extra?.SAT_NAME),
   }));
-  if (x.prop && y.prop && x.prop !== y.prop && (x.prop === 'SAT' || y.prop === 'SAT')) return false;
-  if (!x.sat || !y.sat || x.sat === y.sat) return true;
-  // nomes diferentes ("AO-91" e "RADFXSAT") só são o mesmo contato se a hora bate até o segundo
-  return a.start.slice(0, 19) === b.start.slice(0, 19) && a.start.slice(17, 19) !== '00';
+  return !(x.prop && y.prop && x.prop !== y.prop) && !(x.sat && y.sat && x.sat !== y.sat);
 };
 
 /** Pode ser o mesmo contato? (além de indicativo, minuto e banda) */
-const sameQso = (a: Qso, b: Qso) => sameStation(a, b) && sameSat(a, b) && !submodesClash(a, b);
+export const sameQso = (a: Qso, b: Qso) => sameStation(a, b) && sameSat(a, b) && !submodesClash(a, b);
 
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
 export class DupIndex {
@@ -298,8 +305,8 @@ export class DupIndex {
   find(q: Qso): Qso | undefined {
     return this.match(q)?.qso;
   }
-  /** O repetido que mais combina: mesma estação, satélite e submodo, e depois o mais perto no horário. `sure`: nenhum outro combina igual. */
-  match(q: Qso): { qso: Qso; sure: boolean } | undefined {
+  /** O repetido que mais combina: mesma estação, satélite e submodo, e depois o mais perto no horário. `sure`: nenhum outro combina igual; `only`: não há outro candidato. */
+  match(q: Qso): { qso: Qso; sure: boolean; only: boolean } | undefined {
     const l = (this.map.get(this.key(q)) ?? []).filter((x) => sameQso(x, q));
     const own = l.filter((x) => x.mode === q.mode);
     const list = own.length ? own : q.mode === 'DATA' ? l.filter((x) => modeGroup(x.mode) === 'DIGI') : [];
@@ -308,11 +315,11 @@ export class DupIndex {
     const rank = list
       .map((x) => ({
         x,
-        hits: 4 * eq(x.stationCall, q.stationCall) + 2 * eq(x.extra?.SAT_NAME, q.extra?.SAT_NAME) + eq(x.submode, q.submode),
+        hits: 4 * eq(x.stationCall, q.stationCall) + 2 * eq(satKey(x.extra?.SAT_NAME), satKey(q.extra?.SAT_NAME)) + eq(x.submode, q.submode),
         far: Math.abs(Date.parse(x.start) - Date.parse(q.start)) || 0,
       }))
       .sort((a, b) => b.hits - a.hits || a.far - b.far);
-    return { qso: rank[0].x, sure: !(rank[1] && rank[1].hits === rank[0].hits && rank[1].far === rank[0].far) };
+    return { qso: rank[0].x, only: list.length === 1, sure: !(rank[1] && rank[1].hits === rank[0].hits && rank[1].far === rank[0].far) };
   }
   /** O único QSO gravado só como "DATA" que pode ser este, agora com o modo certo. */
   vague(q: Qso): Qso | undefined {
@@ -336,12 +343,16 @@ function withSat(cur: Qso, q: Qso): Qso | undefined {
   return Object.keys(add).length ? { ...cur, extra: { ...cur.extra, ...add } } : undefined;
 }
 
-/** O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que já estavam. */
-export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number } {
+/**
+ * O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que
+ * já estavam. `ambiguous`: já estavam, mas trazem um satélite que serve igualmente a dois QSOs do log: o operador decide.
+ */
+export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number; ambiguous: Qso[] } {
   const idx = new DupIndex(log);
   const fresh: Qso[] = [];
   const named: Qso[] = [];
   const sat: Qso[] = [];
+  const ambiguous: Qso[] = [];
   let dups = 0;
   /** Troca o QSO onde ele estiver; se ainda era o do log, entra em `list`. */
   const swap = (old: Qso, out: Qso, list: Qso[]) => {
@@ -356,8 +367,9 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     const had = idx.match(q);
     if (had) {
       // dois que combinam igual: não dá para saber qual completar
-      const out = had.sure ? withSat(had.qso, q) : undefined;
-      if (out) swap(had.qso, out, sat);
+      const out = withSat(had.qso, q);
+      if (out && !had.sure) ambiguous.push(q);
+      else if (out) swap(had.qso, out, sat);
       dups++;
       continue;
     }
@@ -371,5 +383,5 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     idx.add(q);
     fresh.push(q);
   }
-  return { fresh, named, sat, dups };
+  return { fresh, named, sat, dups, ambiguous };
 }

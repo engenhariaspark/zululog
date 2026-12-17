@@ -2,14 +2,14 @@
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
 import { closeLogFile, openStore, type HistItem, type LogStore, type TrashItem } from './store';
-import { BUNDLED_CTY_DATE, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
+import { BUNDLED_CTY_DATE, emptyStation, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
 import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { keepStatus, rebaseQso, sameContact } from './qsodiff';
 import { httpGo } from './nethttp';
-import { DupIndex, dupKey, importPlan, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { DupIndex, importPlan, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
@@ -287,16 +287,19 @@ class AppState {
     this.queueWsjtx(adif, null, source);
   }
 
-  /** QSOs que chegaram há pouco de outro programa: chave → número e hora. */
-  private fromOther = new Map<string, { id: number; at: number }>();
+  /** QSOs que chegaram há pouco de outro programa: número → hora e quem é (outro log, ou um backup de volta, repete os números). */
+  private fromOther = new Map<number, { at: number; who: string }>();
+  private who = (q: Qso) => `${q.call}|${q.start.slice(0, 16)}|${q.band}`;
 
   /** A segunda mensagem do mesmo QSO (o ADIF) traz o que a primeira não tinha: concurso, satélite… Só completa. */
   private async completeFromOther(q: Qso) {
-    const it = this.fromOther.get(dupKey(q));
-    if (!it || Date.now() - it.at > 5 * 60_000) return;
     await this.locked(async () => {
-      const cur = this.log.find((x) => x.id === it.id);
-      if (!cur) return;
+      // o QSO que combina agora, e só se não há dúvida: dois satélites no mesmo minuto são dois QSOs
+      const m = new DupIndex(this.log).match(q);
+      if (!m || !(m.only || (m.sure && m.qso.start === q.start))) return;
+      const cur = m.qso;
+      const it = this.fromOther.get(cur.id ?? -1);
+      if (!it || it.who !== this.who(cur) || Date.now() - it.at > 5 * 60_000) return;
       const fill = <T extends object>(a: T, b: T): T => {
         const out = { ...a } as Record<string, unknown>;
         for (const [k, v] of Object.entries(b)) if (k !== 'id' && k !== 'extra' && v !== undefined && v !== '' && (out[k] === undefined || out[k] === '')) out[k] = v;
@@ -306,6 +309,7 @@ class AppState {
       if (JSON.stringify(out) === JSON.stringify(cur)) return;
       await this.need().update(out, false);
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
+      this.behind([[cur, out]]);
     });
   }
 
@@ -316,14 +320,19 @@ class AppState {
     return $state.snapshot(this.station) as Station;
   }
 
-  /** A estação de um QSO que já diz o indicativo: a ativa, a do perfil desse indicativo, ou nenhuma (não inventar o QTH). */
+  /**
+   * A estação de um QSO que já diz o indicativo: a ativa ou a do perfil desse indicativo. Sem perfil, PR8EP/QRP é a mesma
+   * estação com menos potência; PR8EP/P e EA8/PR8EP são o mesmo operador em outro lugar, e daí só vêm o nome e o operador.
+   */
   private stationOf(call: string | undefined, active: Station): Station | undefined {
     const up = (s: string | undefined) => (s ?? '').trim().toUpperCase();
     const root = (s: string | undefined) => up(s).split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
     if (!up(call) || !up(active.call) || up(call) === up(active.call)) return active;
     const own = this.profiles.list.filter((p) => up(p.station.call) === up(call));
     if (own.length === 1) return $state.snapshot(own[0].station) as Station;
-    return root(call) === root(active.call) ? active : undefined;
+    if (root(call) !== root(active.call)) return undefined;
+    const place = (s: string | undefined) => up(s).split('/').filter((p) => !/^QRPP?$/.test(p)).join('/');
+    return place(call) === place(active.call) ? { ...active, txPwr: 0 } : { ...emptyStation, txPwr: 0, name: active.name, operator: active.operator };
   }
 
   private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null, source = 'WSJT-X', active = this.stationNow()) {
@@ -387,7 +396,7 @@ class AppState {
         await this.completeFromOther(q);
         continue;
       }
-      if (saved.id !== undefined) this.fromOther.set(dupKey(saved), { id: saved.id, at: Date.now() });
+      if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), who: this.who(saved) });
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
       for (const h of this.qsoAddedHooks) h(saved);
@@ -480,6 +489,7 @@ class AppState {
       if (onlyNew && new DupIndex(this.log).find(q)) return undefined;
       const saved = await this.need().add(this.fillEntity(q));
       this.log = [...this.log, saved].sort((a, b) => a.start.localeCompare(b.start));
+      this.behind([[undefined, saved]]);
       return saved;
     });
   }
@@ -489,6 +499,17 @@ class AppState {
     if (id === undefined) return undefined;
     if (this.logIdx?.log !== this.log) this.logIdx = { log: this.log, map: new Map(this.log.map((x) => [x.id, x])) };
     return this.logIdx.map.get(id);
+  }
+
+  /**
+   * QSOs que entraram ou mudaram ([antes, depois]): as confirmações dos novos, e dos que viraram outro contato ou outro
+   * país, podem já ter passado sem achar o QSO. Comentário, nome ou marca de envio não contam.
+   */
+  private behind(pairs: [Qso | undefined, Qso][]) {
+    const conf = (q: Qso) => [q.lotwRcvd, q.eqslRcvd, q.extra?.QRZCOM_QSO_DOWNLOAD_STATUS].join();
+    const other = (a: Qso | undefined, b: Qso) => !a || !sameContact(a, b) || (!!a.dxcc && a.dxcc !== b.dxcc && conf(a) === conf(b));
+    const days = pairs.filter(([a, b]) => other(a, b)).map(([, b]) => b.start.slice(0, 10));
+    if (days.length) this.onLogBehind(days.reduce((a, b) => (b < a ? b : a)));
   }
 
   /** `base`: o QSO como estava ao abrir a edição; só o que mudou dali para cá é gravado. */
@@ -501,6 +522,7 @@ class AppState {
       if (base && !sameContact(base, q)) out = keepStatus(out, q);
       await this.need().update(out);
       this.log = this.log.map((x) => (x.id === q.id ? out : x)).sort((a, b) => a.start.localeCompare(b.start));
+      this.behind([[cur, out]]);
     });
     this.notify(t('QSO com {0} alterado', q.call));
   }
@@ -518,7 +540,9 @@ class AppState {
       for (const q of fn(this.log)) if (q.id !== undefined && this.current(q.id)) outs.set(q.id, q);
       if (!outs.size) return [];
       await store.updateMany([...outs.values()], history);
+      const pairs = [...outs.values()].map((q) => [this.current(q.id), q] as [Qso | undefined, Qso]);
       this.log = this.log.map((x) => (x.id !== undefined && outs.get(x.id)) || x).sort((a, b) => a.start.localeCompare(b.start));
+      this.behind(pairs);
       return [...outs.values()];
     });
   }
@@ -546,9 +570,10 @@ class AppState {
 
   /**
    * Apaga vários QSOs (Gerenciador de QSOs). Faz uma cópia do banco antes, porque
-   * não tem volta; se a cópia falhar, não apaga nada.
+   * não tem volta; se a cópia falhar, não apaga nada. `still`: dos escolhidos, os que ainda podem ser apagados, vistos
+   * no log da hora de apagar (o backup e a pergunta demoram, e uma confirmação pode chegar nesse meio).
    */
-  async deleteMany(qs: Qso[]): Promise<boolean> {
+  async deleteMany(qs: Qso[], still?: (log: Qso[]) => Set<number>): Promise<boolean> {
     if (!qs.length) return false;
     const store = this.need();
     if (store.backupTo) {
@@ -559,9 +584,15 @@ class AppState {
         return false;
       }
     }
-    const ids = new Set(qs.flatMap((q) => (q.id === undefined ? [] : [q.id])));
+    let ids = new Set(qs.flatMap((q) => (q.id === undefined ? [] : [q.id])));
+    const asked = ids.size;
     try {
       await this.locked(async () => {
+        if (still) {
+          const ok = still(this.log);
+          ids = new Set([...ids].filter((id) => ok.has(id)));
+        }
+        if (!ids.size) return;
         await store.removeMany([...ids]);
         this.log = this.log.filter((x) => x.id === undefined || !ids.has(x.id));
       });
@@ -569,7 +600,7 @@ class AppState {
       this.notify(t('Não apaguei nada: {0}', String(e)), 'erro');
       return false;
     }
-    this.notify(t('{0} QSOs excluídos (estão na lixeira e no backup)', ids.size));
+    this.notify(t('{0} QSOs excluídos (estão na lixeira e no backup)', ids.size) + (ids.size < asked ? ' · ' + t('{0} mudaram enquanto isso e ficaram como estão', asked - ids.size) : ''));
     return true;
   }
 
@@ -745,7 +776,8 @@ class AppState {
     let ignored: string[] = [];
     let badQuotes: number[] = [];
     let badZones: string[] = [];
-    if (fmt === 'csv') ({ records, ignored, badQuotes, badZones } = parseCsv(f.text));
+    let unsureFreqs: string[] = [];
+    if (fmt === 'csv') ({ records, ignored, badQuotes, badZones, unsureFreqs } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
     else records = parseAdif(f.text).records;
     if (!records.length && !badZones.length) {
@@ -796,13 +828,17 @@ class AppState {
         return;
       }
     }
-    const { fresh, named, sat, dups } = plan;
-    if (fresh.length) this.onLogBehind(fresh.reduce((m, q) => (q.start < m ? q.start : m), fresh[0].start).slice(0, 10));
+    const { fresh, named, sat, dups, ambiguous } = plan;
+    this.behind([...fresh, ...named, ...sat].map((q) => [undefined, q]));
     const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (named.length) parts.push(t('{0} que estavam como DATA ganharam o modo certo', named.length));
     if (dups) parts.push(t('{0} já estavam no log', dups));
     if (sat.length) parts.push(t('{0} que já estavam no log ganharam o satélite que o arquivo informa', sat.length));
+    const few = (l: string[]) => l.slice(0, 5).join(', ') + (l.length > 5 ? '…' : '');
+    if (ambiguous.length)
+      parts.push(t('{0} trazem um satélite que serve a dois QSOs do log, e não completei nenhum; confira à mão: {1}', ambiguous.length, few(ambiguous.map((q) => `${q.call} ${q.start.slice(0, 16).replace('T', ' ')} ${q.extra.SAT_NAME ?? ''}`.trim()))));
+    if (unsureFreqs.length) parts.push(t('{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}', unsureFreqs.length, few(unsureFreqs)));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
     if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));
     if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));

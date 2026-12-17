@@ -1,5 +1,6 @@
 /** O que mudou entre duas versões de um QSO (histórico na janela Editar QSO). */
 import { isSat } from './entity';
+import { satKey } from './satname';
 import { submodesClash } from './bands';
 import type { Qso } from './types';
 
@@ -65,7 +66,7 @@ export function hasStatus(q: Qso): boolean {
 }
 /** É o mesmo contato? Indicativo, hora, banda, modo, submodo, estação ou satélite diferentes: o que foi enviado ou confirmado era outro. */
 export function sameContact(a: Qso, b: Qso): boolean {
-  const k = (q: Qso) => [q.call, q.start, q.band, q.mode, q.stationCall ?? '', isSat(q) ? 'SAT' : (q.extra?.PROP_MODE ?? ''), q.extra?.SAT_NAME ?? ''].join('|').toUpperCase();
+  const k = (q: Qso) => [q.call, q.start, q.band, q.mode, q.stationCall ?? '', isSat(q) ? 'SAT' : (q.extra?.PROP_MODE ?? ''), satKey(q.extra?.SAT_NAME)].join('|').toUpperCase();
   return k(a) === k(b) && !submodesClash(a, b);
 }
 

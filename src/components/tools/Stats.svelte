@@ -9,7 +9,7 @@
   let table = $state(false);
   const years = $derived(yearsOf(app.log));
   const log = $derived(periodFilter(app.log, period));
-  const sum = $derived(summary(log));
+  const sum = $derived(summary(log, app.cty.entities));
   const MONTHS = [t('jan'), t('fev'), t('mar'), t('abr'), t('mai'), t('jun'), t('jul'), t('ago'), t('set'), t('out'), t('nov'), t('dez')];
   const OTHER = t('Outros');
   const CONT: Record<string, string> = { AF: t('África'), AS: t('Ásia'), EU: t('Europa'), NA: t('América do Norte'), OC: t('Oceania'), SA: t('América do Sul'), AN: t('Antártida') };
@@ -20,7 +20,7 @@
   const modes = $derived(byMode(log, 8, OTHER));
   const groups = $derived(byGroup(log, { PHONE: t('Fonia'), CW: 'CW', DIGI: t('Digital') }));
   const hours = $derived(byHour(log));
-  const countries = $derived(byCountry(log, 20, OTHER));
+  const countries = $derived(byCountry(log, 20, OTHER, app.cty.entities));
   const conts = $derived(byContinent(log, CONT));
 
   const n = (v: number) => v.toLocaleString(LOCALE);

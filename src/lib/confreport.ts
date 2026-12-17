@@ -5,7 +5,7 @@
 import { modeGroup } from './bands';
 import type { Confirmation, QslService } from './qsl';
 import { entityKeys, isSat } from './entity';
-import type { Qso } from './types';
+import type { Entity, Qso } from './types';
 import { isConfirmed } from './worked';
 
 /** O que a confirmação trouxe de novo para o DXCC. */
@@ -41,8 +41,9 @@ export function confirmationReport(
   fresh: Qso[],
   missing: Confirmation[] = [],
   when = new Date().toISOString(),
+  entities: Entity[] = [],
 ): ConfReport {
-  const entity = entityKeys([...before, ...fresh]);
+  const entity = entityKeys([...before, ...fresh], entities);
   const ent = new Set<string>();
   const band = new Set<string>();
   const mode = new Set<string>();

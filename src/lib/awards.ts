@@ -339,7 +339,7 @@ export function itemResolver(d: AwardId | AwardDef, log: Qso[], entities: Entity
   const def = asDef(d);
   if (def.id !== 'dxcc' && def.id !== 'dxccsat') return (q) => itemsOf(def, q, refs);
   const key = entityKeys(log, entities);
-  return (q) => def.items(q).map((it) => ({ key: key(q), label: it.label }));
+  return (q) => def.items(q).map((it) => ({ key: key(q), label: it.label })).filter((it) => it.key);
 }
 
 export const awardBands = (d: AwardId | AwardDef) => asDef(d).bands ?? MATRIX_BANDS;

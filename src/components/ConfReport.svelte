@@ -4,6 +4,7 @@
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
   import type { ConfTag } from '../lib/confreport';
+  import type { Confirmation } from '../lib/qsl';
   import Modal from './Modal.svelte';
 
   const NAMES = { lotw: 'LoTW', eqsl: 'eQSL', qrz: 'QRZ.com' } as const;
@@ -19,6 +20,9 @@
   const rows = $derived(r ? (onlyNew && r.service !== 'eqsl' ? r.rows.filter((x) => x.tags.length) : r.rows) : []);
   const close = () => (qsl.report = null);
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit' });
+
+  const entityName = (c: Confirmation) => app.cty.entities.find((e) => e.dxcc === Number(c.fields.DXCC) && !e.waeOnly)?.name ?? (c.fields.COUNTRY || `DXCC ${c.fields.DXCC}`);
+  const accept = (c: Confirmation) => qsl.acceptEntity(c).catch((e) => app.notify(t('Não alterei nada: {0}', e instanceof Error ? e.message : String(e)), 'erro'));
 
   function edit(id: number | undefined) {
     const q = app.log.find((x) => x.id === id);
@@ -80,6 +84,9 @@
           {#if r.missing.some((c) => c.ambiguous)}
             <p class="note">{t('“Dois QSOs possíveis”: há dois QSOs no log à mesma distância desse horário. Veja qual é o certo e marque a confirmação nele (editar o QSO).')}</p>
           {/if}
+          {#if r.missing.some((c) => c.otherDxcc)}
+            <p class="note">{t('País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.')}</p>
+          {/if}
           <div class="wrap small">
             <table>
               <tbody>
@@ -90,7 +97,8 @@
                     <td class="mono call">{c.call}</td>
                     <td class="mono">{c.band}</td>
                     <td class="mono">{c.submode || c.mode}</td>
-                    <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : '', c.otherMode ? t('no log está como {0}', c.otherMode) : ''].filter(Boolean).join(' · ')}</td>
+                    <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : '', c.otherMode ? t('no log está como {0}', c.otherMode) : '', c.otherDxcc ? t('no log está como {0}', c.otherDxcc.country || `DXCC ${c.otherDxcc.dxcc}`) : ''].filter(Boolean).join(' · ')}
+                      {#if c.otherDxcc}<button class="ghost small" onclick={() => accept(c)}>{t('Usar {0} e confirmar', entityName(c))}</button>{/if}</td>
                   </tr>
                 {/each}
               </tbody>

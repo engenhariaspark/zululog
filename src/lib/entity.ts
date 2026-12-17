@@ -14,12 +14,18 @@ export const isSat = (q: Qso) => {
 
 /**
  * Chave da entidade: o número DXCC; sem número, o número que o mesmo nome tem na base de países
- * ou em outro QSO do log; sem isso, o nome. Vazio = QSO sem país.
+ * ou em outros QSOs do log; sem isso, o nome. Vazio = QSO sem país, ou nome que no log é de dois países (os dois
+ * Congos): escolher um daria o crédito ao país errado.
  */
 export function entityKeys(log: Qso[], entities: Entity[] = []): (q: Pick<Qso, 'dxcc' | 'country'>) => string {
   const byName = new Map<string, string>();
   for (const e of entities) if (e.dxcc && !e.waeOnly) byName.set(name(e.name), String(e.dxcc));
-  for (const q of log) if (q.dxcc && q.country && !byName.has(name(q.country))) byName.set(name(q.country), String(q.dxcc));
+  const base = new Set(byName.keys());
+  for (const q of log) {
+    const n = q.dxcc ? name(q.country) : '';
+    if (!n || base.has(n)) continue;
+    byName.set(n, (byName.get(n) ?? String(q.dxcc)) === String(q.dxcc) ? String(q.dxcc) : '');
+  }
   return (q) => (q.dxcc ? String(q.dxcc) : (byName.get(name(q.country)) ?? name(q.country)));
 }
 
