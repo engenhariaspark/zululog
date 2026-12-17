@@ -61,10 +61,10 @@ const TXT = {
   },
 };
 
-function bars(items: [string, number][]): string {
+function bars(items: [string, number][], num: (n: number) => string): string {
   const max = Math.max(1, ...items.map(([, n]) => n));
   return items
-    .map(([k, n]) => `<div class="bar"><span class="k">${esc(k)}</span><span class="t"><i style="width:${((n / max) * 100).toFixed(1)}%"></i></span><span class="v">${n}</span></div>`)
+    .map(([k, n]) => `<div class="bar"><span class="k">${esc(k)}</span><span class="t"><i style="width:${((n / max) * 100).toFixed(1)}%"></i></span><span class="v">${num(n)}</span></div>`)
     .join('');
 }
 
@@ -74,6 +74,7 @@ export function buildWebPage(all: Qso[], active: Station, o: WebOptions, now = n
   const log = o.station === '*' ? all : fromStation(all, st.call);
   const multi = ownCalls(log).length > 1;
   const L = TXT[o.lang];
+  const num = (n: number) => n.toLocaleString(o.lang === 'pt' ? 'pt-BR' : 'en-US');
   const tot = totals(log, entities);
   const calls = new Set(log.map((q) => q.call)).size;
   const byBand = new Map<string, number>();
@@ -98,16 +99,18 @@ export function buildWebPage(all: Qso[], active: Station, o: WebOptions, now = n
     )
     .join('');
   // busca: "CALL|AAAA-MM-DD|banda|modo" por linha, compacto
-  const data = o.search ? log.map((q) => `${q.call}|${q.start.slice(0, 10)}|${q.band}|${qslMode(q)}`).join('\n') : '';
+  const cell = (v: string) => v.replace(/[|\r\n]/g, ' ');
+  const data = o.search ? log.map((q) => [q.call, q.start.slice(0, 10), q.band, qslMode(q)].map(cell).join('|')).join('\n') : '';
   const search = o.search
     ? `<section class="card"><h2>${L.search}</h2>
 <input id="q" placeholder="${L.searchPh}" autocomplete="off" spellcheck="false"><div id="r"></div></section>
 <script>(function(){var D=${JSON.stringify(data).replace(/</g, '\\u003c')}.split("\\n").map(function(l){return l.split("|")});
+function e(s){return s.replace(/[&<>"]/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 var q=document.getElementById("q"),r=document.getElementById("r");
 q.addEventListener("input",function(){var c=q.value.trim().toUpperCase();if(c.length<3){r.innerHTML="";return}
 var h=D.filter(function(x){return x[0]===c||x[0].split("/").indexOf(c)>=0});
 if(!h.length){r.innerHTML="<p>${L.none}</p>";return}
-r.innerHTML="<p><b>"+h.length+"</b> ${L.found}</p><table><tr><th>${L.date}</th><th>${L.band}</th><th>${L.mode}</th></tr>"+h.map(function(x){return"<tr><td>"+x[1]+"</td><td>"+x[2]+"</td><td>"+x[3]+"</td></tr>"}).join("")+"</table>"});})();</script>`
+r.innerHTML="<p><b>"+h.length.toLocaleString("${o.lang === 'pt' ? 'pt-BR' : 'en-US'}")+"</b> ${L.found}</p><table><tr><th>${L.date}</th><th>${L.band}</th><th>${L.mode}</th></tr>"+h.map(function(x){return"<tr><td>"+e(x[1])+"</td><td>"+e(x[2])+"</td><td>"+e(x[3])+"</td></tr>"}).join("")+"</table>"});})();</script>`
     : '';
   return `<!DOCTYPE html>
 <html lang="${o.lang === 'pt' ? 'pt-BR' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -133,9 +136,9 @@ footer{text-align:center;color:#6b84a6;font-size:12px;padding:18px}
 </style></head><body>
 <header><h1>${esc(st.call)}</h1><p>${esc([st.name, st.qth, st.grid].filter(Boolean).join(' · '))}</p></header>
 <main>
-<div class="nums"><div><b>${tot.qsos.toLocaleString('pt-BR')}</b><span>${L.qsos}</span></div><div><b>${tot.dxccWorked}</b><span>${L.countries}</span></div><div><b>${tot.dxccConfirmed}</b><span>${L.confirmed}</span></div><div><b>${calls.toLocaleString('pt-BR')}</b><span>${L.calls}</span></div></div>
+<div class="nums"><div><b>${num(tot.qsos)}</b><span>${L.qsos}</span></div><div><b>${tot.dxccWorked}</b><span>${L.countries}</span></div><div><b>${tot.dxccConfirmed}</b><span>${L.confirmed}</span></div><div><b>${num(calls)}</b><span>${L.calls}</span></div></div>
 ${search}
-<div class="two"><section class="card"><h2>${L.perBand}</h2>${bars(bandItems)}</section><section class="card"><h2>${L.perMode}</h2>${bars(modeItems)}</section></div>
+<div class="two"><section class="card"><h2>${L.perBand}</h2>${bars(bandItems, num)}</section><section class="card"><h2>${L.perMode}</h2>${bars(modeItems, num)}</section></div>
 ${n > 0 ? `<section class="card"><h2>${L.recent}</h2><table><tr><th>${L.date}</th><th>${L.call}</th>${multi ? `<th>${L.station}</th>` : ''}<th>${L.band}</th><th>${L.mode}</th><th>${L.country}</th></tr>${rows}</table></section>` : ''}
 </main>
 <footer>${L.updated} ${now.toISOString().slice(0, 16).replace('T', ' ')}Z · ${L.by}</footer>

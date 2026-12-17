@@ -119,18 +119,18 @@
   }
 
   function onFreq() {
-    app.draft.freq = mhzText(app.draft.freq);
-    const b = bandOf(typedMhz(app.draft.freq) ?? undefined);
+    app.draft.freq = mhzText(app.draft.freq, app.draft.band);
+    const b = bandOf(typedMhz(app.draft.freq, app.draft.band) ?? undefined);
     if (b) app.draft.band = b;
   }
 
   function onRxFreq() {
-    app.draft.rxFreq = mhzText(app.draft.rxFreq);
-    app.draft.rxBand = bandOf(typedMhz(app.draft.rxFreq) ?? undefined) ?? '';
+    app.draft.rxFreq = mhzText(app.draft.rxFreq, app.draft.rxBand);
+    app.draft.rxBand = bandOf(typedMhz(app.draft.rxFreq, app.draft.rxBand) ?? undefined) ?? '';
   }
 
   function onBand() {
-    if (app.draft.freq && bandOf(typedMhz(app.draft.freq) ?? undefined) !== app.draft.band) app.draft.freq = '';
+    if (app.draft.freq && bandOf(typedMhz(app.draft.freq, app.draft.band) ?? undefined) !== app.draft.band) app.draft.freq = '';
   }
 
   const onMode = () => app.modeChanged();
@@ -168,8 +168,8 @@
       error = t('Grid inválido (ex.: GI85 ou GI85ma)');
       return;
     }
-    const freq = typedMhz(dr.freq);
-    if (freq === null || typedMhz(dr.rxFreq) === null) {
+    const freq = typedMhz(dr.freq, dr.band);
+    if (freq === null || typedMhz(dr.rxFreq, dr.rxBand) === null) {
       error = t('Frequência inválida (em MHz, ex.: 14.074).');
       return;
     }

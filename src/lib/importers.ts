@@ -199,10 +199,10 @@ function toUtc(date: string | undefined, time: string, offset: number): { date?:
 }
 
 /** Frequência que pode vir em MHz ("14.074", "14,074") ou em kHz ("14074"). Devolve MHz em texto. */
-function normFreq(v: string, khz = false): string {
+function normFreq(v: string, khz = false, band?: string): string {
   const n = Number(v.trim().replace(',', '.'));
   if (!isFinite(n) || n <= 0) return '';
-  const mhz = khz ? n / 1000 : toMhz(n);
+  const mhz = khz ? n / 1000 : toMhz(n, band);
   return String(Math.round(mhz * 1e6) / 1e6);
 }
 
@@ -262,6 +262,7 @@ export function parseCsv(text: string): CsvResult {
     const r: AdifRecord = {};
     const offset: Record<'TIME_ON' | 'TIME_OFF', number | null> = { TIME_ON: 0, TIME_OFF: 0 };
     const typed = { TIME_ON: '', TIME_OFF: '' };
+    let freq = '';
     const setTime = (k: 'TIME_ON' | 'TIME_OFF', raw: string) => {
       r[k] = normTime(onlyTime(raw));
       typed[k] = raw;
@@ -281,13 +282,15 @@ export function parseCsv(text: string): CsvResult {
         const tf = f === 'QSO_DATE' ? 'TIME_ON' : 'TIME_OFF';
         if (rest.length && !r[tf]) setTime(tf, rest.join(' '));
       } else if (f === 'TIME_ON' || f === 'TIME_OFF') setTime(f, val);
-      else if (f === 'FREQ') r.FREQ = normFreq(val);
+      else if (f === 'FREQ') freq = val;
       else if (f === '_KHZ') r.FREQ = normFreq(val, true);
       else if (f === 'CALL') r.CALL = val.toUpperCase();
       else if (f === 'BAND') r.BAND = normBand(val);
       else if (f === 'MODE') r.MODE = val.toUpperCase();
       else r[f] = val;
     });
+    // só depois da linha inteira: a coluna da banda diz se 10136 é MHz (3 cm) ou kHz (30 m)
+    if (freq) r.FREQ = normFreq(freq, false, r.BAND);
     const bad = (['TIME_ON', 'TIME_OFF'] as const).find((k) => offset[k] === null);
     if (bad) {
       badZones.push(`${r.CALL ?? '?'} ${typed[bad]}`);

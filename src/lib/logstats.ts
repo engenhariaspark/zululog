@@ -104,7 +104,23 @@ export function byHour(log: Qso[]): Bar[] {
 }
 
 export function byCountry(log: Qso[], top: number, other: string): Bar[] {
-  return ranked(count(log, (q) => q.country), top, other);
+  // o mesmo país com nomes diferentes (BRAZIL, Brazil) é uma barra só, com o nome mais usado
+  const key = entityKeys(log);
+  const names = new Map<string, Map<string, number>>();
+  const n = new Map<string, number>();
+  for (const q of log) {
+    const k = key(q);
+    if (!k) continue;
+    n.set(k, (n.get(k) ?? 0) + 1);
+    const c = q.country?.trim();
+    if (!c) continue;
+    const m = names.get(k) ?? new Map<string, number>();
+    names.set(k, m.set(c, (m.get(c) ?? 0) + 1));
+  }
+  const label = (k: string) => [...(names.get(k) ?? [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0]?.[0] ?? `DXCC ${k}`;
+  const out = new Map<string, number>();
+  for (const [k, v] of n) out.set(label(k), (out.get(label(k)) ?? 0) + v);
+  return ranked(out, top, other);
 }
 
 export function byContinent(log: Qso[], names: Record<string, string>): Bar[] {

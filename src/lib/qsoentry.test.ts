@@ -36,7 +36,7 @@ describe('entrada do QSO', () => {
   });
 
   it('frequência digitada', () => {
-    expect(['', '14,074', '-14.074', '0', 'abc'].map(typedMhz)).toEqual([undefined, 14.074, null, null, null]);
+    expect(['', '14,074', '-14.074', '0', 'abc'].map((v) => typedMhz(v))).toEqual([undefined, 14.074, null, null, null]);
   });
 
   it('nota e RX vão para o ADIF', () => {

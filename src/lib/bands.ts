@@ -47,10 +47,11 @@ export function fmtMhz(mhz: number | undefined): string {
 
 /**
  * Frequência escrita sem dizer a unidade: MHz ("14.074") ou kHz ("14074"). Um número grande é kHz,
- * a não ser que só caia numa banda de micro-ondas em MHz ("2400.05", "10489.6").
+ * a não ser que só caia numa banda de micro-ondas em MHz ("2400.05", "10489.6") ou que a banda já escolhida
+ * seja a dele em MHz: 10136 com 3 cm é 10136 MHz, não 10,136 MHz.
  */
-export function toMhz(n: number): number {
-  if (n <= 1000) return n;
+export function toMhz(n: number, band?: string): number {
+  if (n <= 1000 || (band && bandOf(n) === band)) return n;
   return !bandOf(n / 1000) && bandOf(n) ? n : n / 1000;
 }
 

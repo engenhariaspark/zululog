@@ -3,11 +3,11 @@ import { typedMhz } from './qsoentry';
 
 /** O que o formulário traz: tudo do QSO de agora ou tudo do último gravado, nunca meio a meio. */
 export function spotDefaults(
-  draft: { call: string; freq: string; mode: string },
+  draft: { call: string; freq: string; mode: string; band?: string },
   last: { call: string; freq?: number; mode: string } | undefined,
   rigMhz: number,
 ): { call: string; mhz: number; mode: string } {
-  if (draft.call) return { call: draft.call, mhz: typedMhz(draft.freq) || rigMhz, mode: draft.mode };
+  if (draft.call) return { call: draft.call, mhz: typedMhz(draft.freq, draft.band) || rigMhz, mode: draft.mode };
   return { call: last?.call ?? '', mhz: last?.freq ?? 0, mode: last?.mode ?? '' };
 }
 

@@ -73,13 +73,13 @@
   let marks = $state<'' | 'keep' | 'wipe'>('');
 
   function onFreq() {
-    q.freqText = mhzText(q.freqText);
-    const b = bandOf(typedMhz(q.freqText) ?? undefined);
+    q.freqText = mhzText(q.freqText, q.band);
+    const b = bandOf(typedMhz(q.freqText, q.band) ?? undefined);
     if (b) q.band = b;
   }
   /** Escolheu outra banda: a frequência da banda antiga sai (senão ela mandaria na banda). */
   function onBand() {
-    const b = bandOf(typedMhz(q.freqText) ?? undefined);
+    const b = bandOf(typedMhz(q.freqText, q.band) ?? undefined);
     if (b && b !== q.band) q.freqText = '';
   }
 
@@ -111,7 +111,7 @@
       error = t('Grid inválido.');
       return;
     }
-    const freq = typedMhz(q.freqText);
+    const freq = typedMhz(q.freqText, q.band);
     if (freq === null) {
       error = t('Frequência inválida (em MHz, ex.: 14.074).');
       return;

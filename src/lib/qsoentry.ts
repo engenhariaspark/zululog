@@ -40,15 +40,15 @@ export function endIso(start: string, endDate: string, endTime: string, startTyp
 }
 
 /** Frequência digitada, em MHz ("14.074") ou kHz ("14074"); devolve MHz. Vazia = undefined; null = não é uma frequência (letras, zero, negativa). */
-export function typedMhz(v: string): number | undefined | null {
+export function typedMhz(v: string, band?: string): number | undefined | null {
   if (!v.trim()) return undefined;
   const n = Number(v.trim().replace(',', '.'));
-  return isFinite(n) && n > 0 ? Math.round(toMhz(n) * 1e6) / 1e6 : null;
+  return isFinite(n) && n > 0 ? Math.round(toMhz(n, band) * 1e6) / 1e6 : null;
 }
 
 /** O texto do campo já em MHz: "14074" vira "14.074"; o que já estava em MHz (ou não é número) fica como foi escrito. */
-export function mhzText(v: string): string {
-  const n = typedMhz(v);
+export function mhzText(v: string, band?: string): string {
+  const n = typedMhz(v, band);
   return n && Math.abs(n - Number(v.trim().replace(',', '.'))) > 1e-5 ? String(n) : v;
 }
 
@@ -56,7 +56,7 @@ export function mhzText(v: string): string {
 export function entryExtra(note: string, rxFreq: string, rxBand: string): Record<string, string> {
   const x: Record<string, string> = {};
   if (note.trim()) x.NOTES = note.trim();
-  const mhz = typedMhz(rxFreq);
+  const mhz = typedMhz(rxFreq, rxBand);
   if (mhz) {
     x.FREQ_RX = String(mhz);
     const b = rxBand || bandOf(mhz);

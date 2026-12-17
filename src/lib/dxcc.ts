@@ -23,6 +23,8 @@ const IGNORE_SUFFIX = new Set(['P', 'M', 'QRP', 'QRPP', 'A', 'R', 'B', 'LH', 'J'
 const LU_CALL = /^(L[2-9O-W]|A[YZ])\d/;
 /** Alasca, Havaí, Porto Rico…: com /número estão no continente dos EUA. */
 const US_ISLES = /^[AKNW][HLP]\d/;
+/** Só KG4 com duas letras (KG4AA) é Guantánamo; com uma ou três é dos EUA. A base deixa essa regra para o programa. */
+const KG4_US = /^KG4(?:[A-Z]|[A-Z]{3,})$/;
 /** Marítimo e aeronáutico móvel: não contam país. */
 const NO_ENTITY_SUFFIX = new Set(['MM', 'AM']);
 
@@ -150,7 +152,8 @@ export class CtyDb {
       // o número da área é o último antes das letras finais: 9A1AA/3 é 9A3AA (Croácia), não 3A1AA (Mônaco)
       const at = /\d(?=\D*$)/.exec(main)?.index;
       if (at === undefined || main[at] === digit) return main;
-      if (US_ISLES.test(main)) return 'W' + digit + main.slice(at + 1);
+      // KG6AA/4 opera nos EUA: montado como KG4AA, seria Guantánamo
+      if (US_ISLES.test(main) || (digit === '4' && /^KG\d/.test(main))) return 'W' + digit + main.slice(at + 1);
       return main.slice(0, at) + digit + main.slice(at + 1);
     }
     if (rest.length === 1) return rest[0];
@@ -167,7 +170,7 @@ export class CtyDb {
     if (!a) {
       const base = CtyDb.basePart(call);
       if (!base) return undefined;
-      a = this.exact.get(base) ?? this.longest(base);
+      a = this.exact.get(base) ?? this.longest(KG4_US.test(base) ? 'K4' : base);
       // sufixo que não é país nenhum (/5 fora das áreas, /TEST…): vale o indicativo
       if (!a) {
         const main = call.split('/').reduce((x, y) => (y.length > x.length ? y : x), '');
