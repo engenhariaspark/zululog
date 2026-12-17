@@ -1,11 +1,11 @@
 {
-  "version": "0.31.16",
-  "notes": "Correções da segunda varredura no código.\n\n## CW e voz\n- **Segurar Ctrl+F1–F8** não manda mais a mensagem de CW várias vezes nem fica ligando e parando a de voz.\n- **Mensagens de voz:** apertar duas teclas seguidas não toca mais dois áudios juntos; vale a última. O Esc cancela também a que estava esperando.\n\n## Frequência\n- **Frequência digitada em kHz** (14074) vira 14,074 MHz no QSO novo, na edição, na RX Freq e na rodada (NET Control). Antes era gravada como 14074 MHz.\n- Digitar a frequência e apertar Enter acerta a banda do QSO na hora.\n\n## Log de papel e importação\n- **LazyLog:** as linhas com erro continuam no texto depois de gravar as outras.\n- **CSV:** ano de dois dígitos (\"98\") é 1998, não 2098; banda \"20 m\", \"20 metros\" ou \"14 MHz\" é reconhecida.\n\n## Envios e confirmações\n- **Envio automático:** um envio de mais de 10 minutos não roda mais junto com o seguinte.\n- **QRZ e eQSL:** a busca que atravessa 00:00 UTC não pula mais confirmações na próxima vez.\n\n## Avisos\n- **WSJT-X:** a cor do indicativo aparece em todos os períodos, não só no primeiro.\n- \"Modo novo\" não aparece mais para país já trabalhado em 70 cm e outras bandas fora do quadro.\n",
-  "pub_date": "2026-12-17T12:54:24Z",
+  "version": "0.31.17",
+  "notes": "Correções de 5 erros menores achados na terceira varredura do código:\n\n- **Impressão grande:** logbook com dezenas de milhares de QSOs e muitos cartões QSL com foto agora abrem para imprimir. Se a impressão falhar, o programa avisa.\n- **Configurações:** uma impressão grande não ocupa mais o espaço onde as configurações são salvas. O que sobrou de versões anteriores é apagado ao abrir.\n- **Exportar:** se o arquivo não puder ser salvo (aberto no Excel, por exemplo), aparece um aviso. Vale para ADIF, CSV, página web e diploma.\n- **Telegram:** o teste dos alertas não diz mais \"Mandado\" com o token ou o chat em branco.\n- **Nascer e pôr do sol:** acompanham o dia mesmo com o programa aberto por vários dias.\n",
+  "pub_date": "2026-12-17T13:05:52Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1I1TTJ6NTRVdW9EMFdTeWh0Sm1QUGhGZXIyQ292ZEJocTRULzhBVTdQSWV6dVdBaHdXRzRpYVl6OE54czVGMmRUQytzNkF4MUh1RmZSa2VxTXNFSlFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEyMDY0CWZpbGU6WnVsdUxvZ18wLjMxLjE2X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE2CjBQRFZ3TVFVdXBTaGxxYVQvNUlPUFFuRlpVbTlQM21uT2Fnb1ViVkhYaHRFckwwc1lVOUJoTFp4N3Z2anZ3aEhsZUVZdlFMbHdNYnFhSHRTdzJLb0J3PT0K",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.16/ZuluLog_0.31.16_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2MrNEwvam1Oam1pSVAvR05jMW9LRk81NU1HRUQxdTdBSmVxNGlVNHRscklpdHJRUGkrTWU2NE1QUlh2cTU1N1lTaE5GTW1MUXZGT1NPbGpKVkRoUWdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEyNzUyCWZpbGU6WnVsdUxvZ18wLjMxLjE3X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE3Ck9VUStwZTZrQjJlOE93NVNxbjk2bFR5azBoelJHL1I3THIwRkNZdkVXT0dYV0lXMThROWQ3SDdpeWRxNmd4VFFDd2hNbGpxWXNSLzFuaysvbnlUTEF3PT0K",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.17/ZuluLog_0.31.17_x64-setup.exe"
     }
   }
 }
