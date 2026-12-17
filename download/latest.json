@@ -1,11 +1,11 @@
 {
-  "version": "0.31.17",
-  "notes": "Correções de 5 erros menores achados na terceira varredura do código:\n\n- **Impressão grande:** logbook com dezenas de milhares de QSOs e muitos cartões QSL com foto agora abrem para imprimir. Se a impressão falhar, o programa avisa.\n- **Configurações:** uma impressão grande não ocupa mais o espaço onde as configurações são salvas. O que sobrou de versões anteriores é apagado ao abrir.\n- **Exportar:** se o arquivo não puder ser salvo (aberto no Excel, por exemplo), aparece um aviso. Vale para ADIF, CSV, página web e diploma.\n- **Telegram:** o teste dos alertas não diz mais \"Mandado\" com o token ou o chat em branco.\n- **Nascer e pôr do sol:** acompanham o dia mesmo com o programa aberto por vários dias.\n",
-  "pub_date": "2026-12-17T13:05:52Z",
+  "version": "0.31.18",
+  "notes": "Correções achadas na quarta varredura do código:\n\n- **Indicativos KG4:** só KG4 com duas letras (KG4AA) é Guantánamo; com uma ou três (KG4ABC) agora é Estados Unidos. Antes aparecia como país novo sem ser. QSOs já gravados: selecione-os no Gerenciador de QSOs e use \"Recalcular país\".\n- **Micro-ondas (3 cm e 2 mm):** com a banda escolhida, 10136 fica em MHz. Antes o CSV, e a janela Editar QSO ao salvar, liam como kHz e trocavam a frequência.\n- **Página web:** números no formato do idioma da página, e textos estranhos na banda ou no modo aparecem só como texto na busca.\n- **Gráfico por país:** o mesmo país escrito de formas diferentes aparece numa barra só.\n",
+  "pub_date": "2026-12-17T13:16:23Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2MrNEwvam1Oam1pSVAvR05jMW9LRk81NU1HRUQxdTdBSmVxNGlVNHRscklpdHJRUGkrTWU2NE1QUlh2cTU1N1lTaE5GTW1MUXZGT1NPbGpKVkRoUWdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEyNzUyCWZpbGU6WnVsdUxvZ18wLjMxLjE3X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE3Ck9VUStwZTZrQjJlOE93NVNxbjk2bFR5azBoelJHL1I3THIwRkNZdkVXT0dYV0lXMThROWQ3SDdpeWRxNmd4VFFDd2hNbGpxWXNSLzFuaysvbnlUTEF3PT0K",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.17/ZuluLog_0.31.17_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2N2MU84SmszeGNpcTV3amdKdjRDY3Q3M2N4SjgrQjVheXExak9Lc25yYmhrNjc2UldRaEthcTEvVnh5SlV3ZVMxN0JzdzNxNTREQVE0bTlyYkVGYWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzMzgyCWZpbGU6WnVsdUxvZ18wLjMxLjE4X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE4Clhpbm5OVzl3dVhYTVNsWWM0aFMxeGY2d1dNWU4vK3JrdEVxZThlQ1NJQjJIMHVxbFB2SFRPMmpuQXNjODVUN0NaNHVacGIzd1NVWkR3Qy9XYURyUENnPT0K",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.18/ZuluLog_0.31.18_x64-setup.exe"
     }
   }
 }
