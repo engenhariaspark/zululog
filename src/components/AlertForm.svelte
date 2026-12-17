@@ -3,6 +3,7 @@
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
   import { DEFAULT_RULES, LEVEL_LABEL, type AlertRule, type Group, type Level } from '../lib/clusteralert';
   import { BANDS } from '../lib/bands';
+  import { isTauri } from '../lib/store';
 
   /** Regras de alerta do cluster e o Telegram. */
   let { a }: { a: AlertSettings } = $props();
@@ -21,18 +22,15 @@
     a.rules = a.rules.filter((x) => x !== r);
   }
   async function testTelegram() {
+    if (!a.telegramToken.trim() || !a.telegramChat.trim()) return void (testMsg = '⚠ ' + t('Preencha o token do bot e o id do chat.'));
+    if (!isTauri()) return void (testMsg = '⚠ ' + t('O teste só funciona no programa instalado'));
     testMsg = t('Mandando…');
-    const keep = { ...alerts.cfg };
-    alerts.cfg.telegramToken = a.telegramToken;
-    alerts.cfg.telegramChat = a.telegramChat;
     try {
-      await alerts.telegram(t('teste dos alertas do cluster'));
+      // os dados da tela, sem mexer nos que estão em uso
+      await alerts.telegram(t('teste dos alertas do cluster'), a);
       testMsg = t('Mandado. Chegou no Telegram?');
     } catch (e) {
       testMsg = '⚠ ' + String(e);
-    } finally {
-      alerts.cfg.telegramToken = keep.telegramToken;
-      alerts.cfg.telegramChat = keep.telegramChat;
     }
   }
 </script>

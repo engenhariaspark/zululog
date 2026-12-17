@@ -74,7 +74,8 @@
   }
 
   // F9 / F11
-  const today = $derived(new Date());
+  // anda com o relógio: o programa pode ficar dias aberto
+  const today = $derived(new Date(nowMs));
   const mySun = $derived(dx.myPos ? sunTimes(dx.myPos.lat, dx.myPos.lon, today) : null);
   const dxSun = $derived(dx.dxPos ? sunTimes(dx.dxPos.lat, dx.dxPos.lon, today) : null);
   const COND: Record<string, string> = { Good: 'good', Fair: 'fair', Poor: 'poor' };

@@ -7,8 +7,6 @@
   import { refLists } from '../../lib/reflists.svelte';
   import { fromStation, ownCalls } from '../../lib/entity';
   import { awardReport, awardReportCsv, awardReportHtml } from '../../lib/reports';
-  import { printHtml } from '../../lib/qslprint';
-  import { saveTextFile } from '../../lib/fileio';
 
   /**
    * Relatório de diploma: a lista que se manda para pedir o diploma (ou conferir antes),
@@ -42,7 +40,7 @@
 
   async function csv() {
     const f = `${name}-${st.call || 'zululog'}-${new Date().toISOString().slice(0, 10)}.csv`.replace(/[\\/]/g, '-');
-    const p = await saveTextFile(t('Salvar relatório'), f, 'csv', awardReportCsv(rows));
+    const p = await app.saveText(t('Salvar relatório'), f, 'csv', awardReportCsv(rows));
     if (p) app.notify(t('Relatório salvo em {0}', p));
   }
 </script>
@@ -98,7 +96,7 @@
   <div class="row">
     <span class="hint grow">{t('{0}: {1} itens · {2} confirmados', name, rows.length.toLocaleString(LOCALE), conf)}</span>
     <button disabled={!rows.length} onclick={csv}>{t('Salvar CSV (Excel)')}</button>
-    <button class="primary" disabled={!rows.length} onclick={() => printHtml(awardReportHtml(def, rows, st, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
+    <button class="primary" disabled={!rows.length} onclick={() => app.print(awardReportHtml(def, rows, st, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
   </div>
 </div>
 

@@ -3,6 +3,7 @@
  * medidas em milímetros. A impressão (ou "Salvar como PDF") é a do próprio Windows.
  */
 import { t } from './i18n';
+import { listGet, listPut } from './idblists';
 import { isTauri } from './store';
 import { addressLines } from './station';
 import { fmtMhz } from './bands';
@@ -358,7 +359,8 @@ export const PRINT_KEY = 'zululog.print';
  */
 export async function printHtml(html: string, title = 'ZuluLog — Imprimir'): Promise<void> {
   if (isTauri()) {
-    localStorage.setItem(PRINT_KEY, html);
+    // IndexedDB: no localStorage só cabem uns 5 milhões de letras (logbook grande, cartões com foto)
+    await listPut(PRINT_KEY, html);
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('abrir_janela', { label: 'imprimir', title, width: 980, height: 820, recriar: true });
     return;
@@ -383,8 +385,8 @@ export async function printHtml(html: string, title = 'ZuluLog — Imprimir'): P
 }
 
 /** Página da janela "imprimir": mostra o que vai sair no papel, com Imprimir e Fechar (sem aparecer na impressão). */
-export function showPrintPage(): void {
-  const html = localStorage.getItem(PRINT_KEY) ?? '<p>Nada para imprimir.</p>';
+export async function showPrintPage(): Promise<void> {
+  const html = (await listGet<string>(PRINT_KEY).catch(() => undefined)) ?? `<p>${t('Nada para imprimir.')}</p>`;
   document.open();
   document.write(html);
   document.close();

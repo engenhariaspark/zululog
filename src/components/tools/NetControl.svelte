@@ -4,7 +4,7 @@
   import { MODES } from '../../lib/bands';
   import { net, type CheckStatus } from '../../lib/netctl.svelte';
   import { ask } from '../../lib/ask.svelte';
-  import { esc, page, printHtml } from '../../lib/qslprint';
+  import { esc, page } from '../../lib/qslprint';
 
   /** Rodada: quem entrou, na ordem; quem está com a palavra; no fim, tudo vai para o log. */
   let call = $state('');
@@ -47,7 +47,7 @@
     const rows = net.list
       .map((c, i) => `<tr><td>${i + 1}</td><td>${c.time.slice(11, 16)}</td><td><b>${esc(c.call)}</b></td><td>${esc(c.name)}</td><td>${esc(c.qth)}</td><td>${esc(STATUS[c.status])}</td><td>${esc(c.note)}</td></tr>`)
       .join('');
-    void printHtml(
+    void app.print(
       page(
         `@page{size:210mm 297mm;margin:12mm}body{font-family:Arial,sans-serif}h1{font-size:15pt;margin:0}p{margin:1mm 0 4mm;font-size:9pt}
         table{border-collapse:collapse;width:100%;font-size:9pt}th{text-align:left;background:#eee;font-size:7.5pt}td,th{padding:1mm 1.5mm;border-bottom:0.2mm solid #ccc}`,

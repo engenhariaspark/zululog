@@ -3,7 +3,6 @@
   import { app } from '../../lib/app.svelte';
   import { BANDS } from '../../lib/bands';
   import { fromStation, ownCalls } from '../../lib/entity';
-  import { printHtml } from '../../lib/qslprint';
   import { logbookHtml, type LogbookOptions } from '../../lib/reports';
 
   /** Logbook em papel (ou PDF): filtra por período, banda e indicativo e imprime. */
@@ -60,7 +59,7 @@
 
   <div class="row">
     <span class="hint grow">{t('{0} QSOs · {1} páginas · a prévia mostra a primeira', list.length.toLocaleString(LOCALE), pages)}</span>
-    <button class="primary" disabled={!list.length} onclick={() => printHtml(logbookHtml(list, st, o), t('ZuluLog — Logbook'))}>{t('Imprimir / PDF')}</button>
+    <button class="primary" disabled={!list.length} onclick={() => app.print(logbookHtml(list, st, o), t('ZuluLog — Logbook'))}>{t('Imprimir / PDF')}</button>
   </div>
 </div>
 

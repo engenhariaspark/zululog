@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LOCALE, t } from '../lib/i18n';
+  import { onDestroy } from 'svelte';
   import { app, type TopTab } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
   import { AWARDS, awardProgress, awardTotals, computeAward } from '../lib/awards';
@@ -69,7 +70,11 @@
   // F4
   const tot = $derived(totals(app.log, app.cty.entities));
   const my = $derived(isGrid(app.station.grid) ? gridToLatLon(app.station.grid) : undefined);
-  const sun = $derived(my ? sunTimes(my.lat, my.lon, new Date()) : null);
+  // anda com o relógio: o programa pode ficar dias aberto
+  let now = $state(new Date());
+  const tick = setInterval(() => (now = new Date()), 60_000);
+  onDestroy(() => clearInterval(tick));
+  const sun = $derived(my ? sunTimes(my.lat, my.lon, now) : null);
   $effect(() => {
     if (app.topTab === 'my' && my) void prop.my.at(my.lat, my.lon);
   });

@@ -12,6 +12,7 @@
   import { voice } from './lib/voice.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
+  import { PRINT_KEY } from './lib/qslprint';
   import Header from './components/Header.svelte';
   import QsoEntry from './components/QsoEntry.svelte';
   import CallPanel from './components/CallPanel.svelte';
@@ -64,6 +65,8 @@
   function start() {
     if (started) return;
     started = true;
+    // até a 0.31.16 a última impressão ficava aqui e, sendo grande, não deixava salvar as configurações
+    localStorage.removeItem(PRINT_KEY);
     app.init();
     void keyer.init();
     alerts.init();

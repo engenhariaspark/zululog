@@ -12,6 +12,7 @@ import { DupIndex, dupKey, importPlan, parseAdif, recordToQso, writeAdif, type A
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
+import { printHtml } from './qslprint';
 import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
 import { bandOf, defaultRst, modeGroup, rigModeFor } from './bands';
@@ -380,6 +381,25 @@ class AppState {
     this.toast = { text, kind };
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => (this.toast = null), kind === 'erro' ? 8000 : 4000);
+  }
+
+  /** Salva um arquivo de texto; se falhar (aberto no Excel, sem permissão), avisa e devolve null. */
+  async saveText(title: string, name: string, ext: string, text: string): Promise<string | null> {
+    try {
+      return await saveTextFile(title, name, ext, text);
+    } catch (e) {
+      this.notify(t('Não salvei {0}: {1}. Se ele estiver aberto em outro programa (Excel, por exemplo), feche e tente de novo.', name, e instanceof Error ? e.message : String(e)), 'erro');
+      return null;
+    }
+  }
+
+  /** Abre a janela de impressão; se falhar, avisa. */
+  async print(html: string, title: string) {
+    try {
+      await printHtml(html, title);
+    } catch (e) {
+      this.notify(t('Não consegui abrir a impressão: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+    }
   }
 
   lookup(call: string): CallInfo | undefined {
@@ -767,7 +787,7 @@ class AppState {
   async exportAdif() {
     const day = new Date().toISOString().slice(0, 10);
     const name = `${this.station.call || 'zululog'}-${day}.adi`.replace(/[\\/]/g, '-');
-    const path = await saveTextFile(t('Exportar ADIF'), name, 'adi', writeAdif(this.log, VERSION));
+    const path = await this.saveText(t('Exportar ADIF'), name, 'adi', writeAdif(this.log, VERSION));
     if (path) this.notify(t('{0} QSOs exportados para {1}', this.log.length, path));
   }
 

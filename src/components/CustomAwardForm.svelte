@@ -6,7 +6,7 @@
   import { awardTotals, computeAward } from '../lib/awards';
   import { CUSTOM_FIELDS, customDef, exportCustom, parseRefText, refsToText, type CustomAward } from '../lib/customawards';
   import { customAwards } from '../lib/customawards.svelte';
-  import { pickTextFile, saveTextFile } from '../lib/fileio';
+  import { pickTextFile } from '../lib/fileio';
 
   /** Criar ou editar um diploma do usuário. */
   let { award, onclose }: { award: CustomAward; onclose: (savedId?: string) => void } = $props();
@@ -53,7 +53,7 @@
 
   async function exportFile() {
     const name = `${current.name || 'diploma'}.json`.replace(/[\\/:*?"<>|]/g, '-');
-    const p = await saveTextFile(t('Salvar diploma'), name, 'json', exportCustom(current));
+    const p = await app.saveText(t('Salvar diploma'), name, 'json', exportCustom(current));
     if (p) msg = t('Salvo em {0} — mande para quem quiser usar o mesmo diploma.', p);
   }
 </script>

@@ -83,9 +83,9 @@ class AlertStore {
   }
 
   /** Manda pelo bot do Telegram (token do @BotFather e o id do chat). */
-  async telegram(text: string): Promise<void> {
-    const token = this.cfg.telegramToken.trim();
-    const chat = this.cfg.telegramChat.trim();
+  async telegram(text: string, to: Pick<AlertSettings, 'telegramToken' | 'telegramChat'> = this.cfg): Promise<void> {
+    const token = to.telegramToken.trim();
+    const chat = to.telegramChat.trim();
     if (!token || !chat || !isTauri()) return;
     const { fetch } = await import('@tauri-apps/plugin-http');
     const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {

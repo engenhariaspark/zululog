@@ -1261,5 +1261,8 @@
  "A enviar": "To send",
  "Não enviar": "Do not send",
  "{0} QSOs gravados pelo LazyLog": "{0} QSOs saved by LazyLog",
- "{0} linhas com erro continuam no texto: corrija e grave de novo.": "{0} lines with errors are still in the text: fix them and save again."
+ "{0} linhas com erro continuam no texto: corrija e grave de novo.": "{0} lines with errors are still in the text: fix them and save again.",
+ "Nada para imprimir.": "Nothing to print.",
+ "Preencha o token do bot e o id do chat.": "Fill in the bot token and the chat id.",
+ "Não salvei {0}: {1}. Se ele estiver aberto em outro programa (Excel, por exemplo), feche e tente de novo.": "{0} was not saved: {1}. If it is open in another program (Excel, for example), close it and try again."
 }

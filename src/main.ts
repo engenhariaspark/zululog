@@ -25,7 +25,7 @@ const which = windowLabel();
 const target = document.getElementById('app')!;
 const app =
   which === 'imprimir'
-    ? (showPrintPage(), undefined)
+    ? (void showPrintPage(), undefined)
     : which === 'relogio'
       ? mount(UtcClock, { target, props: { window: true } })
       : mount(App, { target });

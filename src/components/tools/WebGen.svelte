@@ -3,7 +3,6 @@
   import { app } from '../../lib/app.svelte';
   import { buildWebPage, MAX_RECENT, webOptions, type WebOptions } from '../../lib/webpage';
   import { fromStation, ownCalls } from '../../lib/entity';
-  import { saveTextFile } from '../../lib/fileio';
 
   /** Gera um index.html para o site da estação: números, bandas, modos, últimos QSOs e a busca "fizemos QSO?". */
   const KEY = 'zululog.web';
@@ -18,7 +17,7 @@
   const sizeKb = $derived(Math.round(new Blob([build(o)]).size / 1024));
 
   async function save() {
-    const p = await saveTextFile(t('Salvar página'), 'index.html', 'html', build(o));
+    const p = await app.saveText(t('Salvar página'), 'index.html', 'html', build(o));
     if (p) app.notify(t('Página salva em {0}. Envie o arquivo para o seu site (FTP ou painel da hospedagem).', p));
   }
 </script>

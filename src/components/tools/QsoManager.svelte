@@ -8,7 +8,6 @@
   import { qrzlogConfirmed, qrzlogSent } from '../../lib/online';
   import { fold } from '../../lib/text';
   import { writeAdif } from '../../lib/adif';
-  import { saveTextFile } from '../../lib/fileio';
   import { ask } from '../../lib/ask.svelte';
   import type { Qso } from '../../lib/types';
   import { lookup } from '../../lib/net.svelte';
@@ -248,7 +247,7 @@
   async function exportSel() {
     if (!chosen.length) return;
     const name = `${app.station.call || 'zululog'}-selecao-${new Date().toISOString().slice(0, 10)}.adi`.replace(/[\\/]/g, '-');
-    const p = await saveTextFile(t('Exportar ADIF'), name, 'adi', writeAdif(chosen, VERSION));
+    const p = await app.saveText(t('Exportar ADIF'), name, 'adi', writeAdif(chosen, VERSION));
     if (p) app.notify(t('{0} QSOs exportados para {1}', chosen.length, p));
   }
 
