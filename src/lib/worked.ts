@@ -193,6 +193,17 @@ export function qslCells(log: Qso[], info: Pick<CallInfo, 'dxcc' | 'name'>, call
   return out;
 }
 
+/** Os QSOs com esta estação que têm confirmação: "LoTW 20m FT8"… Vazio = nenhum dela (o país pode estar confirmado por outra). */
+export function callConfirmations(log: Qso[], call: string): string[] {
+  const NAME: Record<QslService, string> = { QSL: 'QSL', EQSL: 'eQSL', LOTW: 'LoTW', QRZCOM: 'QRZ' };
+  const out = new Set<string>();
+  for (const q of log) {
+    if (q.call !== call) continue;
+    for (const s of QSL_SERVICES) if (confirmedBy(q, s)) out.add(`${NAME[s]} ${q.band} ${q.mode}`);
+  }
+  return [...out];
+}
+
 /** Bandas × PH/CW/DIG só do indicativo (não do país). */
 export function callMatrix(log: Qso[], call: string): Record<string, Record<Group, Cell>> {
   const cells: Record<string, Record<Group, Cell>> = {};

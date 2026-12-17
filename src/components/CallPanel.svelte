@@ -34,8 +34,8 @@
     NEW_BAND: t('Banda nova'),
     NEW_MODE: t('Modo novo'),
     NEW_SLOT: t('Banda/modo novo'),
-    WORKED: t('Já trabalhado'),
-    CONFIRMED: t('Já confirmado'),
+    WORKED: t('País já trabalhado'),
+    CONFIRMED: t('País já confirmado'),
   };
 
   const perBand = $derived.by(() => {

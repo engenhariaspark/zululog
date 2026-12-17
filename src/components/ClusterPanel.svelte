@@ -112,8 +112,8 @@
     NEW_BAND: t('Banda nova para esse país'),
     NEW_MODE: t('Modo novo para esse país'),
     NEW_SLOT: t('Banda/modo novo'),
-    WORKED: t('Já trabalhado, sem confirmação'),
-    CONFIRMED: t('Já confirmado'),
+    WORKED: t('País já trabalhado, sem confirmação'),
+    CONFIRMED: t('País já confirmado nessa banda e modo'),
   };
 
   const age = (at: number) => Math.round((now - at) / 60000);

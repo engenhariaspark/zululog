@@ -5,7 +5,7 @@
   import { MATRIX_BANDS } from '../lib/bands';
   import { AWARDS, awardProgress, awardTotals, computeAward } from '../lib/awards';
   import { customAwards } from '../lib/customawards.svelte';
-  import { alertFor, entityMatrix, GROUPS, isNewGrid, qslCells, QSL_SERVICES, totals, type Cell } from '../lib/worked';
+  import { alertFor, callConfirmations, entityMatrix, GROUPS, isNewGrid, qslCells, QSL_SERVICES, totals, type Cell } from '../lib/worked';
   import { lookup } from '../lib/net.svelte';
   import { dx } from '../lib/dxpath.svelte';
   import { rig } from '../lib/rig.svelte';
@@ -33,6 +33,8 @@
   const matrix = $derived(info ? entityMatrix(app.log, info) : undefined);
   const alert = $derived(matrix ? alertFor(matrix, app.draft.band, app.draft.mode) : undefined);
   const qsl = $derived(info ? qslCells(app.log, info, call, app.draft.band, app.draft.mode) : undefined);
+  /** Desta estação, não do país: o país confirmado por outra aparece nos quadros de baixo. */
+  const confs = $derived(call ? callConfirmations(app.log, call) : []);
   const newGrid = $derived(isGrid(app.draft.grid) && isNewGrid(app.log, app.draft.grid));
   const newGridBand = $derived(isGrid(app.draft.grid) && isNewGrid(app.log, app.draft.grid, app.draft.band));
   const qd = $derived(lookup.data && lookup.data.call === call ? lookup.data : undefined);
@@ -44,7 +46,7 @@
     { id: 'mode', label: t('MODO NOVO'), on: alert === 'NEW_MODE' || alert === 'NEW_SLOT' },
     { id: 'grid', label: t('GRID NOVO'), on: newGrid },
     { id: 'gband', label: t('GRID/BANDA'), on: !newGrid && newGridBand },
-    { id: 'mode2', label: t('CONFIRMADO'), on: alert === 'CONFIRMED' },
+    { id: 'mode2', label: t('CONFIRMADO'), on: confs.length > 0, tip: confs.length ? confs.slice(0, 8).join(' · ') : t('Acende quando um contato com esta estação foi confirmado') },
   ]);
 
   const SCOPES = [
@@ -99,7 +101,7 @@
       <div class="stats">
         <div class="left">
           <div class="lamps">
-            {#each lamps as l (l.id)}<span class="lamp {l.id}" class:on={l.on}>{l.label}</span>{/each}
+            {#each lamps as l (l.id)}<span class="lamp {l.id}" class:on={l.on} title={l.tip}>{l.label}</span>{/each}
           </div>
           {#if call}<ClubBadges {call} />{/if}
 
@@ -112,8 +114,8 @@
                     {@const c = qsl?.[k][s]}
                     <tr>
                       <td class="svc">{SVC[s]}</td>
-                      <td class="c {c?.entity ?? 'none'}" title={cellTitle(c?.entity ?? 'none')}></td>
-                      <td class="c {c?.call ?? 'none'}" title={cellTitle(c?.call ?? 'none')}></td>
+                      <td class="c {c?.entity ?? 'none'}" title="{t('País')}: {cellTitle(c?.entity ?? 'none')}"></td>
+                      <td class="c {c?.call ?? 'none'}" title="{call || t('Indicativo')}: {cellTitle(c?.call ?? 'none')}"></td>
                     </tr>
                   {/each}
                 </tbody>
@@ -134,13 +136,13 @@
                   <th>{GLBL[g]}</th>
                   {#each MATRIX_BANDS as b (b)}
                     {@const c = matrix?.cells[b]?.[g] ?? 'none'}
-                    <td class="c {c}" class:cur={b === app.draft.band} title="{b} {GLBL[g]}: {cellTitle(c)}"></td>
+                    <td class="c {c}" class:cur={b === app.draft.band} title="{t('País')} · {b} {GLBL[g]}: {cellTitle(c)}"></td>
                   {/each}
                 </tr>
               {/each}
             </tbody>
           </table>
-          <div class="legend"><span class="c worked"></span>{t('trabalhado')} <span class="c confirmed"></span>{t('confirmado')}</div>
+          <div class="legend"><span class="c worked"></span>{t('trabalhado')} <span class="c confirmed"></span>{t('confirmado')} <i>{t('(quadro do país)')}</i></div>
         </div>
 
         <div class="right">

@@ -1940,5 +1940,11 @@
  "Sem pasta": "No folder",
  "Pôr o rádio nesta frequência": "Set the radio to this frequency",
  "Apagar {0}": "Delete {0}",
- "Nenhuma memória ainda. Guarde aqui as frequências das suas rodadas, balizas e redes; depois é só clicar e o rádio vai para lá.": "No memories yet. Store the frequencies of your nets and beacons here; then just click and the radio goes there."
+ "Nenhuma memória ainda. Guarde aqui as frequências das suas rodadas, balizas e redes; depois é só clicar e o rádio vai para lá.": "No memories yet. Store the frequencies of your nets and beacons here; then just click and the radio goes there.",
+ "Acende quando um contato com esta estação foi confirmado": "Lights up when a contact with this station has been confirmed",
+ "(quadro do país)": "(country chart)",
+ "País já trabalhado": "Country already worked",
+ "País já confirmado": "Country already confirmed",
+ "País já trabalhado, sem confirmação": "Country already worked, not confirmed",
+ "País já confirmado nessa banda e modo": "Country already confirmed on this band and mode"
 }

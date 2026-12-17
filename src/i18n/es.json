@@ -1938,5 +1938,11 @@
  "Sem pasta": "Sin carpeta",
  "Pôr o rádio nesta frequência": "Poner el radio en esta frecuencia",
  "Apagar {0}": "Borrar {0}",
- "Nenhuma memória ainda. Guarde aqui as frequências das suas rodadas, balizas e redes; depois é só clicar e o rádio vai para lá.": "Ninguna memoria todavía. Guarde aquí las frecuencias de sus ruedas, balizas y redes; después basta hacer clic y el radio va para allá."
+ "Nenhuma memória ainda. Guarde aqui as frequências das suas rodadas, balizas e redes; depois é só clicar e o rádio vai para lá.": "Ninguna memoria todavía. Guarde aquí las frecuencias de sus ruedas, balizas y redes; después basta hacer clic y el radio va para allá.",
+ "Acende quando um contato com esta estação foi confirmado": "Se enciende cuando un contacto con esta estación fue confirmado",
+ "(quadro do país)": "(cuadro del país)",
+ "País já trabalhado": "País ya trabajado",
+ "País já confirmado": "País ya confirmado",
+ "País já trabalhado, sem confirmação": "País ya trabajado, sin confirmación",
+ "País já confirmado nessa banda e modo": "País ya confirmado en esa banda y modo"
 }
