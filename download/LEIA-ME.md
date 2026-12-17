@@ -1,6 +1,6 @@
 # Baixar o ZuluLog
 
-Versão atual: **0.31.22** (Windows 10/11, 64 bits)
+Versão atual: **0.32.0** (Windows 10/11, 64 bits)
 
 | Arquivo | Para quê |
 |---|---|
