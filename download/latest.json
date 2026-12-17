@@ -1,11 +1,11 @@
 {
-  "version": "0.32.1",
-  "notes": "**LoTW: baixar as confirmações pela segunda vez**\n- A segunda busca podia ficar parada em \"Baixando…\" até reiniciar o programa. O ZuluLog guardava a sessão do site do LoTW da primeira busca e a mandava junto na seguinte. Agora cada busca começa limpa, como se o programa tivesse acabado de abrir.\n- Se o LoTW não responder a uma busca de poucos dias, o ZuluLog desiste em 1 minuto e meio, avisa e libera o botão. Para baixar o log inteiro, ele continua esperando até 5 minutos.\n",
-  "pub_date": "2026-12-17T19:42:59Z",
+  "version": "0.33.0",
+  "notes": "**Filtros do cluster**\n- O botão **Filtros** esconde CW, fonia ou digital, tira o FT8/FT4, esconde quem já está no seu log nessa banda e nesse tipo de modo e procura por indicativo (ou parte dele).\n- **Direção da antena:** mostra só os spots de uma direção, 30° para cada lado, com ou sem o caminho longo. Com o rotor ligado, dá para escolher \"Para onde a antena aponta\".\n- Valem para a lista e para a régua da banda. Os alertas continuam vendo todos os spots.\n\n**Memórias de frequência** (Utilitários)\n- Guarde as frequências das suas rodadas, balizas e redes, em pastas. Um clique e o rádio vai para a frequência e troca o modo. O indicativo que você já digitou fica.\n\n**Horário de silêncio** (Configurações → Alertas)\n- No horário que você escolher, os alertas do cluster não tocam, não piscam e não vão ao Telegram: ficam só na lista 🔔. Dá para deixar o país novo avisar mesmo assim.\n",
+  "pub_date": "2026-12-17T20:19:56Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hmdXZvdGtQNnNocFk3NHJtYWN0czcyYnNtT3V6Y2RFVHBHVDlzZXJYdG1QSDI4eUNDUVdsMTdtTjhsaE9mL1RzeHErdHlVMFVobjBNazVXM1BWZmdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM2NTc4CWZpbGU6WnVsdUxvZ18wLjMyLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzIuMQpKWWl0OGMyTEU1KzVXUjVCT0IyOCttU1ZzdTFLc2p4MmdpdVJlb2NEckY0ZkZkb3lrNGd1aDlxVGo5SzlRTWt3RkRldzRJZmwxWjJEYnB5T2RqRm5CZz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.32.1/ZuluLog_0.32.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2VoSmlRN0JWaEk0SmwwZXgyQ1lnNkxzTzFSQ2xVY0w5eDZTWGs4NHk4RWlxWHlSWGVUNlpjWVVBN3NoeVY2bjhOK0w1YU1McDRkTjZiNmZFOXVCNlF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM4Nzk1CWZpbGU6WnVsdUxvZ18wLjMzLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzMuMAp1MmRrNXRtTzg0eFA3aDEyZERwUHhFUUUxZzlJREIyUmdZRFNNSUpqR2t1QSt5SU9uUGl2UEtORStUNzRWaUVKTThmU3RDK0lqQ2lWWkF4WWU2TGZBUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.33.0/ZuluLog_0.33.0_x64-setup.exe"
     }
   }
 }
