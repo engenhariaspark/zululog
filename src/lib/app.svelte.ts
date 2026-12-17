@@ -258,6 +258,17 @@ class AppState {
     void rig.setFreq(s.freqKhz * 1000).then(() => (rig.spotMode ? rig.setMode(rigModeFor(s.mode, s.freqKhz / 1000)) : undefined));
   }
 
+  /** Memória de frequência: só banda, modo e rádio; o QSO que está sendo digitado fica. Fora das bandas, só o rádio vai. */
+  tune(mhz: number, mode: string) {
+    const band = bandOf(mhz);
+    if (band) {
+      this.draft.band = band;
+      this.draft.freq = mhz.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+      this.setMode(mode);
+    }
+    void rig.setFreq(mhz * 1e6).then(() => rig.setMode(rigModeFor(mode, mhz)));
+  }
+
   /** Indicativo que o WSJT-X pôs no campo (para não atropelar o que o operador digitou). */
   private wsjtxDraft = '';
 

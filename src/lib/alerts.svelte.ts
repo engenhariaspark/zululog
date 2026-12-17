@@ -6,7 +6,7 @@ import { httpGo } from './nethttp';
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
-import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, ruleMatches, type AlertRule } from './clusteralert';
+import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, isQuiet, NO_QUIET, ruleMatches, type AlertRule, type Quiet } from './clusteralert';
 import { alertFor, matrixIndex, type Alert } from './worked';
 import { beep, flash } from './decodes.svelte';
 import type { SpotItem } from './spots';
@@ -17,6 +17,7 @@ export interface AlertSettings {
   rules: AlertRule[];
   telegramToken: string;
   telegramChat: string;
+  quiet: Quiet;
 }
 
 export interface AlertHit {
@@ -30,10 +31,10 @@ export interface AlertHit {
 const KEY = 'zululog.alertas';
 
 function load(): AlertSettings {
-  const def: AlertSettings = { enabled: true, rules: DEFAULT_RULES, telegramToken: '', telegramChat: '' };
+  const def: AlertSettings = { enabled: true, rules: DEFAULT_RULES, telegramToken: '', telegramChat: '', quiet: NO_QUIET };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return v ? { ...def, ...v, rules: Array.isArray(v.rules) ? v.rules : def.rules } : def;
+    return v ? { ...def, ...v, rules: Array.isArray(v.rules) ? v.rules : def.rules, quiet: { ...NO_QUIET, ...v.quiet } } : def;
   } catch {
     return def;
   }
@@ -76,6 +77,8 @@ class AlertStore {
     if (!rule || !this.dedupe.fresh(s)) return;
     this.hits = [{ at: Date.now(), rule: rule.name, spot: s, country, alert }, ...this.hits].slice(0, 100);
     this.unseen++;
+    const now = new Date();
+    if (isQuiet(this.cfg.quiet, now.getHours() * 60 + now.getMinutes(), alert)) return;
     const text = alertText(rule.name, s, country);
     app.notify('🔔 ' + text);
     if (rule.sound) beep(alert === 'NEW_ONE' ? 'NEW_ONE' : 'NEW_BAND');

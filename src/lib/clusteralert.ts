@@ -36,6 +36,28 @@ export const DEFAULT_RULES: AlertRule[] = [
   { id: 'vigiados', name: 'Indicativos vigiados', enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
 ];
 
+/** Horário de silêncio (hora do PC): o alerta só entra na lista. */
+export interface Quiet {
+  on: boolean;
+  from: string;
+  to: string;
+  /** País novo avisa mesmo assim. */
+  dx: boolean;
+}
+export const NO_QUIET: Quiet = { on: false, from: '22:00', to: '07:00', dx: false };
+
+/** `min`: minutos desde a meia-noite. O fim não entra, e passar da meia-noite vale (22:00 às 07:00). */
+export function isQuiet(q: Quiet, min: number, alert?: Alert): boolean {
+  const at = (s: string) => {
+    const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  };
+  const [a, b] = [at(q.from), at(q.to)];
+  if (!q.on || Number.isNaN(a) || Number.isNaN(b) || a === b) return false;
+  if (q.dx && alert === 'NEW_ONE') return false;
+  return a < b ? min >= a && min < b : min >= a || min < b;
+}
+
 /** "PY0F*, 3Y0J" contra o indicativo (sem diferença de maiúscula). */
 export function callMatches(list: string, call: string): boolean {
   const pats = list.toUpperCase().split(/[\s,;]+/).filter(Boolean);

@@ -174,8 +174,16 @@ export const HELP: HelpTopic[] = [
     title: 'DX Cluster e banda-mapa',
     body: `<p>Em <b>Configurações → DX Cluster</b> escolha um nó da lista (ou digite endereço e porta). O login é o seu indicativo.</p>
 <p>Os spots aparecem em cores conforme o seu log: <b>país novo</b>, <b>banda nova</b>, <b>modo novo</b> ou já confirmado. Clique num spot para pôr indicativo, banda e modo no QSO; com CAT, o rádio vai para a frequência e troca o modo (SSB vira LSB abaixo de 10 MHz e USB acima; CW vira CW; FT8, FT4, RTTY e outros digitais viram DATA-U). Dá para desligar a troca de modo em <b>Configurações → Rádio</b>.</p>
+<p><b>Filtros:</b> o botão <b>Filtros</b> esconde CW, fonia ou digital, tira o FT8/FT4, esconde quem já está no seu log nessa banda e nesse tipo de modo, procura por parte do indicativo (ou com * e ?) e mostra só os spots de uma <b>direção</b>, 30° para cada lado. Com o rotor ligado, escolha <i>Para onde a antena aponta</i>. A direção é a do país do spot e precisa do grid da estação. Os filtros valem para a lista e para a régua da banda; os alertas continuam vendo tudo.</p>
 <p><b>Super Cluster:</b> na mesma tela marque outras fontes (por exemplo o <b>RBN</b>) para ligar junto. O mesmo spot de duas fontes vira um só, e a fonte aparece numa etiqueta. Como o RBN manda muitos spots, deixe marcado <i>só guardar spots que interessam</i>.</p>
-<p><b>Alertas:</b> em <b>Configurações → Alertas</b> ficam as regras (país novo, banda/modo novo, indicativos vigiados com * e ?, bandas e modos). Quando um spot bate, toca um bipe, o ZuluLog pisca na barra de tarefas e o spot entra na lista 🔔 do painel do cluster. Cada regra pode mandar também para o Telegram (token do bot e id do chat; há um botão de teste).</p>`,
+<p><b>Alertas:</b> em <b>Configurações → Alertas</b> ficam as regras (país novo, banda/modo novo, indicativos vigiados com * e ?, bandas e modos). Quando um spot bate, toca um bipe, o ZuluLog pisca na barra de tarefas e o spot entra na lista 🔔 do painel do cluster. Cada regra pode mandar também para o Telegram (token do bot e id do chat; há um botão de teste). No <b>horário de silêncio</b> os alertas não tocam, não piscam e não vão ao Telegram: ficam só na lista.</p>`,
+  },
+  {
+    id: 'memorias',
+    group: 'Rádio e programas',
+    title: 'Memórias de frequência',
+    body: `<p><b>Utilitários → Memórias de frequência</b> guarda as frequências das suas rodadas, balizas e redes, em pastas. O botão <b>Frequência de agora</b> pega a do rádio.</p>
+<p>Clique numa memória: o rádio vai para a frequência e troca o modo, e a banda, a frequência e o modo entram no QSO. O indicativo que você já tinha digitado fica. Sem CAT, só o QSO muda. Frequência fora das bandas de radioamador só muda o rádio.</p>`,
   },
   {
     id: 'qrz',

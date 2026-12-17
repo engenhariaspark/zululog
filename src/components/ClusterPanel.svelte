@@ -9,6 +9,11 @@
   import { alerts } from '../lib/alerts.svelte';
   import { rig } from '../lib/rig.svelte';
   import { spotCommand, spotDefaults } from '../lib/spotout';
+  import { filtersOn, loadFilter, NO_FILTER, saveFilter, spotPasses, workedSlots } from '../lib/spotfilter';
+  import type { Group } from '../lib/clusteralert';
+  import { bearing } from '../lib/geo';
+  import { dx } from '../lib/dxpath.svelte';
+  import { cardinal, fmtAz, rotor } from '../lib/rotor.svelte';
 
   // mandar spot: o indicativo e a frequência do QSO de agora (ou do último gravado)
   let spotOpen = $state(false);
@@ -55,6 +60,24 @@
     const info = app.lookup(s.call);
     return info ? alertFor(index(info), s.band, s.mode) : undefined;
   }
+  // filtros: ficam guardados, menos a busca por indicativo
+  let filter = $state(loadFilter());
+  let callText = $state('');
+  let showFilters = $state(false);
+  $effect(() => saveFilter($state.snapshot(filter)));
+  const GROUPS: [Group, string][] = [['CW', 'CW'], ['PHONE', t('Fonia')], ['DIGI', t('Digital')]];
+  const DIRS = [0, 45, 90, 135, 180, 225, 270, 315];
+  const flip = (g: Group) => (filter.hide = filter.hide.includes(g) ? filter.hide.filter((x) => x !== g) : [...filter.hide, g]);
+  const nFilters = $derived(filtersOn(filter, callText));
+  const worked = $derived(filter.noWorked ? workedSlots(app.log) : new Set<string>());
+  // sem o grid da estação não há rumo; com o rotor desligado não há para onde a antena aponta
+  const beam = $derived(!filter.dir || !dx.myPos ? undefined : filter.dir === 'rotor' ? (rotor.live.connected ? rotor.live.az : undefined) : Number(filter.dir));
+  const beamWarn = $derived(!filter.dir ? '' : !dx.myPos ? t('Coloque o grid da estação em Configurações para filtrar por direção.') : beam === undefined ? t('O rotor não está ligado: mostrando todas as direções.') : '');
+  function passes(s: SpotItem): boolean {
+    const info = beam === undefined ? undefined : app.lookup(s.call);
+    return spotPasses(s, filter, callText, worked, info && dx.myPos ? bearing(dx.myPos, info) : undefined, beam);
+  }
+  const shown = $derived(nFilters ? cluster.spots.filter(passes) : cluster.spots);
   let cmd = $state('');
   let now = $state(Date.now());
   const tick = setInterval(() => (now = Date.now()), 30_000);
@@ -71,7 +94,7 @@
 
   const rows = $derived.by(() => {
     const out: Row[] = [];
-    for (const s of cluster.spots) {
+    for (const s of shown) {
       if (band && s.band !== band) continue;
       const info = app.lookup(s.call);
       const alert = info ? alertFor(index(info), s.band, s.mode) : undefined;
@@ -139,7 +162,26 @@
       </select>
       {/if}
       <label class="ck"><input type="checkbox" bind:checked={onlyNeeded} /> {t('Só os que preciso')}</label>
+      <button class="ghost small" class:fon={nFilters > 0} onclick={() => (showFilters = !showFilters)} aria-expanded={showFilters}>{t('Filtros')}{nFilters ? ` (${nFilters})` : ''} {showFilters ? '▴' : '▾'}</button>
     </div>
+    {#if showFilters}
+      <div class="filters more">
+        <span class="seg3">
+          {#each GROUPS as [g, label] (g)}<button class:sel={!filter.hide.includes(g)} aria-pressed={!filter.hide.includes(g)} onclick={() => flip(g)}>{label}</button>{/each}
+        </span>
+        <label class="ck"><input type="checkbox" bind:checked={filter.noFt} /> {t('Sem FT8/FT4')}</label>
+        <label class="ck" title={t('Esconde a estação que já está no log nessa banda e nesse tipo de modo')}><input type="checkbox" bind:checked={filter.noWorked} /> {t('Esconder já trabalhados')}</label>
+        <input class="mono fc" bind:value={callText} placeholder={t('Indicativo')} aria-label={t('Filtrar por indicativo')} title={t('Parte do indicativo, ou com * e ? (PY*, */P)')} />
+        <select bind:value={filter.dir} title={t('Só os spots nesta direção (30° para cada lado)')} aria-label={t('Direção')}>
+          <option value="">{t('Todas as direções')}</option>
+          {#if rotor.cfg.enabled || filter.dir === 'rotor'}<option value="rotor">{t('Para onde a antena aponta')}{rotor.live.connected ? ` (${fmtAz(rotor.live.az)}°)` : ''}</option>{/if}
+          {#each DIRS as d (d)}<option value={String(d)}>{cardinal(d)} ({d}°)</option>{/each}
+        </select>
+        {#if filter.dir}<label class="ck"><input type="checkbox" bind:checked={filter.long} /> {t('E o caminho longo')}</label>{/if}
+        {#if nFilters}<button class="ghost small" onclick={() => { filter = { ...NO_FILTER, hide: [] }; callText = ''; }}>{t('Limpar filtros')}</button>{/if}
+        {#if beamWarn}<span class="fwarn">{beamWarn}</span>{/if}
+      </div>
+    {/if}
 
     {#if showAlerts}
       <div class="alerts">
@@ -185,7 +227,7 @@
 
     {#if mode === 'banda'}
       <BandMap
-        spots={onlyNeeded ? cluster.spots.filter((s) => { const a = alertOf(s); return a && a !== 'WORKED' && a !== 'CONFIRMED'; }) : cluster.spots}
+        spots={onlyNeeded ? shown.filter((s) => { const a = alertOf(s); return a && a !== 'WORKED' && a !== 'CONFIRMED'; }) : shown}
         {alertOf}
       />
     {:else}
@@ -201,6 +243,7 @@
       {:else}
         <div class="empty">
           {#if cluster.state.error}⚠ {cluster.state.error}
+          {:else if cluster.spots.length}{t('Nenhum dos {0} spots passa pelos filtros.', cluster.spots.length)}
           {:else if cluster.state.connected}{t('Conectado. Esperando spots…')}
           {:else if cluster.cfg.enabled}{t('Conectando…')}
           {:else}{t('Nenhum spot.')}{/if}
@@ -350,6 +393,40 @@
     color: var(--text);
     background: #22d3ee1f;
     border-color: var(--accent);
+  }
+  .filters.more {
+    background: var(--panel-2);
+  }
+  .seg3 {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .seg3 button {
+    padding: 2px 8px;
+    font-size: 12px;
+    background: transparent;
+    border: 1px solid var(--line-2);
+    color: var(--dim);
+    text-decoration: line-through;
+  }
+  .seg3 button.sel {
+    color: var(--text);
+    background: #22d3ee1f;
+    border-color: var(--accent);
+    text-decoration: none;
+  }
+  .fon {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .filters .fc {
+    width: 96px;
+    padding: 2px 6px;
+    text-transform: uppercase;
+  }
+  .fwarn {
+    font-size: 11px;
+    color: #f59e0b;
   }
   .filters select {
     width: auto;

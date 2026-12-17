@@ -38,6 +38,14 @@
 <label class="ck big"><input type="checkbox" bind:checked={a.enabled} /> {t('Avisar quando o cluster trouxer um spot que bate com uma regra')}</label>
 <p class="note">{t('Cada alerta toca um bipe, pisca o ZuluLog na barra de tarefas, aparece no aviso e na lista 🔔 do painel do cluster. O mesmo indicativo/banda/modo não repete por 30 minutos.')}</p>
 
+<div class="quiet">
+  <label class="ck"><input type="checkbox" bind:checked={a.quiet.on} /> {t('Horário de silêncio')}</label>
+  <label class="ck">{t('das')} <input class="mono" type="time" bind:value={a.quiet.from} disabled={!a.quiet.on} /></label>
+  <label class="ck">{t('às')} <input class="mono" type="time" bind:value={a.quiet.to} disabled={!a.quiet.on} /></label>
+  <label class="ck"><input type="checkbox" bind:checked={a.quiet.dx} disabled={!a.quiet.on} /> {t('País novo avisa mesmo assim')}</label>
+</div>
+{#if a.quiet.on}<p class="note">{t('Nesse horário (hora do PC) os alertas não tocam, não piscam e não vão ao Telegram: ficam só na lista 🔔.')}</p>{/if}
+
 {#each a.rules as r (r.id)}
   <div class="rule" class:off={!r.enabled}>
     <div class="row">
@@ -80,6 +88,16 @@
 </p>
 
 <style>
+  .quiet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+  }
+  .quiet input[type='time'] {
+    width: auto;
+    padding: 2px 6px;
+  }
   .rule {
     border: 1px solid var(--line-2);
     border-radius: 6px;

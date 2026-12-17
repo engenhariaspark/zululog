@@ -90,7 +90,7 @@ class ClusterStore {
   takeSpot(s: SpotItem) {
     if (s.source && s.source !== 'main' && this.cfg.extraOnlyNeeded && this.wanted && !this.wanted(s)) return;
     const dup = this.spots.some((x) => x.call === s.call && x.band === s.band && Math.abs(x.freqKhz - s.freqKhz) <= 1 && s.at - x.at < 120_000);
-    this.spots = addSpot(this.spots, s);
+    this.spots = addSpot(this.spots, s, 600);
     if (!dup) this.onSpot?.(s);
   }
 

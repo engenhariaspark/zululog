@@ -96,6 +96,11 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - Previsão até um país escolhido (sem indicativo).
 - Backup na nuvem: acha OneDrive/Google Drive/Dropbox do PC e liga a cópia extra com um clique.
 
+### 16. Segunda olhada no Log4OM 2.42.1 (17/12/2026)
+- ✅ feito na 0.33.0: filtros do cluster (modo, sem FT8/FT4, já trabalhados, indicativo e direção da antena), memórias de frequência e horário de silêncio dos alertas.
+- Falta: **mapa de propagação** (mapa-múndi colorido por banda), alerta para quem ainda não foi trabalhado no ano, desfazer no LazyLog, sol e lua no mapa.
+- Fora: concurso (N1MM), banco em rede, rádio por TCI.
+
 ### Fora (de propósito)
 - Log em rede (MySQL) — só se houver mais de uma estação.
 - App de celular — o usuário não tem interesse (12/12/2026).
