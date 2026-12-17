@@ -64,6 +64,27 @@ function strip(q: Qso): Omit<Qso, 'id'> {
 const nowIso = () => new Date().toISOString().slice(0, 19) + 'Z';
 const cutoffIso = () => new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString().slice(0, 19) + 'Z';
 
+/** Campos de texto e de número que o resto do programa usa sem conferir. */
+const TEXT = ['end', 'submode', 'rstSent', 'rstRcvd', 'name', 'qth', 'grid', 'comment', 'country', 'cont', 'qslSent', 'qslRcvd', 'lotwSent', 'lotwRcvd', 'eqslSent', 'eqslRcvd', 'stationCall', 'myGrid'];
+const NUMBER = ['freq', 'dxcc', 'cqz', 'ituz', 'txPwr'];
+
+/** QSO gravado por fora pode vir sem campos ou com o tipo errado (número no lugar de texto): aqui ele fica como o programa espera. */
+function normalize(q: Qso): Qso {
+  const o = { ...q } as unknown as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined);
+  for (const k of ['band', 'mode']) o[k] = text(o[k]) ?? '';
+  for (const k of TEXT) if (k in o && typeof o[k] !== 'string') o[k] = text(o[k]);
+  for (const k of NUMBER)
+    if (k in o && typeof o[k] !== 'number') {
+      const n = typeof o[k] === 'string' && o[k].trim() ? Number(o[k]) : NaN;
+      o[k] = Number.isFinite(n) ? n : undefined;
+    }
+  const x = o.extra;
+  const fields = x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [];
+  o.extra = Object.fromEntries(fields.map(([k, v]) => [k, text(v)]).filter(([, v]) => v !== undefined));
+  return o as unknown as Qso;
+}
+
 /**
  * Linhas do banco → QSOs. Uma linha estragada fica de fora (o número vai para `skipped`)
  * em vez de impedir o log inteiro de abrir; ela continua no arquivo e nos backups.
@@ -75,7 +96,7 @@ export function readRows(rows: { id: number; data: string }[], skipped: number[]
     try {
       const q = JSON.parse(r.data) as Qso;
       if (!q || typeof q !== 'object' || typeof q.call !== 'string' || typeof q.start !== 'string') throw new Error('sem indicativo/data');
-      out.push({ ...q, id: r.id });
+      out.push({ ...normalize(q), id: r.id });
     } catch {
       skipped.push(r.id);
     }

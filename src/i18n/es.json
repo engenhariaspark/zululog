@@ -1884,5 +1884,8 @@
  "Ionosfera": "Ionosfera",
  "Onda terrestre": "Onda terrestre",
  "Visada direta": "Línea de vista",
- "Internet (EchoLink…)": "Internet (EchoLink…)"
+ "Internet (EchoLink…)": "Internet (EchoLink…)",
+ "{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.": "{0}: el log no está abierto; no descargué nada. Cierre y abra ZuluLog.",
+ "LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "LoTW: el archivo llegó incompleto ({0} de {1} registros, {2} QSOs actualizados). La próxima búsqueda empieza en la misma fecha; intente de nuevo.",
+ "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} que ya estaban en el log recibieron el satélite que indica el archivo"
 }

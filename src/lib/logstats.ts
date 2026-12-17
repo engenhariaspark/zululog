@@ -118,8 +118,11 @@ export function byCountry(log: Qso[], top: number, other: string): Bar[] {
     names.set(k, m.set(c, (m.get(c) ?? 0) + 1));
   }
   const label = (k: string) => [...(names.get(k) ?? [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0]?.[0] ?? `DXCC ${k}`;
+  // dois países com o mesmo nome (os dois Congos) continuam duas barras, cada uma com o seu número
+  const used = new Map<string, number>();
+  for (const k of n.keys()) used.set(label(k), (used.get(label(k)) ?? 0) + 1);
   const out = new Map<string, number>();
-  for (const [k, v] of n) out.set(label(k), (out.get(label(k)) ?? 0) + v);
+  for (const [k, v] of n) out.set(used.get(label(k))! > 1 ? `${label(k)} (${/^\d+$/.test(k) ? 'DXCC ' : ''}${k})` : label(k), v);
   return ranked(out, top, other);
 }
 

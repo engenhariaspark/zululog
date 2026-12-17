@@ -493,10 +493,12 @@ class AppState {
    */
   async changeLog(fn: (log: Qso[]) => Qso[], history = true): Promise<Qso[]> {
     return this.locked(async () => {
+      // sem o log aberto, "nada a mudar" seria mentira: quem chamou acharia que deu certo
+      const store = this.need();
       const outs = new Map<number, Qso>();
       for (const q of fn(this.log)) if (q.id !== undefined && this.current(q.id)) outs.set(q.id, q);
       if (!outs.size) return [];
-      await this.need().updateMany([...outs.values()], history);
+      await store.updateMany([...outs.values()], history);
       this.log = this.log.map((x) => (x.id !== undefined && outs.get(x.id)) || x).sort((a, b) => a.start.localeCompare(b.start));
       return [...outs.values()];
     });
@@ -742,7 +744,7 @@ class AppState {
       valid.push(this.fillEntity(q));
     }
     let plan = importPlan(this.log, valid);
-    if (plan.fresh.length || plan.named.length) {
+    if (plan.fresh.length || plan.named.length || plan.sat.length) {
       // cópia antes: um arquivo errado (log de outra pessoa) entra com milhares de QSOs
       if (this.store.backupTo) {
         try {
@@ -757,9 +759,10 @@ class AppState {
         await this.locked(async () => {
           // de novo na vez de gravar: outro QSO (ou outra importação) pode ter entrado durante o backup
           plan = importPlan(this.log, valid);
-          if (plan.named.length) await store.updateMany(plan.named);
+          const changed = [...plan.named, ...plan.sat];
+          if (changed.length) await store.updateMany(changed);
           if (plan.fresh.length) this.log = await store.addMany(plan.fresh);
-          else if (plan.named.length) this.log = await store.all();
+          else if (changed.length) this.log = await store.all();
         });
       } catch (e) {
         // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
@@ -772,11 +775,12 @@ class AppState {
         return;
       }
     }
-    const { fresh, named, dups } = plan;
+    const { fresh, named, sat, dups } = plan;
     const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (named.length) parts.push(t('{0} que estavam como DATA ganharam o modo certo', named.length));
     if (dups) parts.push(t('{0} já estavam no log', dups));
+    if (sat.length) parts.push(t('{0} que já estavam no log ganharam o satélite que o arquivo informa', sat.length));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
     if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));
     if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));
@@ -784,7 +788,7 @@ class AppState {
     if (badZones.length) parts.push(t('{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}', badZones.length, badZones.slice(0, 5).join(', ') + (badZones.length > 5 ? '…' : '')));
     if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));
     if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
-    this.notify(parts.join(' · '), fresh.length || named.length || !(bad || badZones.length) ? 'ok' : 'erro');
+    this.notify(parts.join(' · '), fresh.length || named.length || sat.length || !(bad || badZones.length) ? 'ok' : 'erro');
   }
 
   async exportAdif() {

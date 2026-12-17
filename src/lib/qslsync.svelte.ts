@@ -17,6 +17,7 @@ import {
   eqslResult,
   eqslSettle,
   eqslWhen,
+  lotwCount,
   parseConfirmations,
   type Confirmation,
   type QslService,
@@ -54,6 +55,7 @@ import {
 } from './online';
 import type { UpSvc } from './autosync';
 import { currentLogFile } from './logfile';
+import { textHash } from './text';
 import { LOCALE, t } from './i18n';
 
 const KEY = 'zululog.qsl';
@@ -172,7 +174,7 @@ class QslSync {
   private sinceKey(s: QslService): string {
     const c = this.cfg;
     const account =
-      s === 'lotw' ? c.lotwUser.trim().toUpperCase() : s === 'eqsl' ? `${c.eqslUser.trim().toUpperCase()}/${c.eqslNick.trim()}` : c.qrzlogKey.trim().slice(-6);
+      s === 'lotw' ? c.lotwUser.trim().toUpperCase() : s === 'eqsl' ? `${c.eqslUser.trim().toUpperCase()}/${c.eqslNick.trim()}` : 'h' + textHash(c.qrzlogKey.trim());
     return [s, account, currentLogFile()].join('|');
   }
   since(s: QslService): string {
@@ -622,6 +624,7 @@ class QslSync {
   }
 
   async downloadQrz(all = false) {
+    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.', 'QRZ'), 'erro');
     if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-down';
     try {
@@ -787,6 +790,7 @@ class QslSync {
   }
 
   async downloadLotw(all = false) {
+    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.', 'LoTW'), 'erro');
     if (!this.cfg.lotwUser || !this.cfg.lotwPassword) return this.say(t('LoTW: informe usuário e senha do site do LoTW.'), 'erro');
     this.busy = 'lotw-down';
     try {
@@ -805,6 +809,12 @@ class QslSync {
       if (/<APP_LoTW_NUMREC/i.test(text) && !/<APP_LoTW_EOF>/i.test(text)) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
       const confs = parseConfirmations(text, 'lotw');
       const { changed, unmatched } = await this.applyConfs(confs, 'lotw');
+      // o que chegou inteiro vale, mas faltou registro: a próxima busca começa da mesma data
+      const said = lotwCount(text);
+      if (said && said.got < said.want) {
+        this.say(t('LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.', said.got, said.want, changed), 'erro');
+        return;
+      }
       this.setSince(key, day);
       this.say(
         t('LoTW: {0} confirmações recebidas, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente no log', unmatched) : ''),
@@ -920,6 +930,7 @@ class QslSync {
   }
 
   async downloadEqsl(all = false) {
+    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.', 'eQSL'), 'erro');
     if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-down';
     try {

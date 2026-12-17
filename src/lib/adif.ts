@@ -298,30 +298,47 @@ export class DupIndex {
   }
 }
 
-/** O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo e os que já estavam. */
-export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; dups: number } {
+/** O QSO do log com o satélite que só o repetido informa; undefined se ele não traz nada de novo. */
+function withSat(cur: Qso, q: Qso): Qso | undefined {
+  if (q.extra?.PROP_MODE?.trim().toUpperCase() !== 'SAT' && !q.extra?.SAT_NAME) return undefined;
+  const add: Record<string, string> = {};
+  for (const [k, v] of Object.entries({ PROP_MODE: 'SAT', SAT_NAME: q.extra.SAT_NAME, SAT_MODE: q.extra.SAT_MODE })) if (v && !cur.extra?.[k]) add[k] = v;
+  return Object.keys(add).length ? { ...cur, extra: { ...cur.extra, ...add } } : undefined;
+}
+
+/** O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que já estavam. */
+export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number } {
   const idx = new DupIndex(log);
   const fresh: Qso[] = [];
   const named: Qso[] = [];
+  const sat: Qso[] = [];
   let dups = 0;
+  /** Troca o QSO onde ele estiver; se ainda era o do log, entra em `list`. */
+  const swap = (old: Qso, out: Qso, list: Qso[]) => {
+    idx.replace(old, out);
+    for (const l of [fresh, named, sat]) {
+      const at = l.indexOf(old);
+      if (at >= 0) return void (l[at] = out);
+    }
+    list.push(out);
+  };
   for (const q of incoming) {
-    if (idx.find(q)) {
+    const had = idx.find(q);
+    if (had) {
+      const out = withSat(had, q);
+      if (out) swap(had, out, sat);
       dups++;
       continue;
     }
     const v = idx.vague(q);
     if (v) {
       const out: Qso = { ...v, mode: q.mode, submode: q.submode };
-      idx.replace(v, out);
-      const at = v.id === undefined ? fresh.indexOf(v) : -1;
-      if (at >= 0) {
-        fresh[at] = out;
-        dups++;
-      } else named.push(out);
+      if (fresh.includes(v)) dups++;
+      swap(v, withSat(out, q) ?? out, named);
       continue;
     }
     idx.add(q);
     fresh.push(q);
   }
-  return { fresh, named, dups };
+  return { fresh, named, sat, dups };
 }

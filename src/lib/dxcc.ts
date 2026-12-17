@@ -138,6 +138,10 @@ export class CtyDb {
     return undefined;
   }
 
+  private byPrefix(s: string): Alias | undefined {
+    return this.longest(KG4_US.test(s) ? 'K4' : s);
+  }
+
   /** Parte do indicativo que define o país (ex.: PY8/PR8EP → PY8; W1ABC/4 → W4ABC). */
   static basePart(call: string): string | undefined {
     const parts = call.split('/').filter(Boolean);
@@ -170,11 +174,11 @@ export class CtyDb {
     if (!a) {
       const base = CtyDb.basePart(call);
       if (!base) return undefined;
-      a = this.exact.get(base) ?? this.longest(KG4_US.test(base) ? 'K4' : base);
+      a = this.exact.get(base) ?? this.byPrefix(base);
       // sufixo que não é país nenhum (/5 fora das áreas, /TEST…): vale o indicativo
       if (!a) {
         const main = call.split('/').reduce((x, y) => (y.length > x.length ? y : x), '');
-        if (main !== base) a = this.exact.get(main) ?? this.longest(main);
+        if (main !== base) a = this.exact.get(main) ?? this.byPrefix(main);
       }
     }
     if (!a) return undefined;

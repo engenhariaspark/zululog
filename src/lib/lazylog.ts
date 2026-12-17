@@ -121,8 +121,8 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
       }
       if (/^\d+\.\d+$/.test(tok)) {
         const f = Number(tok);
-        // 14.205 = MHz; 14205.0 = kHz
-        const mhz = toMhz(f);
+        // 14.205 = MHz; 14205.0 = kHz; 10136.27 depois de "3cm" = MHz
+        const mhz = toMhz(f, band);
         const b = bandOf(mhz);
         if (!b) {
           err = t('frequência fora das bandas: {0}', tok);

@@ -76,6 +76,7 @@ describe('0.31.16: segunda varredura', () => {
   });
   it('busca do QRZ na virada do dia guarda o dia do pedido', async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 11, 10, 23, 59, 50), toFake: ['Date'] });
+    (app as any).store = {}; // só com o log aberto a busca vale
     (qsl as any).cfg.qrzlogKey = 'AAAA-BBBB';
     (qsl as any).qrzApi = async () => { vi.setSystemTime(Date.UTC(2026, 11, 11, 0, 0, 20)); return { RESULT: 'FAIL', COUNT: '0' }; };
     await qsl.downloadQrz();

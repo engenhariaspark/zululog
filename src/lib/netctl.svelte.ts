@@ -34,7 +34,7 @@ export interface NetInfo {
   started: string;
   /** A estação como estava ao começar: trocar de perfil depois não muda quem fez a rodada. */
   station?: { call: string; grid: string; txPwr: number; extra: Record<string, string> };
-  /** Banda de quando começou, se a frequência não disser. */
+  /** Banda da frequência; se ela não disser, a de quando começou. */
   band?: string;
 }
 
@@ -60,16 +60,22 @@ class NetControl {
     localStorage.setItem(KEY, JSON.stringify({ info: $state.snapshot(this.info), list: $state.snapshot(this.list) }));
   }
   persist() {
-    this.info.freq = mhzText(this.info.freq);
+    // 10136,27 é 3 cm em MHz ou 30 m em kHz: quem diz é a banda
+    const band = this.info.band ?? app.draft.band;
+    this.info.freq = mhzText(this.info.freq, band);
+    const typed = bandOf(typedMhz(this.info.freq, band) ?? undefined);
+    if (typed) this.info.band = typed;
     this.save();
   }
 
   start() {
     this.info.started = new Date().toISOString().slice(0, 19) + 'Z';
+    // frequência que ficou da rodada anterior: vale a banda dela, não a do rádio agora
+    const kept = this.info.freq ? this.info.band : undefined;
     if (!this.info.freq && app.draft.freq) this.info.freq = app.draft.freq;
     if (!this.info.mode) this.info.mode = app.draft.mode;
     this.info.station = stationNow();
-    this.info.band = app.draft.band;
+    this.info.band = bandOf(typedMhz(this.info.freq, kept ?? app.draft.band) ?? undefined) ?? app.draft.band;
     this.save();
   }
 
@@ -143,8 +149,9 @@ class NetControl {
 
   /** O QSO de um participante (quem não saiu sem falar conta igual: entrou na frequência). */
   private toQso(c: CheckIn): Qso {
-    const freq = typedMhz(this.info.freq) ?? undefined;
-    const band = bandOf(freq) ?? this.info.band ?? app.draft.band;
+    const ctx = this.info.band ?? app.draft.band;
+    const freq = typedMhz(this.info.freq, ctx) ?? undefined;
+    const band = bandOf(freq) ?? ctx;
     const st = this.info.station?.call ? this.info.station : stationNow();
     const mode = this.info.mode || 'SSB';
     const rst = defaultRst(mode);
@@ -195,7 +202,7 @@ class NetControl {
 
   clear() {
     this.list = [];
-    this.info = { ...this.info, started: '', station: undefined, band: undefined };
+    this.info = { ...this.info, started: '', station: undefined };
     this.save();
   }
 }

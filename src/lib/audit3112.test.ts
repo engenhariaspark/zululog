@@ -199,6 +199,7 @@ describe('download do LoTW', () => {
     await qsl.downloadLotw();
     expect(qsl.log[0].kind).toBe('erro');
     expect(qsl.since('lotw')).toBe('');
+    (app as unknown as { store: unknown }).store = {}; // só com o log aberto a busca vale
     net.reply = async () => new Response('x<APP_LoTW_NUMREC:1>0<eoh><APP_LoTW_EOF>');
     await qsl.downloadLotw();
     expect(qsl.log[0].kind).toBe('ok');

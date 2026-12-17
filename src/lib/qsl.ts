@@ -85,6 +85,14 @@ export interface Confirmation {
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
+/** Quantos registros o LoTW diz que mandou e quantos chegaram inteiros; undefined se ele não diz. */
+export function lotwCount(adif: string): { want: number; got: number } | undefined {
+  const want = /<APP_LoTW_NUMREC:\d+(?::[^>]*)?>\s*(\d+)/i.exec(adif)?.[1];
+  if (want === undefined) return undefined;
+  const body = adif.slice(adif.search(/<eoh>/i) + 5);
+  return { want: Number(want), got: (body.match(/<eor>/gi) ?? []).length };
+}
+
 export function parseConfirmations(adif: string, which: QslService): Confirmation[] {
   const out: Confirmation[] = [];
   for (const r of parseAdif(adif).records) {

@@ -1886,5 +1886,8 @@
  "Ionosfera": "Ionosphere",
  "Onda terrestre": "Ground wave",
  "Visada direta": "Line of sight",
- "Internet (EchoLink…)": "Internet (EchoLink…)"
+ "Internet (EchoLink…)": "Internet (EchoLink…)",
+ "{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.": "{0}: the log is not open; nothing was downloaded. Close and reopen ZuluLog.",
+ "LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "LoTW: the file came incomplete ({0} of {1} records, {2} QSOs updated). The next search starts from the same date; try again.",
+ "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} already in the log got the satellite given in the file"
 }
