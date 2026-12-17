@@ -984,6 +984,15 @@ pub(crate) fn connect_host(addr: &str) -> Result<TcpStream, String> {
     Err(last)
 }
 
+/// Endereço para mandar UDP por um soquete IPv4. "localhost" vira primeiro ::1 no Windows, que esse
+/// soquete não alcança.
+pub(crate) fn udp_v4(addr: &str) -> Result<std::net::SocketAddr, String> {
+    std::net::ToSocketAddrs::to_socket_addrs(addr)
+        .map_err(|e| format!("endereço inválido: {e}"))?
+        .find(|a| a.is_ipv4())
+        .ok_or_else(|| format!("{addr} não tem endereço IPv4"))
+}
+
 /// Texto que o manipulador do rádio aceita. Os prossinais "<SK>" não vão crus: o Icom recusa o
 /// "<" (e a mensagem inteira), e o K3 entra em TX TEST até o ">". No Icom "^" junta as letras;
 /// nos outros elas saem separadas. O que não é Morse sai (um ";" cortaria o comando "KY").

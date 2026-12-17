@@ -3,14 +3,14 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
-  import { clublogPending, clublogSent, eqslPending, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogPending, qrzlogSent } from '../lib/online';
+  import { clublogSent, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogPending, qrzlogSent } from '../lib/online';
   import { autosync } from '../lib/autosync.svelte';
   import { UP_LABEL, type DownSvc, type UpSvc } from '../lib/autosync';
 
   const UPS = Object.keys(UP_LABEL) as UpSvc[];
   const DOWNS: [DownSvc, string][] = [['lotw', 'LoTW'], ['eqsl', 'eQSL'], ['qrz', 'QRZ.com']];
   const wl = $derived({ pend: app.log.filter((q) => !qsl.weblogSent(q)).length, sent: app.log.filter((q) => qsl.weblogSent(q)).length });
-  const hl = $derived({ pend: app.log.filter((q) => !hrdlogSent(q)).length, sent: app.log.filter(hrdlogSent).length });
+  const hl = $derived({ pend: qsl.pendingHrdlog().length, sent: app.log.filter(hrdlogSent).length });
   function flip<T>(list: T[], v: T, on: boolean): T[] {
     return on ? [...new Set([...list, v])] : list.filter((x) => x !== v);
   }
@@ -46,13 +46,13 @@
   const certDates = $derived(qsl.certs.map((c) => `${c.call}: ${fmt(c.from)} a ${fmt(c.to)}`).join('; '));
   const lotwAgain = $derived(qsl.sentNoConf().length);
   const eqsl = $derived({
-    pend: app.log.filter(eqslPending).length,
+    pend: qsl.pendingEqsl().length,
     sent: app.log.filter((q) => q.eqslSent === 'Y').length,
     conf: app.log.filter((q) => q.eqslRcvd === 'Y').length,
   });
 
   const club = $derived({
-    pend: app.log.filter(clublogPending).length,
+    pend: qsl.pendingClublog().length,
     sent: app.log.filter(clublogSent).length,
   });
   const qrz = $derived({
@@ -72,6 +72,15 @@
   }
   const fmt = (d: string) => (d ? d.split('-').reverse().join('/') : t('nunca'));
 </script>
+
+{#snippet others(s: 'eqsl' | 'clublog' | 'hrdlog')}
+  {@const n = qsl.left(s)}
+  {#if n.length}
+    <p class="note out">
+      {t('{0} QSOs ficam de fora: foram feitos com outro indicativo seu ({1}), e esta conta é de {2}. Para mandá-los, use a conta deles.', n.length, [...new Set(n.map((q) => (q.stationCall || app.station.call).toUpperCase()))].slice(0, 4).join(', '), qsl.accountCall(s))}
+    </p>
+  {/if}
+{/snippet}
 
 <section class="panel sync">
   <div class="cols">
@@ -145,6 +154,7 @@
         <button onclick={() => qsl.downloadEqsl()} disabled={!!qsl.busy}>{qsl.busy === 'eqsl-down' ? t('Baixando…') : t('Baixar cartões')}</button>
         <button class="ghost small" onclick={() => qsl.downloadEqsl(true)} disabled={!!qsl.busy} title={t('Baixa todos os cartões')}>{t('Tudo')}</button>
       </div>
+      {@render others('eqsl')}
       <p class="note">{t('Última busca: {0}. eQSL vale para WAZ, WAC e WPX; para DXCC e WAS só LoTW ou cartão de papel.', fmt(qsl.since('eqsl')))}</p>
     </div>
 
@@ -173,9 +183,10 @@
           </button>
         {/if}
       </div>
+      {@render others('clublog')}
       {#if qsl.cfg.clublogStop}
         <p class="note stop">{t('Parado: {0}. Troque o token ou o indicativo para tentar de novo.', qsl.cfg.clublogStop)}</p>
-      {:else if qsl.cfg.clublogWait > Date.now()}
+      {:else if qsl.clublogWaiting}
         <p class="note stop">{t('Esperando o limite do Club Log até {0}Z.', new Date(qsl.cfg.clublogWait).toISOString().slice(11, 16))}</p>
       {/if}
       <p class="note">
@@ -249,6 +260,7 @@
           <button class="primary" onclick={() => qsl.uploadHrdlog()} disabled={!!qsl.busy || !hl.pend}>{t('Enviar {0} QSOs', hl.pend)}</button>
         {/if}
       </div>
+      {@render others('hrdlog')}
       <p class="note">{t('O código de envio (Upload Code) chega por e-mail ao se cadastrar no Ham365 (antigo HRDlog.net). Quem já tinha conta no HRDlog usa o mesmo código.')}</p>
     </div>
 

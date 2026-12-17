@@ -145,16 +145,26 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
     let main = src == "main";
     let state = |connected: bool, error: Option<String>| ClusterState { source: src.clone(), connected, host: host.clone(), error };
     while !stop.load(Ordering::Relaxed) {
-        let addr = match host.to_socket_addrs().ok().and_then(|mut a| a.next()) {
-            Some(a) => a,
-            None => {
+        // todos os endereços do nome, IPv4 primeiro: o cluster pode só atender num deles
+        let mut addrs: Vec<_> = host.to_socket_addrs().map(|a| a.collect()).unwrap_or_default();
+        addrs.sort_by_key(|a| !a.is_ipv4());
+        let mut conn = Err(String::new());
+        for a in &addrs {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            conn = TcpStream::connect_timeout(a, Duration::from_secs(8)).map_err(|e| e.to_string());
+            if conn.is_ok() {
+                break;
+            }
+        }
+        let mut sock = match conn {
+            Ok(s) => s,
+            Err(_) if addrs.is_empty() => {
                 emit_state(state(false, Some(format!("não achei o endereço {host}"))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
-        };
-        let mut sock = match TcpStream::connect_timeout(&addr, Duration::from_secs(8)) {
-            Ok(s) => s,
             Err(e) => {
                 emit_state(state(false, Some(format!("não conectou em {host}: {e}"))));
                 wait(&stop, Duration::from_secs(15));

@@ -1,6 +1,6 @@
 [package]
 name = "zululog"
-version = "0.31.18"
+version = "0.31.19"
 description = "ZuluLog â€” lightweight ham radio logger"
 authors = ["Edimilson Pereira de Lucena PR8EP"]
 license = "GPL-3.0-or-later"
@@ -16,6 +16,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+# conferir o backup antes de voltar (a mesma versão que o plugin-sql usa)
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-http = "2"

@@ -48,10 +48,11 @@ export function fmtMhz(mhz: number | undefined): string {
 /**
  * Frequência escrita sem dizer a unidade: MHz ("14.074") ou kHz ("14074"). Um número grande é kHz,
  * a não ser que só caia numa banda de micro-ondas em MHz ("2400.05", "10489.6") ou que a banda já escolhida
- * seja a dele em MHz: 10136 com 3 cm é 10136 MHz, não 10,136 MHz.
+ * seja a dele em MHz: 10136 com 3 cm é 10136 MHz, não 10,136 MHz. O pequeno é MHz, menos o que só existe em kHz (475, 137).
  */
 export function toMhz(n: number, band?: string): number {
-  if (n <= 1000 || (band && bandOf(n) === band)) return n;
+  if (band && bandOf(n) === band) return n;
+  if (n <= 1000) return !bandOf(n) && bandOf(n / 1000) ? n / 1000 : n;
   return !bandOf(n / 1000) && bandOf(n) ? n : n / 1000;
 }
 
@@ -140,4 +141,31 @@ export function rigModeFor(mode: string, mhz: number): string | undefined {
   if (up === 'USB' || up === 'LSB' || up === 'AM' || up === 'FM' || up === 'CW') return up;
   if (up === 'DIGITALVOICE') return undefined;
   return modeGroup(up) === 'DIGI' ? 'DATA-U' : undefined;
+}
+
+const sameGroup = (a: string, b: string) => modeGroup(a) === modeGroup(b);
+/** Modos do ADIF que têm variações com o nome deles na frente (JT65B, OLIVIA 8/250…): sem dizer qual, serve para todas. */
+const FAMILY = /^(CHIP|DOMINO|HELL|ISCAT|JT4|JT9|JT65|MFSK|MT63|OLIVIA|OPERA|PSK|QRA64|ROS|RTTY|THOR|THRB|V4)$/;
+/**
+ * Os dois modos podem ser o mesmo QSO? Iguais, ou um deles só diz a família: DATA serve para qualquer digital, MFSK para
+ * FT4, PSK para PSK31, JT65 para JT65B. Nomes parecidos não bastam: PSK31 e QPSK31, FST4 e FST4W são outros modos.
+ */
+export function modesAgree(a: string, b: string): boolean {
+  // BPSK31 é só outro nome do PSK31
+  const [x, y] = [a, b].map((m) => m.trim().toUpperCase().replace(/^BPSK(?=\d)/, 'PSK').replace(/^D-STAR$/, 'DSTAR').replace(/^FUSION$/, 'C4FM'));
+  if (!sameGroup(x, y)) return false;
+  if (x === y) return true;
+  const voice = /^(SSB|USB|LSB)$/;
+  // a banda lateral anotada errada é comum, e o LoTW e o eQSL só guardam SSB
+  if (voice.test(x) && voice.test(y)) return true;
+  const fam = (f: string, o: string) => /^(DATA|DIGI(TAL)?)$/.test(f) || toAdifMode(o).mode === f || (FAMILY.test(f) && o.startsWith(f));
+  // "voz digital" sem dizer qual serve para D-STAR, C4FM, DMR…
+  if ((x === 'DIGITALVOICE' && DIGITAL_VOICE.test(y)) || (y === 'DIGITALVOICE' && DIGITAL_VOICE.test(x))) return true;
+  return modeGroup(x) === 'DIGI' && (fam(x, y) || fam(y, x));
+}
+
+/** Os dois QSOs dizem o submodo, e são submodos diferentes (JT65A e JT65B, DMR e C4FM)? USB e LSB não contam. */
+export function submodesClash(a: { submode?: string }, b: { submode?: string }): boolean {
+  const [x, y] = [a, b].map((q) => (q.submode ?? '').trim());
+  return !!x && !!y && !modesAgree(x, y);
 }

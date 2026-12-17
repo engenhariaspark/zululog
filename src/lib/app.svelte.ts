@@ -8,6 +8,7 @@ import { isTauri } from './store';
 
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { keepStatus, rebaseQso, sameContact } from './qsodiff';
+import { httpGo } from './nethttp';
 import { DupIndex, dupKey, importPlan, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
@@ -214,6 +215,8 @@ class AppState {
 
   /** Backup antes de algo arriscado (atualizar, apagar em lote). Dá erro se a cópia falhar. */
   async backupBefore(): Promise<void> {
+    // sem o log aberto não há de onde copiar: quem chamou precisa saber que não há backup
+    if (!this.store && isTauri()) throw new Error(t('o log não está aberto'));
     if (this.store?.backupTo) await db.backupNow(this.store.backupTo.bind(this.store), true);
   }
 
@@ -814,10 +817,9 @@ class AppState {
     }
     this.ctyUpdating = true;
     try {
-      const { fetch } = await import('@tauri-apps/plugin-http');
-      const r = await fetch(CTY_URL, { headers: { 'User-Agent': 'ZuluLog' } });
+      const r = await httpGo(CTY_URL, { headers: { 'User-Agent': 'ZuluLog' } }, 180_000);
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-      const text = await r.text();
+      const text = r.text;
       const db = CtyDb.parse(text);
       if (db.size < 300) throw new Error(t('o arquivo baixado não parece a base de países'));
       const today = new Date().toISOString().slice(0, 10);

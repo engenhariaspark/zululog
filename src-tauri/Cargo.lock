@@ -6370,13 +6370,14 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zululog"
-version = "0.31.18"
+version = "0.31.19"
 dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
  "serialport",
  "socket2 0.5.10",
+ "sqlx",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

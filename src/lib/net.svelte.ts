@@ -1,4 +1,5 @@
 /** DX Cluster, consulta QRZ/HamQTH e backup do banco: estado e configurações. */
+import { httpGo } from './nethttp';
 import { isTauri } from './store';
 import { addSpot, CLUSTERS, toSpotItem, type SpotItem } from './spots';
 import { backupSubdir, currentLogFile } from './logfile';
@@ -160,10 +161,9 @@ export const cluster = new ClusterStore();
 const LOOKUP_KEY = 'zululog.lookup';
 
 async function httpGet(url: string): Promise<string> {
-  const { fetch } = await import('@tauri-apps/plugin-http');
-  const r = await fetch(url, { headers: { 'User-Agent': 'ZuluLog' } });
+  const r = await httpGo(url, { headers: { 'User-Agent': 'ZuluLog' } }, 30_000, true);
   if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-  return r.text();
+  return r.text;
 }
 
 class LookupStore {
@@ -208,6 +208,7 @@ class LookupStore {
   async lookup(call: string): Promise<CallData | undefined> {
     const my = ++this.seq;
     if (!this.active || call.length < 3) {
+      this.loading = false; // a consulta anterior, se houver, não vale mais
       this.data = undefined;
       this.error = '';
       return undefined;

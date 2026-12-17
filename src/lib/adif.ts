@@ -1,6 +1,6 @@
 /** Leitura e gravação de ADIF (.adi). Preserva todos os campos, inclusive os desconhecidos. */
 import type { Qso } from './types';
-import { bandOf, modeGroup, fromAdifMode, toAdifMode } from './bands';
+import { bandOf, modeGroup, fromAdifMode, submodesClash, toAdifMode } from './bands';
 
 export type AdifRecord = Record<string, string>;
 
@@ -241,9 +241,9 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
   return lines.join('\n') + '\n';
 }
 
-/** Chave do QSO recém-chegado de outro programa: indicativo, data/hora (minuto), banda e modo. */
-export function dupKey(q: Pick<Qso, 'call' | 'start' | 'band' | 'mode'>): string {
-  return `${q.call}|${q.start.slice(0, 16)}|${q.band}|${q.mode}`;
+/** Chave do QSO recém-chegado de outro programa: indicativo, data/hora (minuto), banda, modo e o seu indicativo. */
+export function dupKey(q: Pick<Qso, 'call' | 'start' | 'band' | 'mode' | 'stationCall'>): string {
+  return `${q.call}|${q.start.slice(0, 16)}|${q.band}|${q.mode}|${(q.stationCall ?? '').trim().toUpperCase()}`;
 }
 
 /** Feitos com indicativos seus diferentes (PR8EP e PR8EP/P) são dois QSOs; se um deles não diz, pode ser o mesmo. */
@@ -252,7 +252,22 @@ const sameStation = (a: Qso, b: Qso): boolean => {
   return !x || !y || x === y;
 };
 
-/** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo e estação. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
+/** Propagação ou satélite diferentes são dois QSOs. Se um deles não diz, pode ser o mesmo (digitado à mão, e depois chega do WSJT-X). */
+const sameSat = (a: Qso, b: Qso): boolean => {
+  const [x, y] = [a, b].map((q) => ({
+    prop: (q.extra?.PROP_MODE ?? '').trim().toUpperCase() || (q.extra?.SAT_NAME ? 'SAT' : ''),
+    sat: (q.extra?.SAT_NAME ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+  }));
+  if (x.prop && y.prop && x.prop !== y.prop && (x.prop === 'SAT' || y.prop === 'SAT')) return false;
+  if (!x.sat || !y.sat || x.sat === y.sat) return true;
+  // nomes diferentes ("AO-91" e "RADFXSAT") só são o mesmo contato se a hora bate até o segundo
+  return a.start.slice(0, 19) === b.start.slice(0, 19) && a.start.slice(17, 19) !== '00';
+};
+
+/** Pode ser o mesmo contato? (além de indicativo, minuto e banda) */
+const sameQso = (a: Qso, b: Qso) => sameStation(a, b) && sameSat(a, b) && !submodesClash(a, b);
+
+/** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
 export class DupIndex {
   private map = new Map<string, Qso[]>();
   private key(q: Qso) {
@@ -268,13 +283,13 @@ export class DupIndex {
     else this.map.set(k, [q]);
   }
   find(q: Qso): Qso | undefined {
-    const l = (this.map.get(this.key(q)) ?? []).filter((x) => sameStation(x, q));
+    const l = (this.map.get(this.key(q)) ?? []).filter((x) => sameQso(x, q));
     return l.find((x) => x.mode === q.mode) ?? (q.mode === 'DATA' ? l.find((x) => modeGroup(x.mode) === 'DIGI') : undefined);
   }
   /** O único QSO gravado só como "DATA" que pode ser este, agora com o modo certo. */
   vague(q: Qso): Qso | undefined {
     if (q.mode === 'DATA' || modeGroup(q.mode) !== 'DIGI') return undefined;
-    const l = (this.map.get(this.key(q)) ?? []).filter((x) => x.mode === 'DATA' && sameStation(x, q));
+    const l = (this.map.get(this.key(q)) ?? []).filter((x) => x.mode === 'DATA' && sameQso(x, q));
     return l.length === 1 ? l[0] : undefined;
   }
   replace(old: Qso, q: Qso) {

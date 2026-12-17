@@ -32,16 +32,19 @@ export const emptyAuto: AutoSettings = { onSave: [], every: [], everyMin: 30, do
 /** Espera depois de gravar, para juntar QSOs feitos em sequência num envio só. */
 export const SAVE_DELAY_MS = 20_000;
 
+/** Hora da última vez; no futuro = gravada com o relógio do PC adiantado, e não vale. */
+const past = (last: number, now: number) => (last > now ? 0 : last);
+
 /** Serviços cujo envio periódico venceu agora. */
 export function dueUploads(c: AutoSettings, now: number): UpSvc[] {
   if (!c.every.length || !(c.everyMin > 0)) return [];
-  return now - c.lastUp >= c.everyMin * 60_000 ? [...c.every] : [];
+  return now - past(c.lastUp, now) >= c.everyMin * 60_000 ? [...c.every] : [];
 }
 
 /** Serviços cuja busca de confirmações venceu agora. */
 export function dueDownloads(c: AutoSettings, now: number): DownSvc[] {
   if (!c.down.length || !(c.downHours > 0)) return [];
-  return now - c.lastDown >= c.downHours * 3_600_000 ? [...c.down] : [];
+  return now - past(c.lastDown, now) >= c.downHours * 3_600_000 ? [...c.down] : [];
 }
 
 /** O QSO entra no envio automático? (a partir da data escolhida) */
@@ -50,9 +53,9 @@ export function inAutoScope(c: Pick<AutoSettings, 'since'>, start: string): bool
 }
 
 /** Próximo horário (ms) de alguma tarefa da agenda, ou null se não tem agenda. */
-export function nextRun(c: AutoSettings): number | null {
+export function nextRun(c: AutoSettings, now = Date.now()): number | null {
   const t: number[] = [];
-  if (c.every.length && c.everyMin > 0) t.push(c.lastUp + c.everyMin * 60_000);
-  if (c.down.length && c.downHours > 0) t.push(c.lastDown + c.downHours * 3_600_000);
+  if (c.every.length && c.everyMin > 0) t.push(past(c.lastUp, now) + c.everyMin * 60_000);
+  if (c.down.length && c.downHours > 0) t.push(past(c.lastDown, now) + c.downHours * 3_600_000);
   return t.length ? Math.min(...t) : null;
 }

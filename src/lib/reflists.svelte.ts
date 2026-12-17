@@ -2,6 +2,7 @@
  * Listas oficiais baixadas (POTA, SOTA, WWFF): ficam no IndexedDB (são grandes demais para o
  * localStorage) e só são lidas quando a aba do diploma abre.
  */
+import { httpGo } from './nethttp';
 import { t } from './i18n';
 import { isTauri } from './store';
 import { REF_SOURCES, parseRefList, type RefListId } from './reflists';
@@ -61,17 +62,9 @@ class RefLists {
     this.busy = id;
     this.msg = t('Baixando a lista do {0}…', src.name);
     try {
-      let text: string;
-      if (isTauri()) {
-        const { fetch } = await import('@tauri-apps/plugin-http');
-        const r = await fetch(src.url, { headers: { 'User-Agent': 'ZuluLog' } });
-        if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-        text = await r.text();
-      } else {
-        const r = await fetch(src.url);
-        if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-        text = await r.text();
-      }
+      const r = await httpGo(src.url, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 300_000);
+      if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
+      const text = r.text;
       const rows = parseRefList(id, text);
       if (rows.length < 100) throw new Error(t('o arquivo baixado não parece a lista do {0}', src.name));
       await listPut(id, rows);

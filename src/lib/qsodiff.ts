@@ -1,4 +1,5 @@
 /** O que mudou entre duas versões de um QSO (histórico na janela Editar QSO). */
+import { submodesClash } from './bands';
 import type { Qso } from './types';
 
 export interface FieldChange {
@@ -61,10 +62,10 @@ const STATUS_EXTRA = /^(CLUBLOG_QSO_|QRZCOM_QSO_|HRDLOG_QSO_|LOTW_QSL|EQSL_QSL|E
 export function hasStatus(q: Qso): boolean {
   return [q.lotwRcvd, q.lotwSent, q.eqslRcvd, q.eqslSent, q.qslRcvd].some((v) => v === 'Y') || Object.keys(q.extra ?? {}).some((k) => STATUS_EXTRA.test(k));
 }
-/** É o mesmo contato? Indicativo, hora, banda, modo, estação ou satélite diferentes: o que foi enviado ou confirmado era outro. */
+/** É o mesmo contato? Indicativo, hora, banda, modo, submodo, estação ou satélite diferentes: o que foi enviado ou confirmado era outro. */
 export function sameContact(a: Qso, b: Qso): boolean {
   const k = (q: Qso) => [q.call, q.start, q.band, q.mode, q.stationCall ?? '', q.extra?.PROP_MODE ?? '', q.extra?.SAT_NAME ?? ''].join('|').toUpperCase();
-  return k(a) === k(b);
+  return k(a) === k(b) && !submodesClash(a, b);
 }
 
 /**

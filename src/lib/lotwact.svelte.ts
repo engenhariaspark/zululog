@@ -2,6 +2,7 @@
  * Lista de atividade do LoTW (data do último envio de cada indicativo), baixada da ARRL.
  * Fica no IndexedDB; depois de baixada uma vez, o programa atualiza sozinho a cada 7 dias.
  */
+import { httpGo } from './nethttp';
 import { t } from './i18n';
 import { isTauri } from './store';
 import { listDelete, listGet, listPut } from './idblists';
@@ -58,7 +59,8 @@ class LotwActivity {
       /* sem IndexedDB */
     }
     const age = this.meta ? (Date.now() - Date.parse(this.meta.date)) / 86_400_000 : 0;
-    if (isTauri() && age >= REFRESH_DAYS) void this.download(true);
+    // data no futuro: foi baixada com o relógio do PC adiantado
+    if (isTauri() && (age >= REFRESH_DAYS || age < -1)) void this.download(true);
   }
 
   async download(quiet = false) {
@@ -66,17 +68,9 @@ class LotwActivity {
     this.busy = true;
     if (!quiet) this.msg = t('Baixando a lista de usuários do LoTW…');
     try {
-      let text: string;
-      if (isTauri()) {
-        const { fetch } = await import('@tauri-apps/plugin-http');
-        const r = await fetch(LOTW_ACTIVITY_URL, { headers: { 'User-Agent': 'ZuluLog' } });
-        if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-        text = await r.text();
-      } else {
-        const r = await fetch(LOTW_ACTIVITY_URL);
-        if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-        text = await r.text();
-      }
+      const r = await httpGo(LOTW_ACTIVITY_URL, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 300_000);
+      if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
+      const text = r.text;
       const rows = parseLotwActivity(text);
       if (rows.length < 1000) throw new Error(t('o arquivo baixado não parece a lista do LoTW'));
       await listPut(KEY, rows);

@@ -2,6 +2,7 @@
  * Alertas do cluster (Cluster Alert): cada spot novo passa pelas regras; quem bate
  * toca som, pisca a barra de tarefas, entra na lista de alertas e (se quiser) vai ao Telegram.
  */
+import { httpGo } from './nethttp';
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
@@ -87,12 +88,11 @@ class AlertStore {
     const token = to.telegramToken.trim();
     const chat = to.telegramChat.trim();
     if (!token || !chat || !isTauri()) return;
-    const { fetch } = await import('@tauri-apps/plugin-http');
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const r = await httpGo(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chat, text: `ZuluLog ${app.station.call}: ${text}`, disable_web_page_preview: true }),
-    });
+    }, 30_000);
     if (!r.ok) throw new Error(t('o Telegram respondeu {0}', r.status));
   }
 

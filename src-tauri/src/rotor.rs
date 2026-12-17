@@ -309,11 +309,7 @@ struct Rotctld {
 
 impl Rotctld {
     fn dial(addr: &str) -> Result<(BufReader<TcpStream>, TcpStream), String> {
-        let sa = std::net::ToSocketAddrs::to_socket_addrs(addr)
-            .map_err(|e| format!("endereço inválido: {e}"))?
-            .next()
-            .ok_or("endereço inválido")?;
-        let w = TcpStream::connect_timeout(&sa, Duration::from_secs(3)).map_err(|e| format!("rotctld em {addr}: {e}"))?;
+        let w = crate::rig::connect_host(addr).map_err(|e| format!("rotctld em {addr}: {e}"))?;
         w.set_read_timeout(Some(Duration::from_secs(2))).ok();
         Ok((BufReader::new(w.try_clone().map_err(|e| e.to_string())?), w))
     }
@@ -404,7 +400,7 @@ pub(crate) fn parse_pst_el(s: &str) -> Option<f64> {
 
 struct Pst {
     sock: UdpSocket,
-    to: String,
+    to: std::net::SocketAddr,
     el: bool,
 }
 
@@ -472,7 +468,7 @@ fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
         "pst" => {
             let sock = UdpSocket::bind("0.0.0.0:12001").map_err(|e| format!("porta UDP 12001: {e}"))?;
             sock.set_read_timeout(Some(Duration::from_millis(800))).ok();
-            Ok(Box::new(Pst { sock, to: format!("{}:{}", cfg.host, if cfg.tcp_port == 4533 { 12000 } else { cfg.tcp_port }), el: cfg.elevation }))
+            Ok(Box::new(Pst { sock, to: crate::rig::udp_v4(&format!("{}:{}", cfg.host.trim(), if cfg.tcp_port == 4533 { 12000 } else { cfg.tcp_port }))?, el: cfg.elevation }))
         }
         k => Err(format!("rotor desconhecido: {k}")),
     }

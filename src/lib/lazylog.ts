@@ -8,6 +8,7 @@
  *   07 pu8xyz               só os minutos: 13:07 (a hora vem da linha de cima)
  *   7.074 ft8 1320 lu1aaa -10 -12
  */
+import { t } from './i18n';
 import { BANDS, bandOf, defaultRst, modeDef, MODES, toMhz } from './bands';
 import type { Qso } from './types';
 
@@ -105,7 +106,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
       if (tok0.startsWith('#')) {
         const g = tok0.slice(1);
         if (/^[A-R]{2}\d{2}([A-X]{2})?$/i.test(g)) grid = g.slice(0, 2).toUpperCase() + g.slice(2, 4) + g.slice(4).toLowerCase();
-        else err = `grid inválido: ${g}`;
+        else err = t('grid inválido: {0}', g);
         continue;
       }
       if (BAND_SET.has(low)) {
@@ -124,7 +125,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
         const mhz = toMhz(f);
         const b = bandOf(mhz);
         if (!b) {
-          err = `frequência fora das bandas: ${tok}`;
+          err = t('frequência fora das bandas: {0}', tok);
           continue;
         }
         freq = mhz;
@@ -135,7 +136,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
         const h = Number(tok.slice(0, 2));
         const m = Number(tok.slice(2));
         if (h > 23 || m > 59) {
-          err = `hora inválida: ${tok}`;
+          err = t('hora inválida: {0}', tok);
           continue;
         }
         if (hh >= 0 && h * 60 + m < hh * 60 + mm - 12 * 60) date = nextDay(date);
@@ -147,7 +148,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
       if (/^\d{1,2}$/.test(tok) && !call && !timeSet) {
         const m = Number(tok);
         if (m > 59 || hh < 0) {
-          err = hh < 0 ? 'falta a hora completa (ex.: 1305) antes dos minutos' : `minuto inválido: ${tok}`;
+          err = hh < 0 ? t('falta a hora completa (ex.: 1305) antes dos minutos') : t('minuto inválido: {0}', tok);
           continue;
         }
         if (m < mm) {
@@ -166,7 +167,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
         reports.push(tok);
         continue;
       }
-      err = `não entendi "${tok0}"`;
+      err = t('não entendi "{0}"', tok0);
     }
 
     if (err) {

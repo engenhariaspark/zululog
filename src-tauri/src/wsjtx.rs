@@ -5,6 +5,8 @@
 //! - 5  QSO Logged: campos do QSO → evento `wsjtx-qso`
 //! - 12 Logged ADIF: o QSO em ADIF → evento `wsjtx-adif`
 //! - 2  Decode: cada estação decodificada → evento `wsjtx-decode` (alertas, como o JTAlert)
+//! - 6  Close: o programa fechou → evento `wsjtx-close`
+//!   (qualquer mensagem, no máximo uma vez a cada 5 s, também manda `wsjtx-seen`: ele está vivo)
 //! - 3  Clear: o operador limpou a janela → evento `wsjtx-clear`
 //!
 //! E manda de volta para o WSJT-X (para o endereço de onde ele falou):
@@ -102,9 +104,25 @@ pub enum Message {
     Status(Status),
     Decode(Decode),
     Clear(String),
+    /// O programa foi fechado.
+    Close(String),
     Qso(LoggedQso),
     Adif(LoggedAdif),
-    Other(u32),
+    /// Outra mensagem (o sinal de vida, por exemplo): tipo e programa.
+    Other(u32, String),
+}
+
+impl Message {
+    /// De qual programa veio ("WSJT-X", "JTDX", "WSJT-X - radio2").
+    pub fn id(&self) -> &str {
+        match self {
+            Message::Status(s) => &s.id,
+            Message::Decode(d) => &d.id,
+            Message::Qso(q) => &q.id,
+            Message::Adif(a) => &a.id,
+            Message::Clear(id) | Message::Close(id) | Message::Other(_, id) => id,
+        }
+    }
 }
 
 /// Leitor de QDataStream (big-endian).
@@ -265,8 +283,9 @@ pub fn parse(buf: &[u8]) -> Option<Message> {
             Message::Decode(Decode { id, is_new, time_ms, snr, dt, df, mode, message, low_confidence, off_air })
         }
         3 => Message::Clear(id),
+        6 => Message::Close(id),
         12 => Message::Adif(LoggedAdif { id, adif: r.utf8()? }),
-        other => Message::Other(other),
+        other => Message::Other(other, id),
     })
 }
 
@@ -407,7 +426,9 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
         .name("wsjtx".into())
         .spawn(move || {
             let mut buf = vec![0u8; 65536];
-            let mut last_status: Option<Status> = None;
+            // por programa: com duas janelas do WSJT-X, o estado de uma não é mudança da outra
+            let mut last_status: HashMap<String, Status> = HashMap::new();
+            let mut seen: HashMap<String, std::time::Instant> = HashMap::new();
             while !s2.load(Ordering::Relaxed) {
                 let (n, from) = match sock.recv_from(&mut buf) {
                     Ok(x) => x,
@@ -427,6 +448,13 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
                 } {
                     p2.lock().unwrap().insert(id.clone(), from);
                 }
+                // vivo mesmo sem nada mudar: antes a luz do WSJT-X apagava com ele só escutando
+                if let Some(id) = msg.as_ref().filter(|m| !matches!(m, Message::Close(_))).map(Message::id) {
+                    if seen.get(id).is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
+                        seen.insert(id.to_string(), std::time::Instant::now());
+                        let _ = app.emit("wsjtx-seen", id);
+                    }
+                }
                 match msg {
                     Some(Message::Decode(d)) => {
                         let _ = app.emit("wsjtx-decode", &d);
@@ -435,10 +463,16 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
                         let _ = app.emit("wsjtx-clear", &id);
                     }
                     Some(Message::Status(st)) => {
-                        if last_status.as_ref() != Some(&st) {
+                        if last_status.get(&st.id) != Some(&st) {
                             let _ = app.emit("wsjtx-status", &st);
-                            last_status = Some(st);
+                            last_status.insert(st.id.clone(), st);
                         }
+                    }
+                    Some(Message::Close(id)) => {
+                        last_status.remove(&id);
+                        seen.remove(&id);
+                        p2.lock().unwrap().remove(&id);
+                        let _ = app.emit("wsjtx-close", &id);
                     }
                     Some(Message::Qso(q)) => {
                         let _ = app.emit("wsjtx-qso", &q);
@@ -658,6 +692,13 @@ mod tests {
     #[test]
     fn clear() {
         assert_eq!(parse(&head(3)), Some(Message::Clear("WSJT-X".into())));
+    }
+
+    #[test]
+    fn fechou_e_sinal_de_vida() {
+        assert_eq!(parse(&head(6)), Some(Message::Close("WSJT-X".into())));
+        // o sinal de vida (tipo 0) diz de quem é
+        assert_eq!(parse(&head(0)).unwrap().id(), "WSJT-X");
     }
 
     #[test]

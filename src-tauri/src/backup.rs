@@ -160,6 +160,58 @@ fn with_suffix(p: &std::path::Path, s: &str) -> PathBuf {
     PathBuf::from(o)
 }
 
+/// Copia o backup para `tmp` e confere a cópia: precisa ser um log do ZuluLog inteiro. Os auxiliares
+/// do backup (ele pode ter sido aberto como log) vão junto, e o conteúdo deles entra na cópia aqui.
+fn prepara(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
+    let mut head = [0u8; 16];
+    std::fs::File::open(src)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .map_err(|e| format!("não li {}: {e}", src.display()))?;
+    if &head != b"SQLite format 3\0" {
+        return Err(format!("{} não é um backup do ZuluLog", src.display()));
+    }
+    for s in ["", "-wal", "-journal"] {
+        let (from, to) = (with_suffix(src, s), with_suffix(tmp, s));
+        if !from.exists() {
+            continue;
+        }
+        std::fs::copy(&from, &to).map_err(|e| format!("não copiei o backup: {e}"))?;
+        if std::fs::metadata(&from).map(|m| m.len()).ok() != std::fs::metadata(&to).map(|m| m.len()).ok() {
+            return Err("a cópia do backup ficou incompleta".into());
+        }
+    }
+    tauri::async_runtime::block_on(confere(tmp)).map_err(|e| format!("{}: {e}", src.display()))?;
+    if std::fs::metadata(with_suffix(tmp, "-wal")).is_ok_and(|m| m.len() > 0) {
+        return Err("não consegui juntar o arquivo auxiliar do backup".into());
+    }
+    Ok(())
+}
+
+/// O arquivo é um log do ZuluLog e está inteiro? Só o cabeçalho não basta: um arquivo cortado ou
+/// de outro programa também o tem.
+async fn confere(p: &std::path::Path) -> Result<(), String> {
+    use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection, Row};
+    let ruim = |e: sqlx::Error| format!("o backup está estragado ({e})");
+    let mut c = SqliteConnectOptions::new().filename(p).create_if_missing(false).connect().await.map_err(ruim)?;
+    let r = async {
+        let linhas = sqlx::query("PRAGMA integrity_check").fetch_all(&mut c).await.map_err(ruim)?;
+        let diz: String = linhas.first().and_then(|r| r.try_get(0).ok()).unwrap_or_default();
+        if diz != "ok" {
+            return Err(format!("o backup está estragado ({})", diz.lines().next().unwrap_or("sem resposta")));
+        }
+        let cols = sqlx::query("SELECT name FROM pragma_table_info('qso')").fetch_all(&mut c).await.map_err(ruim)?;
+        let tem: Vec<String> = cols.iter().filter_map(|r| r.try_get(0).ok()).collect();
+        if !["id", "call", "start", "band", "mode", "data"].iter().all(|n| tem.iter().any(|t| t == n)) {
+            return Err("não é um log do ZuluLog (é de outro programa)".into());
+        }
+        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").fetch_all(&mut c).await.map_err(ruim)?;
+        Ok(())
+    }
+    .await;
+    let fim = c.close().await.map_err(ruim);
+    r.and(fim)
+}
+
 /// Põe o backup no lugar do log. O log de antes é guardado ao lado, com outro nome, junto com os
 /// arquivos auxiliares do SQLite (`-wal`, `-shm`, `-journal`): um auxiliar velho ao lado do backup
 /// faria o SQLite misturar os dois e estragar o log. Se algo falhar, tudo volta como estava.
@@ -169,18 +221,16 @@ pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> 
     if src == db {
         return Err("esse arquivo já é o log aberto".into());
     }
-    let mut head = [0u8; 16];
-    std::fs::File::open(src)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .map_err(|e| format!("não li {}: {e}", src.display()))?;
-    if &head != b"SQLite format 3\0" {
-        return Err(format!("{} não é um backup do ZuluLog", src.display()));
-    }
     let tmp = with_suffix(db, ".parcial");
-    std::fs::copy(src, &tmp).map_err(|e| format!("não copiei o backup: {e}"))?;
-    if std::fs::metadata(&tmp).map(|m| m.len()).ok() != std::fs::metadata(src).map(|m| m.len()).ok() {
-        let _ = std::fs::remove_file(&tmp);
-        return Err("a cópia do backup ficou incompleta".into());
+    let limpa = || {
+        for s in ["", "-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(with_suffix(&tmp, s));
+        }
+    };
+    limpa();
+    if let Err(e) = prepara(src, &tmp) {
+        limpa();
+        return Err(e);
     }
     let stem = db.file_stem().unwrap_or_default().to_string_lossy().to_string();
     let old = db.with_file_name(format!("{stem}-antes-de-voltar-{stamp}.db"));
@@ -207,17 +257,7 @@ pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> 
         }
         moved.push((from, to));
     }
-    // o backup pode ter sido aberto como log e ter o seu próprio auxiliar com QSOs
-    let wal = with_suffix(src, "-wal");
-    if wal.exists() {
-        if let Err(e) = std::fs::copy(&wal, with_suffix(db, "-wal")) {
-            let _ = std::fs::remove_file(with_suffix(db, "-wal"));
-            undo(&moved);
-            return Err(format!("não copiei o backup: {e}"));
-        }
-    }
     if let Err(e) = std::fs::rename(&tmp, db) {
-        let _ = std::fs::remove_file(with_suffix(db, "-wal"));
         undo(&moved);
         return Err(format!("não pus o backup no lugar do log: {e}"));
     }
@@ -334,6 +374,31 @@ pub fn open_url(url: String) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Banco de verdade, com `n` QSOs na tabela `tabela`. `wal`: deixa os QSOs no auxiliar, sem juntar.
+    fn banco(p: &std::path::Path, tabela: &str, call: &str, n: usize) {
+        use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection};
+        tauri::async_runtime::block_on(async {
+            let mut c = SqliteConnectOptions::new().filename(p).create_if_missing(true).connect().await.unwrap();
+            for q in [
+                format!("CREATE TABLE {tabela} (id INTEGER PRIMARY KEY, call TEXT, start TEXT, band TEXT, mode TEXT, data TEXT)"),
+                format!("WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < {n}) INSERT INTO {tabela} SELECT i, '{call}', '2026-12-01', '20m', 'CW', '{{}}' FROM k"),
+            ] {
+                sqlx::raw_sql(sqlx::AssertSqlSafe(q)).execute(&mut c).await.unwrap();
+            }
+            c.close().await.unwrap();
+        });
+    }
+    /// (quantos QSOs, indicativo do primeiro)
+    fn conta(p: &std::path::Path) -> (i64, String) {
+        use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection, Row};
+        tauri::async_runtime::block_on(async {
+            let mut c = SqliteConnectOptions::new().filename(p).connect().await.unwrap();
+            let r = sqlx::query("SELECT count(*), min(call) FROM qso").fetch_one(&mut c).await.unwrap();
+            c.close().await.unwrap();
+            (r.get(0), r.get(1))
+        })
+    }
+
     #[test]
     fn voltar_backup_leva_embora_o_auxiliar_velho() {
         let d = std::env::temp_dir().join(format!("zululog-teste-volta-{}", std::process::id()));
@@ -341,24 +406,73 @@ mod tests {
         let (db, src) = (d.join("zululog.db"), d.join("zululog-2026-12-01.db"));
         std::fs::write(&db, b"SQLite format 3\0velho").unwrap();
         std::fs::write(d.join("zululog.db-wal"), b"wal velho").unwrap();
-        std::fs::write(&src, b"lixo que nao e um banco").unwrap();
-        // arquivo que não é banco: nada sai do lugar
-        assert!(swap_backup(&src, &db, "x").is_err());
-        assert!(d.join("zululog.db-wal").exists() && std::fs::read(&db).unwrap().ends_with(b"velho"));
-        std::fs::write(&src, b"SQLite format 3\0backup").unwrap();
+        banco(&src, "qso", "PY2NOVO", 300);
         let old = swap_backup(&src, &db, "2026-12-16").unwrap();
         assert_eq!(old, "zululog-antes-de-voltar-2026-12-16.db");
-        assert!(std::fs::read(&db).unwrap().ends_with(b"backup"));
         assert!(!d.join("zululog.db-wal").exists() && !d.join("zululog.db.parcial").exists());
+        assert_eq!(conta(&db), (300, "PY2NOVO".into()));
         // o log de antes continua inteiro, com o auxiliar dele
         assert!(std::fs::read(d.join(&old)).unwrap().ends_with(b"velho"));
         assert_eq!(std::fs::read(d.join(format!("{old}-wal"))).unwrap(), b"wal velho");
         // Uma segunda volta no mesmo segundo não pode sobrescrever a salvaguarda.
         assert!(swap_backup(&src, &db, "2026-12-16").is_err());
         assert!(std::fs::read(d.join(&old)).unwrap().ends_with(b"velho"));
-        assert!(std::fs::read(&db).unwrap().ends_with(b"backup"));
-        assert!(src.exists());
+        assert_eq!(conta(&db), (300, "PY2NOVO".into()));
+        assert_eq!(conta(&src), (300, "PY2NOVO".into()));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn backup_ruim_nao_toca_no_log() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-ruim-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (db, bom) = (d.join("zululog.db"), d.join("bom.db"));
+        banco(&db, "qso", "PR8EP", 2000);
+        banco(&bom, "qso", "PY2NOVO", 2000);
+        let antes = std::fs::read(&db).unwrap();
+        let inteiro = std::fs::read(&bom).unwrap();
+        let src = d.join("src.db");
+        let mut meio = inteiro.clone();
+        for b in &mut meio[8192..12288] {
+            *b = 0xAA;
+        }
+        let outro = d.join("outro.db");
+        banco(&outro, "contatos", "X", 3);
+        for (nome, conteudo) in [
+            ("sem cabecalho", b"lixo que nao e um banco".to_vec()),
+            ("so o cabecalho", b"SQLite format 3\0backup".to_vec()),
+            ("cortado", inteiro[..inteiro.len() / 2].to_vec()),
+            ("estragado no meio", meio),
+            ("de outro programa", std::fs::read(&outro).unwrap()),
+        ] {
+            std::fs::write(&src, conteudo).unwrap();
+            let e = swap_backup(&src, &db, "x").expect_err(nome);
+            eprintln!("{nome}: {e}");
+            assert_eq!(std::fs::read(&db).unwrap(), antes, "{nome}");
+            assert!(!d.join("zululog-antes-de-voltar-x.db").exists() && !d.join("zululog.db.parcial").exists(), "{nome}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn backup_com_auxiliar_traz_os_qsos_dele() {
+        use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions};
+        let d = std::env::temp_dir().join(format!("zululog-teste-wal-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (db, vivo, src) = (d.join("zululog.db"), d.join("vivo.db"), d.join("src.db"));
+        banco(&db, "qso", "PR8EP", 1);
+        banco(&vivo, "qso", "PY2NOVO", 10);
+        tauri::async_runtime::block_on(async {
+            let mut c = SqliteConnectOptions::new().filename(&vivo).connect().await.unwrap();
+            sqlx::raw_sql("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; INSERT INTO qso VALUES (11, 'PY2NOVO', '', '', '', '')").execute(&mut c).await.unwrap();
+            // copia com o banco aberto: o QSO 11 só está no auxiliar
+            std::fs::copy(&vivo, &src).unwrap();
+            std::fs::copy(d.join("vivo.db-wal"), d.join("src.db-wal")).unwrap();
+        });
+        assert!(std::fs::metadata(d.join("src.db-wal")).unwrap().len() > 0);
+        swap_backup(&src, &db, "x").unwrap();
+        assert_eq!(conta(&db).0, 11);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

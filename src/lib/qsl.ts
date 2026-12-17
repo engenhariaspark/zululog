@@ -1,6 +1,8 @@
 /** Confirmações do LoTW e do eQSL: achar o QSO do log que corresponde a cada confirmação. */
+import { t } from './i18n';
 import { parseAdif, recordToQso, qsoToRecord } from './adif';
-import { DIGITAL_VOICE, modeGroup, toAdifMode } from './bands';
+import { DIGITAL_VOICE, modeGroup, modesAgree } from './bands';
+export { modesAgree };
 import { isSat } from './entity';
 import type { Qso } from './types';
 
@@ -137,32 +139,15 @@ export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<stri
 
 const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
 
-const sameGroup = (a: string, b: string) => modeGroup(a) === modeGroup(b);
 type ModeOk = (q: Qso, c: Confirmation) => boolean;
-/** Modos do ADIF que têm variações com o nome deles na frente (JT65B, OLIVIA 8/250…): sem dizer qual, serve para todas. */
-const FAMILY = /^(CHIP|DOMINO|HELL|ISCAT|JT4|JT9|JT65|MFSK|MT63|OLIVIA|OPERA|PSK|QRA64|ROS|RTTY|THOR|THRB|V4)$/;
-/**
- * Os dois modos podem ser o mesmo QSO? Iguais, ou um deles só diz a família: DATA serve para qualquer digital, MFSK para
- * FT4, PSK para PSK31, JT65 para JT65B. Nomes parecidos não bastam: PSK31 e QPSK31, FST4 e FST4W são outros modos.
- */
-export function modesAgree(a: string, b: string): boolean {
-  // BPSK31 é só outro nome do PSK31
-  const [x, y] = [a, b].map((m) => m.trim().toUpperCase().replace(/^BPSK(?=\d)/, 'PSK'));
-  if (!sameGroup(x, y)) return false;
-  if (x === y) return true;
-  const voice = /^(SSB|USB|LSB)$/;
-  // a banda lateral anotada errada é comum, e o LoTW e o eQSL só guardam SSB
-  if (voice.test(x) && voice.test(y)) return true;
-  const fam = (f: string, o: string) => /^(DATA|DIGI(TAL)?)$/.test(f) || toAdifMode(o).mode === f || (FAMILY.test(f) && o.startsWith(f));
-  // "voz digital" sem dizer qual serve para D-STAR, C4FM, DMR…
-  if ((x === 'DIGITALVOICE' && DIGITAL_VOICE.test(y)) || (y === 'DIGITALVOICE' && DIGITAL_VOICE.test(x))) return true;
-  return modeGroup(x) === 'DIGI' && (fam(x, y) || fam(y, x));
-}
-
 /** O modo do QSO e o da confirmação podem ser o mesmo? Nos digitais vale também o submodo: JT65A não confirma JT65B. */
 const modeFits: ModeOk = (q, c) => {
   if (!modesAgree(q.mode, c.mode)) return false;
-  if (modeGroup(q.mode) !== 'DIGI') return true;
+  if (modeGroup(q.mode) !== 'DIGI') {
+    // voz digital: DMR não confirma C4FM; as bandas laterais de fonia não importam
+    const [x, y] = [q, c].map((z) => (z.submode || z.mode).toUpperCase());
+    return !(DIGITAL_VOICE.test(x) && DIGITAL_VOICE.test(y)) || modesAgree(x, y);
+  }
   const [a, b] = [q, c].map((x) => ({ mode: x.mode.toUpperCase(), sub: x.submode?.toUpperCase() }));
   if (a.sub && b.sub) return a.sub === b.sub || modesAgree(a.sub, b.sub);
   // só um diz o submodo: serve se o outro só diz a família (JT65), não se diz outro (JT65B)
@@ -224,7 +209,7 @@ export function applyConfirmations(
   for (const c of confs) {
     const orig = matchConfirmation(log, c, idx);
     if (!orig || orig === 'ambiguous') {
-      const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => sameGroup(q.mode, x.mode));
+      const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => modeGroup(q.mode) === modeGroup(x.mode));
       missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.submode || near.mode } : c);
       continue;
     }
@@ -379,14 +364,14 @@ function warnMatches(w: EqslWarning, q: Qso): boolean {
 export function eqslWarningPt(w: EqslWarning): string {
   const s = w.text;
   let m: RegExpExecArray | null;
-  if (w.dup) return 'já estava no eQSL';
-  if ((m = /Bad Mode:\s*(\S*)/i.exec(s))) return `modo não aceito pelo eQSL (${m[1] || 'vazio'})`;
-  if (/Bad Band\/Freq/i.test(s)) return 'banda ou frequência não aceita pelo eQSL';
-  if (/in Future/i.test(s)) return 'data/hora no futuro (confira o relógio do PC em UTC)';
-  if (/Bad QSO Date/i.test(s)) return 'data inválida';
-  if (/Bad QSO Time/i.test(s)) return 'hora inválida';
-  if (/Bad Callsign/i.test(s)) return 'indicativo inválido';
-  if (/Bad Sat_Mode/i.test(s)) return 'modo de satélite não aceito';
+  if (w.dup) return t('já estava no eQSL');
+  if ((m = /Bad Mode:\s*(\S*)/i.exec(s))) return t('modo não aceito pelo eQSL ({0})', m[1] || t('vazio'));
+  if (/Bad Band\/Freq/i.test(s)) return t('banda ou frequência não aceita pelo eQSL');
+  if (/in Future/i.test(s)) return t('data/hora no futuro (confira o relógio do PC em UTC)');
+  if (/Bad QSO Date/i.test(s)) return t('data inválida');
+  if (/Bad QSO Time/i.test(s)) return t('hora inválida');
+  if (/Bad Callsign/i.test(s)) return t('indicativo inválido');
+  if (/Bad Sat_Mode/i.test(s)) return t('modo de satélite não aceito');
   return s;
 }
 
@@ -395,16 +380,16 @@ export function eqslErrorPt(error: string): string {
   let m: RegExpExecArray | null;
   let pt = '';
   if ((m = /No match on APP_EQSL_QTH_NICKNAME:?\s*(.*)/i.exec(error)))
-    pt = `o apelido do QTH "${m[1].trim()}" não existe na sua conta do eQSL. Copie o QTH Nickname exato do eQSL (My Profile) ou deixe o campo em branco.`;
+    pt = t('o apelido do QTH "{0}" não existe na sua conta do eQSL. Copie o QTH Nickname exato do eQSL (My Profile) ou deixe o campo em branco.', m[1].trim());
   else if ((m = /No match on eQSL_User\/eQSL_Pswd for date (\d{4})(\d\d)(\d\d)\s+(\S+)/i.exec(error)))
-    pt = `o eQSL não achou conta com esse usuário e senha para ${m[3]}/${m[2]}/${m[1]} ${m[4]} UTC. Confira usuário e senha; se estiverem certos, o QTH cadastrado no eQSL (My Profile) não cobre essa data.`;
-  else if (/No match on eQSL_User\/eQSL_Pswd/i.test(error)) pt = 'usuário ou senha do eQSL não conferem.';
+    pt = t('o eQSL não achou conta com esse usuário e senha para {0} UTC. Confira usuário e senha; se estiverem certos, o QTH cadastrado no eQSL (My Profile) não cobre essa data.', `${m[3]}/${m[2]}/${m[1]} ${m[4]}`);
+  else if (/No match on eQSL_User\/eQSL_Pswd/i.test(error)) pt = t('usuário ou senha do eQSL não conferem.');
   else if (/Multiple accounts match/i.test(error))
-    pt = 'você tem mais de um QTH no eQSL para essa data: preencha o Apelido do QTH com o QTH Nickname certo.';
-  else if (/Missing eQSL_(User|Pswd)/i.test(error)) pt = 'faltou o usuário ou a senha do eQSL.';
-  else if (/Missing ADIFData|did not contain a file/i.test(error)) pt = 'o eQSL não recebeu os QSOs.';
-  else if (/\bdown\b/i.test(error)) pt = 'o eQSL está fora do ar agora; tente mais tarde.';
-  return pt ? `${pt} (eQSL: "${error}")` : `o eQSL respondeu: "${error}"`;
+    pt = t('você tem mais de um QTH no eQSL para essa data: preencha o Apelido do QTH com o QTH Nickname certo.');
+  else if (/Missing eQSL_(User|Pswd)/i.test(error)) pt = t('faltou o usuário ou a senha do eQSL.');
+  else if (/Missing ADIFData|did not contain a file/i.test(error)) pt = t('o eQSL não recebeu os QSOs.');
+  else if (/\bdown\b/i.test(error)) pt = t('o eQSL está fora do ar agora; tente mais tarde.');
+  return pt ? `${pt} (eQSL: "${error}")` : t('o eQSL respondeu: "{0}"', error);
 }
 
 /**

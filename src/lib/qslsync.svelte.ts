@@ -2,6 +2,7 @@
 import { app, VERSION } from './app.svelte';
 import { writeAdif } from './adif';
 import { isTauri } from './store';
+import { httpGo, HttpTimeout } from './nethttp';
 import { sameContact } from './qsodiff';
 import { lotwAdif, lotwSettle, outsideCert, type LotwCert } from './lotw';
 import type { Qso } from './types';
@@ -76,29 +77,31 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return invoke<T>(cmd, args);
 }
 
+/** Quanto esperar a resposta inteira de um serviço (o eQSL demora para montar a caixa de entrada). */
+const WAIT_MS = 180_000;
+
 async function http(url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }): Promise<string> {
-  const { fetch } = await import('@tauri-apps/plugin-http');
-  const r = await fetch(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init?.headers ?? {}) } });
+  const r = await httpGo(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init?.headers ?? {}) } }, WAIT_MS, true);
   if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
-  return r.text();
+  return r.text;
 }
 
 /** Como `http`, mas devolve o código e o texto mesmo quando o site responde erro. */
 async function httpRaw(url: string, init: { method: string; body: string | FormData; headers?: Record<string, string> }) {
-  const { fetch } = await import('@tauri-apps/plugin-http');
-  const r = await fetch(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init.headers ?? {}) } });
-  return { status: r.status, text: await r.text() };
+  const r = await httpGo(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init.headers ?? {}) } }, WAIT_MS, true);
+  return { status: r.status, text: r.text };
 }
 
 /** Pedido à API do Club Log com o token e o User-Agent que ela exige. */
 async function clublogHttp(call: string, token: string, path: string, init: { method: string; json?: unknown; form?: FormData }) {
-  const { fetch } = await import('@tauri-apps/plugin-http');
   const headers: Record<string, string> = { Authorization: `Bearer ${token.trim()}`, 'User-Agent': clublogUserAgent(VERSION, call), Accept: 'application/json' };
   if (init.json !== undefined) headers['Content-Type'] = 'application/json';
   try {
-    const r = await fetch(CLUBLOG_API + path, { method: init.method, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.form });
-    return { status: r.status, text: await r.text(), retryAfter: r.headers.get('Retry-After') };
-  } catch {
+    const r = await httpGo(CLUBLOG_API + path, { method: init.method, headers, body: init.json !== undefined ? JSON.stringify(init.json) : init.form }, WAIT_MS, true);
+    return { status: r.status, text: r.text, retryAfter: r.headers.get('Retry-After') };
+  } catch (e) {
+    // atendeu e ficou mudo: não é o Club Log fechando a porta
+    if (e instanceof HttpTimeout) throw e;
     // conexão fechada sem resposta (o Club Log faz isso com quem passou muito do limite)
     return { status: 0, text: '', retryAfter: null };
   }
@@ -173,7 +176,9 @@ class QslSync {
     return [s, account, currentLogFile()].join('|');
   }
   since(s: QslService): string {
-    return this.cfg.since[this.sinceKey(s)] ?? '';
+    const d = this.cfg.since[this.sinceKey(s)] ?? '';
+    // gravada com o relógio do PC adiantado: buscaria só o que ainda não aconteceu
+    return d > today() ? '' : d;
   }
   private setSince(key: string, day: string) {
     this.cfg.since = { ...this.cfg.since, [key]: day };
@@ -217,11 +222,29 @@ class QslSync {
     return app.log.filter((q) => lotwPending(q) && !this.noCert(q));
   }
   pendingEqsl(): Qso[] {
-    return app.log.filter(eqslPending);
+    return app.log.filter((q) => eqslPending(q) && !this.foreign('eqsl', q));
+  }
+
+  /** De quem é a conta do serviço (vazio = o serviço confere sozinho, ou ainda não se sabe). */
+  accountCall(s: UpSvc): string {
+    const c = this.cfg;
+    const v = (s === 'eqsl' ? c.eqslUser : s === 'clublog' ? c.clublogCall.trim() || app.station.call : s === 'hrdlog' ? c.hrdlogCall.trim() || app.station.call : '').trim().toUpperCase();
+    return /^(?=.*\d)(?=.*[A-Z])[A-Z0-9/]{3,}$/.test(v) ? v : '';
+  }
+  /** Feito com outro indicativo seu: nesta conta ele sairia como se fosse dela. */
+  foreign(s: UpSvc, q: Qso): boolean {
+    const acc = this.accountCall(s);
+    const own = (q.stationCall || app.station.call).trim().toUpperCase();
+    return !!acc && !!own && own !== acc;
+  }
+  /** Os que faltariam mandar, mas são de outro indicativo seu. */
+  left(s: 'eqsl' | 'clublog' | 'hrdlog'): Qso[] {
+    const pend = { eqsl: eqslPending, clublog: clublogPending, hrdlog: (q: Qso) => !hrdlogSent(q) }[s];
+    return app.log.filter((q) => pend(q) && this.foreign(s, q));
   }
 
   pendingClublog(): Qso[] {
-    return app.log.filter(clublogPending);
+    return app.log.filter((q) => clublogPending(q) && !this.foreign('clublog', q));
   }
   pendingQrz(): Qso[] {
     return app.log.filter(qrzlogPending);
@@ -230,12 +253,18 @@ class QslSync {
     return app.log.filter((q) => !this.weblogSent(q));
   }
   pendingHrdlog(): Qso[] {
-    return app.log.filter((q) => !hrdlogSent(q));
+    return app.log.filter((q) => !hrdlogSent(q) && !this.foreign('hrdlog', q));
   }
 
   /** QSOs que faltam mandar a um serviço. */
   pending(s: UpSvc): Qso[] {
     return s === 'lotw' ? this.pendingLotw() : s === 'eqsl' ? this.pendingEqsl() : s === 'clublog' ? this.pendingClublog() : s === 'qrz' ? this.pendingQrz() : s === 'wavelog' ? this.pendingWavelog() : this.pendingHrdlog();
+  }
+
+  /** Esperando o limite do Club Log. Ele nunca passa de um dia: mais que isso foi o relógio do PC que esteve errado. */
+  get clublogWaiting(): boolean {
+    const ms = (this.cfg.clublogWait || 0) - Date.now();
+    return ms > 0 && ms <= 25 * 3_600_000;
   }
 
   /** O serviço tem os dados de acesso preenchidos? */
@@ -249,7 +278,7 @@ class QslSync {
       case 'eqsl':
         return !!(c.eqslUser && c.eqslPassword);
       case 'clublog':
-        return clublogTokenOk(c.clublogToken) && !!(c.clublogCall.trim() || app.station.call) && !c.clublogStop && Date.now() >= (c.clublogWait || 0);
+        return clublogTokenOk(c.clublogToken) && !!(c.clublogCall.trim() || app.station.call) && !c.clublogStop && !this.clublogWaiting;
       case 'qrz':
         return !!c.qrzlogKey.trim();
       case 'wavelog':
@@ -337,7 +366,7 @@ class QslSync {
     if (!clublogTokenOk(token)) return this.say(t('ClubLog: cole o token do Club Log (começa com cl_; crie em Settings → API).'), 'erro');
     if (!call) return this.say(t('ClubLog: informe o indicativo do log.'), 'erro');
     if (c.clublogStop) return this.say(t('ClubLog: parado — {0}. Troque o token ou o indicativo para tentar de novo.', c.clublogStop), 'erro');
-    if (Date.now() < (c.clublogWait || 0)) return this.say(t('ClubLog: esperando o limite do Club Log até {0}Z.', new Date(c.clublogWait).toISOString().slice(11, 16)), 'erro');
+    if (this.clublogWaiting) return this.say(t('ClubLog: esperando o limite do Club Log até {0}Z.', new Date(c.clublogWait).toISOString().slice(11, 16)), 'erro');
     if (!isTauri()) return this.say(t('{0}: só no programa instalado.', 'ClubLog'), 'erro');
     this.busy = 'clublog-up';
     try {
@@ -505,8 +534,11 @@ class QslSync {
     const url = weblogApiUrl(this.cfg.wavelogUrl);
     if (!url || !this.cfg.wavelogKey.trim()) return this.say(t('{0}: informe o endereço e a chave de API.', name), 'erro');
     if (!isTauri()) return this.say(t('{0}: só no programa instalado.', name), 'erro');
+    // o destino é o de quando o envio começou: mudar a configuração no meio só vale para o próximo
+    const { wavelogKey: key, wavelogStation } = this.cfg;
+    const own = app.station.call;
     await this.oneByOne(name, 'wavelog-up', 'wavelog', qs, async (q) => {
-      const r = await invoke<{ status: number; text: string }>('weblog_post', { url, body: weblogBody(this.cfg.wavelogKey, this.cfg.wavelogStation || '1', adifLine(q, app.station.call)) });
+      const r = await invoke<{ status: number; text: string }>('weblog_post', { url, body: weblogBody(key, wavelogStation || '1', adifLine(q, own)) });
       return weblogReply(r.status, r.text);
     }, this.weblogTarget);
   }
@@ -517,8 +549,9 @@ class QslSync {
     if (!qs.length) return this.say(t('{0}: nenhum QSO pendente de envio.', name), 'ok');
     const call = (this.cfg.hrdlogCall.trim() || app.station.call).toUpperCase();
     if (!call || !this.cfg.hrdlogCode.trim()) return this.say(t('Ham365: informe o indicativo e o código de envio.'), 'erro');
+    const code = this.cfg.hrdlogCode.trim();
     await this.oneByOne(name, 'hrdlog-up', 'hrdlog', qs, async (q) => {
-      const body = new URLSearchParams({ Callsign: call, Code: this.cfg.hrdlogCode.trim(), App: `ZuluLog ${VERSION}`, ADIFData: adifLine(q, app.station.call) }).toString();
+      const body = new URLSearchParams({ Callsign: call, Code: code, App: `ZuluLog ${VERSION}`, ADIFData: adifLine(q, call) }).toString();
       // pelo TLS do Windows: o servidor do Ham365 (robot.hrdlog.net, o mesmo do antigo HRDlog) só tem cifras que o fetch do plugin recusa
       const r = isTauri()
         ? await invoke<{ status: number; text: string }>('hrdlog_post', { body })
@@ -528,8 +561,8 @@ class QslSync {
     });
   }
 
-  private async qrzApi(params: Record<string, string>) {
-    const body = new URLSearchParams({ KEY: this.cfg.qrzlogKey.trim(), ...params }).toString();
+  private async qrzApi(key: string, params: Record<string, string>) {
+    const body = new URLSearchParams({ KEY: key, ...params }).toString();
     const r = await httpRaw('https://logbook.qrz.com/api', {
       method: 'POST',
       body,
@@ -544,6 +577,8 @@ class QslSync {
     if (!qs.length) return this.say(t('QRZ: nenhum QSO pendente de envio.'), 'ok');
     if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-up';
+    const key = this.cfg.qrzlogKey.trim();
+    const own = app.station.call;
     this.stop = false;
     let ok = 0;
     let dup = 0;
@@ -555,7 +590,7 @@ class QslSync {
       const done: Qso[] = [];
       try {
         for (let i = 0; i < qs.length && !this.stop; i++) {
-          const r = await this.qrzApi({ ACTION: 'INSERT', ADIF: adifLine(qs[i], app.station.call) });
+          const r = await this.qrzApi(key, { ACTION: 'INSERT', ADIF: adifLine(qs[i], own) });
           const res = qrzlogInsertOk(r);
           if (res === 'erro') {
             fail++;
@@ -591,6 +626,8 @@ class QslSync {
     this.busy = 'qrz-down';
     try {
       const key = this.sinceKey('qrz');
+      const api = this.cfg.qrzlogKey.trim();
+      let cut = false;
       // o dia em que o pedido saiu: se virar 00:00 UTC no meio, a próxima busca não pula nada
       const day = today();
       const since = all ? '' : this.since('qrz');
@@ -601,7 +638,7 @@ class QslSync {
       for (;;) {
         const opt = [`TYPE:ADIF`, `MAX:250`, `AFTERLOGID:${after}`];
         if (since) opt.push(`MODSINCE:${since}`);
-        const r = await this.qrzApi({ ACTION: 'FETCH', OPTION: opt.join(',') });
+        const r = await this.qrzApi(api, { ACTION: 'FETCH', OPTION: opt.join(',') });
         if (r.RESULT !== 'OK') {
           // sem nada novo o QRZ responde FAIL com COUNT=0
           if (r.COUNT === '0' || /no log entries/i.test(r.REASON ?? '')) break;
@@ -610,11 +647,20 @@ class QslSync {
         const page = qrzlogConfirmedAdif(r.ADIF ?? '');
         confs.push(...parseConfirmations(page.adif, 'qrz'));
         total += page.total;
-        if (page.total < 250 || !page.maxLogId || page.maxLogId <= after) break;
+        if (page.total < 250) break;
+        // página cheia sem dizer de onde continuar: há mais QSOs que não dá para pedir
+        if (!page.maxLogId || page.maxLogId <= after) {
+          cut = true;
+          break;
+        }
         after = page.maxLogId;
         this.say(t('QRZ: lidos {0} QSOs…', total));
       }
       const { changed, unmatched } = await this.applyConfs(confs, 'qrz');
+      if (cut) {
+        this.say(t('QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). O QRZ não disse de onde continuar; a próxima busca começa da mesma data.', total, changed), 'erro');
+        return;
+      }
       this.setSince(key, day);
       this.say(
         t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
@@ -788,15 +834,20 @@ class QslSync {
     const rejected: { q: Qso; why: string }[] = [];
     const outOfRange: Qso[] = [];
     const queue = [...qs];
+    /** Estavam no pedido que parou com erro: vão de novo sem o que deu erro, e a resposta diz um a um. */
+    const retry: Qso[] = [];
+    // a conta é a de quando o envio começou
     const nick = this.cfg.eqslNick.trim();
+    const user = this.cfg.eqslUser.trim();
+    const password = this.cfg.eqslPassword;
     const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
     const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
     try {
-      while (queue.length) {
-        const part = queue.splice(0, 50);
+      while (retry.length || queue.length) {
+        const part = retry.length ? retry.splice(0) : queue.splice(0, 50);
         const body = new URLSearchParams({
-          EQSL_USER: this.cfg.eqslUser.trim(),
-          EQSL_PSWD: this.cfg.eqslPassword,
+          EQSL_USER: user,
+          EQSL_PSWD: password,
           ADIFData: eqslAdif(part, nick),
         }).toString();
         const html = await http('https://www.eqsl.cc/qslcard/ImportADIF.cfm', {
@@ -808,11 +859,17 @@ class QslSync {
         if (r.error) {
           const at = r.errorAt ? part.findIndex((q) => eqslWhen(q).date === r.errorAt!.date && eqslWhen(q).time === r.errorAt!.time) : -1;
           if (at < 0 || !/No match on eQSL_User/i.test(r.error)) throw new Error(eqslErrorPt(r.error));
-          // o eQSL guardou os QSOs antes do que deu erro
+          // o eQSL leu os QSOs antes do que deu erro, mas pode ter recusado algum: os avisos dizem quais, e os
+          // outros vão de novo num pedido só deles (os que entraram voltam como "já estava lá")
           if (at > 0) {
             proven = true;
-            await this.markSent(part.slice(0, at), 'eqsl');
-            sent += at;
+            const before = part.slice(0, at);
+            const st = eqslSettle(before, r);
+            if (st.sent.length) await this.markSent(st.sent, 'eqsl');
+            sent += st.sent.length;
+            dups += st.sent.length;
+            rejected.push(...st.rejected);
+            retry.push(...before.filter((q) => !st.sent.includes(q) && !st.rejected.some((x) => x.q === q)));
           }
           // sem nenhum aceito ainda: pode ser senha errada; para e explica
           if (!proven) throw new Error(eqslErrorPt(r.error) + ' ' + t('QSO: {0}.', label(part[at])));
@@ -833,9 +890,9 @@ class QslSync {
         sent += st.sent.length;
         rejected.push(...st.rejected);
         if (!st.sure) unsure += part.length - st.sent.length - st.rejected.length;
-        this.say(t('eQSL: enviados {0} de {1}…', qs.length - queue.length, qs.length));
+        this.say(t('eQSL: enviados {0} de {1}…', qs.length - queue.length - retry.length, qs.length));
       }
-      const left = queue.length;
+      const left = queue.length + retry.length;
       if (added || dups || (!rejected.length && !outOfRange.length))
         this.say(t('eQSL: {0} QSOs aceitos{1}.', added, dups ? t(', {0} já estavam lá', dups) : ''), added || dups ? 'ok' : 'info');
       if (rejected.length)
@@ -884,6 +941,9 @@ class QslSync {
         throw new Error(r.error ? eqslErrorPt(r.error) : t('o eQSL não mandou o arquivo'));
       }
       const text = await http(link);
+      // uma página de erro também vem com "200 OK"; e cada cartão termina em <EOR>
+      if (!/<eoh>/i.test(text)) throw new Error(t('o eQSL não mandou o arquivo de cartões. Tente de novo mais tarde.'));
+      if (/<call:\d/i.test(text.slice(text.toLowerCase().lastIndexOf('<eor>') + 1))) throw new Error(t('o arquivo do eQSL chegou incompleto. Tente de novo.'));
       const confs = parseConfirmations(text, 'eqsl');
       const { changed, unmatched } = await this.applyConfs(confs, 'eqsl');
       this.setSince(key, day);

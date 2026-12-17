@@ -97,6 +97,8 @@ export const KIND_LABEL: Record<RigKind, string> = {
 
 const RIGS_KEY = 'zululog.rigs';
 const WSJTX_KEY = 'zululog.wsjtx';
+/** Sem nenhum sinal por este tempo, o WSJT-X não está mais aberto (ele dá sinal a cada 15 s). */
+const WSJTX_GONE_MS = 40_000;
 
 export function newProfile(p: Preset): RigProfile {
   return {
@@ -162,6 +164,51 @@ class RigStore {
   wsjtxError = $state<string | null>(null);
   /** Hora do último pacote do WSJT-X (para mostrar se está ligado). */
   wsjtxSeen = $state(0);
+  /** O estado e a hora do último sinal de cada janela do WSJT-X/JTDX (pode haver mais de uma). */
+  private windows = new Map<string, { status?: WsjtxStatus; seen: number }>();
+
+  /** Estado da janela `id`; sem ela, o da que está na tela. */
+  wsjtxOf(id: string): WsjtxStatus | null {
+    return this.windows.get(id)?.status ?? this.wsjtx;
+  }
+
+  private showWsjtx(s: WsjtxStatus | null) {
+    this.wsjtx = s;
+    if (this.active?.kind !== 'wsjtx') return;
+    this.live = s ? { connected: true, freqHz: s.dialHz, mode: 'DATA-U', error: null } : { connected: false, freqHz: 0, mode: '', error: null };
+  }
+
+  /** Uma janela mudou de estado. A tela fica numa só, e passa para a outra quando o operador mexe nela. */
+  wsjtxStatus(s: WsjtxStatus) {
+    const now = Date.now();
+    const prev = this.windows.get(s.id)?.status;
+    this.windows.set(s.id, { status: s, seen: now });
+    this.wsjtxSeen = now;
+    const norm = (x: WsjtxStatus | undefined) => (x?.dxCall ?? '').trim().toUpperCase();
+    const dx = norm(s);
+    const newDx = dx !== norm(prev);
+    const cur = this.wsjtx;
+    const quiet = !cur || now - (this.windows.get(cur.id)?.seen ?? 0) > WSJTX_GONE_MS;
+    if (quiet || cur.id === s.id || s.transmitting || newDx || (prev && prev.dialHz !== s.dialHz)) this.showWsjtx(s);
+    if (newDx) this.onDxCall?.(dx, (s.dxGrid ?? '').trim());
+  }
+
+  /** Sinal de vida: ele está aberto, mesmo sem nada mudar. */
+  wsjtxAlive(id: string) {
+    const w = this.windows.get(id);
+    this.wsjtxSeen = Date.now();
+    this.windows.set(id, { status: w?.status, seen: this.wsjtxSeen });
+    if (!this.wsjtx && w?.status) this.showWsjtx(w.status);
+  }
+
+  /** Fechou (`id`) ou ficou mudo: fica a outra janela, se houver. */
+  wsjtxGone(id?: string) {
+    if (id !== undefined) this.windows.delete(id);
+    const alive = [...this.windows.values()].filter((w) => Date.now() - w.seen <= WSJTX_GONE_MS);
+    if (!alive.length) this.wsjtxSeen = 0;
+    const cur = this.wsjtx;
+    if (cur && !alive.some((w) => w.status?.id === cur.id)) this.showWsjtx(alive.find((w) => w.status)?.status ?? null);
+  }
 
   /** Chamado com cada QSO que o WSJT-X/JTDX mandar gravar. */
   onLogged: ((adif: string | null, qso: Record<string, unknown> | null) => void) | null = null;
@@ -189,15 +236,12 @@ class RigStore {
       if (this.active?.kind !== 'wsjtx') this.live = e.payload;
     });
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
-      const before = this.wsjtx?.dxCall ?? '';
-      this.wsjtx = e.payload;
-      const dx = (e.payload.dxCall ?? '').trim().toUpperCase();
-      if (dx !== before.trim().toUpperCase()) this.onDxCall?.(dx, (e.payload.dxGrid ?? '').trim());
-      this.wsjtxSeen = Date.now();
-      if (this.active?.kind === 'wsjtx') {
-        this.live = { connected: true, freqHz: e.payload.dialHz, mode: 'DATA-U', error: null };
-      }
+      this.wsjtxStatus(e.payload);
     });
+    await listen<string>('wsjtx-seen', (e) => this.wsjtxAlive(e.payload));
+    await listen<string>('wsjtx-close', (e) => this.wsjtxGone(e.payload));
+    // travou ou a rede caiu: ninguém avisa que saiu
+    setInterval(() => this.wsjtxGone(), 5000);
     await listen<{ adif: string }>('wsjtx-adif', (e) => {
       this.wsjtxSeen = Date.now();
       if (this.wsjtxCfg.autoLog) this.onLogged?.(e.payload.adif, null);
@@ -238,6 +282,8 @@ class RigStore {
     const { invoke } = await import('@tauri-apps/api/core');
     this.wsjtxError = null;
     await invoke('wsjtx_stop');
+    this.windows.clear();
+    this.wsjtxGone();
     if (!this.wsjtxCfg.enabled) return;
     try {
       await invoke('wsjtx_start', { config: { port: this.wsjtxCfg.port, multicast: this.wsjtxCfg.multicast, lan: !!this.wsjtxCfg.lan } });

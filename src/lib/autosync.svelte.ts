@@ -32,6 +32,12 @@ class AutoSync {
   init() {
     if (this.started) return;
     this.started = true;
+    // "só desde" no futuro: foi ligado com o relógio do PC adiantado, e nada seria enviado
+    const day = new Date().toISOString().slice(0, 10);
+    if (this.cfg.since > day) {
+      this.cfg.since = day;
+      this.save();
+    }
     app.qsoAddedHooks.push((q) => this.qsoAdded(q));
     setInterval(() => void this.tick(), 60_000);
     // primeira verificação um pouco depois de abrir (dá tempo de achar o TQSL)

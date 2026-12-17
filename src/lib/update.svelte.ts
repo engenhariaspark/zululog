@@ -7,6 +7,7 @@
  */
 import { VERSION, app } from './app.svelte';
 import { isTauri } from './store';
+import { httpGo } from './nethttp';
 import { compareVersions } from './version';
 import { t } from './i18n';
 
@@ -54,7 +55,9 @@ class Updater {
   async check(force = false) {
     if (!isTauri()) return;
     const last = Number(localStorage.getItem(KEY + '.last') ?? 0);
-    if (!force && Date.now() - last < 20 * 3600_000) {
+    const age = Date.now() - last;
+    // negativa: foi gravada com o relógio do PC adiantado
+    if (!force && age >= 0 && age < 20 * 3600_000) {
       const cached = readLatest(localStorage.getItem(KEY + '.latest'));
       if (cached) {
         this.latest = cached;
@@ -96,12 +99,11 @@ class Updater {
   }
 
   private async checkGithub() {
-    const { fetch } = await import('@tauri-apps/plugin-http');
-    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+    const r = await httpGo(`https://api.github.com/repos/${REPO}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZuluLog/${VERSION}` },
-    });
+    }, 30_000);
     if (!r.ok) throw new Error(t('o GitHub respondeu {0}', r.status));
-    const j = (await r.json()) as { tag_name: string; html_url: string; body?: string };
+    const j = JSON.parse(r.text) as { tag_name: string; html_url: string; body?: string };
     this.latest = { version: j.tag_name.replace(/^v/i, ''), url: j.html_url, notes: j.body, auto: false };
   }
 
@@ -116,6 +118,14 @@ class Updater {
     // trava já aqui: dois cliques não fazem dois backups nem dois downloads
     this.progress = 0;
     this.error = '';
+    if (!app.dbOpen) {
+      // não há log aberto para copiar; e pode ser justamente a versão nova que conserta
+      this.progress = null;
+      this.error = t('O log não abriu, então não dá para fazer o backup antes de atualizar. Abri a página da versão: baixe e instale por ela.');
+      app.notify(this.error, 'erro');
+      await this.openPage();
+      return;
+    }
     // o log vem primeiro: sem backup, não instala
     try {
       await app.backupBefore();

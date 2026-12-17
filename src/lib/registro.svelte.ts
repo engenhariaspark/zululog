@@ -1,4 +1,5 @@
 /** Estado do registro opcional de uso (ver registro.ts). */
+import { httpGo } from './nethttp';
 import { app, VERSION } from './app.svelte';
 import { lang } from './i18n';
 import { normCall, parseRegistro, REGISTRO_URL, registroPayload, shouldSend, type RegistroCfg } from './registro';
@@ -67,12 +68,11 @@ class Registro {
 
   private async post(body: unknown): Promise<boolean> {
     try {
-      const { fetch } = await import('@tauri-apps/plugin-http');
-      const r = await fetch(REGISTRO_URL, {
+      const r = await httpGo(REGISTRO_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': `ZuluLog/${VERSION}` },
         body: JSON.stringify(body),
-      });
+      }, 30_000, true);
       return r.ok;
     } catch {
       return false; // sem internet ou servidor fora: tenta de novo na próxima abertura

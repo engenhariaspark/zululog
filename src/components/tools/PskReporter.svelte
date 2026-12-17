@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { httpGo } from '../../lib/nethttp';
   import { LOCALE, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import { isTauri } from '../../lib/store';
@@ -73,17 +74,9 @@
     const call = app.station.call.toUpperCase();
     try {
       const url = pskQueryUrl(call, psk.minutes);
-      let text: string;
-      if (isTauri()) {
-        const { fetch } = await import('@tauri-apps/plugin-http');
-        const r = await fetch(url, { headers: { 'User-Agent': 'ZuluLog' } });
-        if (!r.ok) throw new Error(t('o PSK Reporter respondeu {0}', r.status));
-        text = await r.text();
-      } else {
-        const r = await fetch(url);
-        if (!r.ok) throw new Error(t('o PSK Reporter respondeu {0}', r.status));
-        text = await r.text();
-      }
+      const r = await httpGo(url, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 60_000);
+      if (!r.ok) throw new Error(t('o PSK Reporter respondeu {0}', r.status));
+      const text = r.text;
       psk.list = parsePskXml(text);
       psk.call = call;
     } catch (e) {

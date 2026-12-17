@@ -123,9 +123,11 @@ class DecodeStore {
   /** Classifica uma linha (também usado pelo simulador dos testes). */
   classify(raw: RawDecode): DecodeRow {
     const msg = parseFt8(raw.message);
-    const dial = rig.wsjtx?.dialHz ?? (rig.live.connected ? rig.live.freqHz : 0);
+    // da janela que decodificou: com duas abertas, cada uma está numa frequência
+    const win = rig.wsjtxOf(raw.id);
+    const dial = win?.dialHz ?? (rig.live.connected ? rig.live.freqHz : 0);
     const band = (dial ? bandOf((dial + raw.df) / 1e6) : undefined) ?? app.draft.band;
-    const mode = SYMBOL[raw.mode] ?? (rig.wsjtx?.mode || raw.mode || 'FT8').toUpperCase();
+    const mode = SYMBOL[raw.mode] ?? (win?.mode || raw.mode || 'FT8').toUpperCase();
     let worth: Worth | undefined;
     let country = '';
     if (msg) {

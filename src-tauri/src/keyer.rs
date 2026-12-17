@@ -206,17 +206,38 @@ fn open(cfg: &KeyerConfig) -> Result<Box<dyn serialport::SerialPort>, String> {
     Ok(p)
 }
 
+/// Liga o manipulador. Se o cabo soltar, avisa e tenta de novo a cada 5 s; a primeira ligação que
+/// não dá certo não se repete sozinha (a porta pode ser de outro aparelho).
 fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
     let emit = |st: KeyerState| {
         let _ = app.emit("keyer-state", &st);
     };
-    let mut port = match open(&cfg) {
-        Ok(p) => p,
-        Err(e) => {
-            emit(KeyerState { error: Some(e), ..Default::default() });
+    let mut ligou = false;
+    while !stop.load(Ordering::Relaxed) {
+        let erro = match session(&emit, &cfg, &stop, &rx, &mut ligou) {
+            Ok(()) => return,
+            Err(e) => e,
+        };
+        emit(KeyerState { error: Some(erro), ..Default::default() });
+        if !ligou {
             return;
         }
-    };
+        let fim = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < fim && !stop.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        // o que pediram com o cabo solto não pode sair sozinho quando ele voltar
+        while rx.try_recv().is_ok() {}
+    }
+}
+
+fn caiu(e: impl std::fmt::Display) -> String {
+    format!("o manipulador de CW parou de responder (cabo solto?): {e}")
+}
+
+/// Um período com a porta aberta. `Err`: a porta falhou (o CW não saiu, ou não saiu inteiro).
+fn session(emit: &dyn Fn(KeyerState), cfg: &KeyerConfig, stop: &AtomicBool, rx: &Receiver<Cmd>, ligou: &mut bool) -> Result<(), String> {
+    let mut port = open(cfg)?;
     let mut wpm = cfg.wpm.clamp(5, 60);
     let mut version = 0u8;
     if cfg.kind == "winkeyer" {
@@ -233,11 +254,11 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
             }
         }
         if version == 0 {
-            emit(KeyerState { error: Some("o WinKeyer não respondeu (porta certa? 1200 bps)".into()), ..Default::default() });
-            return;
+            return Err("o WinKeyer não respondeu (porta certa? 1200 bps)".into());
         }
-        let _ = port.write_all(&wk::speed(wpm));
+        port.write_all(&wk::speed(wpm)).map_err(caiu)?;
     }
+    *ligou = true;
     let base = KeyerState { connected: true, wpm, version, ..Default::default() };
     emit(base.clone());
     let line_rts = cfg.line == "rts";
@@ -249,7 +270,11 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
             Some(c) => c,
             None => match rx.recv_timeout(Duration::from_millis(200)) {
                 Ok(c) => c,
-                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // cabo solto aparece aqui, e não só na hora de transmitir
+                    port.bytes_to_read().map_err(caiu)?;
+                    continue;
+                }
                 Err(_) => break,
             },
         };
@@ -257,20 +282,20 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
             Cmd::Wpm(w) => {
                 wpm = w.clamp(5, 60);
                 if cfg.kind == "winkeyer" {
-                    let _ = port.write_all(&wk::speed(wpm));
+                    port.write_all(&wk::speed(wpm)).map_err(caiu)?;
                 }
                 emit(KeyerState { wpm, ..base.clone() });
             }
             Cmd::Stop => {
                 if cfg.kind == "winkeyer" {
-                    let _ = port.write_all(&wk::CLEAR);
+                    port.write_all(&wk::CLEAR).map_err(caiu)?;
                 }
                 emit(KeyerState { wpm, ..base.clone() });
             }
             Cmd::Send(text) => {
                 emit(KeyerState { busy: true, wpm, ..base.clone() });
                 if cfg.kind == "winkeyer" {
-                    let _ = port.write_all(&wk::text(&text));
+                    port.write_all(&wk::text(&text)).map_err(caiu)?;
                     // o WinKeyer toca sozinho; esperamos o tempo do texto (ou um "parar")
                     let end = Instant::now() + Duration::from_millis(duration_ms(&text, wpm));
                     while Instant::now() < end {
@@ -285,15 +310,24 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
                                 let _ = port.write_all(&wk::speed(wpm));
                             }
                             Ok(c) => later.push_back(c),
-                            Err(_) => {}
+                            Err(_) => {
+                                port.bytes_to_read().map_err(caiu)?;
+                            }
                         }
                     }
                 } else {
+                    let falha: std::cell::RefCell<Option<String>> = Default::default();
                     let mut key = |on: bool| {
                         let v = on != inv;
-                        let _ = if line_rts { port.write_request_to_send(v) } else { port.write_data_terminal_ready(v) };
+                        let r = if line_rts { port.write_request_to_send(v) } else { port.write_data_terminal_ready(v) };
+                        if let Err(e) = r {
+                            falha.borrow_mut().get_or_insert(caiu(e));
+                        }
                     };
                     let mut abort = || loop {
+                        if falha.borrow().is_some() {
+                            break true;
+                        }
                         match rx.try_recv() {
                             Ok(Cmd::Stop) => {
                                 later.clear();
@@ -304,6 +338,9 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
                         }
                     };
                     play(&text, wpm, &mut key, &mut abort);
+                    if let Some(e) = falha.take() {
+                        return Err(e);
+                    }
                     // velocidade trocada no meio: vale já para a próxima mensagem
                     later.retain(|c| {
                         if let Cmd::Wpm(w) = c {
@@ -327,6 +364,7 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
         let _ = port.write_request_to_send(inv);
     }
     emit(KeyerState::default());
+    Ok(())
 }
 
 pub(crate) fn stop_running(mgr: &KeyerManager) {

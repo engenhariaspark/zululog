@@ -31,7 +31,7 @@
     ['marcar', t('Marcar enviados / recebidos')],
   ];
 
-  const sum = $derived(tab === 'resumo' ? qslSummary(app.log, qsl.noCert) : []);
+  const sum = $derived(tab === 'resumo' ? qslSummary(app.log, qsl.noCert, (s, q) => qsl.foreign(s, q)) : []);
   const tot = $derived(totals(app.log, app.cty.entities));
   /** QSOs sem confirmação: o DX envia ao LoTW (esperar) ou não (mandar cartão). */
   const lotwSplit = $derived.by(() => {

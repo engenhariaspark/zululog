@@ -249,7 +249,8 @@ pub fn links_stop(mgr: State<'_, LinksManager>) {
 pub fn link_forward(host: String, port: u16, adif: String) -> Result<(), String> {
     let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
     let msg = crate::wsjtx::encode_logged_adif("ZuluLog", &adif);
-    sock.send_to(&msg, (host.trim(), port)).map(|_| ()).map_err(|e| format!("não mandei para {host}:{port}: {e}"))
+    let to = crate::rig::udp_v4(&format!("{}:{port}", host.trim()))?;
+    sock.send_to(&msg, to).map(|_| ()).map_err(|e| format!("não mandei para {host}:{port}: {e}"))
 }
 
 // ---------------------------------------------------------------- FLDigi (XML-RPC)
@@ -371,6 +372,17 @@ pub fn launch_program(path: String, args: String) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repasse_para_localhost() {
+        let l = UdpSocket::bind("127.0.0.1:0").unwrap();
+        l.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let mut b = [0u8; 999];
+        for h in ["localhost", "127.0.0.1", " localhost "] {
+            link_forward(h.into(), l.local_addr().unwrap().port(), "<call:5>PY2XX<eor>".into()).unwrap();
+            assert!(l.recv_from(&mut b).unwrap().0 > 20, "{h}");
+        }
+    }
 
     #[test]
     fn argumentos_com_aspas() {
