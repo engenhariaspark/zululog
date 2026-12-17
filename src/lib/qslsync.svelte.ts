@@ -857,12 +857,16 @@ class QslSync {
       const { turn } = this;
       // o dia em que o pedido saiu: o que chegar enquanto baixa vem na próxima
       const day = today();
-      const since = (!all && this.since('lotw')) || this.lotwFirstDay();
+      const last = all ? '' : this.since('lotw');
+      const since = last || this.lotwFirstDay();
+      // poucos dias: o LoTW responde em segundos. O log inteiro ele pode levar minutos para montar
+      const small = !!last && Date.now() - Date.parse(last) < 60 * 86_400_000;
       const u = encodeURIComponent(this.cfg.lotwUser.trim());
       const p = encodeURIComponent(this.cfg.lotwPassword);
       this.say(t('LoTW: baixando confirmações desde {0}…', since.split('-').reverse().join('/')));
       const text = await this.slowHttp(
         `https://lotw.arrl.org/lotwuser/lotwreport.adi?login=${u}&password=${p}&qso_query=1&qso_qsl=yes&qso_qsldetail=yes&qso_withown=yes&qso_qslsince=${since}`,
+        small ? 90_000 : 300_000,
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       // o LoTW termina o arquivo com <APP_LoTW_EOF>: sem ele, a conexão caiu no meio
