@@ -1,11 +1,11 @@
 {
-  "version": "0.31.13",
-  "notes": "## LoTW\n\n- **Correção do \"Reenviar sem confirmação\" (erro da 0.31.12).** Quando o TQSL dizia que o QSO já tinha sido assinado antes, o ZuluLog entendia como recusa e voltava o QSO para \"a enviar\". Agora ele reconhece essa resposta, em todos os idiomas do TQSL, e mantém o QSO como enviado.\n- **QSOs fora das datas do certificado** não contam mais como \"a enviar\". A tela mostra quantos são e as datas do seu certificado.\n\n## Gerenciador de QSOs\n\n- **Envio ao QRZ.com e ao ClubLog** agora podem ser marcados à mão, como já era com LoTW e eQSL.\n- O valor é escolhido numa lista: **A enviar**, **Enviado** ou **Não enviar**. Use \"Não enviar\" no contato que o serviço recusa: ele continua no log e sai da fila.\n- Novo filtro: **Não enviados ao QRZ.com**.\n\n## Avisos de recusa\n\n- Quando um serviço recusa QSOs, a Atividade mostra em vermelho quais foram (indicativo, data e banda) e o motivo de cada um, mesmo que os outros tenham sido aceitos.\n\nSe você usou o **Reenviar sem confirmação** na 0.31.12: depois de atualizar, clique em **Enviar** no LoTW. Os QSOs que já estavam lá voltam a ficar marcados como enviados.\n",
-  "pub_date": "2026-12-16T22:42:24Z",
+  "version": "0.31.14",
+  "notes": "## Backup\n\n- **Voltar backup:** se você voltar dois backups no mesmo segundo, o ZuluLog agora recusa o segundo em vez de gravar por cima do log que tinha guardado.\n- **Cópia extra (nuvem, pendrive):** a cópia antiga de mesmo nome só sai quando a nova está inteira no lugar. Se a troca falhar, a antiga continua lá e não sobra arquivo pela metade.\n\n## LoTW\n\n- O arquivo temporário do envio é sempre apagado, mesmo quando o TQSL não abre.\n- Se algo falhar ao preparar o envio, o erro aparece na tela e o botão **Enviar** volta a funcionar.\n",
+  "pub_date": "2026-12-17T12:16:25Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1U4ZlFtcHk5czBXWkJNQnJqR3M2MzM2cWF1Ujc5RWI5cFZ3N242aEM5TnFJc2FYTWNGRTMvZGdZTytPY2NiRGZmU1BNdU4xdmlTaWRTVkx2UHZPZ3dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDYwOTQ0CWZpbGU6WnVsdUxvZ18wLjMxLjEzX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjEzCjVldmUvcXNmb0p1NnVJcHZ1Y1lkQ0xZUm8weEw4cVNBTncvNTREQ1NZMjBqWlI5YVJHVmxZUDd1c1FEOGRTeUlOV0hBN24rTWNsdW9sd3hNdWFqL0R3PT0K",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.13/ZuluLog_0.31.13_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2RWNjZQdUowU3ZyeWpRaHd3MHYrYXZabnB2VDAza01RZyt2c2lZK1VqSkRZWjVSVFVDNGRkR2VBdHJUbTIraE94YlZ1bTlaWURTZWRJVm9pcmIwdXdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTA5Nzg1CWZpbGU6WnVsdUxvZ18wLjMxLjE0X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjMxLjE0CllmYmsySkxYTFVVSU1aYmFla2FOS005VXFWRkNxRzZLS0kyaGduQjRNRTQyN2Myb3p1bVZYOHNOUk9GWmJDNVpPd0ZWMm85TVF6Z3ZRblhqZlhiTUJ3PT0K",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.31.14/ZuluLog_0.31.14_x64-setup.exe"
     }
   }
 }
