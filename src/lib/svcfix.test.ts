@@ -54,7 +54,7 @@ it('recusa de acesso não vira "já estava lá" e para o envio em qualquer idiom
 
 it('data da última busca é da conta; a antiga, sem conta, não vale', () => {
   expect(qsl.since('lotw')).toBe('');
-  (qsl as unknown as { setSince(k: string): void; sinceKey(s: string): string }).setSince('lotw|PR8EP|');
+  (qsl as unknown as { setSince(k: string, day: string): void; sinceKey(s: string): string }).setSince('lotw|PR8EP|', '2026-12-17');
   expect(qsl.since('lotw')).not.toBe('');
   qsl.cfg.lotwUser = 'py2xx';
   expect(qsl.since('lotw')).toBe('');

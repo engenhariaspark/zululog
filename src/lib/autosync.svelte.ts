@@ -68,14 +68,14 @@ class AutoSync {
     }
   }
 
-  /** Espera o envio manual (ou outro automático) acabar. */
-  private async idle() {
-    for (let i = 0; i < 600 && (qsl.busy || this.running); i++) await new Promise((r) => setTimeout(r, 1000));
+  /** Espera o envio manual (ou outro automático) acabar, demore quanto demorar, e já fica com a vez: dois nunca vão juntos. */
+  private async take() {
+    while (qsl.busy || this.running) await new Promise((r) => setTimeout(r, 1000));
+    this.running = true;
   }
 
   async runUploads(list: UpSvc[]) {
-    await this.idle();
-    this.running = true;
+    await this.take();
     try {
       const only = (q: Qso) => inAutoScope(this.cfg, q.start);
       for (const s of list) {
@@ -89,8 +89,7 @@ class AutoSync {
   }
 
   async runDownloads(list: DownSvc[]) {
-    await this.idle();
-    this.running = true;
+    await this.take();
     try {
       for (const s of list) {
         if (s === 'lotw' && qsl.ready('lotw-down')) await qsl.downloadLotw();

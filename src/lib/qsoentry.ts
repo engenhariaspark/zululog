@@ -1,5 +1,5 @@
 /** Contas da entrada do QSO: horas de início/fim e campos extras do ADIF. */
-import { bandOf } from './bands';
+import { bandOf, toMhz } from './bands';
 
 /** "2026-12-10" + "1432" → "2026-12-10T14:32:00Z". Data vazia = hoje (UTC). null = inválida. */
 export function parseUtc(date: string, time: string, now = new Date()): string | null {
@@ -39,20 +39,26 @@ export function endIso(start: string, endDate: string, endTime: string, startTyp
   return end < start ? start : end;
 }
 
-/** Frequência digitada em MHz: vazia = undefined; null = não é uma frequência (letras, zero, negativa). */
+/** Frequência digitada, em MHz ("14.074") ou kHz ("14074"); devolve MHz. Vazia = undefined; null = não é uma frequência (letras, zero, negativa). */
 export function typedMhz(v: string): number | undefined | null {
   if (!v.trim()) return undefined;
   const n = Number(v.trim().replace(',', '.'));
-  return isFinite(n) && n > 0 ? n : null;
+  return isFinite(n) && n > 0 ? Math.round(toMhz(n) * 1e6) / 1e6 : null;
+}
+
+/** O texto do campo já em MHz: "14074" vira "14.074"; o que já estava em MHz (ou não é número) fica como foi escrito. */
+export function mhzText(v: string): string {
+  const n = typedMhz(v);
+  return n && Math.abs(n - Number(v.trim().replace(',', '.'))) > 1e-5 ? String(n) : v;
 }
 
 /** Campos extras do ADIF: nota e frequência/banda de recepção. */
 export function entryExtra(note: string, rxFreq: string, rxBand: string): Record<string, string> {
   const x: Record<string, string> = {};
   if (note.trim()) x.NOTES = note.trim();
-  const mhz = Number(rxFreq.replace(',', '.'));
-  if (rxFreq.trim() && isFinite(mhz) && mhz > 0) {
-    x.FREQ_RX = String(+mhz.toFixed(6));
+  const mhz = typedMhz(rxFreq);
+  if (mhz) {
+    x.FREQ_RX = String(mhz);
     const b = rxBand || bandOf(mhz);
     if (b) x.BAND_RX = b;
   } else if (rxBand) {

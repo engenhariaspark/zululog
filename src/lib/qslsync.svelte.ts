@@ -175,7 +175,7 @@ class QslSync {
   since(s: QslService): string {
     return this.cfg.since[this.sinceKey(s)] ?? '';
   }
-  private setSince(key: string, day = today()) {
+  private setSince(key: string, day: string) {
     this.cfg.since = { ...this.cfg.since, [key]: day };
     this.save();
   }
@@ -591,6 +591,8 @@ class QslSync {
     this.busy = 'qrz-down';
     try {
       const key = this.sinceKey('qrz');
+      // o dia em que o pedido saiu: se virar 00:00 UTC no meio, a próxima busca não pula nada
+      const day = today();
       const since = all ? '' : this.since('qrz');
       this.say(since ? t('QRZ: buscando QSOs alterados desde {0}…', since.split('-').reverse().join('/')) : t('QRZ: buscando o logbook inteiro…'));
       let after = 0;
@@ -613,7 +615,7 @@ class QslSync {
         this.say(t('QRZ: lidos {0} QSOs…', total));
       }
       const { changed, unmatched } = await this.applyConfs(confs, 'qrz');
-      this.setSince(key);
+      this.setSince(key, day);
       this.say(
         t('QRZ: {0} QSOs lidos, {1} confirmados, {2} atualizados no log{3}.', total, confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',
@@ -865,6 +867,7 @@ class QslSync {
     this.busy = 'eqsl-down';
     try {
       const key = this.sinceKey('eqsl');
+      const day = today();
       const since = all || !this.since('eqsl') ? '' : this.since('eqsl').replace(/-/g, '') + '0000';
       const q = new URLSearchParams({ UserName: this.cfg.eqslUser.trim(), Password: this.cfg.eqslPassword });
       if (since) q.set('RcvdSince', since);
@@ -883,7 +886,7 @@ class QslSync {
       const text = await http(link);
       const confs = parseConfirmations(text, 'eqsl');
       const { changed, unmatched } = await this.applyConfs(confs, 'eqsl');
-      this.setSince(key);
+      this.setSince(key, day);
       this.say(
         t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),
         'ok',

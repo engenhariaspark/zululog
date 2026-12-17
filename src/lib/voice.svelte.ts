@@ -229,11 +229,13 @@ class Voice {
   /** Toca a memória i: no rádio (com PTT) ou só no alto-falante (`local`, para conferir). */
   async play(i: number, local = false) {
     // apertar a mesma tecla de novo para; outra tecla troca a mensagem (depois de soltar o PTT)
+    const job = ++this.job;
     if (this.current) {
       const was = this.playing;
-      await this.stop();
+      await this.halt();
       await this.current;
-      if (was === i) return;
+      // enquanto esperava, outra tecla (ou Esc) veio depois: vale a última, nunca duas mensagens juntas
+      if (was === i || job !== this.job) return;
     }
     const run = this.run(i, local);
     this.current = run;
@@ -242,16 +244,24 @@ class Voice {
   }
 
   private current: Promise<void> | null = null;
+  /** Número do último pedido (tocar ou parar). */
+  private job = 0;
 
   private async run(i: number, local: boolean) {
+    // antes de ler a gravação: quem apertar a tecla (ou Esc) nesse instante precisa valer
+    this.stopReq = false;
+    this.playing = i;
     const clip = await idbDo<Clip | undefined>('readonly', (s) => s.get(i)).catch(() => undefined);
     if (!clip) {
+      this.playing = null;
       this.error = t('A memória F{0} está vazia: grave ou carregue um áudio em Configurações → Voz.', i + 1);
       return;
     }
     this.error = '';
-    this.stopReq = false;
-    this.playing = i;
+    if (this.stopReq) {
+      this.playing = null;
+      return;
+    }
     const url = URL.createObjectURL(clip.blob);
     const a = new Audio(url);
     this.audio = a;
@@ -286,6 +296,11 @@ class Voice {
 
   /** Para o áudio e solta o PTT (Esc). */
   async stop() {
+    this.job++;
+    await this.halt();
+  }
+
+  private async halt() {
     this.stopReq = true;
     this.audio?.pause();
     if (this.cfg.ptt !== 'vox' && isTauri()) await invoke('rig_ptt', { on: false, line: this.cfg.ptt }).catch(() => {});

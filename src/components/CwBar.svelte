@@ -15,7 +15,8 @@
     const m = /^F([1-8])$/.exec(e.key);
     if (m && e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      keyer.sendMemory(Number(m[1]) - 1);
+      // tecla segurada repete sozinha: cada repetição poria mais um CQ na fila
+      if (!e.repeat) keyer.sendMemory(Number(m[1]) - 1);
     } else if (e.key === 'Escape' && keyer.busy) {
       // Esc com CW saindo só para o CW (não limpa o QSO)
       e.preventDefault();

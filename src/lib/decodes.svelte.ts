@@ -99,7 +99,6 @@ class DecodeStore {
   lastAlert = $state<DecodeRow | null>(null);
   lastAt = $state(0);
   private seq = 0;
-  private highlighted = new Set<string>();
   private periodAlert = { time: -1, best: 99, sound: 99 };
 
   private index = $derived(matrixIndex(app.log));
@@ -177,16 +176,13 @@ class DecodeStore {
     }
   }
 
-  /** Pinta o indicativo na janela Band Activity do WSJT-X (uma vez por indicativo/banda). */
+  /** Pinta o indicativo na janela Band Activity do WSJT-X. A cor só vale no período em curso: vai de novo a cada decodificação. */
   private paint(row: DecodeRow) {
     if (!this.cfg.highlight || !row.worth || !isTauri()) return;
     const c = HL[row.worth];
     if (!c) return;
-    const k = `${row.msg!.call}|${row.band}|${row.worth}`;
-    if (this.highlighted.has(k)) return;
-    this.highlighted.add(k);
     void import('@tauri-apps/api/core').then(({ invoke }) =>
-      invoke('wsjtx_highlight', { id: row.raw.id, call: row.msg!.call, bg: c[0], fg: c[1] }).catch(() => this.highlighted.delete(k)),
+      invoke('wsjtx_highlight', { id: row.raw.id, call: row.msg!.call, bg: c[0], fg: c[1] }).catch(() => undefined),
     );
   }
 

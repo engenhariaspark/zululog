@@ -7,6 +7,7 @@ import { app } from './app.svelte';
 import { bandOf, defaultRst } from './bands';
 import { lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
+import { mhzText, typedMhz } from './qsoentry';
 import { stationExtra } from './station';
 import { t } from './i18n';
 import type { Qso } from './types';
@@ -59,6 +60,7 @@ class NetControl {
     localStorage.setItem(KEY, JSON.stringify({ info: $state.snapshot(this.info), list: $state.snapshot(this.list) }));
   }
   persist() {
+    this.info.freq = mhzText(this.info.freq);
     this.save();
   }
 
@@ -141,8 +143,7 @@ class NetControl {
 
   /** O QSO de um participante (quem não saiu sem falar conta igual: entrou na frequência). */
   private toQso(c: CheckIn): Qso {
-    const mhz = Number(this.info.freq.replace(',', '.'));
-    const freq = isFinite(mhz) && mhz > 0 ? mhz : undefined;
+    const freq = typedMhz(this.info.freq) ?? undefined;
     const band = bandOf(freq) ?? this.info.band ?? app.draft.band;
     const st = this.info.station?.call ? this.info.station : stationNow();
     const mode = this.info.mode || 'SSB';

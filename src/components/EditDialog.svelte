@@ -2,7 +2,7 @@
   import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { BANDS, MODES, bandOf } from '../lib/bands';
-  import { endIso, parseUtc, typedMhz } from '../lib/qsoentry';
+  import { endIso, mhzText, parseUtc, typedMhz } from '../lib/qsoentry';
   import { withMode } from '../lib/bulkedit';
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
@@ -73,6 +73,7 @@
   let marks = $state<'' | 'keep' | 'wipe'>('');
 
   function onFreq() {
+    q.freqText = mhzText(q.freqText);
     const b = bandOf(typedMhz(q.freqText) ?? undefined);
     if (b) q.band = b;
   }

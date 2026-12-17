@@ -25,6 +25,7 @@
   async function save() {
     if (!fresh.length) return;
     if (res.errors.length && !(await ask(t('Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?', res.errors.length, fresh.length)))) return;
+    const bad = res.errors.length;
     busy = true;
     try {
       let n = 0;
@@ -38,8 +39,12 @@
         });
         if (ok) n++;
       }
-      app.notify(t('{0} QSOs gravados pelo LazyLog', n));
-      text = '';
+      // com linha errada o texto fica: as que entraram aparecem como "já no log" e não gravam de novo
+      if (bad) app.notify(t('{0} QSOs gravados pelo LazyLog', n) + '. ' + t('{0} linhas com erro continuam no texto: corrija e grave de novo.', bad), 'erro');
+      else {
+        app.notify(t('{0} QSOs gravados pelo LazyLog', n));
+        text = '';
+      }
     } catch (e) {
       // os que já entraram saem da conta; o texto fica para tentar de novo
       app.notify(t('Não consegui gravar: {0}', e instanceof Error ? e.message : String(e)), 'erro');

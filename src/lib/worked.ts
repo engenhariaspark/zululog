@@ -23,11 +23,15 @@ export function sameEntity(q: Qso, info: Pick<CallInfo, 'dxcc' | 'name'>): boole
   return !!q.country && norm(q.country) === norm(info.name);
 }
 
+const noModes = (): Record<Group, boolean> => ({ PHONE: false, CW: false, DIGI: false });
+
 export interface Matrix {
   cells: Record<string, Record<Group, Cell>>;
   /** Situação da entidade inteira. */
   entity: Cell;
   qsos: number;
+  /** Modos trabalhados em qualquer banda, inclusive as que não têm coluna (70 cm…). */
+  modes: Record<Group, boolean>;
 }
 
 export function entityMatrix(log: Qso[], info: Pick<CallInfo, 'dxcc' | 'name'>): Matrix {
@@ -35,18 +39,20 @@ export function entityMatrix(log: Qso[], info: Pick<CallInfo, 'dxcc' | 'name'>):
   for (const b of MATRIX_BANDS) cells[b] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
   let entity: Cell = 'none';
   let n = 0;
+  const modes = noModes();
   for (const q of log) {
     if (!sameEntity(q, info)) continue;
     n++;
     if (isSat(q)) continue; // satélite não conta no DXCC comum: continua sendo país novo
     const st: Cell = isConfirmed(q) ? 'confirmed' : 'worked';
     if (entity !== 'confirmed') entity = st === 'confirmed' ? 'confirmed' : 'worked';
+    const g = modeGroup(q.mode);
+    modes[g] = true;
     const row = cells[q.band];
     if (!row) continue;
-    const g = modeGroup(q.mode);
     if (row[g] !== 'confirmed') row[g] = st;
   }
-  return { cells, entity, qsos: n };
+  return { cells, entity, qsos: n, modes };
 }
 
 export type Alert = 'NEW_ONE' | 'NEW_BAND' | 'NEW_MODE' | 'NEW_SLOT' | 'WORKED' | 'CONFIRMED';
@@ -57,9 +63,8 @@ export function alertFor(m: Matrix, band: string, mode: string): Alert {
   const g = modeGroup(mode);
   const row = m.cells[band];
   const bandWorked = row ? GROUPS.some((x) => row[x] !== 'none') : true;
-  const modeWorked = Object.values(m.cells).some((r) => r[g] !== 'none');
   if (row && !bandWorked) return 'NEW_BAND';
-  if (!modeWorked) return 'NEW_MODE';
+  if (!m.modes[g]) return 'NEW_MODE';
   if (row && row[g] === 'none') return 'NEW_SLOT';
   if (row && row[g] === 'confirmed') return 'CONFIRMED';
   return 'WORKED';
@@ -87,7 +92,7 @@ export function totals(log: Qso[], entities: Entity[] = []): Totals {
 const EMPTY: Matrix = (() => {
   const cells: Record<string, Record<Group, Cell>> = {};
   for (const b of MATRIX_BANDS) cells[b] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
-  return { cells, entity: 'none', qsos: 0 };
+  return { cells, entity: 'none', qsos: 0, modes: noModes() };
 })();
 
 /**
@@ -101,7 +106,7 @@ export function matrixIndex(log: Qso[]): (info: Pick<CallInfo, 'dxcc' | 'name'>)
     if (!m) {
       const cells: Record<string, Record<Group, Cell>> = {};
       for (const b of MATRIX_BANDS) cells[b] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
-      m = { cells, entity: 'none', qsos: 0 };
+      m = { cells, entity: 'none', qsos: 0, modes: noModes() };
       byKey.set(k, m);
     }
     return m;
@@ -114,9 +119,10 @@ export function matrixIndex(log: Qso[]): (info: Pick<CallInfo, 'dxcc' | 'name'>)
     m.qsos++;
     if (isSat(q)) continue;
     if (m.entity !== 'confirmed') m.entity = st;
+    const g = modeGroup(q.mode);
+    m.modes[g] = true;
     const row = m.cells[q.band];
     if (!row) continue;
-    const g = modeGroup(q.mode);
     if (row[g] !== 'confirmed') row[g] = st;
   }
   const merged = new Map<string, Matrix>();
@@ -136,7 +142,9 @@ function join(a: Matrix, b: Matrix): Matrix {
   const cells: Matrix['cells'] = {};
   for (const band of MATRIX_BANDS) cells[band] = { PHONE: 'none', CW: 'none', DIGI: 'none' };
   for (const band of MATRIX_BANDS) for (const g of GROUPS) cells[band][g] = best(a.cells[band][g], b.cells[band][g]);
-  return { cells, entity: best(a.entity, b.entity), qsos: a.qsos + b.qsos };
+  const modes = noModes();
+  for (const g of GROUPS) modes[g] = a.modes[g] || b.modes[g];
+  return { cells, entity: best(a.entity, b.entity), qsos: a.qsos + b.qsos, modes };
 }
 
 // ---------------------------------------------------------------- tela clássica

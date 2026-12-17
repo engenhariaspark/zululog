@@ -1174,5 +1174,7 @@
  "Envio ao QRZ.com": "Envío a QRZ.com",
  "Envio ao ClubLog": "Envío a ClubLog",
  "A enviar": "Por enviar",
- "Não enviar": "No enviar"
+ "Não enviar": "No enviar",
+ "{0} QSOs gravados pelo LazyLog": "{0} QSO guardados por LazyLog",
+ "{0} linhas com erro continuam no texto: corrija e grave de novo.": "{0} líneas con error siguen en el texto: corríjalas y guarde de nuevo."
 }

@@ -15,7 +15,8 @@
     if (m && e.ctrlKey && !e.altKey) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      void voice.play(Number(m[1]) - 1);
+      // tecla segurada repete sozinha: ficaria ligando e parando a mensagem
+      if (!e.repeat) void voice.play(Number(m[1]) - 1);
     } else if (e.key === 'Escape' && voice.playing !== null) {
       e.preventDefault();
       e.stopImmediatePropagation();

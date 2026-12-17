@@ -1,6 +1,6 @@
 /** Importar QSOs de CSV (planilha) e de Cabrillo (concurso). Os dois viram registros ADIF. */
 import type { AdifRecord } from './adif';
-import { bandOf, toMhz } from './bands';
+import { BANDS, bandOf, toMhz } from './bands';
 
 export type ImportFormat = 'adif' | 'csv' | 'cabrillo';
 
@@ -128,7 +128,8 @@ export function normDate(v: string, us = false): string {
   if (m && (s.length === 8 || /[-/.]/.test(s))) return m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0');
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
   if (m) {
-    const y = m[3].length === 2 ? '20' + m[3] : m[3];
+    // "98" é 1998, não 2098: ano que ainda não chegou é do século passado
+    const y = m[3].length === 2 ? (2000 + Number(m[3]) > new Date().getUTCFullYear() ? '19' : '20') + m[3] : m[3];
     const [d, mo] = us ? [m[2], m[1]] : [m[1], m[2]];
     return y + mo.padStart(2, '0') + d.padStart(2, '0');
   }
@@ -205,6 +206,17 @@ function normFreq(v: string, khz = false): string {
   return String(Math.round(mhz * 1e6) / 1e6);
 }
 
+/** "20 m", "20M", "20 metros", "20" ou "14 MHz" → "20m"; o que não reconhecer fica como veio. */
+export function normBand(v: string): string {
+  const s = v.trim().toLowerCase();
+  const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(mm|cm|mhz|m|metros?|met(?:er|re)s?)?$/);
+  if (!m) return s;
+  const n = m[1].replace(',', '.');
+  const band = n + (m[2] === 'mm' || m[2] === 'cm' ? m[2] : 'm');
+  if (m[2] !== 'mhz' && BANDS.some((b) => b.band === band)) return band;
+  return (!m[2] || m[2] === 'mhz' ? bandOf(Number(n)) : undefined) ?? (m[2] === 'mhz' ? s : band);
+}
+
 export interface CsvResult {
   records: AdifRecord[];
   /** Colunas que não reconheci. */
@@ -272,7 +284,7 @@ export function parseCsv(text: string): CsvResult {
       else if (f === 'FREQ') r.FREQ = normFreq(val);
       else if (f === '_KHZ') r.FREQ = normFreq(val, true);
       else if (f === 'CALL') r.CALL = val.toUpperCase();
-      else if (f === 'BAND') r.BAND = /^\d+(\.\d+)?$/.test(val) ? val + 'm' : val.toLowerCase();
+      else if (f === 'BAND') r.BAND = normBand(val);
       else if (f === 'MODE') r.MODE = val.toUpperCase();
       else r[f] = val;
     });

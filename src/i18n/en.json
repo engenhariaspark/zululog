@@ -1259,5 +1259,7 @@
  "Envio ao QRZ.com": "QRZ.com upload",
  "Envio ao ClubLog": "ClubLog upload",
  "A enviar": "To send",
- "Não enviar": "Do not send"
+ "Não enviar": "Do not send",
+ "{0} QSOs gravados pelo LazyLog": "{0} QSOs saved by LazyLog",
+ "{0} linhas com erro continuam no texto: corrija e grave de novo.": "{0} lines with errors are still in the text: fix them and save again."
 }

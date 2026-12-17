@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
-  import { endIso, entryExtra, parseUtc, typedMhz } from '../lib/qsoentry';
+  import { endIso, entryExtra, mhzText, parseUtc, typedMhz } from '../lib/qsoentry';
   import { completeFromLookup } from '../lib/bulkfill';
   import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
@@ -119,19 +119,18 @@
   }
 
   function onFreq() {
-    const mhz = Number(app.draft.freq.replace(',', '.'));
-    const b = bandOf(mhz);
+    app.draft.freq = mhzText(app.draft.freq);
+    const b = bandOf(typedMhz(app.draft.freq) ?? undefined);
     if (b) app.draft.band = b;
   }
 
   function onRxFreq() {
-    const mhz = Number(app.draft.rxFreq.replace(',', '.'));
-    app.draft.rxBand = app.draft.rxFreq && mhz > 0 ? (bandOf(mhz) ?? '') : '';
+    app.draft.rxFreq = mhzText(app.draft.rxFreq);
+    app.draft.rxBand = bandOf(typedMhz(app.draft.rxFreq) ?? undefined) ?? '';
   }
 
   function onBand() {
-    const mhz = Number(app.draft.freq.replace(',', '.'));
-    if (app.draft.freq && bandOf(mhz) !== app.draft.band) app.draft.freq = '';
+    if (app.draft.freq && bandOf(typedMhz(app.draft.freq) ?? undefined) !== app.draft.band) app.draft.freq = '';
   }
 
   const onMode = () => app.modeChanged();
@@ -229,6 +228,8 @@
     if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
       if (e.target === callEl) fillFromLog();
+      // o Enter não dispara o "change": sem isto, a frequência recém-digitada ia com a banda antiga
+      else if (e.target instanceof HTMLInputElement) e.target.dispatchEvent(new Event('change', { bubbles: true }));
       save();
     } else if (e.key === 'Escape') {
       e.preventDefault();
