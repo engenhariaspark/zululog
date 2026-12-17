@@ -146,8 +146,11 @@ pub fn backup_copy(src: String, dir: String, sub: Option<String>, keep: usize) -
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("cópia incompleta em {}", d.display()));
     }
-    let _ = std::fs::remove_file(&fim);
-    std::fs::rename(&tmp, &fim).map_err(|e| e.to_string())?;
+    // o rename troca o arquivo de mesmo nome de uma vez: a cópia antiga só sai quando a nova entra
+    if let Err(e) = std::fs::rename(&tmp, &fim) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("não concluí a cópia extra: {e}"));
+    }
     backup_prune(d.display().to_string(), keep)
 }
 
@@ -181,6 +184,10 @@ pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> 
     }
     let stem = db.file_stem().unwrap_or_default().to_string_lossy().to_string();
     let old = db.with_file_name(format!("{stem}-antes-de-voltar-{stamp}.db"));
+    if ["", "-wal", "-shm", "-journal"].iter().any(|s| with_suffix(&old, s).exists()) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("já existe uma salvaguarda com essa data; tente novamente em um segundo".into());
+    }
     // primeiro os auxiliares: se um estiver em uso, o log ainda não saiu do lugar
     let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
     let undo = |moved: &[(PathBuf, PathBuf)]| {
@@ -346,6 +353,10 @@ mod tests {
         // o log de antes continua inteiro, com o auxiliar dele
         assert!(std::fs::read(d.join(&old)).unwrap().ends_with(b"velho"));
         assert_eq!(std::fs::read(d.join(format!("{old}-wal"))).unwrap(), b"wal velho");
+        // Uma segunda volta no mesmo segundo não pode sobrescrever a salvaguarda.
+        assert!(swap_backup(&src, &db, "2026-12-16").is_err());
+        assert!(std::fs::read(d.join(&old)).unwrap().ends_with(b"velho"));
+        assert!(std::fs::read(&db).unwrap().ends_with(b"backup"));
         assert!(src.exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -419,6 +430,17 @@ mod tests {
         assert_eq!(nomes, ["zululog-2026-12-09_1200.db", "zululog-2026-12-03_1200.db"]);
         assert_eq!(std::fs::read(b.join("zululog-2026-12-09_1200.db")).unwrap(), b"novo-backup");
         assert!(!b.join("zululog-2026-12-09_1200.db.parcial").exists());
+        // mesmo nome outra vez: a nova substitui a antiga
+        std::fs::write(&src, b"mais-novo").unwrap();
+        backup_copy(src.display().to_string(), b.display().to_string(), None, 2).unwrap();
+        assert_eq!(std::fs::read(b.join("zululog-2026-12-09_1200.db")).unwrap(), b"mais-novo");
+        // destino que não dá para trocar (uma pasta com o nome): erro, sem deixar o temporário
+        let preso = a.join("zululog-2026-12-10_1200.db");
+        std::fs::write(&preso, b"x").unwrap();
+        std::fs::create_dir_all(b.join("zululog-2026-12-10_1200.db")).unwrap();
+        assert!(backup_copy(preso.display().to_string(), b.display().to_string(), None, 2).is_err());
+        assert!(!b.join("zululog-2026-12-10_1200.db.parcial").exists());
+        std::fs::remove_dir(b.join("zululog-2026-12-10_1200.db")).unwrap();
         // pasta que não existe (pendrive fora): erro claro, nada criado
         let e = backup_copy(src.display().to_string(), base.join("x").display().to_string(), Some("radio-1".into()), 2).err().expect("devia dar erro");
         assert!(e.contains("não existe"));

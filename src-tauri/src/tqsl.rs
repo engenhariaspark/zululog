@@ -273,8 +273,14 @@ fn explain(code: i32) -> &'static str {
 #[tauri::command]
 pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result<TqslResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let file = std::env::temp_dir().join(format!("zululog-lotw-{}.adi", std::process::id()));
-        std::fs::write(&file, adif).map_err(|e| e.to_string())?;
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        struct TemporaryAdif(PathBuf);
+        impl Drop for TemporaryAdif {
+            fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+        }
+        let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let file = TemporaryAdif(std::env::temp_dir().join(format!("zululog-lotw-{}-{unique}.adi", std::process::id())));
+        std::fs::write(&file.0, adif).map_err(|e| e.to_string())?;
         let mut cmd = std::process::Command::new(&tqsl);
         cmd.args(["-q", "-d", "-u", "-a", "compliant", "-x"]);
         let location = location.trim();
@@ -282,14 +288,13 @@ pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result
             let name = if location.is_ascii() { location.to_string() } else { ensure_ascii_location(location)? };
             cmd.arg("-l").arg(name);
         }
-        cmd.arg(&file);
+        cmd.arg(&file.0);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000); // sem janela de console
         }
         let out = cmd.output().map_err(|e| format!("não consegui abrir o TQSL: {e}"))?;
-        let _ = std::fs::remove_file(&file);
         let code = out.status.code().unwrap_or(-1);
         let output = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         Ok(TqslResult { code, ok: matches!(code, 0 | 8 | 9), message: explain(code).to_string(), output })

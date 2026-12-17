@@ -628,15 +628,13 @@ class QslSync {
     if (this.busy) return;
     // o certificado pode ter sido renovado com o programa aberto: a fila depende das datas dele
     this.busy = 'lotw-up';
-    await this.loadCerts();
-    this.busy = '';
-    const all = (again ? this.sentNoConf() : this.pendingLotw()).filter(only);
-    if (!all.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
-    const path = this.tqsl.path;
-    if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
-    if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
-    this.busy = 'lotw-up';
     try {
+      await this.loadCerts();
+      const all = (again ? this.sentNoConf() : this.pendingLotw()).filter(only);
+      if (!all.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
+      const path = this.tqsl.path;
+      if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
+      if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
       const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)}`;
       const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
       const out = all.filter(this.noCert);
