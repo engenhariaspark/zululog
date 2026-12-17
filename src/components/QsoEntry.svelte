@@ -82,8 +82,7 @@
       lastRigMode = key;
       const m = wmode && ['DATA-U', 'DATA-L', 'DATA-FM', ''].includes(mode) ? wmode.toUpperCase() : logModeFromRig(mode, app.draft.mode);
       if (m && m !== app.draft.mode && !app.locks.mode) {
-        app.draft.mode = m;
-        onMode();
+        app.setMode(m);
       }
     }
   });
@@ -135,14 +134,7 @@
     if (app.draft.freq && bandOf(mhz) !== app.draft.band) app.draft.freq = '';
   }
 
-  let lastMode = d.mode;
-  function onMode() {
-    const oldRst = defaultRst(lastMode);
-    const rst = defaultRst(app.draft.mode);
-    if (app.draft.rstSent === oldRst) app.draft.rstSent = rst;
-    if (app.draft.rstRcvd === oldRst) app.draft.rstRcvd = rst;
-    lastMode = app.draft.mode;
-  }
+  const onMode = () => app.modeChanged();
 
   function isCall(c: string) {
     return /^[A-Z0-9/]{3,}$/.test(c) && /\d/.test(c) && /[A-Z]/.test(c);

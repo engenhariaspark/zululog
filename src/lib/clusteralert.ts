@@ -61,6 +61,16 @@ export function ruleMatches(r: AlertRule, s: Pick<SpotItem, 'call' | 'band' | 'm
   return r.levels.includes('NEW_SLOT') && (alert === 'NEW_BAND' || alert === 'NEW_MODE');
 }
 
+/**
+ * O alerta de um spot: junta todas as regras que bateram (toca se uma toca, vai ao Telegram se uma
+ * manda). Um vigiado que também é banda nova não pode perder o Telegram por causa da ordem das regras.
+ */
+export function combineRules(rules: AlertRule[], s: Pick<SpotItem, 'call' | 'band' | 'mode'>, alert: Alert | undefined): Pick<AlertRule, 'name' | 'sound' | 'telegram'> | undefined {
+  const hit = rules.filter((r) => ruleMatches(r, s, alert));
+  if (!hit.length) return undefined;
+  return { name: hit.map((r) => r.name).join(' + '), sound: hit.some((r) => r.sound), telegram: hit.some((r) => r.telegram) };
+}
+
 /** Não repetir o mesmo alerta (indicativo + banda + modo) dentro de `ms`. */
 export class AlertDedupe {
   private seen = new Map<string, number>();

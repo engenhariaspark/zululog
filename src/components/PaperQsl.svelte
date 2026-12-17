@@ -56,6 +56,8 @@
   let layouts = $state<LabelLayout[]>(allLayouts());
   let sheet = $state<LabelLayout | null>(null);
   const sheetErr = $derived(sheet ? sheetProblem(sheet) : '');
+  /** A folha do designer só entra na prévia com as medidas certas (campo vazio = ainda digitando). */
+  const draftSheet = $derived(sheet && !sheetErr ? sheet : null);
   const isCustom = (id: string) => !LABEL_LAYOUTS.some((l) => l.id === id);
   function newSheet(from?: LabelLayout) {
     const b = from ?? LABEL_LAYOUTS[0];
@@ -112,7 +114,7 @@
       .slice(0, 2000);
   });
   const chosen = $derived(list.filter((q) => q.id !== undefined && (picked === null || picked.has(q.id))));
-  const layout = $derived(sheet ?? layouts.find((l) => l.id === lab.layout) ?? LABEL_LAYOUTS[0]);
+  const layout = $derived(draftSheet ?? layouts.find((l) => l.id === lab.layout) ?? LABEL_LAYOUTS[0]);
   const groups = $derived(groupForLabels(chosen, tab === 'cartao' ? 4 : Math.min(lab.perLabel, maxRowsFor(layout)), app.station.call).length);
 
   // amostra para a prévia quando nada está escolhido
@@ -123,7 +125,7 @@
   const previewQsos = $derived(chosen.length ? chosen.slice(0, 60) : sample);
   const preview = $derived(
     tab === 'etiquetas'
-      ? labelsHtml(previewQsos, app.station, sheet ? { ...lab, layout: sheet.id, border: true } : lab, sheet ? [...layouts, sheet] : layouts)
+      ? labelsHtml(previewQsos, app.station, draftSheet ? { ...lab, layout: draftSheet.id, border: true } : lab, draftSheet ? [...layouts, draftSheet] : layouts)
       : cardsHtml(previewQsos.slice(0, 8), app.station, { ...card, paper: 'card' }),
   );
 

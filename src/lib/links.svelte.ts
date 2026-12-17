@@ -88,7 +88,7 @@ class Links {
         const b = bandOf(mhz);
         if (b && !app.locks.band) app.draft.band = b;
         const m = fldigiMode(s.modem);
-        if (m && MODES.some((x) => x.mode === m) && !app.locks.mode) app.draft.mode = m;
+        if (m && MODES.some((x) => x.mode === m) && !app.locks.mode && m !== app.draft.mode) app.setMode(m);
       }
     } catch (e) {
       this.fldigi = { ...this.fldigi, ok: false, error: String(e) };

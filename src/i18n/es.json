@@ -775,6 +775,7 @@
  "limite de pedidos do Club Log; o ZuluLog espera {0} min": "límite de pedidos de Club Log; ZuluLog espera {0} min",
  "no Club Log em Settings → API → Create token e cole aqui (ele só aparece uma vez). Não é a senha do site nem a senha de aplicativo. O ClubLog serve para OQRS de expedições e para as listas Most Wanted; ele não confirma QSO para diploma.": "en Club Log en Settings → API → Create token y péguelo aquí (solo aparece una vez). No es la contraseña del sitio ni la contraseña de aplicación. ClubLog sirve para OQRS de expediciones y listas Most Wanted; no confirma QSO para diplomas.",
  "o Club Log ainda não processou o arquivo; veja o relatório de envio no site antes de mandar de novo": "Club Log aún no procesó el archivo; vea el informe de carga en el sitio antes de enviar de nuevo",
+ "sem resposta do Club Log (confira a internet); o ZuluLog tenta de novo em {0} min": "sin respuesta de Club Log (revise la internet); ZuluLog intenta de nuevo en {0} min",
  "o Club Log fechou a conexão por excesso de pedidos; o ZuluLog só tenta de novo depois de 00:00 UTC": "Club Log cerró la conexión por exceso de pedidos; ZuluLog solo intenta de nuevo después de 00:00 UTC",
  "o Club Log não conhece este indicativo": "Club Log no conoce este indicativo",
  "o Club Log não devolveu o número do envio": "Club Log no devolvió el número de carga",

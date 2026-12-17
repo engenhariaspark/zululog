@@ -22,6 +22,8 @@ export interface QslSettings {
   clublogStop: string;
   /** limite de pedidos: não manda nada antes deste instante (ms) */
   clublogWait: number;
+  /** quantos pedidos seguidos ao Club Log ficaram sem resposta */
+  clublogDrops: number;
   /** chave de API do logbook do QRZ.com (não é a senha) */
   qrzlogKey: string;
   /** Wavelog/Cloudlog no servidor do próprio radioamador */
@@ -48,6 +50,7 @@ export const emptyQsl: QslSettings = {
   clublogCall: '',
   clublogStop: '',
   clublogWait: 0,
+  clublogDrops: 0,
   qrzlogKey: '',
   wavelogUrl: '',
   wavelogKey: '',

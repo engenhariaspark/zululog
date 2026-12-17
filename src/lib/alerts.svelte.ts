@@ -5,7 +5,7 @@
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
-import { AlertDedupe, DEFAULT_RULES, alertText, ruleMatches, type AlertRule } from './clusteralert';
+import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, ruleMatches, type AlertRule } from './clusteralert';
 import { alertFor, matrixIndex, type Alert } from './worked';
 import { beep, flash } from './decodes.svelte';
 import type { SpotItem } from './spots';
@@ -71,7 +71,7 @@ class AlertStore {
     if (!this.cfg.enabled) return;
     if (s.call === app.station.call) return;
     const { alert, country } = this.worth(s);
-    const rule = this.cfg.rules.find((r) => ruleMatches(r, s, alert));
+    const rule = combineRules(this.cfg.rules, s, alert);
     if (!rule || !this.dedupe.fresh(s)) return;
     this.hits = [{ at: Date.now(), rule: rule.name, spot: s, country, alert }, ...this.hits].slice(0, 100);
     this.unseen++;

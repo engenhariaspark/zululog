@@ -116,6 +116,8 @@ export function groupForLabels(qsos: Qso[], per: number, active = ''): Qso[][] {
     (by.get(k) ?? by.set(k, []).get(k)!).push(q);
   }
   const out: Qso[][] = [];
+  // campo vazio ou 0 na tela: sem o mínimo de 1, o laço não acaba e o programa trava
+  per = Math.max(1, Math.floor(per) || 1);
   for (const list of by.values()) for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per));
   return out;
 }
@@ -152,7 +154,8 @@ export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions, layou
   const band = (q: Qso) => (o.showFreq && q.freq ? fmtMhz(q.freq) : q.band.toUpperCase());
   const per = Math.max(1, Math.min(o.perLabel, maxRowsFor(l)));
   const groups = groupForLabels(qsos, per, station.call);
-  const perPage = l.cols * l.rows;
+  // folha com colunas ou linhas em branco (sendo editada): sem o mínimo de 1 seriam infinitas páginas
+  const perPage = Math.max(1, Math.floor(l.cols * l.rows) || 1);
   const skip = Math.max(0, Math.min(perPage - 1, Math.floor(o.skip)));
   const slots = groups.length + skip;
   const pages = Math.max(1, Math.ceil(slots / perPage));
@@ -163,8 +166,9 @@ export function labelsHtml(qsos: Qso[], station: Station, o: LabelOptions, layou
     for (let i = 0; i < perPage; i++) {
       const g = groups[p * perPage + i - skip];
       if (!g) continue;
-      const c = i % l.cols;
-      const r = Math.floor(i / l.cols);
+      const cols = Math.max(1, l.cols || 1);
+      const c = i % cols;
+      const r = Math.floor(i / cols);
       const via = qslVia(g[0]);
       const rows = g
         .map(

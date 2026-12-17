@@ -276,11 +276,24 @@ class QslSync {
     this.save();
   }
 
+  /** Um pedido ao Club Log; qualquer resposta dele zera a conta dos pedidos sem resposta. */
+  private async clublogAsk(...a: Parameters<typeof clublogHttp>) {
+    const r = await clublogHttp(...a);
+    if (r.status !== 0 && this.cfg.clublogDrops) {
+      this.cfg.clublogDrops = 0;
+      this.save();
+    }
+    return r;
+  }
+
   /** Guarda o motivo de parar, para o envio automático não insistir (o Club Log bane quem insiste). */
-  private clublogStopFor(f: ClublogFail) {
+  private clublogFailed(r: { status: number; text: string; retryAfter: string | null }): ClublogFail {
+    const f = clublogFail(r.status, r.text, r.retryAfter, Date.now(), this.cfg.clublogDrops || 0);
+    if (r.status === 0) this.cfg.clublogDrops = (this.cfg.clublogDrops || 0) + 1;
     if (f.stop === 'token') this.cfg.clublogStop = f.message;
     if (f.stop === 'wait') this.cfg.clublogWait = f.until;
     this.save();
+    return f;
   }
 
   private async markSent(qs: Qso[], which: UpSvc, ids?: string[], target = '') {
@@ -352,11 +365,9 @@ class QslSync {
     for (let i = 0; i < qs.length; i += CLUBLOG_BATCH) {
       if (i) await sleep(2000);
       const part = qs.slice(i, i + CLUBLOG_BATCH);
-      const r = await clublogHttp(call, token, '/qso/batch', { method: 'POST', json: { qsos: part.map((q) => ({ call, adif: adifLine(q, call) })) } });
+      const r = await this.clublogAsk(call, token, '/qso/batch', { method: 'POST', json: { qsos: part.map((q) => ({ call, adif: adifLine(q, call) })) } });
       if (r.status !== 200) {
-        const f = clublogFail(r.status, r.text, r.retryAfter);
-        this.clublogStopFor(f);
-        throw new Error(f.message);
+        throw new Error(this.clublogFailed(r).message);
       }
       const items = clublogBatchItems(r.text);
       const done: Qso[] = [];
@@ -397,16 +408,14 @@ class QslSync {
       // nunca clear=1: apagaria o log inteiro no Club Log antes de importar
       form.set('file', new Blob([writeAdif(part, VERSION)], { type: 'text/plain' }), 'zululog.adi');
       this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', part.length, call));
-      const r = await clublogHttp(call, token, `${clublogLogPath(call)}/uploads`, { method: 'POST', form });
+      const r = await this.clublogAsk(call, token, `${clublogLogPath(call)}/uploads`, { method: 'POST', form });
       if (r.status === 409) {
         // o mesmo arquivo já foi processado nos últimos 3 dias, mas pode ter tido recusados
         await check(part);
         continue;
       }
       if (r.status !== 202 && r.status !== 200) {
-        const f = clublogFail(r.status, r.text, r.retryAfter);
-        this.clublogStopFor(f);
-        throw new Error(f.message);
+        throw new Error(this.clublogFailed(r).message);
       }
       const up = clublogUpload(r.text);
       if (up.status === 'test') return this.say(t('ClubLog: token de teste — o Club Log conferiu o arquivo e não gravou nada.'), 'ok');
@@ -416,11 +425,9 @@ class QslSync {
       for (let k = 0; k < 150 && !st.finished; k++) {
         await sleep(6000);
         this.progress = t('{0} na fila do Club Log', `${i + part.length}/${qs.length}`);
-        const g = await clublogHttp(call, token, `${clublogLogPath(call)}/uploads/${encodeURIComponent(up.id)}?limit=1`, { method: 'GET' });
+        const g = await this.clublogAsk(call, token, `${clublogLogPath(call)}/uploads/${encodeURIComponent(up.id)}?limit=1`, { method: 'GET' });
         if (g.status !== 200) {
-          const f = clublogFail(g.status, g.text, g.retryAfter);
-          this.clublogStopFor(f);
-          throw new Error(f.message);
+          throw new Error(this.clublogFailed(g).message);
         }
         st = clublogUpload(g.text);
       }

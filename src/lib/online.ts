@@ -146,7 +146,7 @@ function clublogMessage(text: string): { code: string; message: string; retry: n
 /**
  * O que fazer quando o Club Log recusa um pedido. Ele bane quem insiste, então:
  * - `token`: parar até o usuário trocar o token ou o indicativo (401, 403, 404);
- * - `wait`: não mandar nada até `until` (429 com Retry-After, 444, 5xx);
+ * - `wait`: não mandar nada até `until` (429 com Retry-After, 444, 5xx, sem resposta);
  * - `run`: parar só este envio (422 e outros).
  */
 export interface ClublogFail {
@@ -156,7 +156,8 @@ export interface ClublogFail {
   message: string;
 }
 
-export function clublogFail(status: number, text: string, retryAfter: string | null, now = Date.now()): ClublogFail {
+/** `drops` = quantas vezes seguidas, antes desta, o pedido ficou sem resposta. */
+export function clublogFail(status: number, text: string, retryAfter: string | null, now = Date.now(), drops = 0): ClublogFail {
   const m = clublogMessage(text);
   const said = (fallback: string) => (m.message ? `${m.message} (${status})` : `${fallback} (${status})`);
   if (status === 401) return { stop: 'token', until: 0, message: t('token do Club Log não aceito: crie outro em Settings → API e cole aqui') + ` (${status})` };
@@ -166,7 +167,13 @@ export function clublogFail(status: number, text: string, retryAfter: string | n
     const sec = Number(retryAfter) || m.retry || 60;
     return { stop: 'wait', until: now + sec * 1000, message: t('limite de pedidos do Club Log; o ZuluLog espera {0} min', Math.ceil(sec / 60)) };
   }
-  if (status === 444 || status === 0) {
+  if (status === 0) {
+    // quase sempre é a internet que caiu; pode ser o Club Log fechando a conexão de quem insiste:
+    // por isso a espera dobra a cada vez (15 min, 30 min, 1 h… até 4 h)
+    const min = Math.min(240, 15 * 2 ** Math.min(drops, 8));
+    return { stop: 'wait', until: now + min * 60_000, message: t('sem resposta do Club Log (confira a internet); o ZuluLog tenta de novo em {0} min', min) };
+  }
+  if (status === 444) {
     const midnight = new Date(now);
     midnight.setUTCHours(24, 0, 0, 0);
     return { stop: 'wait', until: midnight.getTime(), message: t('o Club Log fechou a conexão por excesso de pedidos; o ZuluLog só tenta de novo depois de 00:00 UTC') };

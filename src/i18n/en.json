@@ -858,6 +858,7 @@
  "limite de pedidos do Club Log; o ZuluLog espera {0} min": "Club Log request limit; ZuluLog waits {0} min",
  "no Club Log em Settings → API → Create token e cole aqui (ele só aparece uma vez). Não é a senha do site nem a senha de aplicativo. O ClubLog serve para OQRS de expedições e para as listas Most Wanted; ele não confirma QSO para diploma.": "on Club Log under Settings → API → Create token and paste it here (it is shown only once). It is not your website password nor an app password. ClubLog is for DXpedition OQRS and Most Wanted lists; it does not confirm QSOs for awards.",
  "o Club Log ainda não processou o arquivo; veja o relatório de envio no site antes de mandar de novo": "Club Log has not processed the file yet; check the upload report on the website before sending again",
+ "sem resposta do Club Log (confira a internet); o ZuluLog tenta de novo em {0} min": "no answer from Club Log (check the internet); ZuluLog tries again in {0} min",
  "o Club Log fechou a conexão por excesso de pedidos; o ZuluLog só tenta de novo depois de 00:00 UTC": "Club Log closed the connection for too many requests; ZuluLog only tries again after 00:00 UTC",
  "o Club Log não conhece este indicativo": "Club Log does not know this callsign",
  "o Club Log não devolveu o número do envio": "Club Log did not return the upload number",

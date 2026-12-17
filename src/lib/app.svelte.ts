@@ -227,17 +227,28 @@ class AppState {
     }
   }
 
+  /** Modo a que pertence o RST que está na tela. */
+  private rstMode = this.draft.mode;
+
+  /** Troca o modo do QSO digitado, e o RST junto. Toda troca de modo passa por aqui. */
+  setMode(mode: string) {
+    this.draft.mode = mode;
+    this.modeChanged();
+  }
+  /** O modo mudou: o RST padrão do modo anterior vira o do novo; o que o operador digitou fica. */
+  modeChanged() {
+    const [old, now] = [defaultRst(this.rstMode), defaultRst(this.draft.mode)];
+    if (this.draft.rstSent === old) this.draft.rstSent = now;
+    if (this.draft.rstRcvd === old) this.draft.rstRcvd = now;
+    this.rstMode = this.draft.mode;
+  }
+
   /** Clique num spot: indicativo, banda, modo e o rádio vai para a frequência. */
   takeSpot(s: SpotItem) {
-    const oldMode = this.draft.mode;
     this.setCall(s.call);
     this.draft.band = s.band;
     this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
-    if (s.mode !== oldMode) {
-      if (this.draft.rstSent === defaultRst(oldMode)) this.draft.rstSent = defaultRst(s.mode);
-      if (this.draft.rstRcvd === defaultRst(oldMode)) this.draft.rstRcvd = defaultRst(s.mode);
-      this.draft.mode = s.mode;
-    }
+    this.setMode(s.mode);
     void rig.setFreq(s.freqKhz * 1000).then(() => (rig.spotMode ? rig.setMode(rigModeFor(s.mode, s.freqKhz / 1000)) : undefined));
   }
 

@@ -298,22 +298,49 @@ impl Rotor for Spid {
 // ---------------------------------------------------------------- rotctld
 
 struct Rotctld {
+    addr: String,
     w: TcpStream,
     r: BufReader<TcpStream>,
     el: bool,
+    /// Uma resposta se perdeu ou atrasou: ela chegaria no lugar da próxima, e a elevação viraria
+    /// azimute. O comando seguinte começa numa conexão nova.
+    broken: bool,
 }
 
 impl Rotctld {
+    fn dial(addr: &str) -> Result<(BufReader<TcpStream>, TcpStream), String> {
+        let sa = std::net::ToSocketAddrs::to_socket_addrs(addr)
+            .map_err(|e| format!("endereço inválido: {e}"))?
+            .next()
+            .ok_or("endereço inválido")?;
+        let w = TcpStream::connect_timeout(&sa, Duration::from_secs(3)).map_err(|e| format!("rotctld em {addr}: {e}"))?;
+        w.set_read_timeout(Some(Duration::from_secs(2))).ok();
+        Ok((BufReader::new(w.try_clone().map_err(|e| e.to_string())?), w))
+    }
+    fn send(&mut self, cmd: &str) -> Result<(), String> {
+        if self.broken {
+            (self.r, self.w) = Self::dial(&self.addr)?;
+            self.broken = false;
+        }
+        self.w.write_all(format!("{cmd}\n").as_bytes()).map_err(|e| {
+            self.broken = true;
+            e.to_string()
+        })
+    }
     fn line(&mut self) -> Result<String, String> {
         let mut s = String::new();
-        self.r.read_line(&mut s).map_err(|e| e.to_string())?;
+        self.r.read_line(&mut s).map_err(|e| {
+            self.broken = true;
+            e.to_string()
+        })?;
         if s.is_empty() {
+            self.broken = true;
             return Err("o rotctld fechou a conexão".into());
         }
         Ok(s.trim().to_string())
     }
     fn cmd(&mut self, c: &str) -> Result<(), String> {
-        self.w.write_all(format!("{c}\n").as_bytes()).map_err(|e| e.to_string())?;
+        self.send(c)?;
         let l = self.line()?;
         if l.starts_with("RPRT") && l != "RPRT 0" {
             return Err(format!("rotctld: {l}"));
@@ -324,7 +351,7 @@ impl Rotctld {
 
 impl Rotor for Rotctld {
     fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
-        self.w.write_all(b"p\n").map_err(|e| e.to_string())?;
+        self.send("p")?;
         let az = self.line()?;
         if az.starts_with("RPRT") {
             return Err(format!("rotctld: {az}"));
@@ -337,7 +364,7 @@ impl Rotor for Rotctld {
         self.cmd(&format!("P {az:.1} {el:.1}"))
     }
     fn read(&mut self) -> Result<f64, String> {
-        self.w.write_all(b"p\n").map_err(|e| e.to_string())?;
+        self.send("p")?;
         let az = self.line()?;
         if az.starts_with("RPRT") {
             return Err(format!("rotctld: {az}"));
@@ -439,14 +466,8 @@ fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
         "spid" => Ok(Box::new(Spid { port: open_serial(cfg, serialport::StopBits::One)?, el: cfg.elevation })),
         "rotctld" => {
             let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
-            let sa = std::net::ToSocketAddrs::to_socket_addrs(&addr)
-                .map_err(|e| e.to_string())?
-                .next()
-                .ok_or("endereço inválido")?;
-            let w = TcpStream::connect_timeout(&sa, Duration::from_secs(3)).map_err(|e| format!("rotctld em {addr}: {e}"))?;
-            w.set_read_timeout(Some(Duration::from_secs(2))).ok();
-            let r = BufReader::new(w.try_clone().map_err(|e| e.to_string())?);
-            Ok(Box::new(Rotctld { w, r, el: cfg.elevation }))
+            let (r, w) = Rotctld::dial(&addr)?;
+            Ok(Box::new(Rotctld { addr, w, r, el: cfg.elevation, broken: false }))
         }
         "pst" => {
             let sock = UdpSocket::bind("0.0.0.0:12001").map_err(|e| format!("porta UDP 12001: {e}"))?;
@@ -463,6 +484,15 @@ enum Cmd {
     Goto(f64),
     GotoAzEl(f64, f64),
     Stop,
+}
+
+/// O que sobrou na fila com o rotor fora: as posições velhas não valem mais (a antena sairia
+/// andando sozinha, uma por uma). Só o "parar", se foi a última ordem: diz se ele ficou pendente.
+fn drop_stale(rx: &Receiver<Cmd>, mut stop: bool) -> bool {
+    while let Ok(cmd) = rx.try_recv() {
+        stop = matches!(cmd, Cmd::Stop);
+    }
+    stop
 }
 
 struct Running {
@@ -485,7 +515,6 @@ pub struct RotorManager(Mutex<Option<Running>>);
 fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>, shared: Arc<Shared>) {
     let mut last = RotorState::default();
     let mut last_emit = Instant::now() - Duration::from_secs(10);
-    let mut target: Option<f64> = None;
     let mut emit = |st: RotorState, force: bool| {
         if force || st != last || last_emit.elapsed() > Duration::from_secs(5) {
             let _ = app.emit("rotor-state", &st);
@@ -493,6 +522,7 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             last_emit = Instant::now();
         }
     };
+    let mut must_stop = false;
     while !stop.load(Ordering::Relaxed) {
         let mut rot = match open_rotor(&cfg) {
             Ok(r) => r,
@@ -507,7 +537,13 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
         let mut az_now = 0.0;
         let mut el_now: Option<f64> = None;
         let mut still = 0;
+        // só aceita ordens depois da primeira leitura boa
+        let mut live = false;
+        let mut target: Option<f64> = None;
         while !stop.load(Ordering::Relaxed) {
+            if !live {
+                must_stop = drop_stale(&rx, must_stop);
+            }
             while let Ok(cmd) = rx.try_recv() {
                 let r = match cmd {
                     Cmd::Goto(a) => {
@@ -531,6 +567,10 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             }
             match rot.read_azel() {
                 Ok((az, el)) => {
+                    live = true;
+                    if std::mem::take(&mut must_stop) {
+                        let _ = rot.stop();
+                    }
                     el_now = el;
                     *shared.pos.lock().unwrap() = (az, el.unwrap_or(0.0));
                     fails = 0;
@@ -876,5 +916,51 @@ mod tests {
     fn pst_respostas() {
         assert_eq!(parse_pst("AZ:180"), Some(180.0));
         assert_eq!(parse_pst("<PST><AZIMUTH>275</AZIMUTH></PST>"), Some(275.0));
+    }
+
+    #[test]
+    fn fila_com_o_rotor_fora_nao_volta() {
+        let (tx, rx) = mpsc::channel();
+        for az in 0..50 {
+            tx.send(Cmd::GotoAzEl(az as f64, 10.0)).unwrap();
+        }
+        assert!(!drop_stale(&rx, false));
+        assert!(rx.try_recv().is_err());
+        tx.send(Cmd::Goto(90.0)).unwrap();
+        tx.send(Cmd::Stop).unwrap();
+        assert!(drop_stale(&rx, false));
+        assert!(drop_stale(&rx, true));
+        tx.send(Cmd::Stop).unwrap();
+        tx.send(Cmd::Goto(90.0)).unwrap();
+        assert!(!drop_stale(&rx, false));
+    }
+
+    #[test]
+    fn rotctld_atrasado_nao_troca_elevacao_por_azimute() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for (n, s) in l.incoming().enumerate() {
+                let s = s.unwrap();
+                let mut w = s.try_clone().unwrap();
+                std::thread::spawn(move || {
+                    for (i, _) in BufReader::new(s).lines().map_while(Result::ok).enumerate() {
+                        if n == 0 && i == 1 {
+                            std::thread::sleep(Duration::from_millis(2500));
+                        }
+                        if w.write_all(b"180.0\n45.0\n").is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        let cfg: RotorConfig = serde_json::from_str(&format!(r#"{{"kind":"rotctld","host":"127.0.0.1","tcpPort":{port},"elevation":true}}"#)).unwrap();
+        let mut r = open_rotor(&cfg).unwrap();
+        assert_eq!(r.read_azel(), Ok((180.0, Some(45.0))));
+        assert!(r.read_azel().is_err());
+        for _ in 0..3 {
+            assert_eq!(r.read_azel(), Ok((180.0, Some(45.0))));
+        }
     }
 }

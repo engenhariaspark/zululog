@@ -336,6 +336,18 @@ pub fn split_args(s: &str) -> Vec<String> {
     out
 }
 
+/// O programa já está aberto? Em CSV, porque a tabela do tasklist corta o nome em 25 letras.
+#[cfg(windows)]
+fn is_running(exe: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("tasklist")
+        .args(["/FI", &format!("IMAGENAME eq {exe}"), "/FO", "CSV", "/NH"])
+        .creation_flags(NO_WINDOW)
+        .output()
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).to_lowercase().contains(&format!("\"{}\"", exe.to_lowercase())))
+}
+
 /// Abre o programa, se ainda não estiver aberto. Devolve true se abriu agora.
 #[tauri::command]
 pub fn launch_program(path: String, args: String) -> Result<bool, String> {
@@ -345,14 +357,8 @@ pub fn launch_program(path: String, args: String) -> Result<bool, String> {
     }
     let exe = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
     #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const NO_WINDOW: u32 = 0x0800_0000;
-        if let Ok(out) = std::process::Command::new("tasklist").args(["/FI", &format!("IMAGENAME eq {exe}"), "/NH"]).creation_flags(NO_WINDOW).output() {
-            if String::from_utf8_lossy(&out.stdout).to_ascii_lowercase().contains(&exe.to_ascii_lowercase()) {
-                return Ok(false);
-            }
-        }
+    if is_running(&exe) {
+        return Ok(false);
     }
     let mut cmd = std::process::Command::new(p);
     if let Some(dir) = p.parent() {
@@ -464,5 +470,22 @@ mod tests {
         let m = crate::wsjtx::encode_logged_adif("ZuluLog", "<CALL:4>PY2X <EOR>");
         assert_eq!(&m[0..4], &[0xAD, 0xBC, 0xCB, 0xDA]);
         assert_eq!(u32::from_be_bytes([m[8], m[9], m[10], m[11]]), 12);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn acha_programa_de_nome_comprido() {
+        let dir = std::env::temp_dir().join(format!("zululog-links-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = "ZuluLog-Programa-De-Nome-Bem-Comprido.exe";
+        let exe = dir.join(name);
+        std::fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        assert!(!is_running(name));
+        let mut p = std::process::Command::new(&exe).args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let found = is_running(name);
+        let _ = p.kill();
+        let _ = p.wait();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(found);
     }
 }

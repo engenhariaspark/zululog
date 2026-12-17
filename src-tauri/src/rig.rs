@@ -340,6 +340,8 @@ struct AsciiRig {
     fa_digits: usize,
     /// Quantas vezes o rádio não respondeu ao "DA;" (Kenwood).
     data_fails: u8,
+    /// O rádio está recebendo no VFO B (Kenwood): a frequência nova vai para ele.
+    rx_b: bool,
 }
 
 /// Quantos dígitos vieram no "FA...;" (0 se não for uma resposta de frequência).
@@ -348,13 +350,14 @@ pub(crate) fn fa_digit_count(resp: &str) -> usize {
 }
 
 /// Comando de frequência no formato do rádio.
-pub(crate) fn fa_command(kind_kenwood: bool, digits: usize, hz: u64) -> String {
+pub(crate) fn fa_command(kind_kenwood: bool, digits: usize, hz: u64, vfo_b: bool) -> String {
+    let vfo = if vfo_b { "FB" } else { "FA" };
     if kind_kenwood {
-        format!("FA{hz:011};")
+        format!("{vfo}{hz:011};")
     } else if digits == 8 {
-        format!("FA{hz:08};")
+        format!("{vfo}{hz:08};")
     } else {
-        format!("FA{hz:09};")
+        format!("{vfo}{hz:09};")
     }
 }
 
@@ -421,7 +424,7 @@ impl Rig for AsciiRig {
     }
 
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
-        let cmd = fa_command(self.kind == Ascii::Kenwood, self.fa_digits, hz);
+        let cmd = fa_command(self.kind == Ascii::Kenwood, self.fa_digits, hz, self.rx_b);
         self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
     }
 
@@ -443,6 +446,7 @@ impl Rig for AsciiRig {
             Ascii::Kenwood => ascii_vfo(&self.ask("FR;", "FR")?, "FR")?,
             Ascii::Yaesu => false,
         };
+        self.rx_b = rx_b;
         if tx_b == rx_b {
             return Ok(None);
         }
@@ -460,6 +464,7 @@ impl Rig for AsciiRig {
             Ascii::Kenwood => self.ask("FR;", "FR").and_then(|r| ascii_vfo(&r, "FR")).unwrap_or(false),
             Ascii::Yaesu => false,
         };
+        self.rx_b = rx_b;
         let tx_b = self.ask("FT;", "FT").and_then(|r| ascii_vfo(&r, "FT")).unwrap_or(rx_b);
         Ok(Vfos { a: cur, b, rx_b, tx_b })
     }
@@ -823,15 +828,44 @@ pub(crate) fn hamlib_mode(m: &str) -> String {
 }
 
 struct Rigctld {
+    addr: String,
     reader: BufReader<TcpStream>,
     writer: TcpStream,
+    /// Uma resposta se perdeu ou atrasou: ela chegaria no lugar da próxima, e o filtro viraria
+    /// frequência. O comando seguinte começa numa conexão nova.
+    broken: bool,
 }
 
 impl Rigctld {
+    fn dial(addr: &str) -> Result<(BufReader<TcpStream>, TcpStream), String> {
+        let s = connect_host(addr).map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
+        s.set_read_timeout(Some(Duration::from_secs(2))).ok();
+        s.set_nodelay(true).ok();
+        let writer = s.try_clone().map_err(|e| e.to_string())?;
+        Ok((BufReader::new(s), writer))
+    }
+    fn open(addr: String) -> Result<Self, String> {
+        let (reader, writer) = Self::dial(&addr)?;
+        Ok(Rigctld { addr, reader, writer, broken: false })
+    }
+    fn send(&mut self, cmd: &str) -> Result<(), String> {
+        if self.broken {
+            (self.reader, self.writer) = Self::dial(&self.addr)?;
+            self.broken = false;
+        }
+        self.writer.write_all(cmd.as_bytes()).map_err(|e| {
+            self.broken = true;
+            e.to_string()
+        })
+    }
     fn line(&mut self) -> Result<String, String> {
         let mut s = String::new();
-        let n = self.reader.read_line(&mut s).map_err(|e| format!("rigctld: {e}"))?;
+        let n = self.reader.read_line(&mut s).map_err(|e| {
+            self.broken = true;
+            format!("rigctld: {e}")
+        })?;
         if n == 0 {
+            self.broken = true;
             return Err("rigctld fechou a conexão".into());
         }
         let s = s.trim().to_string();
@@ -846,42 +880,42 @@ impl Rigctld {
 
 impl Rig for Rigctld {
     fn read(&mut self) -> Result<(u64, String), String> {
-        self.writer.write_all(b"f\n").map_err(|e| e.to_string())?;
+        self.send("f\n")?;
         let f = self.line()?;
         let hz: u64 = f.trim().parse::<f64>().map_err(|_| format!("frequência inválida: {f}"))? as u64;
-        self.writer.write_all(b"m\n").map_err(|e| e.to_string())?;
+        self.send("m\n")?;
         let m = self.line()?;
         let _passband = self.line()?;
         Ok((hz, hamlib_mode(&m)))
     }
 
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
-        self.writer.write_all(format!("F {hz}\n").as_bytes()).map_err(|e| e.to_string())?;
+        self.send(&format!("F {hz}\n"))?;
         self.line().map(|_| ())
     }
 
     /// "M modo 0" (0 = filtro padrão do rádio para o modo).
     fn set_mode(&mut self, mode: &str) -> Result<(), String> {
         let m = hamlib_mode_name(mode).ok_or_else(|| no_mode(mode))?;
-        self.writer.write_all(format!("M {m} 0\n").as_bytes()).map_err(|e| e.to_string())?;
+        self.send(&format!("M {m} 0\n"))?;
         self.line().map(|_| ())
     }
 
     /// "s" = split (0/1) + VFO de TX; "i" = frequência de TX.
     fn read_split(&mut self) -> Result<Option<u64>, String> {
-        self.writer.write_all(b"s\n").map_err(|e| e.to_string())?;
+        self.send("s\n")?;
         let on = self.line()?;
         let _tx_vfo = self.line()?;
         if on.trim() != "1" {
             return Ok(None);
         }
-        self.writer.write_all(b"i\n").map_err(|e| e.to_string())?;
+        self.send("i\n")?;
         let f = self.line()?;
         Ok(f.trim().parse::<f64>().ok().map(|v| v as u64).filter(|&hz| hz > 0))
     }
 
     fn ptt(&mut self, on: bool) -> Result<(), String> {
-        self.writer.write_all(if on { b"T 1\n" } else { b"T 0\n" }).map_err(|e| e.to_string())?;
+        self.send(if on { "T 1\n" } else { "T 0\n" })?;
         self.line().map(|_| ())
     }
 
@@ -891,14 +925,14 @@ impl Rig for Rigctld {
     }
 
     fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
-        self.writer.write_all(format!("L KEYSPD {}\n", wpm.clamp(5, 60)).as_bytes()).map_err(|e| e.to_string())?;
+        self.send(&format!("L KEYSPD {}\n", wpm.clamp(5, 60)))?;
         let _ = self.line();
-        self.writer.write_all(format!("b {}\n", cat_text(text, false)).as_bytes()).map_err(|e| e.to_string())?;
+        self.send(&format!("b {}\n", cat_text(text, false)))?;
         self.line().map(|_| ())
     }
 
     fn stop_cw(&mut self) -> Result<(), String> {
-        self.writer.write_all(b"\\stop_morse\n").map_err(|e| e.to_string())?;
+        self.send("\\stop_morse\n")?;
         self.line().map(|_| ())
     }
 }
@@ -968,18 +1002,11 @@ pub(crate) fn cat_text(text: &str, join: bool) -> String {
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0 })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0 })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false })),
         "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
-        "rigctld" => {
-            let addr = format!("{}:{}", cfg.host, cfg.tcp_port);
-            let s = connect_host(&addr).map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
-            s.set_read_timeout(Some(Duration::from_secs(2))).ok();
-            s.set_nodelay(true).ok();
-            let writer = s.try_clone().map_err(|e| e.to_string())?;
-            Ok(Box::new(Rigctld { reader: BufReader::new(s), writer }))
-        }
+        "rigctld" => Ok(Box::new(Rigctld::open(format!("{}:{}", cfg.host, cfg.tcp_port))?)),
         other => Err(format!("tipo de rádio desconhecido: {other}")),
     }
 }
@@ -994,6 +1021,42 @@ enum Cmd {
     StopCw,
     /// PTT: `line` "cat", "dtr" ou "rts".
     Ptt { on: bool, line: String },
+}
+
+/// Divide o CW em pedaços que o rádio aceita por vez, sem cortar palavra. Cada pedaço vai com um
+/// espaço no fim, que também conta no limite do rádio.
+pub(crate) fn cw_chunks(text: &str, max: usize) -> Vec<String> {
+    let room = max.saturating_sub(1).max(1);
+    let mut out: Vec<String> = Vec::new();
+    for w in text.split_whitespace() {
+        // palavra maior que o limite: vai em partes
+        let letters: Vec<char> = w.chars().collect();
+        for part in letters.chunks(room) {
+            match out.last_mut() {
+                Some(c) if c.chars().count() + 1 + part.len() <= room => {
+                    c.push(' ');
+                    c.extend(part);
+                }
+                _ => out.push(part.iter().collect()),
+            }
+        }
+    }
+    out
+}
+
+/// O que sobrou na fila enquanto o rádio estava fora: nada disso vale mais quando ele volta
+/// (apertaria o PTT, mudaria a frequência ou tocaria CW sozinho), só soltar o PTT.
+/// Devolve a linha do último "soltar" e se havia CW.
+fn drop_stale(rx: &Receiver<Cmd>) -> (Option<String>, bool) {
+    let (mut release, mut cw) = (None, false);
+    while let Ok(cmd) = rx.try_recv() {
+        match cmd {
+            Cmd::Ptt { on: false, line } => release = Some(line),
+            Cmd::SendCw { .. } => cw = true,
+            _ => {}
+        }
+    }
+    (release, cw)
 }
 
 /// Toca o CW pelo rádio, no laço do CAT (que tem a porta aberta). Para com StopCw.
@@ -1034,22 +1097,7 @@ fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &At
             rig.send_cw(text, wpm)
         } else {
             let mut r = Ok(());
-            let words: Vec<&str> = text.split_whitespace().collect();
-            let mut chunk = String::new();
-            let mut chunks = Vec::new();
-            for w in words {
-                if !chunk.is_empty() && chunk.len() + 1 + w.len() > max {
-                    chunks.push(std::mem::take(&mut chunk));
-                }
-                if !chunk.is_empty() {
-                    chunk.push(' ');
-                }
-                chunk.push_str(&w.chars().take(max).collect::<String>());
-            }
-            if !chunk.is_empty() {
-                chunks.push(chunk);
-            }
-            'all: for c in chunks {
+            'all: for c in cw_chunks(text, max) {
                 if let Err(e) = rig.send_cw(&format!("{c} "), wpm) {
                     r = Err(e);
                     break;
@@ -1076,8 +1124,20 @@ fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &At
 
 struct Running {
     stop: Arc<AtomicBool>,
+    /// O rádio está respondendo agora.
+    live: Arc<AtomicBool>,
     tx: Sender<Cmd>,
     join: Option<JoinHandle<()>>,
+}
+
+impl Running {
+    /// Só vai para a fila com o rádio respondendo: senão o comando sairia sozinho quando ele voltasse.
+    fn send_live(&self, cmd: Cmd) -> Result<(), String> {
+        if !self.live.load(Ordering::Relaxed) {
+            return Err("o rádio não está respondendo pelo CAT".into());
+        }
+        self.tx.send(cmd).map_err(|e| e.to_string())
+    }
 }
 
 #[derive(Default)]
@@ -1091,7 +1151,7 @@ fn set_ptt(rig: &mut Box<dyn Rig>, line: &str, on: bool) -> Result<(), String> {
     }
 }
 
-fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
+fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicBool>, rx: Receiver<Cmd>) {
     let mut last = RigState::default();
     let mut last_emit = Instant::now() - Duration::from_secs(10);
     let mut emit = |st: RigState, force: bool| {
@@ -1101,6 +1161,8 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             last_emit = Instant::now();
         }
     };
+    // PTT a soltar quando o rádio voltar: ele pode ter caído transmitindo
+    let mut release: Option<String> = None;
     while !stop.load(Ordering::Relaxed) {
         let mut rig = match open_rig(&cfg) {
             Ok(r) => r,
@@ -1120,6 +1182,14 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
         let mut keyed: Option<String> = None;
         let mut later: VecDeque<Cmd> = VecDeque::new();
         while !stop.load(Ordering::Relaxed) {
+            if !live.load(Ordering::Relaxed) {
+                let (line, cw) = drop_stale(&rx);
+                release = line.or(release);
+                if cw {
+                    let error = Some("o rádio não está respondendo pelo CAT".to_string());
+                    let _ = app.emit("keyer-state", crate::keyer::KeyerState { connected: true, busy: false, wpm: 0, version: 0, error });
+                }
+            }
             while let Some(cmd) = later.pop_front().or_else(|| rx.try_recv().ok()) {
                 match cmd {
                     Cmd::SetFreq(hz) => {
@@ -1149,6 +1219,10 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             match rig.read() {
                 Ok((hz, mode)) => {
                     fails = 0;
+                    if let Some(line) = release.take() {
+                        let _ = set_ptt(&mut rig, &line, false);
+                    }
+                    live.store(true, Ordering::Relaxed);
                     if vfos_ok {
                         match rig.read_vfos(hz) {
                             Ok(v) => {
@@ -1184,6 +1258,7 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
             }
             sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
         }
+        live.store(false, Ordering::Relaxed);
         while let Some(cmd) = later.pop_front().or_else(|| rx.try_recv().ok()) {
             if let Cmd::Ptt { on: false, line } = cmd {
                 keyed = Some(line);
@@ -1192,6 +1267,7 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, rx: Receiver<
         if let Some(line) = keyed {
             let _ = set_ptt(&mut rig, &line, false);
             let _ = app.emit("rig-ptt", PttState { on: false, error: None });
+            release = Some(line);
         }
         drop(rig);
         sleep_until_stop(&stop, Duration::from_secs(2));
@@ -1281,11 +1357,13 @@ pub fn rig_connect(app: AppHandle, mgr: State<'_, RigManager>, config: RigConfig
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel();
     let s2 = stop.clone();
+    let live = Arc::new(AtomicBool::new(false));
+    let l2 = live.clone();
     let join = std::thread::Builder::new()
         .name("rig".into())
-        .spawn(move || run_loop(app, config, s2, rx))
+        .spawn(move || run_loop(app, config, s2, l2, rx))
         .map_err(|e| e.to_string())?;
-    *mgr.0.lock().unwrap() = Some(Running { stop, tx, join: Some(join) });
+    *mgr.0.lock().unwrap() = Some(Running { stop, live, tx, join: Some(join) });
     Ok(())
 }
 
@@ -1297,7 +1375,7 @@ pub fn rig_disconnect(mgr: State<'_, RigManager>) {
 #[tauri::command]
 pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
-        Some(r) => r.tx.send(Cmd::SetFreq(hz)).map_err(|e| e.to_string()),
+        Some(r) => r.send_live(Cmd::SetFreq(hz)),
         None => Err("rádio não conectado".into()),
     }
 }
@@ -1306,7 +1384,7 @@ pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
 #[tauri::command]
 pub fn rig_set_mode(mgr: State<'_, RigManager>, mode: String) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
-        Some(r) => r.tx.send(Cmd::SetMode(mode)).map_err(|e| e.to_string()),
+        Some(r) => r.send_live(Cmd::SetMode(mode)),
         None => Err("rádio não conectado".into()),
     }
 }
@@ -1315,7 +1393,7 @@ pub fn rig_set_mode(mgr: State<'_, RigManager>, mode: String) -> Result<(), Stri
 #[tauri::command]
 pub fn rig_send_cw(mgr: State<'_, RigManager>, text: String, wpm: u32, line: String) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
-        Some(r) => r.tx.send(Cmd::SendCw { text, wpm, line }).map_err(|e| e.to_string()),
+        Some(r) => r.send_live(Cmd::SendCw { text, wpm, line }),
         None => Err("rádio não conectado: o CW pelo CAT precisa do rádio ligado".into()),
     }
 }
@@ -1330,6 +1408,7 @@ pub struct PttState {
 #[tauri::command]
 pub fn rig_ptt(mgr: State<'_, RigManager>, on: bool, line: String) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
+        Some(r) if on => r.send_live(Cmd::Ptt { on, line }),
         Some(r) => r.tx.send(Cmd::Ptt { on, line }).map_err(|e| e.to_string()),
         None if !on => Ok(()),
         None => Err("rádio não conectado: o PTT precisa do rádio ligado pelo CAT".into()),
@@ -1425,9 +1504,11 @@ mod tests {
     fn digitos_da_frequencia() {
         assert_eq!(fa_digit_count("FA14074000;"), 8);
         assert_eq!(fa_digit_count("FA014074000;"), 9);
-        assert_eq!(fa_command(false, 8, 7_074_000), "FA07074000;");
-        assert_eq!(fa_command(false, 9, 7_074_000), "FA007074000;");
-        assert_eq!(fa_command(true, 11, 7_074_000), "FA00007074000;");
+        assert_eq!(fa_command(false, 8, 7_074_000, false), "FA07074000;");
+        assert_eq!(fa_command(false, 9, 7_074_000, false), "FA007074000;");
+        assert_eq!(fa_command(true, 11, 7_074_000, false), "FA00007074000;");
+        // recebendo no VFO B, o spot vai para o B
+        assert_eq!(fa_command(true, 11, 7_074_000, true), "FB00007074000;");
     }
 
     #[test]
@@ -1500,5 +1581,66 @@ mod tests {
     fn modos_hamlib() {
         assert_eq!(hamlib_mode("PKTUSB"), "DATA-U");
         assert_eq!(hamlib_mode("CW"), "CW");
+    }
+
+    #[test]
+    fn cw_cabe_no_limite_do_radio() {
+        // um pedaço de 24 letras exatas, mais o espaço do fim, passava do "KY" da Kenwood
+        let text = "CQ CQ CQ DE PR8EP/P CQ12 K";
+        for max in [24usize, 30, 60] {
+            let parts = cw_chunks(text, max);
+            assert!(parts.iter().all(|c| format!("{c} ").len() <= max), "{parts:?}");
+            assert_eq!(parts.join(" "), text);
+        }
+        assert_eq!(cw_chunks("ABCDEFGH", 5), ["ABCD", "EFGH"]);
+        assert!(cw_chunks("  ", 24).is_empty());
+    }
+
+    #[test]
+    fn fila_com_o_radio_fora_nao_volta() {
+        let (tx, rx) = mpsc::channel();
+        let live = Arc::new(AtomicBool::new(false));
+        let r = Running { stop: Arc::new(AtomicBool::new(false)), live: live.clone(), tx, join: None };
+        assert!(r.send_live(Cmd::Ptt { on: true, line: "cat".into() }).is_err());
+        assert!(rx.try_recv().is_err());
+        live.store(true, Ordering::Relaxed);
+        r.send_live(Cmd::Ptt { on: true, line: "rts".into() }).unwrap();
+        r.send_live(Cmd::SetFreq(7_000_000)).unwrap();
+        r.send_live(Cmd::SendCw { text: "CQ".into(), wpm: 20, line: String::new() }).unwrap();
+        r.tx.send(Cmd::Ptt { on: false, line: "rts".into() }).unwrap();
+        assert_eq!(drop_stale(&rx), (Some("rts".into()), true));
+        assert!(rx.try_recv().is_err());
+        assert_eq!(drop_stale(&rx), (None, false));
+    }
+
+    #[test]
+    fn rigctld_atrasado_nao_troca_frequencia_por_filtro() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for (n, s) in l.incoming().enumerate() {
+                let s = s.unwrap();
+                let mut w = s.try_clone().unwrap();
+                std::thread::spawn(move || {
+                    for (i, line) in BufReader::new(s).lines().map_while(Result::ok).enumerate() {
+                        if n == 0 && i == 2 {
+                            std::thread::sleep(Duration::from_millis(2500));
+                        }
+                        let r: &[u8] = if line == "f" { b"14074000\n" } else { b"USB\n2400\n" };
+                        if w.write_all(r).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        let cfg: RigConfig = serde_json::from_str(&format!(r#"{{"kind":"rigctld","host":"127.0.0.1","tcpPort":{port}}}"#)).unwrap();
+        let mut r = open_rig(&cfg).unwrap();
+        let good = Ok((14_074_000, "USB".to_string()));
+        assert_eq!(r.read(), good);
+        assert!(r.read().is_err());
+        for _ in 0..4 {
+            assert_eq!(r.read(), good);
+        }
     }
 }

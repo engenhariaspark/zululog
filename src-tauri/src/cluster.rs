@@ -79,17 +79,30 @@ pub fn parse_spot(line: &str) -> Option<Spot> {
     let freq_khz: f64 = freq.parse().ok()?;
     let (call, after_call) = word(&after_freq)?;
     let after_call = after_call.trim();
-    let (comment, time) = match after_call.rsplit_once(char::is_whitespace) {
-        Some((c, t)) if t.len() == 5 && t.ends_with('Z') && t[..4].chars().all(|c| c.is_ascii_digit()) => {
-            (c.trim().to_string(), t[..4].to_string())
-        }
-        _ if after_call.len() == 5 && after_call.ends_with('Z') => (String::new(), after_call[..4].to_string()),
-        _ => (after_call.to_string(), String::new()),
-    };
+    let (comment, time) = split_time(after_call);
     if freq_khz < 100.0 || call.len() < 3 {
         return None;
     }
     Some(Spot { source: String::new(), spotter, freq_khz, call, comment, time })
+}
+
+/// Separa a hora "2130Z" do comentário. Alguns clusters mandam mais uma palavra depois dela
+/// (o grid ou o estado de quem mandou o spot): essa palavra fica no comentário.
+fn split_time(text: &str) -> (String, String) {
+    let is_time = |t: &str| t.len() == 5 && t.ends_with('Z') && t[..4].chars().all(|c| c.is_ascii_digit());
+    let cut = |s: &str| match s.rsplit_once(char::is_whitespace) {
+        Some((a, b)) => (a.trim().to_string(), b.to_string()),
+        None => (String::new(), s.to_string()),
+    };
+    let (before, last) = cut(text);
+    if is_time(&last) {
+        return (before, last[..4].to_string());
+    }
+    let (first, time) = cut(&before);
+    if is_time(&time) {
+        return (format!("{first} {last}").trim().to_string(), time[..4].to_string());
+    }
+    (text.to_string(), String::new())
 }
 
 /// O servidor está pedindo o indicativo?
@@ -110,9 +123,23 @@ struct Running {
 }
 
 #[derive(Default)]
-pub struct ClusterManager(Mutex<std::collections::HashMap<String, Running>>);
+pub struct ClusterManager {
+    running: Mutex<std::collections::HashMap<String, Running>>,
+    /// Conexões mandadas parar que ainda estão terminando. Quem espera por elas é a conexão nova,
+    /// no próprio laço: esperar no comando congelava a janela (até 8 s, com o servidor fora do ar).
+    closing: Mutex<std::collections::HashMap<String, Vec<JoinHandle<()>>>>,
+}
 
-fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>) {
+fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd>, before: Vec<JoinHandle<()>>) {
+    for j in before {
+        let _ = j.join();
+    }
+    // mandada parar, não fala mais: o aviso atrasado cairia por cima do estado da conexão nova
+    let emit_state = |st: ClusterState| {
+        if !stop.load(Ordering::Relaxed) {
+            let _ = app.emit("cluster-state", st);
+        }
+    };
     let host = format!("{}:{}", cfg.host, cfg.port);
     let src = cfg.id.clone();
     let main = src == "main";
@@ -121,7 +148,7 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
         let addr = match host.to_socket_addrs().ok().and_then(|mut a| a.next()) {
             Some(a) => a,
             None => {
-                let _ = app.emit("cluster-state", state(false, Some(format!("não achei o endereço {host}"))));
+                emit_state(state(false, Some(format!("não achei o endereço {host}"))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
@@ -129,13 +156,13 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
         let mut sock = match TcpStream::connect_timeout(&addr, Duration::from_secs(8)) {
             Ok(s) => s,
             Err(e) => {
-                let _ = app.emit("cluster-state", state(false, Some(format!("não conectou em {host}: {e}"))));
+                emit_state(state(false, Some(format!("não conectou em {host}: {e}"))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
         };
         sock.set_read_timeout(Some(Duration::from_millis(300))).ok();
-        let _ = app.emit("cluster-state", state(true, None));
+        emit_state(state(true, None));
 
         let mut logged = false;
         let mut sent_init = false;
@@ -218,10 +245,9 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
         if stop.load(Ordering::Relaxed) {
             break;
         }
-        let _ = app.emit("cluster-state", state(false, err));
+        emit_state(state(false, err));
         wait(&stop, Duration::from_secs(10));
     }
-    let _ = app.emit("cluster-state", ClusterState { source: src, ..Default::default() });
 }
 
 fn wait(stop: &AtomicBool, d: Duration) {
@@ -231,23 +257,25 @@ fn wait(stop: &AtomicBool, d: Duration) {
     }
 }
 
-/// Desliga uma fonte (`Some(id)`) ou todas (`None`).
-fn stop_running(mgr: &ClusterManager, id: Option<&str>) {
-    let old: Vec<Running> = {
-        let mut m = mgr.0.lock().unwrap();
+/// Manda parar uma fonte (`Some(id)`) ou todas (`None`), sem esperar. Devolve as que pararam.
+fn stop_running(mgr: &ClusterManager, id: Option<&str>) -> Vec<String> {
+    let old: Vec<(String, Running)> = {
+        let mut m = mgr.running.lock().unwrap();
         match id {
-            Some(i) => m.remove(i).into_iter().collect(),
-            None => m.drain().map(|(_, r)| r).collect(),
+            Some(i) => m.remove_entry(i).into_iter().collect(),
+            None => m.drain().collect(),
         }
     };
-    for r in &old {
+    let mut closing = mgr.closing.lock().unwrap();
+    let mut ids = Vec::new();
+    for (id, mut r) in old {
         r.stop.store(true, Ordering::Relaxed);
-    }
-    for mut r in old {
         if let Some(j) = r.join.take() {
-            let _ = j.join();
+            closing.entry(id.clone()).or_default().push(j);
         }
+        ids.push(id);
     }
+    ids
 }
 
 #[tauri::command]
@@ -257,32 +285,35 @@ pub fn cluster_connect(app: AppHandle, mgr: State<'_, ClusterManager>, config: C
     }
     let id = config.id.clone();
     stop_running(&mgr, Some(&id));
+    let before = mgr.closing.lock().unwrap().remove(&id).unwrap_or_default();
     let stop = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel();
     let s2 = stop.clone();
     let join = std::thread::Builder::new()
         .name(format!("cluster-{id}"))
-        .spawn(move || run(app, config, s2, rx))
+        .spawn(move || run(app, config, s2, rx, before))
         .map_err(|e| e.to_string())?;
-    mgr.0.lock().unwrap().insert(id, Running { stop, tx, join: Some(join) });
+    mgr.running.lock().unwrap().insert(id, Running { stop, tx, join: Some(join) });
     Ok(())
 }
 
 /// Sem `id` desliga todas as fontes.
 #[tauri::command]
-pub fn cluster_disconnect(mgr: State<'_, ClusterManager>, id: Option<String>) {
-    stop_running(&mgr, id.as_deref());
+pub fn cluster_disconnect(app: AppHandle, mgr: State<'_, ClusterManager>, id: Option<String>) {
+    for source in stop_running(&mgr, id.as_deref()) {
+        let _ = app.emit("cluster-state", ClusterState { source, ..Default::default() });
+    }
 }
 
 /// Fontes ligadas agora.
 #[tauri::command]
 pub fn cluster_sources(mgr: State<'_, ClusterManager>) -> Vec<String> {
-    mgr.0.lock().unwrap().keys().cloned().collect()
+    mgr.running.lock().unwrap().keys().cloned().collect()
 }
 
 #[tauri::command]
 pub fn cluster_send(mgr: State<'_, ClusterManager>, text: String) -> Result<(), String> {
-    match mgr.0.lock().unwrap().get("main") {
+    match mgr.running.lock().unwrap().get("main") {
         Some(r) => r.tx.send(Cmd::Send(text)).map_err(|e| e.to_string()),
         None => Err("cluster desligado".into()),
     }
@@ -332,5 +363,30 @@ mod tests {
         assert!(asks_login("login:"));
         assert!(asks_login("Please enter your call:"));
         assert!(!asks_login("Welcome to the cluster"));
+    }
+
+    #[test]
+    fn palavra_depois_da_hora() {
+        let s = parse_spot("DX de W3LPL:     14025.0  PR8EP        CQ DX                  2130Z FN32").unwrap();
+        assert_eq!((s.comment.as_str(), s.time.as_str()), ("CQ DX FN32", "2130"));
+        let s = parse_spot("DX de W3LPL:     14025.0  PR8EP                               2130Z FN32").unwrap();
+        assert_eq!((s.comment.as_str(), s.time.as_str()), ("FN32", "2130"));
+        let s = parse_spot("DX de W3LPL:     14025.0  PR8EP        HELLZ").unwrap();
+        assert_eq!((s.comment.as_str(), s.time.as_str()), ("HELLZ", ""));
+    }
+
+    #[test]
+    fn desligar_nao_espera_a_conexao() {
+        let mgr = ClusterManager::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, _rx) = mpsc::channel();
+        let join = std::thread::spawn(|| std::thread::sleep(Duration::from_secs(3)));
+        mgr.running.lock().unwrap().insert("main".into(), Running { stop: stop.clone(), tx, join: Some(join) });
+        let t = Instant::now();
+        assert_eq!(stop_running(&mgr, None), ["main"]);
+        assert!(t.elapsed() < Duration::from_secs(1));
+        assert!(stop.load(Ordering::Relaxed));
+        // a conexão nova é que espera a velha terminar
+        assert_eq!(mgr.closing.lock().unwrap().remove("main").unwrap().len(), 1);
     }
 }
