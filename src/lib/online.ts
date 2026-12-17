@@ -1,5 +1,5 @@
 /** ClubLog e logbook do QRZ.com: montar o que se envia e ler o que eles respondem. */
-import { parseAdif, qsoToRecord } from './adif';
+import { qsoToRecord } from './adif';
 import type { Qso } from './types';
 import { t } from './i18n';
 
@@ -79,10 +79,16 @@ export function qrzlogAdif(raw: string): string {
   return s.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&');
 }
 
+/** A resposta diz que o QSO já estava lá? "Not a duplicate" e "no duplicate found" dizem o contrário. */
+function saysDuplicate(text: string, re: RegExp): boolean {
+  const s = text.replace(/\b(?:not|no|non|never|isn't|wasn't|without)[\s-]+(?:(?:a|an|any|the|is|be|been|considered|as)\s+)*(?:dup\w*|already\s+\w+)/gi, ' ');
+  return re.test(s);
+}
+
 /** O INSERT deu certo, ou o QSO já estava lá (conta como enviado). */
 export function qrzlogInsertOk(r: Record<string, string>): 'ok' | 'dup' | 'erro' {
   if (r.RESULT === 'OK' || r.RESULT === 'REPLACE') return 'ok';
-  if (/duplicate/i.test(r.REASON ?? '')) return 'dup';
+  if (saysDuplicate(r.REASON ?? '', /duplicate/i)) return 'dup';
   return 'erro';
 }
 
@@ -98,21 +104,11 @@ export function qrzlogReason(r: Record<string, string>): string {
   return why;
 }
 
-/** Confirmações do FETCH do QRZ (APP_QRZLOG_STATUS = C), no formato do ADIF. */
-export function qrzlogConfirmedAdif(adif: string): { adif: string; total: number; maxLogId: number; cut: boolean } {
-  const { records: recs, cut } = parseAdif(adif, true);
-  let maxLogId = 0;
-  const keep: string[] = [];
-  for (const r of recs) {
-    const id = Number(r.APP_QRZLOG_LOGID);
-    if (id > maxLogId) maxLogId = id;
-    if ((r.APP_QRZLOG_STATUS ?? '').toUpperCase() !== 'C') continue;
-    const date = r.APP_QRZLOG_QSLDATE ?? r.QRZCOM_QSO_DOWNLOAD_DATE ?? '';
-    const parts = Object.entries(r).map(([k, v]) => field(k, v));
-    if (date && !r.QSLRDATE) parts.push(field('QSLRDATE', date));
-    keep.push(parts.join(' ') + ' <EOR>');
-  }
-  return { adif: '<EOH>\n' + keep.join('\n'), total: recs.length, maxLogId, cut };
+/** O QRZ diz que não há nada novo (FAIL com COUNT=0)? Chave recusada, assinatura ou outro erro também podem vir com COUNT=0. */
+export function qrzlogNothing(r: Record<string, string>): boolean {
+  const why = (r.REASON ?? '').trim();
+  if (why && (qrzlogFatal(r) || /error|denied|limit|expired|fail|timeout|unavailable|suspend/i.test(why))) return false;
+  return /no log entries/i.test(why) || (r.COUNT === '0' && (!why || /\b(no|none|not found|empty|0)\b/i.test(why)));
 }
 
 // ---------------------------------------------------------------- Club Log (REST API v1, nov/2026)
@@ -300,23 +296,26 @@ const DUPLICATE = /\b(duplicated?|dupe)\b(?! (request|submission|key|id)\b)|\bal
 
 /** Resposta do Wavelog/Cloudlog. */
 export function weblogReply(status: number, text: string): SendReply {
-  let j: { status?: string; reason?: string; messages?: unknown } = {};
+  const j = { status: '', reason: '', messages: undefined as unknown };
   try {
-    j = JSON.parse(text);
+    // null, lista, número: é JSON, mas não é a resposta dele
+    const o = JSON.parse(text) as Record<string, unknown> | null;
+    const str = (v: unknown) => (typeof v === 'string' ? v : '');
+    if (o && typeof o === 'object') Object.assign(j, { status: str(o.status), reason: str(o.reason), messages: o.messages });
   } catch {
     /* página de erro em HTML */
   }
   const msgs = Array.isArray(j.messages) ? j.messages.map(String).join(' ') : '';
-  const why = (j.reason ?? '') + ' ' + msgs;
+  const why = j.reason + ' ' + msgs;
   // servidor com defeito não prova nada, diga o texto o que disser
   if (status >= 500) return { res: 'erro', message: t('{0} (código {1})', why.trim().slice(0, 120) || 'erro', status) };
   // estes códigos já dizem o que houve: "already" no texto deles não é do QSO
   if (status === 404 || status === 410) return { res: 'erro', fatal: true, message: t('endereço não achado (confira o endereço do Wavelog/Cloudlog)') };
   if (status === 429) return { res: 'erro', fatal: true, message: t('o servidor pediu para esperar (envios demais); tente mais tarde') };
   // recusa de acesso primeiro: "already" no texto dela não quer dizer que o QSO está lá
-  if (status === 401 || status === 403 || /key|auth/i.test(j.reason ?? '')) return { res: 'erro', fatal: true, message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
+  if (status === 401 || status === 403 || /key|auth/i.test(j.reason)) return { res: 'erro', fatal: true, message: t('chave de API não aceita (crie uma chave com leitura e escrita)') };
   // só vale a frase que fala do QSO, e num código que responde sobre ele ("already processing" não prova que entrou)
-  if ([200, 201, 400, 409, 422].includes(status) && DUPLICATE.test(why)) return { res: 'dup', message: t('já estava lá') };
+  if ([200, 201, 400, 409, 422].includes(status) && saysDuplicate(why, DUPLICATE)) return { res: 'dup', message: t('já estava lá') };
   if ((status === 200 || status === 201) && (j.status === 'created' || j.status === 'success' || j.status === 'ok')) return { res: 'ok', message: '' };
   const txt = why.trim() || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   return { res: 'erro', message: t('{0} (código {1})', txt || 'erro', status) };
@@ -326,7 +325,7 @@ export function weblogReply(status: number, text: string): SendReply {
 export function hrdlogReply(text: string): SendReply {
   const err = /<error>([^<]*)<\/error>/i.exec(text)?.[1]?.trim();
   if (err) {
-    if (/dup/i.test(err)) return { res: 'dup', message: err };
+    if (saysDuplicate(err, /dup/i)) return { res: 'dup', message: err };
     const fatal = /code|invalid user|unknown user|callsign/i.test(err);
     return { res: 'erro', fatal, message: fatal ? t('indicativo ou código de envio do Ham365 não aceitos') : err };
   }

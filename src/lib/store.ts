@@ -51,6 +51,8 @@ export interface LogStore {
   /** Versões anteriores de um QSO, mais recentes primeiro. */
   history(id: number): Promise<HistItem[]>;
   addMany(qs: Qso[]): Promise<Qso[]>;
+  /** Uma importação: os QSOs que ela muda e os que ela põe, tudo ou nada. Devolve o log inteiro. */
+  importMany(changed: Qso[], fresh: Qso[]): Promise<Qso[]>;
   /** Copia o banco inteiro para um arquivo novo (só no SQLite). */
   backupTo?(path: string): Promise<void>;
 }
@@ -72,11 +74,12 @@ const NUMBER = ['freq', 'dxcc', 'cqz', 'ituz', 'txPwr'];
 /** QSO gravado por fora pode vir sem campos ou com o tipo errado (número no lugar de texto): aqui ele fica como o programa espera. */
 function normalize(q: Qso): Qso {
   const o = { ...q } as unknown as Record<string, unknown>;
-  const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined);
+  const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined);
   for (const k of ['band', 'mode']) o[k] = text(o[k]) ?? '';
   for (const k of TEXT) if (k in o && typeof o[k] !== 'string') o[k] = text(o[k]);
   for (const k of NUMBER)
-    if (k in o && typeof o[k] !== 'number') {
+    // 1e309 num JSON vira infinito: também não é número
+    if (k in o && !Number.isFinite(o[k])) {
       const n = typeof o[k] === 'string' && o[k].trim() ? Number(o[k]) : NaN;
       o[k] = Number.isFinite(n) ? n : undefined;
     }
@@ -204,6 +207,13 @@ class SqliteStore implements LogStore {
       UPDATE qso SET call = v.value->>'$.call', start = v.value->>'$.start', band = v.value->>'$.band', mode = v.value->>'$.mode', data = v.value->>'$.data'
       FROM json_each(NEW.lote) v WHERE qso.id = v.value->>'$.id';
     END`);
+    // importação num comando só: o que muda no log e o que entra, ou nada
+    await db.execute("CREATE VIEW IF NOT EXISTS qso_importa AS SELECT '' AS mudam, '' AS novos, '' AS quando WHERE 0");
+    await db.execute(`CREATE TRIGGER IF NOT EXISTS qso_importa_lote INSTEAD OF INSERT ON qso_importa BEGIN
+      INSERT INTO qso_grava (lote, hist, quando) VALUES (NEW.mudam, 1, NEW.quando);
+      INSERT INTO qso (call, start, band, mode, data)
+      SELECT value->>'$.call', value->>'$.start', value->>'$.band', value->>'$.mode', value->>'$.data' FROM json_each(NEW.novos) ORDER BY key;
+    END`);
     // o que passou do prazo sai sozinho
     const lim = cutoffIso();
     await db.execute('DELETE FROM qso_lixeira WHERE apagado < $1', [lim]);
@@ -294,12 +304,12 @@ class SqliteStore implements LogStore {
   }
 
   async addMany(qs: Qso[]): Promise<Qso[]> {
-    // um comando só: se algo falhar, a importação não entra pela metade
-    if (qs.length)
-      await this.db.execute(
-        "INSERT INTO qso (call, start, band, mode, data) SELECT value->>'$.call', value->>'$.start', value->>'$.band', value->>'$.mode', value->>'$.data' FROM json_each($1) ORDER BY key",
-        [pack(qs)],
-      );
+    return this.importMany([], qs);
+  }
+
+  async importMany(changed: Qso[], fresh: Qso[]): Promise<Qso[]> {
+    // o gatilho qso_importa_lote grava os dois lotes no mesmo comando: se algo falhar, não entra nada
+    if (changed.length || fresh.length) await this.db.execute('INSERT INTO qso_importa (mudam, novos, quando) VALUES ($1, $2, $3)', [pack(changed), pack(fresh), nowIso()]);
     return this.all();
   }
 }
@@ -399,6 +409,10 @@ class BrowserStore implements LogStore {
     for (const q of add) qs.push({ ...q, id: id++ });
     this.save(qs);
     return this.all();
+  }
+  async importMany(changed: Qso[], fresh: Qso[]) {
+    await this.updateMany(changed);
+    return this.addMany(fresh);
   }
 }
 

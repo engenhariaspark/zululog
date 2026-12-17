@@ -1082,7 +1082,6 @@
  ", {0} recusados": ", {0} rechazados",
  "Os recusados continuam pendentes; veja o motivo no relatório de envio do Club Log.": "Los rechazados siguen pendientes; vea el motivo en el informe de carga de Club Log.",
  "Dois QSOs possíveis": "Dos QSOs posibles",
- "“Dois QSOs possíveis”: há dois QSOs no log à mesma distância desse horário. Veja qual é o certo e marque a confirmação nele (editar o QSO).": "“Dos QSOs posibles”: hay dos QSOs en el log a la misma distancia de esa hora. Vea cuál es el correcto y marque la confirmación en él (editar el QSO).",
  "Escolha o Station Location do LoTW deste perfil antes de enviar (QSL Manager).": "Elija el Station Location de LoTW de este perfil antes de enviar (QSL Manager).",
  "LoTW: escolha o Station Location deste perfil antes de enviar.": "LoTW: elija el Station Location de este perfil antes de enviar.",
  "\"{0}\" não serve para esse campo.": "\"{0}\" no sirve para este campo.",
@@ -1885,7 +1884,6 @@
  "Visada direta": "Línea de vista",
  "Internet (EchoLink…)": "Internet (EchoLink…)",
  "{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.": "{0}: el log no está abierto; no descargué nada. Cierre y abra ZuluLog.",
- "LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "LoTW: el archivo llegó incompleto ({0} de {1} registros, {2} QSOs actualizados). La próxima búsqueda empieza en la misma fecha; intente de nuevo.",
  "{0} que já estavam no log ganharam o satélite que o arquivo informa": "{0} que ya estaban en el log recibieron el satélite que indica el archivo",
  "fica (o mais confirmado ou completo)": "queda (el más confirmado o completo)",
  "tem confirmação que o outro não tem: confira à mão": "tiene una confirmación que el otro no tiene: revise a mano",
@@ -1895,9 +1893,15 @@
  "QRZ: a busca ficou incompleta (lidos {0} QSOs, {1} atualizados no log). A próxima começa da mesma data.": "QRZ: la búsqueda quedó incompleta (leídos {0} QSOs, {1} actualizados en el log). La próxima empieza en la misma fecha.",
  "pode ser cópia de dois contatos diferentes: confira à mão": "puede ser copia de dos contactos distintos: revise a mano",
  "o servidor pediu para esperar (envios demais); tente mais tarde": "el servidor pidió esperar (demasiados envíos); intente más tarde",
- "{0} trazem um satélite que serve a dois QSOs do log, e não completei nenhum; confira à mão: {1}": "{0} traen un satélite que sirve para dos QSOs del log, y no completé ninguno; revise a mano: {1}",
  "{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}": "{0} frecuencias para revisar, porque la unidad (MHz o kHz) no está clara o no combina con la banda: {1}",
  "Esse QSO mudou no log e não combina mais com a confirmação.": "Este QSO cambió en el log y ya no combina con la confirmación.",
  "Usar {0} e confirmar": "Usar {0} y confirmar",
- "País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.": "País distinto: el servicio confirmó el contacto en otro país, y ZuluLog no confirmó el que está en el log. Si el servicio tiene razón, use el botón; si no, déjelo como está."
+ "País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.": "País distinto: el servicio confirmó el contacto en otro país, y ZuluLog no confirmó el que está en el log. Si el servicio tiene razón, use el botón; si no, déjelo como está.",
+ "{0} podem ser de mais de um QSO do log, e deixei o log como estava; confira à mão: {1}": "{0} pueden ser de más de un QSO del log, y dejé el log como estaba; revíselos a mano: {1}",
+ "os dois dizem países diferentes: confira à mão": "los dos dicen países distintos: revíselo a mano",
+ "LoTW: o arquivo veio incompleto ou com defeito ({0} registros bons de {1}, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "LoTW: el archivo llegó incompleto o dañado ({0} registros buenos de {1}, {2} QSO actualizados). La próxima búsqueda empieza en la misma fecha; intente de nuevo.",
+ "eQSL: o arquivo veio com defeito ({0} cartões lidos, {1} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.": "eQSL: el archivo llegó dañado ({0} tarjetas leídas, {1} QSO actualizados). La próxima búsqueda empieza en la misma fecha; intente de nuevo.",
+ "“Dois QSOs possíveis”: há mais de um QSO no log que combina com a confirmação, e ela não diz o que os separa (horário, modo, país ou satélite). Veja qual é o certo e marque a confirmação nele (editar o QSO).": "“Dos QSO posibles”: más de un QSO del log coincide con la confirmación, y ella no dice qué los distingue (hora, modo, país o satélite). Vea cuál es el correcto y marque la confirmación en él (editar el QSO).",
+ "“Confirmações que se contradizem”: o serviço mandou mais de uma para o mesmo QSO, com país, modo ou satélite diferentes. Não marquei nenhuma; veja no site qual é a certa.": "“Confirmaciones que se contradicen”: el servicio envió más de una para el mismo QSO, con país, modo o satélite distintos. No marqué ninguna; vea en el sitio cuál es la correcta.",
+ "Confirmações que se contradizem": "Confirmaciones que se contradicen"
 }

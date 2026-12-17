@@ -5,7 +5,7 @@
 import { t } from './i18n';
 import { BANDS, bandOf, fmtMhz } from './bands';
 import { isGrid } from './geo';
-import { sameQso } from './adif';
+import { compare, ident, sameQso } from './contact';
 import { isSat } from './entity';
 import { hasStatus, sameContact } from './qsodiff';
 import type { Qso } from './types';
@@ -55,7 +55,7 @@ export interface Dup {
   group: number;
   keep: boolean;
   first: boolean;
-  doubt?: 'confirm' | 'sat' | 'two';
+  doubt?: 'confirm' | 'sat' | 'two' | 'country';
 }
 
 /**
@@ -74,7 +74,7 @@ export function dupGroups(log: Qso[], ms: number): Map<Qso, Dup> {
     const two = (q: Qso) => all.some((x) => !g.includes(x) && Math.abs(Date.parse(x.start) - Date.parse(q.start)) < ms && sameQso(x, q) !== sameQso(x, best));
     for (const q of g) {
       const doubt =
-        q === best ? undefined : confirms(q).some((c) => !has.includes(c)) ? 'confirm' : isSat(q) !== isSat(best) && q.start.slice(0, 16) !== best.start.slice(0, 16) ? 'sat' : two(q) ? 'two' : undefined;
+        q === best ? undefined : confirms(q).some((c) => !has.includes(c)) ? 'confirm' : isSat(q) !== isSat(best) && q.start.slice(0, 16) !== best.start.slice(0, 16) ? 'sat' : compare(ident(q), ident(best)).dxcc === 'nao' ? 'country' : two(q) ? 'two' : undefined;
       out.set(q, { group: n, keep: q === best || !!doubt, first: q === g[0], ...(doubt ? { doubt } : {}) });
     }
   }
@@ -116,6 +116,8 @@ const dupWhy = (d: Dup) =>
     ? t('tem confirmação que o outro não tem: confira à mão')
     : d.doubt === 'sat'
       ? t('só um dos dois diz o satélite: confira à mão')
+      : d.doubt === 'country'
+        ? t('os dois dizem países diferentes: confira à mão')
       : d.doubt === 'two'
         ? t('pode ser cópia de dois contatos diferentes: confira à mão')
       : !d.keep

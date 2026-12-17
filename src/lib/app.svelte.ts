@@ -287,9 +287,11 @@ class AppState {
     this.queueWsjtx(adif, null, source);
   }
 
-  /** QSOs que chegaram há pouco de outro programa: número → hora e quem é (outro log, ou um backup de volta, repete os números). */
-  private fromOther = new Map<number, { at: number; who: string }>();
-  private who = (q: Qso) => `${q.call}|${q.start.slice(0, 16)}|${q.band}`;
+  /**
+   * QSOs que chegaram há pouco de outro programa: número → hora e o QSO como ficou. O número não basta: outro log, ou um
+   * backup de volta, repete os números, e o operador pode ter feito dele outro contato.
+   */
+  private fromOther = new Map<number, { at: number; q: Qso }>();
 
   /** A segunda mensagem do mesmo QSO (o ADIF) traz o que a primeira não tinha: concurso, satélite… Só completa. */
   private async completeFromOther(q: Qso) {
@@ -299,7 +301,7 @@ class AppState {
       if (!m || !(m.only || (m.sure && m.qso.start === q.start))) return;
       const cur = m.qso;
       const it = this.fromOther.get(cur.id ?? -1);
-      if (!it || it.who !== this.who(cur) || Date.now() - it.at > 5 * 60_000) return;
+      if (!it || !sameContact(it.q, cur) || Date.now() - it.at > 5 * 60_000) return;
       const fill = <T extends object>(a: T, b: T): T => {
         const out = { ...a } as Record<string, unknown>;
         for (const [k, v] of Object.entries(b)) if (k !== 'id' && k !== 'extra' && v !== undefined && v !== '' && (out[k] === undefined || out[k] === '')) out[k] = v;
@@ -309,6 +311,7 @@ class AppState {
       if (JSON.stringify(out) === JSON.stringify(cur)) return;
       await this.need().update(out, false);
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
+      it.q = out;
       this.behind([[cur, out]]);
     });
   }
@@ -327,7 +330,8 @@ class AppState {
   private stationOf(call: string | undefined, active: Station): Station | undefined {
     const up = (s: string | undefined) => (s ?? '').trim().toUpperCase();
     const root = (s: string | undefined) => up(s).split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
-    if (!up(call) || !up(active.call) || up(call) === up(active.call)) return active;
+    // perfil sem indicativo não é de ninguém: o grid e a potência dele não servem para quem diz outro
+    if (!up(call) || up(call) === up(active.call)) return active;
     const own = this.profiles.list.filter((p) => up(p.station.call) === up(call));
     if (own.length === 1) return $state.snapshot(own[0].station) as Station;
     if (root(call) !== root(active.call)) return undefined;
@@ -396,7 +400,7 @@ class AppState {
         await this.completeFromOther(q);
         continue;
       }
-      if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), who: this.who(saved) });
+      if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved });
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
       for (const h of this.qsoAddedHooks) h(saved);
@@ -813,9 +817,7 @@ class AppState {
           // de novo na vez de gravar: outro QSO (ou outra importação) pode ter entrado durante o backup
           plan = importPlan(this.log, valid);
           const changed = [...plan.named, ...plan.sat];
-          if (changed.length) await store.updateMany(changed);
-          if (plan.fresh.length) this.log = await store.addMany(plan.fresh);
-          else if (changed.length) this.log = await store.all();
+          if (changed.length || plan.fresh.length) this.log = await store.importMany(changed, plan.fresh);
         });
       } catch (e) {
         // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
@@ -824,6 +826,8 @@ class AppState {
           this.log = await store.all().catch(() => this.log);
           return importPlan(this.log, valid).fresh.length;
         });
+        // pode ter entrado: as confirmações desses dias precisam ser buscadas de novo, e buscar à toa não faz mal
+        this.behind([...plan.fresh, ...plan.named, ...plan.sat].map((q) => [undefined, q]));
         this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), Math.max(0, plan.fresh.length - missing), plan.fresh.length), 'erro');
         return;
       }
@@ -837,7 +841,7 @@ class AppState {
     if (sat.length) parts.push(t('{0} que já estavam no log ganharam o satélite que o arquivo informa', sat.length));
     const few = (l: string[]) => l.slice(0, 5).join(', ') + (l.length > 5 ? '…' : '');
     if (ambiguous.length)
-      parts.push(t('{0} trazem um satélite que serve a dois QSOs do log, e não completei nenhum; confira à mão: {1}', ambiguous.length, few(ambiguous.map((q) => `${q.call} ${q.start.slice(0, 16).replace('T', ' ')} ${q.extra.SAT_NAME ?? ''}`.trim()))));
+      parts.push(t('{0} podem ser de mais de um QSO do log, e deixei o log como estava; confira à mão: {1}', ambiguous.length, few(ambiguous.map((q) => `${q.call} ${q.start.slice(0, 16).replace('T', ' ')} ${q.submode || q.mode} ${q.extra.SAT_NAME ?? ''}`.trim()))));
     if (unsureFreqs.length) parts.push(t('{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}', unsureFreqs.length, few(unsureFreqs)));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
     if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));

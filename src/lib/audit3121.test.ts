@@ -17,9 +17,10 @@ import { parseCsv } from './importers';
 import { checkLog } from './logcheck';
 import { byCountry, summary } from './logstats';
 import { lookup } from './net.svelte';
-import { lotwPending, qrzlogConfirmedAdif, weblogOldTarget, weblogReply, weblogTarget } from './online';
+import { lotwPending, weblogOldTarget, weblogReply, weblogTarget } from './online';
 import { stationFor } from './profiles';
-import { applyConfirmations, lotwCount, matchConfirmation, parseConfirmations } from './qsl';
+import { applyConfirmations, matchConfirmation, parseConfirmations } from './qsl';
+import { readReply } from './reply';
 import { qsl } from './qslsync.svelte';
 import { emptyStation } from './settings';
 import { readRows } from './store';
@@ -118,7 +119,7 @@ describe('satélite', () => {
 describe('respostas cortadas', () => {
   it('LoTW: <EOR> em comentário ou solto não é registro', async () => {
     for (const b of [rec + '<COMMENT:5><EOR><EOR>', rec + '<EOR><EOR>', rec + '<EOR>' + rec]) {
-      expect(lotwCount(lotw(2, b))).toEqual({ want: 2, got: 1 });
+      expect(readReply(lotw(2, b), 'lotw')).toMatchObject({ want: 2, good: 1, whole: false });
       net.h = () => lotw(2, b);
       await qsl.downloadLotw();
       expect([qsl.since('lotw'), qsl.log[0].kind]).toEqual(['', 'erro']);
@@ -129,8 +130,8 @@ describe('respostas cortadas', () => {
   });
   it('QRZ: registro sem fim não confirma, e a data não anda; nem com menos QSOs do que ele diz', async () => {
     const r = rec + '<APP_QRZLOG_STATUS:1>C<APP_QRZLOG_LOGID:1>9';
-    const z = qrzlogConfirmedAdif(r);
-    expect([z.total, z.cut, parseConfirmations(z.adif, 'qrz').length]).toEqual([0, true, 0]);
+    const z = readReply(r, 'qrz');
+    expect([z.total, z.cut, z.confs.length]).toEqual([0, true, 0]);
     const ask = async (count: number, adif: string) => {
       qsl.cfg.since = {};
       net.h = () => `RESULT=OK&COUNT=${count}&ADIF=${adif}`;

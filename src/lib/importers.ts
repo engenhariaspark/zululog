@@ -335,14 +335,18 @@ export function parseCsv(text: string): CsvResult {
       if (two && !column('FREQ')) unsureFreqs.push(`${r.CALL ?? '?'} ${freq} → ${r.FREQ} MHz`);
     }
     if (rx) {
-      // sem unidade e servindo em MHz e em kHz: vale a banda (a de recepção ou a do QSO), as outras linhas, e por último MHz, como no ADIF
+      // sem unidade e servindo em MHz e em kHz: vale a banda de recepção, as outras linhas, a banda do QSO, e por último MHz, como no ADIF
       const two = !rxUnit && !r.BAND_RX && twoUnits(rx);
       const [mhz, khz] = [normFreq(rx, 'mhz'), normFreq(rx, 'khz')];
-      const hint = two && (bandOf(Number(mhz)) === r.BAND ? 'mhz' : bandOf(Number(khz)) === r.BAND ? 'khz' : column('FREQ_RX'));
+      const byBand = bandOf(Number(mhz)) === r.BAND ? 'mhz' : bandOf(Number(khz)) === r.BAND ? 'khz' : undefined;
+      // a coluna inteira é de uma unidade só; a banda do QSO é palpite (a recepção pode ser em outra): se brigam, conferir
+      const col = column('FREQ_RX');
+      const hint = two ? (col ?? byBand) : undefined;
+      const clash = two && !!col && !!byBand && col !== byBand;
       const out = normFreq(rx, two ? hint || 'mhz' : rxUnit, r.BAND_RX);
       const band = bandOf(Number(out)) ?? '';
       if (out) r.FREQ_RX = out;
-      if ((two && !hint) || (band && r.BAND_RX && band !== r.BAND_RX)) unsureFreqs.push(`${r.CALL ?? '?'} RX ${rx} → ${out} MHz`);
+      if ((two && !hint) || clash || (band && r.BAND_RX && band !== r.BAND_RX)) unsureFreqs.push(`${r.CALL ?? '?'} RX ${rx} → ${out} MHz`);
       r.BAND_RX ||= band;
     }
     const bad = (['TIME_ON', 'TIME_OFF'] as const).find((k) => offset[k] === null);

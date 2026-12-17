@@ -82,7 +82,10 @@
         {#if showMissing}
           <p class="note">{t('O serviço confirmou, mas o ZuluLog não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.')}</p>
           {#if r.missing.some((c) => c.ambiguous)}
-            <p class="note">{t('“Dois QSOs possíveis”: há dois QSOs no log à mesma distância desse horário. Veja qual é o certo e marque a confirmação nele (editar o QSO).')}</p>
+            <p class="note">{t('“Dois QSOs possíveis”: há mais de um QSO no log que combina com a confirmação, e ela não diz o que os separa (horário, modo, país ou satélite). Veja qual é o certo e marque a confirmação nele (editar o QSO).')}</p>
+          {/if}
+          {#if r.missing.some((c) => c.conflict)}
+            <p class="note">{t('“Confirmações que se contradizem”: o serviço mandou mais de uma para o mesmo QSO, com país, modo ou satélite diferentes. Não marquei nenhuma; veja no site qual é a certa.')}</p>
           {/if}
           {#if r.missing.some((c) => c.otherDxcc)}
             <p class="note">{t('País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.')}</p>
@@ -97,7 +100,7 @@
                     <td class="mono call">{c.call}</td>
                     <td class="mono">{c.band}</td>
                     <td class="mono">{c.submode || c.mode}</td>
-                    <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : '', c.otherMode ? t('no log está como {0}', c.otherMode) : '', c.otherDxcc ? t('no log está como {0}', c.otherDxcc.country || `DXCC ${c.otherDxcc.dxcc}`) : ''].filter(Boolean).join(' · ')}
+                    <td>{[c.ambiguous ? t('Dois QSOs possíveis') : '', c.conflict ? t('Confirmações que se contradizem') : '', c.sat !== undefined ? `${t('Satélite')} ${c.sat}`.trim() : '', c.own && c.own !== app.station.call.trim().toUpperCase() ? t('seu indicativo: {0}', c.own) : '', c.otherMode ? t('no log está como {0}', c.otherMode) : '', c.otherDxcc ? t('no log está como {0}', c.otherDxcc.country || `DXCC ${c.otherDxcc.dxcc}`) : ''].filter(Boolean).join(' · ')}
                       {#if c.otherDxcc}<button class="ghost small" onclick={() => accept(c)}>{t('Usar {0} e confirmar', entityName(c))}</button>{/if}</td>
                   </tr>
                 {/each}

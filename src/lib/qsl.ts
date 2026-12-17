@@ -2,11 +2,13 @@
 import { CtyDb } from './dxcc';
 import { satKey } from './satname';
 import { t } from './i18n';
-import { parseAdif, recordToQso, qsoToRecord } from './adif';
-import { DIGITAL_VOICE, modeGroup, modesAgree } from './bands';
+import { parseAdif, recordToQso, qsoToRecord, type AdifRecord } from './adif';
+import { modeGroup, modesAgree } from './bands';
 export { modesAgree };
+import { compare, compareMode, differ, ident, type Ident } from './contact';
 import { isSat } from './entity';
-import type { Qso } from './types';
+import { distanceKm, gridToLatLon } from './geo';
+import type { Entity, Qso } from './types';
 
 export interface QslSettings {
   lotwUser: string;
@@ -82,6 +84,10 @@ export interface Confirmation {
   ambiguous?: boolean;
   /** satélite (SAT_NAME) quando a confirmação é de QSO por satélite; '' = não disse qual */
   sat?: string;
+  /** propagação que a confirmação diz (TR, EME, SAT…) */
+  prop?: string;
+  /** outra confirmação do mesmo QSO, na mesma busca, diz o contrário desta: nenhuma das duas vale sozinha */
+  conflict?: boolean;
   /** o seu indicativo nesse QSO, quando o serviço diz (LoTW, QRZ) */
   own?: string;
   /** o QSO do log que casaria se não fosse o modo, que é outro (FT8 × FT4) */
@@ -91,18 +97,13 @@ export interface Confirmation {
 }
 
 /** Lê o ADIF de confirmações (LoTW lotwreport.adi ou eQSL inbox). */
-/** Quantos registros o LoTW diz que mandou e quantos chegaram inteiros; undefined se ele não diz. */
-export function lotwCount(adif: string): { want: number; got: number } | undefined {
-  const want = /<APP_LoTW_NUMREC:\d+(?::[^>]*)?>\s*(\d+)/i.exec(adif)?.[1];
-  if (want === undefined) return undefined;
-  // contados pelo leitor de ADIF: um <EOR> solto, ou dentro de um comentário, não é registro; e sem banda ou modo ele
-  // não serve para achar o QSO: chegou estragado
-  return { want: Number(want), got: parseAdif(adif, true).records.map(recordToQso).filter((q) => q?.band && q.mode).length };
+export function parseConfirmations(adif: string, which: QslService): Confirmation[] {
+  return confirmationsOf(parseAdif(adif, true).records, which);
 }
 
-export function parseConfirmations(adif: string, which: QslService): Confirmation[] {
+export function confirmationsOf(records: AdifRecord[], which: QslService): Confirmation[] {
   const out: Confirmation[] = [];
-  for (const r of parseAdif(adif, true).records) {
+  for (const r of records) {
     if (which === 'lotw' && r.QSL_RCVD && r.QSL_RCVD.toUpperCase() !== 'Y') continue;
     const q = recordToQso(r);
     if (!q) continue;
@@ -120,6 +121,7 @@ export function parseConfirmations(adif: string, which: QslService): Confirmatio
       // igual ao do outro lado: o arquivo está contado do ponto de vista dele
       ...(own && base(own) !== base(q.call) ? { own } : {}),
       ...(isSat(q) || r.SAT_NAME ? { sat: satKey(r.SAT_NAME) } : {}),
+      ...(r.PROP_MODE?.trim() ? { prop: r.PROP_MODE.trim().toUpperCase() } : {}),
     });
   }
   return out;
@@ -139,16 +141,22 @@ const base = (c: string) => {
  */
 export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk: ModeOk = modeFits, entityOf?: EntityOf): Qso | 'ambiguous' | undefined {
   const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
-  const qSat = (q: Qso) => satKey(q.extra?.SAT_NAME);
+  const me = identOf(c);
   // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
   // Confirmação que não fala de satélite ainda pode ser de um QSO por satélite (o eQSL às vezes omite)
-  const list = same.filter((q) => !(c.sat && qSat(q) && qSat(q) !== c.sat) && !(c.own && mine(q) && mine(q) !== c.own) && !elsewhere(q, c, entityOf));
-  const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!qSat(q));
+  const list = same.filter((q) => {
+    const r = compare(ident(q), me, true);
+    return r.sat !== 'nao' && r.prop !== 'nao' && r.station !== 'nao' && !elsewhere(q, c, entityOf);
+  });
+  const alike = (q: Qso) => (c.sat !== undefined) === (isSat(q) || !!q.extra?.SAT_NAME);
   const hit = nearest(list.filter(alike), c, modeOk);
   // confirmação por satélite nunca vale para um QSO terrestre: contaria no DXCC errado
   if (hit || c.sat !== undefined) return hit;
   return nearest(list.filter((q) => !alike(q)), c, modeOk);
 }
+
+/** A confirmação, na forma em que se comparam contatos. */
+const identOf = (c: Confirmation): Ident => ({ mode: c.mode, submode: c.submode, station: c.own ?? '', prop: c.sat !== undefined ? 'SAT' : (c.prop ?? ''), sat: c.sat ?? '', dxcc: Number(c.fields.DXCC) || 0 });
 
 /** Número DXCC de um indicativo, pela base de países. */
 export type EntityOf = (call: string) => number | undefined;
@@ -170,34 +178,31 @@ function elsewhere(q: Qso, c: Confirmation, entityOf?: EntityOf): boolean {
   return place(a) !== place(b);
 }
 
-const mine = (q: Qso) => (q.stationCall ?? '').trim().toUpperCase();
-
 type ModeOk = (q: Qso, c: Confirmation) => boolean;
-/** O modo do QSO e o da confirmação podem ser o mesmo? Nos digitais vale também o submodo: JT65A não confirma JT65B. */
-const modeFits: ModeOk = (q, c) => {
-  if (!modesAgree(q.mode, c.mode)) return false;
-  if (modeGroup(q.mode) !== 'DIGI') {
-    // voz digital: DMR não confirma C4FM; as bandas laterais de fonia não importam
-    const [x, y] = [q, c].map((z) => (z.submode || z.mode).toUpperCase());
-    return !(DIGITAL_VOICE.test(x) && DIGITAL_VOICE.test(y)) || modesAgree(x, y);
-  }
-  const [a, b] = [q, c].map((x) => ({ mode: x.mode.toUpperCase(), sub: x.submode?.toUpperCase() }));
-  if (a.sub && b.sub) return a.sub === b.sub || modesAgree(a.sub, b.sub);
-  // só um diz o submodo: serve se o outro só diz a família (JT65), não se diz outro (JT65B)
-  const [sub, other] = a.sub ? [a.sub, b.mode] : [b.sub, a.mode];
-  return !sub || a.mode === b.mode || modesAgree(sub, other);
-};
+const modeFits: ModeOk = (q, c) => compareMode(q, c) !== 'nao';
 
 function nearest(list: Qso[], c: Confirmation, modeOk: ModeOk): Qso | 'ambiguous' | undefined {
   const t = Date.parse(c.start);
+  const me = identOf(c);
   const cand = list
     .filter((q) => q.band === c.band && modeOk(q, c))
-    .map((q) => ({
-      q,
-      d: Math.abs(Date.parse(q.start) - t),
-      // pistas que batem exatamente
-      hits: [!!c.own && mine(q) === c.own, !!c.sat && satKey(q.extra?.SAT_NAME) === c.sat, q.call.toUpperCase() === c.call.toUpperCase(), q.mode === c.mode],
-    }))
+    .map((q) => {
+      const r = compare(ident(q), me, true);
+      return {
+        q,
+        d: Math.abs(Date.parse(q.start) - t),
+        // pistas que batem exatamente
+        hits: [
+          !!me.station && r.station === 'sim',
+          !!me.sat && r.sat === 'sim',
+          (me.prop === 'EME' || me.prop === 'SAT') && r.prop === 'sim',
+          q.call.toUpperCase() === c.call.toUpperCase(),
+          r.mode === 'sim' || (!c.submode && q.mode === c.mode),
+        ],
+        // e quantas coisas que a confirmação diz o QSO também diz: desempata o mesmo contato gravado duas vezes
+        exact: [r.mode === 'sim', !!me.station && r.station === 'sim', !!me.sat && r.sat === 'sim', !!me.prop && r.prop === 'sim', !!me.dxcc && r.dxcc === 'sim'].filter(Boolean).length,
+      };
+    })
     .filter((x) => x.d <= 30 * 60_000);
   if (!cand.length) return undefined;
   // os que batem em tudo o que algum outro bate; nenhum assim = as pistas se contradizem
@@ -206,10 +211,13 @@ function nearest(list: Qso[], c: Confirmation, modeOk: ModeOk): Qso | 'ambiguous
   const bestDiff = Math.min(...top.map((x) => x.d));
   // o de identidade certa está longe e há outro bem mais perto no horário: também é contradição
   if (cand.some((x) => x.d < bestDiff - 10 * 60_000)) return 'ambiguous';
-  const best = top.filter((x) => x.d === bestDiff).map((x) => x.q);
-  // o mesmo QSO gravado duas vezes (mesmo horário) não é dúvida: vale o primeiro
-  if (best.some((q) => q.start !== best[0].start || satKey(q.extra?.SAT_NAME) !== satKey(best[0].extra?.SAT_NAME))) return 'ambiguous';
-  return new Set(best.map(mine).filter(Boolean)).size > 1 ? 'ambiguous' : best[0];
+  const best = top.filter((x) => x.d === bestDiff).sort((a, b) => b.exact - a.exact);
+  if (best.some((x) => x.q.start !== best[0].q.start)) return 'ambiguous';
+  // confirmação sem os segundos (12:00) serve para todos os do minuto
+  const near = c.start.endsWith(':00Z') ? top.filter((x) => x.q.start.slice(0, 16) === best[0].q.start.slice(0, 16)) : best;
+  // dois contatos diferentes que ela não distingue (JT65A e JT65B, dois países): escolher confirmaria o errado.
+  // O mesmo QSO gravado duas vezes não é dúvida
+  return near.some((x, i) => near.slice(i + 1).some((y) => differ(ident(x.q), ident(y.q)))) ? 'ambiguous' : best[0].q;
 }
 
 export function indexByCall(log: Qso[]): Map<string, Qso[]> {
@@ -230,6 +238,61 @@ export function confirmedBy(q: Qso, which: QslService): boolean {
   return q.extra?.QRZCOM_QSO_DOWNLOAD_STATUS === 'Y';
 }
 
+const PLACE = ['STATE', 'CNTY', 'IOTA', 'CQZ', 'ITUZ'];
+
+/**
+ * As confirmações que caíram no mesmo QSO, numa só; undefined se elas se contradizem (dois países, dois modos, satélite
+ * e terrestre). Concordam no contato e não no lugar (dois estados, dois grids): confirmam, mas o lugar não é gravado,
+ * para o QSO não ficar com o estado de uma e o grid da outra. A ordem em que chegaram não muda nada.
+ */
+function mergeConfirmations(list: Confirmation[]): Confirmation | undefined {
+  if (list.length === 1) return list[0];
+  const ids = list.map(identOf);
+  if (ids.some((a, i) => ids.slice(i + 1).some((b) => differ(a, b, true)))) return undefined;
+  const all = (k: string) => [...new Set(list.map((c) => (c.fields[k] ?? '').trim().toUpperCase()).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const grids = all('GRIDSQUARE');
+  const clash = PLACE.some((k) => all(k).length > 1) || grids.some((g) => !grids[0].startsWith(g));
+  const fields: Record<string, string> = {};
+  for (const k of ['DXCC', 'COUNTRY', ...(clash ? [] : ['GRIDSQUARE', ...PLACE])]) {
+    const v = k === 'GRIDSQUARE' ? list.map((c) => c.fields[k] ?? '').sort((a, b) => b.length - a.length)[0] : list.find((c) => c.fields[k])?.fields[k];
+    if (v) fields[k] = v;
+  }
+  return { ...list[0], date: list.map((c) => c.date ?? '').sort().pop() || undefined, fields };
+}
+
+/** O QSO com a confirmação aplicada (cópia nova). */
+function confirmWith(orig: Qso, c: Confirmation, which: QslService): Qso {
+  const cur: Qso = { ...orig, extra: { ...orig.extra } };
+  if (which === 'lotw') {
+    cur.lotwRcvd = 'Y';
+    cur.lotwSent = 'Y';
+    if (c.date) cur.extra.LOTW_QSLRDATE = c.date;
+  } else if (which === 'qrz') {
+    cur.extra.QRZCOM_QSO_UPLOAD_STATUS = 'Y';
+    cur.extra.QRZCOM_QSO_DOWNLOAD_STATUS = 'Y';
+    if (c.date) cur.extra.QRZCOM_QSO_DOWNLOAD_DATE = c.date;
+  } else {
+    // só o recebido: o nosso cartão pode nunca ter sido mandado
+    cur.eqslRcvd = 'Y';
+    if (c.date) cur.extra.EQSL_QSLRDATE = c.date;
+  }
+  if (c.fields.STATE && !cur.extra.STATE) cur.extra.STATE = c.fields.STATE;
+  if (c.fields.CNTY && !cur.extra.CNTY) cur.extra.CNTY = c.fields.CNTY;
+  if (c.fields.IOTA && !cur.extra.IOTA) cur.extra.IOTA = c.fields.IOTA;
+  if (c.fields.GRIDSQUARE && !cur.grid) cur.grid = c.fields.GRIDSQUARE;
+  const num = (k: string, max: number) => {
+    const n = Number(c.fields[k]);
+    return Number.isInteger(n) && n > 0 && n <= max ? n : undefined;
+  };
+  if (!cur.dxcc && num('DXCC', 999)) {
+    cur.dxcc = num('DXCC', 999);
+    cur.country ||= c.fields.COUNTRY || undefined;
+  }
+  cur.cqz ||= num('CQZ', 40);
+  cur.ituz ||= num('ITUZ', 90);
+  return cur;
+}
+
 /** Aplica as confirmações; devolve só os QSOs que mudaram (cópias novas). */
 export function applyConfirmations(
   log: Qso[],
@@ -238,49 +301,23 @@ export function applyConfirmations(
   entityOf?: EntityOf,
 ): { changed: Qso[]; unmatched: number; fresh: Qso[]; missing: Confirmation[] } {
   const idx = indexByCall(log);
+  const of = confs.map((c) => matchConfirmation(log, c, idx, undefined, entityOf));
+  const groups = new Map<Qso, Confirmation[]>();
+  of.forEach((q, i) => {
+    if (!q || q === 'ambiguous') return;
+    const g = groups.get(q);
+    if (g) g.push(confs[i]);
+    else groups.set(q, [confs[i]]);
+  });
   const changed = new Map<Qso, Qso>();
-  const missing: Confirmation[] = [];
-  for (const c of confs) {
-    const orig = matchConfirmation(log, c, idx, undefined, entityOf);
-    if (!orig || orig === 'ambiguous') {
-      const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => modeGroup(q.mode) === modeGroup(x.mode), entityOf);
-      const { DXCC, ...fields } = c.fields;
-      const abroad = !orig && !near && DXCC ? matchConfirmation(log, { ...c, fields }, idx, undefined, entityOf) : undefined;
-      if (abroad && abroad !== 'ambiguous') {
-        missing.push({ ...c, otherDxcc: { id: abroad.id, dxcc: abroad.dxcc, country: abroad.country } });
-        continue;
-      }
-      missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.submode || near.mode } : c);
+  const clash = new Set<Qso>();
+  for (const [orig, list] of groups) {
+    const c = mergeConfirmations(list);
+    if (!c) {
+      clash.add(orig);
       continue;
     }
-    const cur = changed.get(orig) ?? { ...orig, extra: { ...orig.extra } };
-    if (which === 'lotw') {
-      cur.lotwRcvd = 'Y';
-      cur.lotwSent = 'Y';
-      if (c.date) cur.extra.LOTW_QSLRDATE = c.date;
-    } else if (which === 'qrz') {
-      cur.extra.QRZCOM_QSO_UPLOAD_STATUS = 'Y';
-      cur.extra.QRZCOM_QSO_DOWNLOAD_STATUS = 'Y';
-      if (c.date) cur.extra.QRZCOM_QSO_DOWNLOAD_DATE = c.date;
-    } else {
-      // só o recebido: o nosso cartão pode nunca ter sido mandado
-      cur.eqslRcvd = 'Y';
-      if (c.date) cur.extra.EQSL_QSLRDATE = c.date;
-    }
-    if (c.fields.STATE && !cur.extra.STATE) cur.extra.STATE = c.fields.STATE;
-    if (c.fields.CNTY && !cur.extra.CNTY) cur.extra.CNTY = c.fields.CNTY;
-    if (c.fields.IOTA && !cur.extra.IOTA) cur.extra.IOTA = c.fields.IOTA;
-    if (c.fields.GRIDSQUARE && !cur.grid) cur.grid = c.fields.GRIDSQUARE;
-    const num = (k: string, max: number) => {
-      const n = Number(c.fields[k]);
-      return Number.isInteger(n) && n > 0 && n <= max ? n : undefined;
-    };
-    if (!cur.dxcc && num('DXCC', 999)) {
-      cur.dxcc = num('DXCC', 999);
-      cur.country ||= c.fields.COUNTRY || undefined;
-    }
-    cur.cqz ||= num('CQZ', 40);
-    cur.ituz ||= num('ITUZ', 90);
+    const cur = confirmWith(orig, c, which);
     const same =
       orig.lotwRcvd === cur.lotwRcvd &&
       orig.eqslRcvd === cur.eqslRcvd &&
@@ -294,10 +331,43 @@ export function applyConfirmations(
       orig.eqslSent === cur.eqslSent;
     if (!same) changed.set(orig, cur);
   }
+  const missing: Confirmation[] = [];
+  confs.forEach((c, i) => {
+    const orig = of[i];
+    if (orig && orig !== 'ambiguous') {
+      if (clash.has(orig)) missing.push({ ...c, conflict: true });
+      return;
+    }
+    const near = orig ? undefined : matchConfirmation(log, c, idx, (q, x) => modeGroup(q.mode) === modeGroup(x.mode), entityOf);
+    const { DXCC, ...fields } = c.fields;
+    const abroad = !orig && !near && DXCC ? matchConfirmation(log, { ...c, fields }, idx, undefined, entityOf) : undefined;
+    if (abroad && abroad !== 'ambiguous') missing.push({ ...c, otherDxcc: { id: abroad.id, dxcc: abroad.dxcc, country: abroad.country } });
+    else missing.push(orig ? { ...c, ambiguous: true } : near && near !== 'ambiguous' ? { ...c, otherMode: near.submode || near.mode } : c);
+  });
   const all = [...changed.entries()];
   // confirmados agora: não estavam confirmados por este serviço antes
   const fresh = all.filter(([o]) => !confirmedBy(o, which)).map(([, n]) => n);
   return { changed: all.map(([, n]) => n), unmatched: missing.length, fresh, missing };
+}
+
+/**
+ * O QSO com o país que o serviço diz, e confirmado; undefined se ele não é mais o QSO do relatório (mudou de país, de
+ * hora, de modo…). O que era do país antigo sai: estado, condado, IOTA e zonas, e o grid se ele não cabe no país novo.
+ */
+export function acceptCountry(q: Qso | undefined, c: Confirmation, which: QslService, entities: Entity[]): Qso | undefined {
+  const dxcc = Number(c.fields.DXCC) || 0;
+  if (!q || !dxcc || !c.otherDxcc || q.id !== c.otherDxcc.id || q.dxcc !== c.otherDxcc.dxcc) return undefined;
+  const of = (n: number | undefined) => entities.find((x) => x.dxcc === n && !x.waeOnly);
+  const [was, now] = [of(q.dxcc), of(dxcc)];
+  const at = gridToLatLon(q.grid ?? '');
+  const gridFits = !!at && !!was && !!now && distanceKm(at, now) <= distanceKm(at, was);
+  const { STATE: _s, CNTY: _c, IOTA: _i, ...extra } = q.extra;
+  if (!gridFits) for (const k of ['LAT', 'LON', 'GRIDSQUARE_EXT', 'VUCC_GRIDS']) delete extra[k];
+  const fixed: Qso = {
+    ...q, dxcc, country: now?.name ?? c.fields.COUNTRY, cont: now?.cont, cqz: undefined, ituz: undefined,
+    grid: c.fields.GRIDSQUARE || (gridFits ? q.grid : undefined), extra,
+  };
+  return matchConfirmation([fixed], c) === fixed ? confirmWith(fixed, c, which) : undefined;
 }
 
 /** ADIF enxuto para o eQSL (só o que ele usa). */

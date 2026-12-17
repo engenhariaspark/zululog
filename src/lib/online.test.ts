@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseAdif } from './adif';
-import { applyConfirmations, parseConfirmations } from './qsl';
-import { adifLine, clublogBatchItems, clublogFail, clublogFileOutcome, clublogLogPath, clublogSent, clublogTokenOk, clublogUpload, clublogUserAgent, qrzlogConfirmedAdif, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
+import { applyConfirmations } from './qsl';
+import { readReply } from './reply';
+import { adifLine, clublogBatchItems, clublogFail, clublogFileOutcome, clublogLogPath, clublogSent, clublogTokenOk, clublogUpload, clublogUserAgent, qrzlogInsertOk, qrzlogReason, qrzlogReply, qrzlogSent } from './online';
 import type { Qso } from './types';
 
 const qso = (over: Partial<Qso> = {}): Qso => ({
@@ -59,10 +60,10 @@ describe('respostas do QRZ Logbook', () => {
       '&lt;app_qrzlog_logid:3&gt;102&lt;app_qrzlog_status:1&gt;N&lt;eor&gt;';
     const r = qrzlogReply(`RESULT=OK&COUNT=2&LOGIDS=101,102&ADIF=${adif}`);
     expect(r.COUNT).toBe('2');
-    const page = qrzlogConfirmedAdif(r.ADIF);
+    const page = readReply(r.ADIF, 'qrz');
     expect(page.total).toBe(2);
     expect(page.maxLogId).toBe(102);
-    const confs = parseConfirmations(page.adif, 'qrz');
+    const confs = page.confs;
     expect(confs).toHaveLength(1);
     expect(confs[0].call).toBe('EA8TL');
     expect(confs[0].date).toBe('20261203');

@@ -20,8 +20,9 @@ import { parseCsv } from './importers';
 import { checkLog, stillDups } from './logcheck';
 import { byCountry, summary } from './logstats';
 import { parseNumber, parsePower } from './numbers';
-import { qrzlogConfirmedAdif, weblogReply } from './online';
-import { applyConfirmations, lotwCount, matchConfirmation, type Confirmation } from './qsl';
+import { weblogReply } from './online';
+import { applyConfirmations, matchConfirmation, type Confirmation } from './qsl';
+import { readReply } from './reply';
 import { qsl } from './qslsync.svelte';
 import { sameContact } from './qsodiff';
 import { satKey } from './satname';
@@ -38,7 +39,7 @@ let n = 100;
 beforeEach(() => {
   inner.store = {
     add: async (q: Qso) => ({ ...q, id: ++n }), update: async () => undefined, updateMany: async () => undefined, removeMany: async () => undefined,
-    addMany: async (l: Qso[]) => [...app.log, ...l.map((q) => ({ ...q, id: ++n }))], all: async () => app.log,
+    importMany: async (_c: Qso[], l: Qso[]) => [...app.log, ...l.map((q) => ({ ...q, id: ++n }))], all: async () => app.log,
   };
   app.dbOpen = true;
   app.cty = db;
@@ -108,7 +109,7 @@ describe('02 e 10: importação', () => {
     net.file = { name: 'x.adi', text: '<CALL:5>K1ABC<QSO_DATE:8>20261210<TIME_ON:4>1200<BAND:3>20M<MODE:3>SSB<SAT_NAME:5>AO-91<EOR>' };
     const say = vi.spyOn(app, 'notify');
     await app.importAdif();
-    expect(say.mock.calls[0][0]).toContain('K1ABC 2026-12-10 12:00 AO-91');
+    expect(say.mock.calls[0][0]).toContain('K1ABC 2026-12-10 12:00 SSB AO-91');
     expect(app.log).toEqual(two);
     say.mockRestore();
   });
@@ -120,13 +121,13 @@ describe('03 e 04: respostas cortadas', () => {
   it('pedaço de marca no fim é corte; texto com "<" dentro de um campo não é', () => {
     for (const t of ['<', '<CAL', '<CALL:', '<CALL:5', '<APP_LoTW_EO', '<CAL\n']) expect([t, parseAdif(rec + '<EOR>' + t, true).cut]).toEqual([t, true]);
     for (const t of ['', '\n \n', '<APP_LoTW_EOF>\n']) expect(parseAdif(rec + '<COMMENT:5>a <b<EOR>' + t, true).cut).toBe(false);
-    expect(qrzlogConfirmedAdif(rec + '<EOR><CAL').cut).toBe(true);
+    expect(readReply(rec + '<EOR><CAL', 'qrz').cut).toBe(true);
     // num arquivo do operador, o que chegou inteiro entra
     expect(parseAdif(rec + '<EOR><CAL').records).toHaveLength(1);
   });
   it('LoTW: sem banda ou modo não conta, e a data não anda', async () => {
     const no = rec.replace('<BAND:3>20M<MODE:3>SSB', '');
-    expect([lotwCount(lotw(1, no + '<EOR>')), lotwCount(lotw(1, no + '<MODE:3>SSB<EOR>')), lotwCount(lotw(1, no + '<FREQ:6>14.200<MODE:3>SSB<EOR>'))]).toEqual([{ want: 1, got: 0 }, { want: 1, got: 0 }, { want: 1, got: 1 }]);
+    expect([no + '<EOR>', no + '<MODE:3>SSB<EOR>', no + '<FREQ:6>14.200<MODE:3>SSB<EOR>'].map((x) => readReply(lotw(1, x), 'lotw').good)).toEqual([0, 0, 1]);
     const go = async (t: string) => ((qsl.cfg.since = {}), (net.h = () => t), await qsl.downloadLotw(), qsl.since('lotw'));
     expect(await go(lotw(1, no + '<EOR>'))).toBe('');
     expect(await go(lotw(1, rec + '<COMMENT:14><APP_LoTW_EOF><EOR>', ''))).toBe('');

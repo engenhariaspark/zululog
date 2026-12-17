@@ -19,7 +19,12 @@ export const isSat = (q: Qso) => {
  */
 export function entityKeys(log: Qso[], entities: Entity[] = []): (q: Pick<Qso, 'dxcc' | 'country'>) => string {
   const byName = new Map<string, string>();
-  for (const e of entities) if (e.dxcc && !e.waeOnly) byName.set(name(e.name), String(e.dxcc));
+  for (const e of entities) {
+    if (!e.dxcc || e.waeOnly) continue;
+    // o mesmo nome em dois países da própria base também não diz qual é
+    const n = name(e.name);
+    byName.set(n, (byName.get(n) ?? String(e.dxcc)) === String(e.dxcc) ? String(e.dxcc) : '');
+  }
   const base = new Set(byName.keys());
   for (const q of log) {
     const n = q.dxcc ? name(q.country) : '';

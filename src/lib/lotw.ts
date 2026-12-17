@@ -49,6 +49,9 @@ const DUP = new RegExp(
   'i',
 );
 
+/** Linha que fala de erro, nos idiomas do TQSL, ou que conta uma falha. */
+const FAILED = /^\s*(?:\d\d:\d\d:\d\d:?\s*)?(?:Errors?|Erro|Erreur|Errore|Fehler|Virhe|Fel|Błąd|Hata|Ошибка|त्रुटि|エラー|错误|錯誤)\s*[:：]|\b(?:unexpected|fail(?:ed|ure)|aborted|exception|unable to|cannot|could not|can't|falha|falhou|não foi possível)\b/i;
+
 /** Lê a saída do TQSL. `unsure`: ficou gente de fora e não deu para saber quem. */
 export function lotwSettle(part: Qso[], code: number, output: string): { sent: Qso[]; rejected: { q: Qso; why: string }[]; unsure: Qso[] } {
   if (code === 0) return { sent: part, rejected: [], unsure: [] };
@@ -58,15 +61,25 @@ export function lotwSettle(part: Qso[], code: number, output: string): { sent: Q
   let why = '';
   let cur: Record<string, string> | null = null;
   let outside = 0;
+  /** O TQSL falou de um erro que não é de um QSO nem é repetido: não dá para saber o que ele deixou de fora. */
+  let unexplained = false;
+  let open = false;
+  const close = () => {
+    if (open) unexplained = true;
+    open = false;
+  };
   for (const line of output.split(/\r?\n/)) {
     const m = /^\s*([A-Z][A-Z_]+): (.*)$/.exec(line);
     if (m && FIELDS.includes(m[1])) {
       if (!cur || m[1] in cur) recs.push({ why, r: (cur = {}) });
       cur[m[1]] = m[2].trim();
+      open = false;
       continue;
     }
     cur = null;
     if (!line.trim()) continue;
+    close();
+    open = FAILED.test(line) && !DUP.test(line) && !OUTSIDE.test(line) && !/Final Status/i.test(line);
     why = line
       .replace(/^\s*\d\d:\d\d:\d\d:?\s*/, '')
       .replace(/^(Error|Erro):\s*/i, '')
@@ -74,6 +87,7 @@ export function lotwSettle(part: Qso[], code: number, output: string): { sent: Q
     const n = OUTSIDE.test(line) ? /:\s*(\d+)\s/.exec(line) : null;
     if (n) outside += Number(n[1]);
   }
+  close();
   const key = (r: Record<string, string>) => [r.CALL, r.QSO_DATE, (r.TIME_ON ?? '').slice(0, 4), r.BAND, r.MODE].map((v) => (v ?? '').toUpperCase()).join('|');
   const bad = new Map(recs.filter((x) => !DUP.test(x.why)).map((x) => [key(x.r), x.why]));
   const rejected: { q: Qso; why: string }[] = [];
@@ -89,5 +103,5 @@ export function lotwSettle(part: Qso[], code: number, output: string): { sent: Q
     }
   }
   // recusou alguém que não achei na lista, ou deixou gente de fora pela data: não marcar às cegas
-  return outside || found.size < bad.size ? { sent: [], rejected, unsure: rest } : { sent: rest, rejected, unsure: [] };
+  return outside || unexplained || found.size < bad.size ? { sent: [], rejected, unsure: rest } : { sent: rest, rejected, unsure: [] };
 }

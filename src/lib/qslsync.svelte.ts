@@ -7,7 +7,9 @@ import { sameContact } from './qsodiff';
 import { lotwAdif, lotwSettle, outsideCert, type LotwCert } from './lotw';
 import type { Qso } from './types';
 import { confirmationReport, type ConfReport } from './confreport';
+import { readReply } from './reply';
 import {
+  acceptCountry,
   applyConfirmations,
   emptyQsl,
   eqslAdif,
@@ -17,8 +19,6 @@ import {
   eqslResult,
   eqslSettle,
   eqslWhen,
-  lotwCount,
-  parseConfirmations,
   type Confirmation,
   type QslService,
   type QslSettings,
@@ -37,7 +37,7 @@ import {
   eqslPending,
   lotwPending,
   type ClublogFail,
-  qrzlogConfirmedAdif,
+  qrzlogNothing,
   qrzlogInsertOk,
   qrzlogReason,
   qrzlogReply,
@@ -162,13 +162,10 @@ class QslSync {
   async acceptEntity(c: Confirmation) {
     const r = this.report;
     if (!r || !c.otherDxcc) return;
-    const dxcc = Number(c.fields.DXCC);
-    const e = app.cty.entities.find((x) => x.dxcc === dxcc && !x.waeOnly);
+    const said = $state.snapshot(c) as Confirmation;
     const done = await app.changeLog((log) => {
-      const q = log.find((x) => x.id !== undefined && x.id === c.otherDxcc?.id);
-      // as zonas e o estado eram do outro país: vêm da confirmação ou ficam em branco
-      const fixed = q && { ...q, dxcc, country: e?.name ?? c.fields.COUNTRY, cont: e?.cont, cqz: undefined, ituz: undefined, extra: { ...q.extra, STATE: '', CNTY: '' } };
-      return fixed ? applyConfirmations([fixed], [$state.snapshot(c) as Confirmation], r.service).changed : [];
+      const out = acceptCountry(log.find((x) => x.id !== undefined && x.id === said.otherDxcc?.id), said, r.service, app.cty.entities);
+      return out ? [out] : [];
     });
     if (!done.length) return app.notify(t('Esse QSO mudou no log e não combina mais com a confirmação.'), 'erro');
     this.report = this.lastReport = { ...r, missing: r.missing.filter((x) => x !== c) };
@@ -697,12 +694,14 @@ class QslSync {
         const r = await this.qrzApi(api, { ACTION: 'FETCH', OPTION: opt.join(',') });
         if (r.RESULT !== 'OK') {
           // sem nada novo o QRZ responde FAIL com COUNT=0
-          if (r.COUNT === '0' || /no log entries/i.test(r.REASON ?? '')) break;
+          if (qrzlogNothing(r)) break;
           throw new Error(qrzlogReason(r));
         }
-        const page = qrzlogConfirmedAdif(r.ADIF ?? '');
-        confs.push(...parseConfirmations(page.adif, 'qrz'));
+        const page = readReply(r.ADIF ?? '', 'qrz');
+        confs.push(...page.confs);
         total += page.total;
+        // registro estragado no meio: o resto ainda vale, e a data não anda
+        if (!page.whole) cut = true;
         // registro sem fim, ou menos QSOs do que ele diz: a resposta chegou cortada
         if (page.cut || (page.total < 250 && Number(r.COUNT) > total)) {
           cut = true;
@@ -867,14 +866,13 @@ class QslSync {
       );
       if (!/<eoh>/i.test(text)) throw new Error(/password|login/i.test(text) ? t('usuário ou senha do LoTW não aceitos') : t('resposta inesperada do LoTW'));
       // o LoTW termina o arquivo com <APP_LoTW_EOF>: sem ele, a conexão caiu no meio
-      const file = parseAdif(text, true);
-      if (file.cut || (/<APP_LoTW_NUMREC/i.test(text) && file.last !== 'APP_LOTW_EOF')) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
-      const confs = parseConfirmations(text, 'lotw');
+      const file = readReply(text, 'lotw');
+      if (file.cut) throw new Error(t('o arquivo do LoTW chegou incompleto. Tente de novo.'));
+      const { confs } = file;
       const { changed, unmatched } = await this.applyConfs(confs, 'lotw');
-      // o que chegou inteiro vale, mas faltou registro: a próxima busca começa da mesma data
-      const said = lotwCount(text);
-      if (said && said.got < said.want) {
-        this.say(t('LoTW: o arquivo veio incompleto ({0} de {1} registros, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.', said.got, said.want, changed), 'erro');
+      // o que chegou inteiro vale, mas a conta não fecha: a próxima busca começa da mesma data
+      if (!file.whole) {
+        this.say(t('LoTW: o arquivo veio incompleto ou com defeito ({0} registros bons de {1}, {2} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.', file.good, file.want ?? file.total, changed), 'erro');
         return;
       }
       this.setSince(key, day, turn);
@@ -1017,9 +1015,14 @@ class QslSync {
       const text = await http(link);
       // uma página de erro também vem com "200 OK"; e cada cartão termina em <EOR>
       if (!/<eoh>/i.test(text)) throw new Error(t('o eQSL não mandou o arquivo de cartões. Tente de novo mais tarde.'));
-      if (parseAdif(text, true).cut) throw new Error(t('o arquivo do eQSL chegou incompleto. Tente de novo.'));
-      const confs = parseConfirmations(text, 'eqsl');
+      const file = readReply(text, 'eqsl');
+      if (file.cut) throw new Error(t('o arquivo do eQSL chegou incompleto. Tente de novo.'));
+      const { confs } = file;
       const { changed, unmatched } = await this.applyConfs(confs, 'eqsl');
+      if (!file.whole) {
+        this.say(t('eQSL: o arquivo veio com defeito ({0} cartões lidos, {1} QSOs atualizados). A próxima busca começa da mesma data; tente de novo.', confs.length, changed), 'erro');
+        return;
+      }
       this.setSince(key, day, turn);
       this.say(
         t('eQSL: {0} cartões recebidos, {1} QSOs atualizados{2}.', confs.length, changed, unmatched ? t(', {0} sem QSO correspondente', unmatched) : ''),

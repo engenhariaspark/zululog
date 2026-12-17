@@ -1,6 +1,8 @@
 /** Leitura e gravação de ADIF (.adi). Preserva todos os campos, inclusive os desconhecidos. */
 import type { Qso } from './types';
-import { bandOf, modeGroup, fromAdifMode, submodesClash, toAdifMode } from './bands';
+import { bandOf, modeGroup, fromAdifMode, toAdifMode } from './bands';
+import { sameQso, sameSat, sameStation, twoContacts } from './contact';
+export { sameQso, sameSat, sameStation };
 import { isSat } from './entity';
 import { parsePower } from './numbers';
 import { satKey } from './satname';
@@ -13,6 +15,11 @@ export interface AdifFile {
   records: AdifRecord[];
   /** O texto acaba no meio de um registro (sem o <EOR> dele). */
   cut: boolean;
+  /**
+   * Campos do contato com o tamanho errado: o valor foi recuperado até o próximo campo. No modo `strict`, o
+   * registro em que ele ficou curto demais (<CALL:4>K1ABC) não entra: seria outro indicativo.
+   */
+  bad: number;
   /** A última marca do texto (nome em maiúsculas). */
   last: string;
 }
@@ -41,14 +48,22 @@ function endsWell(text: string, at: number): boolean {
  * emoji vale 2, ou bytes do UTF-8): vale a contagem que cai certinho no próximo campo. Se nenhuma cai,
  * o tamanho está errado, e o valor para no próximo campo.
  */
-function fieldEnd(text: string, from: number, len: number): number {
+function fieldEnd(text: string, from: number, len: number): { end: number; wrong?: 'longo' | 'curto' } {
   const byLetter = valueEnd(text, from, len, 'letra');
-  for (const end of [byLetter, from + len, valueEnd(text, from, len, 'byte')]) if (end >= 0 && end <= text.length && endsWell(text, end)) return end;
+  for (const end of [byLetter, from + len, valueEnd(text, from, len, 'byte')]) if (end >= 0 && end <= text.length && endsWell(text, end)) return { end };
   const value = text.slice(from, byLetter < 0 ? undefined : byLetter);
   for (let lt = value.indexOf('<'); lt >= 0; lt = value.indexOf('<', lt + 1))
-    if (/^<[A-Za-z0-9_]+[:>]/.test(text.slice(from + lt, from + lt + 60))) return from + lt;
-  return from + value.length;
+    if (/^<[A-Za-z0-9_]+[:>]/.test(text.slice(from + lt, from + lt + 60))) return { end: from + lt, wrong: 'longo' };
+  const end = from + value.length;
+  // "CT // Connecticut", como o LoTW escreve, está certo: o comentário vem depois de um espaço
+  return { end, wrong: byLetter < 0 ? 'longo' : /[^\s<]/.test(text[end] ?? ' ') ? 'curto' : undefined };
 }
+
+/**
+ * Campos que dizem qual é o contato e onde foi. Só neles o tamanho errado é defeito (nos de texto, um acento ou o &amp; do
+ * QRZ já muda a conta), e um "<CAMPO:3>" no meio do valor só pode ser o tamanho errado.
+ */
+const PLAIN = /^(CALL|QSO_DATE|TIME_ON|QSO_DATE_OFF|TIME_OFF|BAND|BAND_RX|MODE|SUBMODE|FREQ|FREQ_RX|PROP_MODE|SAT_NAME|STATION_CALLSIGN|DXCC|GRIDSQUARE|STATE|CNTY|IOTA|CQZ|ITUZ|APP_LOTW_NUMREC|.*_QSL_RCVD|QSL_RCVD|QSLRDATE|APP_QRZLOG_\w+)$/;
 
 /**
  * Lê um texto ADIF. `strict`: resposta de um serviço, em que registro sem <EOR> é conexão cortada e fica de fora;
@@ -58,6 +73,8 @@ export function parseAdif(text: string, strict = false): AdifFile {
   const header: AdifRecord = {};
   const records: AdifRecord[] = [];
   let cur: AdifRecord = {};
+  let bad = 0;
+  let spoiled = false;
   let inHeader = !text.trimStart().startsWith('<');
   /** Arquivo com texto no começo e sem <EOH>: o "cabeçalho" já era o primeiro QSO. */
   const endHeader = () => {
@@ -77,20 +94,29 @@ export function parseAdif(text: string, strict = false): AdifFile {
     const name = (last = m[1].toUpperCase());
     read = tag.lastIndex;
     if (name === 'EOH') {
+      // sem texto antes do primeiro campo, o cabeçalho parecia um registro
+      if (!inHeader && !records.length) Object.assign(header, cur);
       inHeader = false;
       cur = {};
       continue;
     }
     if (name === 'EOR') {
       if (inHeader) endHeader();
-      if (Object.keys(cur).length) records.push(cur);
+      if (Object.keys(cur).length && !(strict && spoiled)) records.push(cur);
+      spoiled = false;
       cur = {};
       continue;
     }
     if (m[2] === undefined) continue;
     const len = Number(m[2]);
     const startData = tag.lastIndex;
-    const end = fieldEnd(text, startData, len);
+    let { end, wrong } = fieldEnd(text, startData, len);
+    const inside = PLAIN.test(name) ? text.slice(startData, end).search(/<[A-Za-z0-9_]+(?::\d+[:>]|>)/) : -1;
+    if (inside >= 0) [end, wrong] = [startData + inside, 'longo'];
+    if (wrong && PLAIN.test(name)) {
+      bad++;
+      if (wrong === 'curto' && !inHeader) spoiled = true;
+    }
     const value = text.slice(startData, end);
     tag.lastIndex = read = end;
     (inHeader ? header : cur)[name] = value.trim();
@@ -98,7 +124,7 @@ export function parseAdif(text: string, strict = false): AdifFile {
   if (inHeader) endHeader();
   if (cur.CALL && !strict) records.push(cur);
   // "<CAL" no fim: a conexão caiu no meio de uma marca
-  return { header, records, cut: Object.keys(cur).length > 0 || /<[A-Za-z0-9_]*(:[^<>]*)?$/.test(text.slice(read).trimEnd()), last };
+  return { header, records, bad, cut: Object.keys(cur).length > 0 || /<[A-Za-z0-9_]*(:[^<>]*)?$/.test(text.slice(read).trimEnd()), last };
 }
 
 function adifDateTime(date?: string, time?: string): string | undefined {
@@ -266,27 +292,6 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
   return lines.join('\n') + '\n';
 }
 
-/** Feitos com indicativos seus diferentes (PR8EP e PR8EP/P) são dois QSOs; se um deles não diz, pode ser o mesmo. */
-export const sameStation = (a: Qso, b: Qso): boolean => {
-  const [x, y] = [a, b].map((q) => (q.stationCall ?? '').trim().toUpperCase());
-  return !x || !y || x === y;
-};
-
-/**
- * Propagação ou satélite diferentes são dois QSOs, mesmo na mesma hora. Se um deles não diz, pode ser o mesmo
- * (digitado à mão, e depois chega do WSJT-X). "AO-91" e "RADFXSAT" são o mesmo satélite.
- */
-export const sameSat = (a: Qso, b: Qso): boolean => {
-  const [x, y] = [a, b].map((q) => ({
-    prop: (q.extra?.PROP_MODE ?? '').trim().toUpperCase() || (q.extra?.SAT_NAME ? 'SAT' : ''),
-    sat: satKey(q.extra?.SAT_NAME),
-  }));
-  return !(x.prop && y.prop && x.prop !== y.prop) && !(x.sat && y.sat && x.sat !== y.sat);
-};
-
-/** Pode ser o mesmo contato? (além de indicativo, minuto e banda) */
-export const sameQso = (a: Qso, b: Qso) => sameStation(a, b) && sameSat(a, b) && !submodesClash(a, b);
-
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
 export class DupIndex {
   private map = new Map<string, Qso[]>();
@@ -345,7 +350,8 @@ function withSat(cur: Qso, q: Qso): Qso | undefined {
 
 /**
  * O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que
- * já estavam. `ambiguous`: já estavam, mas trazem um satélite que serve igualmente a dois QSOs do log: o operador decide.
+ * já estavam. `ambiguous`: trazem um satélite que serve igualmente a dois QSOs do log, ou são FT8 e FT4 do mesmo minuto
+ * em que o log só tem um "DATA": o log fica como está, e o operador decide.
  */
 export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number; ambiguous: Qso[] } {
   const idx = new DupIndex(log);
@@ -353,6 +359,12 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
   const named: Qso[] = [];
   const sat: Qso[] = [];
   const ambiguous: Qso[] = [];
+  const before = new DupIndex(log);
+  // os do arquivo que dizem o modo, para saber se mais de um disputa o mesmo "DATA" (a ordem deles não pode decidir)
+  const exact = new Map<string, Qso[]>();
+  const minute = (q: Qso) => `${q.call.toUpperCase()}|${q.start.slice(0, 16)}|${q.band}`;
+  for (const q of incoming) if (q.mode !== 'DATA' && modeGroup(q.mode) === 'DIGI') exact.set(minute(q), [...(exact.get(minute(q)) ?? []), q]);
+  const rival = (q: Qso, v: Qso) => (exact.get(minute(q)) ?? []).some((x) => sameQso(x, v) && twoContacts(x, q) && !before.match(x));
   let dups = 0;
   /** Troca o QSO onde ele estiver; se ainda era o do log, entra em `list`. */
   const swap = (old: Qso, out: Qso, list: Qso[]) => {
@@ -374,7 +386,13 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
       continue;
     }
     const v = idx.vague(q);
-    if (v) {
+    if (v && rival(q, v)) {
+      if (!fresh.includes(v)) {
+        ambiguous.push(q);
+        continue;
+      }
+      // os dois do próprio arquivo: entram como vieram
+    } else if (v) {
       const out: Qso = { ...v, mode: q.mode, submode: q.submode };
       if (fresh.includes(v)) dups++;
       swap(v, withSat(out, q) ?? out, named);
