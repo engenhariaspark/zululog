@@ -1,10 +1,10 @@
 /**
- * Listas oficiais de referências (POTA, SOTA, WWFF): de onde baixar e como ler o CSV de cada uma.
+ * Listas oficiais de referências (POTA, SOTA, WWFF, IOTA): de onde baixar e como ler cada uma.
  * Guardamos só [código, nome] das referências válidas hoje.
  */
 import { splitCsv } from './importers';
 
-export type RefListId = 'pota' | 'sota' | 'wwff';
+export type RefListId = 'pota' | 'sota' | 'wwff' | 'iota';
 
 export interface RefListSource {
   id: RefListId;
@@ -18,7 +18,24 @@ export const REF_SOURCES: Record<RefListId, RefListSource> = {
   pota: { id: 'pota', name: 'POTA', url: 'https://pota.app/all_parks_ext.csv', unit: 'parques' },
   sota: { id: 'sota', name: 'SOTA', url: 'https://storage.sota.org.uk/summitslist.csv', unit: 'cumes' },
   wwff: { id: 'wwff', name: 'WWFF', url: 'https://wwff.co/wwff-data/wwff_directory.csv', unit: 'referências' },
+  iota: { id: 'iota', name: 'IOTA', url: 'https://www.iota-world.org/islands-on-the-air/downloads/download-file.html?path=fulllist.json', unit: 'grupos de ilhas' },
 };
+
+/** A lista do IOTA vem em JSON: [{ refno: "SA-016", name: "…", sub_groups: [{ status }] }]. */
+function parseIota(text: string): [string, string][] {
+  const data: unknown = JSON.parse(text);
+  if (!Array.isArray(data)) throw new Error('lista do IOTA sem a lista de grupos');
+  const out: [string, string][] = [];
+  for (const g of data as { refno?: unknown; name?: unknown; sub_groups?: { status?: unknown }[] }[]) {
+    const ref = typeof g?.refno === 'string' ? g.refno.trim().toUpperCase() : '';
+    if (!/^[A-Z]{2}-\d{3}$/.test(ref)) continue;
+    // grupo em que nenhum subgrupo vale mais (todos "Deleted"/"Withdrawn") fica de fora
+    const subs = Array.isArray(g.sub_groups) ? g.sub_groups : [];
+    if (subs.length && !subs.some((x) => String(x?.status || 'Active').toLowerCase() === 'active')) continue;
+    out.push([ref, typeof g.name === 'string' ? g.name.trim() : '']);
+  }
+  return out;
+}
 
 /** Coluna pelo nome do cabeçalho (sem diferença de maiúsculas). */
 function col(head: string[], name: string): number {
@@ -34,6 +51,7 @@ function dmy(v: string): string {
 /** Lê o CSV baixado; `today` (aaaa-mm-dd) tira os cumes SOTA que já saíram ou ainda não valem. */
 export function parseRefList(id: RefListId, text: string, today = new Date().toISOString().slice(0, 10)): [string, string][] {
   let s = text.replace(/^﻿/, '');
+  if (id === 'iota') return parseIota(s);
   // o do SOTA começa com uma linha de título antes do cabeçalho
   if (id === 'sota' && !/^SummitCode/i.test(s)) s = s.slice(s.indexOf('\n') + 1);
   const rows = splitCsv(s, ',');

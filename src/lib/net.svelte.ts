@@ -198,6 +198,15 @@ class LookupStore {
     }
   }
 
+  /** Limpa as fichas guardadas desta sessão (a próxima consulta vai de novo ao QRZ/HamQTH). */
+  clearCache(): number {
+    this.seq++;
+    this.loading = false;
+    this.data = undefined;
+    this.error = '';
+    return this.client.clearCache();
+  }
+
   /** Consulta sem mexer na ficha da tela (para completar QSOs antigos em massa). Erro de login sobe. */
   async quiet(call: string): Promise<CallData | undefined> {
     if (!this.active) return undefined;

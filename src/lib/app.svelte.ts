@@ -1,7 +1,7 @@
 /** Estado do programa: log, base de países, estação e avisos. */
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
-import { closeLogFile, openStore, type HistItem, type LogStore, type TrashItem } from './store';
+import { closeLogFile, openStore, type DbCheck, type HistItem, type LogStore, type TrashItem } from './store';
 import { BUNDLED_CTY_DATE, emptyStation, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
 import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
@@ -20,7 +20,7 @@ import { bandOf, defaultRst, modeGroup, rigModeFor } from './bands';
 import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
-import { t } from './i18n';
+import { LOCALE, t } from './i18n';
 import { stationExtra } from './station';
 import { clearAuto, fillEmpty, type AutoValues } from './autofill';
 
@@ -220,6 +220,25 @@ class AppState {
     // sem o log aberto não há de onde copiar: quem chamou precisa saber que não há backup
     if (!this.store && isTauri()) throw new Error(t('o log não está aberto'));
     if (this.store?.backupTo) await db.backupNow(this.store.backupTo.bind(this.store), true);
+  }
+
+  /** Manutenção do log: backup, confere o arquivo e, se estiver inteiro, compacta e otimiza. */
+  async maintainDb(): Promise<DbCheck | undefined> {
+    if (!this.store?.maintain) {
+      this.notify(t('A manutenção do banco só funciona no programa instalado'), 'erro');
+      return undefined;
+    }
+    try {
+      // backup antes: se algo der errado no meio, o log de agora está guardado
+      await this.backupBefore();
+      const r = await this.store.maintain();
+      if (r.ok) this.notify(t('Banco conferido e compactado: {0} → {1}', fmtSize(r.before), fmtSize(r.after)));
+      else this.notify(t('O SQLite achou defeito no arquivo do log. Nada foi mexido; na aba Banco de dados, use Voltar um backup… se faltar QSO.'), 'erro');
+      return r;
+    } catch (e) {
+      this.notify(t('Não consegui fazer a manutenção do banco: ') + (e instanceof Error ? e.message : String(e)), 'erro');
+      return undefined;
+    }
   }
 
   /** Cópia do banco agora (aba Banco de dados). */
@@ -926,3 +945,11 @@ class AppState {
 }
 
 export const app = new AppState();
+
+/** 1536 → "1,5 KB"; 2_400_000 → "2,3 MB". */
+export function fmtSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} KB`;
+  return `${(kb / 1024).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} MB`;
+}

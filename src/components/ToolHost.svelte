@@ -16,6 +16,7 @@
   import UtcClock from './UtcClock.svelte';
   import Help from './tools/Help.svelte';
   import About from './tools/About.svelte';
+  import Maintenance from './tools/Maintenance.svelte';
 
   /** Janela grande das ferramentas do menu Utilitários. */
   const TITLES: Record<ToolId, string> = {
@@ -32,6 +33,7 @@
     cw: t('Treino de CW'),
     mem: t('Memórias de frequência'),
     clock: t('Relógio UTC'),
+    manut: t('Manutenção e listas'),
     help: t('Ajuda do ZuluLog'),
     about: t('Sobre o ZuluLog'),
   };
@@ -66,6 +68,7 @@
         {:else if tools.open === 'clock'}<UtcClock />
         {:else if tools.open === 'help'}<Help />
         {:else if tools.open === 'about'}<About />
+        {:else if tools.open === 'manut'}<Maintenance />
         {/if}
       </div>
     </div>

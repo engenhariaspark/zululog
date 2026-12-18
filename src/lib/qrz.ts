@@ -187,6 +187,14 @@ export class CallLookup {
     return { data: hamqthCallsign(xml), error: hamqthSession(xml).error };
   }
 
+  /** Esquece as fichas guardadas e a sessão; devolve quantas fichas havia. */
+  clearCache(): number {
+    const n = this.cache.size;
+    this.cache.clear();
+    this.key = undefined;
+    return n;
+  }
+
   /** Testa o login. Devolve um texto para mostrar (ex.: validade da assinatura). */
   async test(): Promise<string> {
     this.key = undefined;

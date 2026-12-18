@@ -9,6 +9,7 @@ import { LOCALE, t } from './i18n';
 import { MATRIX_BANDS, modeGroup } from './bands';
 import { entityKeys, isSat } from './entity';
 import type { Entity, Qso } from './types';
+import type { RefListId } from './reflists';
 
 export { isSat };
 
@@ -55,7 +56,7 @@ export interface AwardDef {
   /** Ordem das linhas. */
   sort?: 'label' | 'key' | 'number';
   /** Lista oficial baixável (reflists.ts). */
-  refList?: 'pota' | 'sota' | 'wwff';
+  refList?: RefListId;
   /** Diploma criado pelo usuário. */
   custom?: boolean;
 }
@@ -256,7 +257,7 @@ export const AWARDS: AwardDef[] = [
   },
   {
     id: 'iota', name: 'IOTA', total: 0, confirm: { lotw: true, qsl: true, eqsl: false }, goal: 100,
-    hint: t('RSGB: 100 grupos de ilhas (campo IOTA do QSO)'), column: t('Grupo'), empty: t('Nenhum QSO com o campo IOTA.'), sort: 'key',
+    hint: t('RSGB: 100 grupos de ilhas (campo IOTA do QSO)'), column: t('Grupo'), empty: t('Nenhum QSO com o campo IOTA.'), sort: 'key', refList: 'iota',
     items: (q) => {
       const i = (q.extra?.IOTA ?? '').toUpperCase().trim();
       return /^[A-Z]{2}-\d{3}$/.test(i) ? [{ key: i, label: i }] : [];

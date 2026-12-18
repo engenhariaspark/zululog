@@ -55,6 +55,25 @@ export interface LogStore {
   importMany(changed: Qso[], fresh: Qso[]): Promise<Qso[]>;
   /** Copia o banco inteiro para um arquivo novo (só no SQLite). */
   backupTo?(path: string): Promise<void>;
+  /** Confere o arquivo e, se está inteiro, compacta e otimiza (só no SQLite). */
+  maintain?(): Promise<DbCheck>;
+}
+
+/** Resultado da manutenção do banco. */
+export interface DbCheck {
+  /** o SQLite achou o arquivo inteiro */
+  ok: boolean;
+  /** o que o integrity_check respondeu quando não está "ok" (até 10 linhas) */
+  problems: string[];
+  /** tamanho em bytes antes e depois de compactar (iguais quando não compactou) */
+  before: number;
+  after: number;
+}
+
+/** Linhas do PRAGMA integrity_check → problemas (vazio = arquivo inteiro). */
+export function integrityProblems(rows: Record<string, unknown>[]): string[] {
+  const lines = rows.map((r) => String(Object.values(r)[0] ?? '').trim()).filter(Boolean);
+  return lines.length === 1 && lines[0].toLowerCase() === 'ok' ? [] : lines.length ? lines.slice(0, 10) : ['sem resposta do integrity_check'];
 }
 
 export const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -116,7 +135,8 @@ function readQso(data: string, id: number): Qso | undefined {
 /** QSOs como um só parâmetro JSON: um comando SQL grava todos, e um comando é tudo ou nada. */
 const pack = (qs: Qso[]) => JSON.stringify(qs.map((q) => ({ id: q.id, call: q.call, start: q.start, band: q.band, mode: q.mode, data: JSON.stringify(strip(q)) })));
 
-class SqliteStore implements LogStore {
+/** Exportada só para os testes; o programa abre pelo openStore. */
+export class SqliteStore implements LogStore {
   readonly kind = 'sqlite' as const;
   // tipo do plugin carregado sob demanda, para a tela abrir também fora do Tauri
   constructor(private db: { execute: (q: string, b?: unknown[]) => Promise<{ lastInsertId?: number }>; select: <T>(q: string, b?: unknown[]) => Promise<T> }) {}
@@ -301,6 +321,22 @@ class SqliteStore implements LogStore {
   async backupTo(path: string): Promise<void> {
     // VACUUM INTO grava uma cópia consistente mesmo com o log aberto
     await this.db.execute(`VACUUM INTO '${path.replace(/'/g, "''")}'`);
+  }
+
+  private async size(): Promise<number> {
+    const [c] = await this.db.select<{ page_count: number }[]>('PRAGMA page_count');
+    const [z] = await this.db.select<{ page_size: number }[]>('PRAGMA page_size');
+    return Number(c?.page_count ?? 0) * Number(z?.page_size ?? 0);
+  }
+
+  async maintain(): Promise<DbCheck> {
+    const before = await this.size();
+    const problems = integrityProblems(await this.db.select<Record<string, unknown>[]>('PRAGMA integrity_check(10)'));
+    // arquivo com defeito não é mexido: VACUUM num banco estragado pode perder o que ainda dá para salvar
+    if (problems.length) return { ok: false, problems, before, after: before };
+    await this.db.execute('VACUUM');
+    await this.db.execute('ANALYZE');
+    return { ok: true, problems: [], before, after: await this.size() };
   }
 
   async addMany(qs: Qso[]): Promise<Qso[]> {

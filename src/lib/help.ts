@@ -223,6 +223,7 @@ export const HELP: HelpTopic[] = [
     title: 'Diplomas e relatório',
     body: `<p>A aba <b>Diplomas</b> mostra DXCC, DXCC Satélite (QSOs por satélite contam só nele), WAZ, WAS, WAC, WPX, IOTA, POTA, SOTA, WWFF, USA-CA (condados dos EUA) e VUCC por banda: <b>W</b> = trabalhado, <b>C</b> = confirmado. Escolha o que vale como confirmação (LoTW, cartão, eQSL; no POTA/SOTA/WWFF basta o QSO, porque vale o log do ativador).</p>
 <p><b>POTA, SOTA e WWFF</b>: a referência vem dos campos POTA_REF, SOTA_REF e WWFF_REF (ou SIG + SIG_INFO); parque duplo ("US-0001,US-0002") conta os dois. O botão <b>Baixar lista</b> traz a lista oficial (pota.app, sota.org.uk, wwff.co) com os nomes e os que faltam; ela fica guardada no computador. Sem a lista aparecem só os trabalhados.</p>
+<p><b>IOTA</b>: o grupo vem do campo IOTA do QSO (ex.: SA-016). A lista oficial do iota-world.org, pelo mesmo botão, traz o nome de cada grupo e os que faltam.</p>
 <p><b>VUCC</b>: grids de 4 letras em 6 m para cima, com a coluna <b>SAT</b> para satélite (PROP_MODE = SAT). A meta é de cada banda (100 em 6 m, 2 m e satélite; 50 em 1,25 m e 70 cm…), como a ARRL pede. <b>Mapa de grids</b> pinta os quadrados no mapa (azul trabalhado, verde confirmado); dá para ver também HF ou uma banda só. Roda do mouse aproxima, duplo clique volta para a sua região.</p>
 <p><b>Diplomas seus</b>: o <b>＋</b> depois das abas cria um diploma (da LABRE, de um clube, de um estado…): escolha o campo do QSO que conta (STATE, CNTY, SIG_INFO, indicativo, grid, comentário ou outro campo ADIF), como compara (igual, começa com, contém), filtros (SIG, país, data) e cole a lista "CÓDIGO;Nome". Há modelos prontos (Estados do Brasil, Áreas de prefixo do Brasil). <b>Exportar</b> salva um .json para mandar a outros colegas, que abrem pelo <b>＋</b>.</p>
 <p><b>Utilitários → Relatório de diplomas</b> lista, para cada item, o QSO que comprova (preferindo o LoTW), por banda e modo, para imprimir em PDF ou salvar em CSV (abre no Excel).</p>`,
@@ -247,6 +248,17 @@ export const HELP: HelpTopic[] = [
     title: 'Estatísticas em gráficos',
     body: `<p><b>Utilitários → Estatísticas em gráficos</b> mostra o log em números e barras: QSOs, indicativos diferentes, países, dias com QSO e o melhor dia; QSOs por ano (ou por mês, ao escolher um ano ou os últimos 12 meses), por banda, por hora UTC, por modo (e fonia/CW/digital), por continente e os 20 países com mais QSOs.</p>
 <p>Passe o mouse numa barra para ver o número e a porcentagem. <b>Ver como tabela</b> troca os gráficos por tabelas.</p>`,
+  },
+  {
+    id: 'manutencao',
+    group: 'Utilitários',
+    title: 'Manutenção e listas',
+    body: `<p><b>Utilitários → Manutenção e listas</b> junta num lugar o que se atualiza pela internet e o cuidado com o log.</p>
+<ul><li><b>Listas da internet</b>: Big CTY (países e zonas), usuários do LoTW, POTA, SOTA, WWFF, IOTA e dados solares, com a quantidade e a data da última atualização. <b>Atualizar tudo</b> baixa uma de cada vez.</li>
+<li><b>Conferir e compactar o banco</b>: faz um backup, confere se o arquivo do log está inteiro (integrity check do SQLite) e, se estiver, compacta e otimiza. Se achar defeito, não mexe em nada e avisa.</li>
+<li><b>Limpar o cache das consultas</b>: esquece as fichas do QRZ.com/HamQTH já buscadas, para pegar dados novos.</li>
+<li><b>Recalcular país</b> e <b>Conferir o log</b> abrem as ferramentas de sempre.</li></ul>
+<p>Estatísticas e diplomas não precisam ser reconstruídos: são calculados na hora, a partir do log.</p>`,
   },
   {
     id: 'falta',

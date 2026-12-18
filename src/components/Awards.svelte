@@ -217,7 +217,7 @@
             <tr><td class="empty" colspan={bands.length + 5}>{search || show !== 'todos' ? t('Nada para mostrar.') : def.empty}</td></tr>
           {/each}
           {#if filtered.length > MAX_ROWS}
-            <tr><td class="empty" colspan={bands.length + 5}>{t('Mostrando {0} de {1}. Use a busca (ex.: {2}) para achar o resto.', MAX_ROWS, filtered.length.toLocaleString(LOCALE), def.refList === 'sota' ? 'PY1/' : def.refList === 'wwff' ? 'PYFF' : def.refList === 'pota' ? 'BR-' : 'MA')}</td></tr>
+            <tr><td class="empty" colspan={bands.length + 5}>{t('Mostrando {0} de {1}. Use a busca (ex.: {2}) para achar o resto.', MAX_ROWS, filtered.length.toLocaleString(LOCALE), def.refList === 'sota' ? 'PY1/' : def.refList === 'wwff' ? 'PYFF' : def.refList === 'pota' ? 'BR-' : def.refList === 'iota' ? 'SA-' : 'MA')}</td></tr>
           {/if}
         </tbody>
       </table>

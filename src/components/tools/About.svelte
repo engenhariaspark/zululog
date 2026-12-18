@@ -21,6 +21,8 @@
     { name: 'Big CTY — Jim Reisert, AD1C', what: t('base de países, prefixos e zonas'), url: 'https://www.country-files.com' },
     { name: 'Natural Earth / world-atlas', what: t('contornos do mapa-múndi'), lic: t('domínio público / ISC'), url: 'https://www.naturalearthdata.com' },
     { name: 'N0NBH — hamqsl.com', what: t('dados solares e de propagação'), url: 'https://www.hamqsl.com' },
+    { name: 'POTA, SOTA, WWFF', what: t('listas oficiais de parques, cumes e referências'), url: 'https://pota.app' },
+    { name: 'IOTA — iota-world.org', what: t('lista oficial dos grupos de ilhas'), url: 'https://www.iota-world.org' },
     { name: 'Open-Meteo', what: t('tempo no QTH do DX'), lic: 'CC BY 4.0', url: 'https://open-meteo.com' },
   ];
   const SERVICES: Credit[] = [

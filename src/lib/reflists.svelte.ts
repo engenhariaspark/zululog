@@ -1,5 +1,5 @@
 /**
- * Listas oficiais baixadas (POTA, SOTA, WWFF): ficam no IndexedDB (são grandes demais para o
+ * Listas oficiais baixadas (POTA, SOTA, WWFF, IOTA): ficam no IndexedDB (são grandes demais para o
  * localStorage) e só são lidas quando a aba do diploma abre.
  */
 import { httpGo } from './nethttp';
@@ -25,7 +25,7 @@ function readMeta(id: RefListId): Meta | null {
 }
 
 class RefLists {
-  meta = $state<Record<RefListId, Meta | null>>({ pota: readMeta('pota'), sota: readMeta('sota'), wwff: readMeta('wwff') });
+  meta = $state<Record<RefListId, Meta | null>>({ pota: readMeta('pota'), sota: readMeta('sota'), wwff: readMeta('wwff'), iota: readMeta('iota') });
   busy = $state<RefListId | ''>('');
   msg = $state('');
   /** muda quando uma lista entra na memória */

@@ -26,6 +26,8 @@
     null,
     ['web', '🌐', t('Gerar página web agora')],
     null,
+    ['manut', '⚙', t('Manutenção e listas')],
+    null,
     ['cw', '·–', t('Treino de CW')],
     null,
     ['help', '?', t('Ajuda (Alt+H)')],
