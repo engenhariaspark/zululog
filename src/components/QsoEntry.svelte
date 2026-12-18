@@ -112,7 +112,8 @@
   function qsyCheck(tx: number) {
     if (!app.draft.call) return;
     // o indicativo acabou de chegar (spot clicado, WSJT-X): o rádio ainda está indo para a frequência dele
-    if (!callHz || Date.now() - callAt < 3000) {
+    // no WSJT-X quem escolhe banda e indicativo é ele
+    if (rig.followsWsjtx || !callHz || Date.now() - callAt < 3000) {
       callHz = tx;
       return;
     }

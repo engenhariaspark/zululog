@@ -187,7 +187,7 @@
           <dt>{t('Zonas')}</dt><dd class="mono">{app.station.cont || '—'} · CQ {app.station.cqz || '—'} · ITU {app.station.ituz || '—'}{app.station.dxcc ? ` · DXCC ${app.station.dxcc}` : ''}</dd>
           <dt>{t('Grid')}</dt><dd class="mono">{app.station.grid || '—'}</dd>
           <dt>{t('Potência')}</dt><dd class="mono">{app.station.txPwr || '—'} W</dd>
-          <dt>{t('Rádio')}</dt><dd>{rig.active?.name ?? '—'} {rig.live.connected ? '●' : ''}</dd>
+          <dt>{t('Rádio')}</dt><dd>{rig.standby !== 'none' ? 'WSJT-X' : (rig.active?.name ?? '—')} {rig.live.connected ? '●' : ''}</dd>
           <dt>{t('Rotor')}</dt><dd>{rotor.cfg.enabled ? (rotor.live.connected ? t('ligado') : t('sem resposta')) : '—'}</dd>
           {#if prop.my.data}<dt>{t('Tempo')}</dt><dd><span class="mono">{prop.my.data.temp?.toFixed(1) ?? '—'}°C</span> · {t(weatherText(prop.my.data.code))} · <span class="mono">{prop.my.data.humidity ?? '—'}%</span> · <span class="mono">{Math.round(prop.my.data.wind ?? 0)} km/h</span></dd>{/if}
           {#if sun}<dt>{t('Sol')}</dt><dd class="mono">☀ {fmtMinutes(sun.rise)}Z · ☾ {fmtMinutes(sun.set)}Z</dd>{/if}

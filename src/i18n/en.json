@@ -2017,5 +2017,11 @@
  "Transmitindo pela tecla de PTT. Clique para parar.": "Transmitting with the PTT key. Click to stop.",
  "Transverter: somar à frequência do rádio (kHz)": "Transverter: add to the radio frequency (kHz)",
  "clique e aperte a tecla": "click and press the key",
- "Último": "Last"
+ "Último": "Last",
+ "Frequência pelo WSJT-X": "Frequency from WSJT-X",
+ "CAT solto, esperando o WSJT-X": "CAT released, waiting for WSJT-X",
+ "Tenta ligar o rádio pelo CAT de novo. Ao fechar o WSJT-X ele volta sozinho.": "Tries to connect the radio by CAT again. When you close WSJT-X it comes back by itself.",
+ "Voltar ao CAT": "Back to CAT",
+ "Solta a porta COM para o WSJT-X usar o rádio. O ZuluLog segue a frequência dele e volta ao CAT quando ele fechar.": "Releases the COM port so WSJT-X can use the radio. ZuluLog follows its frequency and returns to CAT when it closes.",
+ "Soltar o CAT para o WSJT-X": "Release CAT for WSJT-X"
 }

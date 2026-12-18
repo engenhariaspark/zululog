@@ -7,6 +7,7 @@ import { t } from './i18n';
 import { isTauri } from './store';
 import { MODELS } from './rigmodels';
 import { rigHzFor, shiftLive } from './transverter';
+import { nextStandby, type Standby } from './standby';
 export { rigHzFor, shiftLive };
 
 export type RigKind = 'yaesu' | 'yaesu-old' | 'kenwood' | 'icom' | 'rigctld' | 'wsjtx';
@@ -170,6 +171,14 @@ class RigStore {
   wsjtxSeen = $state(0);
   /** O estado e a hora do último sinal de cada janela do WSJT-X/JTDX (pode haver mais de uma). */
   private windows = new Map<string, { status?: WsjtxStatus; seen: number }>();
+  /** Com um rádio no CAT: seguindo o WSJT-X no lugar dele ('none' = o CAT manda). */
+  standby = $state<Standby>('none');
+  private catOk = false;
+  private catOffAt = Date.now();
+  /** Última vez em que o WSJT-X estava aberto, desde que a porta foi solta. */
+  private wsjtxOpenAt: number | undefined;
+  /** Cada ligar/desligar do CAT: um pedido antigo não abre a porta depois de um novo. */
+  private catJob = 0;
 
   /** Estado da janela `id`; sem ela, o da que está na tela. */
   wsjtxOf(id: string): WsjtxStatus | null {
@@ -178,7 +187,7 @@ class RigStore {
 
   private showWsjtx(s: WsjtxStatus | null) {
     this.wsjtx = s;
-    if (this.active?.kind !== 'wsjtx') return;
+    if (!this.followsWsjtx) return;
     this.live = s ? { connected: true, freqHz: s.dialHz, mode: 'DATA-U', error: null } : { connected: false, freqHz: 0, mode: '', error: null };
   }
 
@@ -223,6 +232,63 @@ class RigStore {
     return this.rigs.profiles.find((p) => p.id === this.rigs.active);
   }
 
+  /** A frequência vem do WSJT-X, e não há CAT para receber comando. */
+  get followsWsjtx(): boolean {
+    return this.active?.kind === 'wsjtx' || this.standby !== 'none';
+  }
+
+  /** O rádio em uso ocupa uma porta COM (rigctld é pela rede e pode ser dividido). */
+  get usesPort(): boolean {
+    const k = this.active?.kind;
+    return !!k && k !== 'wsjtx' && k !== 'rigctld';
+  }
+
+  /** Estado que chega do CAT. */
+  catState(s: RigLive) {
+    if (!this.active || this.active.kind === 'wsjtx') return;
+    // porta já solta: é o aviso atrasado da leitura que parou
+    if (this.standby !== 'none' && (this.usesPort || !s.connected)) return;
+    if (this.catOk && !s.connected) this.catOffAt = Date.now();
+    this.catOk = s.connected;
+    this.standby = 'none';
+    this.live = shiftLive(s, this.offsetHz);
+  }
+
+  /** De tempos em tempos: o CAT sumiu com o WSJT-X aberto, ou o WSJT-X fechou? */
+  async checkStandby() {
+    if (!this.active || this.active.kind === 'wsjtx' || this.tested) return;
+    const now = Date.now();
+    if (this.wsjtx) this.wsjtxOpenAt = now;
+    const next = nextStandby({
+      now: this.standby,
+      catOk: this.catOk,
+      catOffMs: now - this.catOffAt,
+      wsjtxOpen: !!this.wsjtx,
+      wsjtxHz: this.wsjtx?.dialHz ?? 0,
+      wsjtxGoneMs: this.wsjtxOpenAt === undefined ? undefined : now - this.wsjtxOpenAt,
+    });
+    if (next === this.standby) return;
+    if (next === 'none') await this.applyRig();
+    else await this.enterStandby(next);
+  }
+
+  /** Solta a porta COM para o WSJT-X e segue a frequência dele; volta ao CAT quando ele fechar. */
+  async releasePort() {
+    if (this.usesPort) await this.enterStandby('manual');
+  }
+
+  private async enterStandby(s: Standby) {
+    this.standby = s;
+    this.catOk = false;
+    this.wsjtxOpenAt = this.wsjtx ? Date.now() : undefined;
+    this.showWsjtx(this.wsjtx);
+    // sem isto o CAT tentaria abrir a porta sem parar e a tomaria do WSJT-X
+    if (!this.usesPort || !isTauri()) return;
+    this.catJob++;
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('rig_disconnect');
+  }
+
   constructor() {
     // perfis da 0.2.0 não tinham bits/paridade/fluxo
     for (const p of this.rigs.profiles) {
@@ -236,9 +302,7 @@ class RigStore {
   async init() {
     if (!isTauri()) return;
     const { listen } = await import('@tauri-apps/api/event');
-    await listen<RigLive>('rig-state', (e) => {
-      if (this.active?.kind !== 'wsjtx') this.live = shiftLive(e.payload, this.offsetHz);
-    });
+    await listen<RigLive>('rig-state', (e) => this.catState(e.payload));
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
       this.wsjtxStatus(e.payload);
     });
@@ -246,6 +310,7 @@ class RigStore {
     await listen<string>('wsjtx-close', (e) => this.wsjtxGone(e.payload));
     // travou ou a rede caiu: ninguém avisa que saiu
     setInterval(() => this.wsjtxGone(), 5000);
+    setInterval(() => void this.checkStandby(), 1000);
     await listen<{ adif: string }>('wsjtx-adif', (e) => {
       this.wsjtxSeen = Date.now();
       if (this.wsjtxCfg.autoLog) this.onLogged?.(e.payload.adif, null);
@@ -269,8 +334,13 @@ class RigStore {
   /** Liga o rádio ativo (ou desliga, se nenhum). */
   async applyRig() {
     if (!isTauri()) return;
+    const job = ++this.catJob;
+    this.standby = 'none';
+    this.catOk = false;
+    this.catOffAt = Date.now();
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('rig_disconnect');
+    if (job !== this.catJob) return;
     this.live = { connected: false, freqHz: 0, mode: '', error: null };
     const p = this.active;
     if (!p || p.kind === 'wsjtx') return;
@@ -303,7 +373,7 @@ class RigStore {
 
   /** true: o rádio aceitou; false: recusou (porta, cabo, fora do alcance); undefined: não há rádio para mandar. */
   async setFreq(hz: number): Promise<boolean | undefined> {
-    if (!isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return undefined;
+    if (!isTauri() || !this.live.connected || this.followsWsjtx) return undefined;
     const r = rigHzFor(hz, this.offsetHz);
     if (r === undefined) return false;
     const { invoke } = await import('@tauri-apps/api/core');
@@ -321,7 +391,7 @@ class RigStore {
 
   /** Manda o modo ao rádio (nome do CAT: LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L). */
   async setMode(mode: string | undefined): Promise<boolean | undefined> {
-    if (!mode || !isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return undefined;
+    if (!mode || !isTauri() || !this.live.connected || this.followsWsjtx) return undefined;
     // manda sempre: Icom e Kenwood leem "USB" mesmo em USB-DATA, então comparar com o lido engana
     const { invoke } = await import('@tauri-apps/api/core');
     return invoke('rig_set_mode', { mode }).then(
@@ -361,7 +431,8 @@ class RigStore {
   async afterTest() {
     if (this.tested) {
       this.tested = false;
-      await this.applyRig();
+      // porta solta de propósito para o WSJT-X: continua solta
+      if (this.standby !== 'manual') await this.applyRig();
     }
   }
 

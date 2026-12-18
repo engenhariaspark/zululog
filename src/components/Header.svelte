@@ -12,7 +12,7 @@
   onDestroy(() => clearInterval(tick));
 
   const wsjtxOn = $derived(now.getTime() - rig.wsjtxSeen < 30_000);
-  const rigName = $derived(rig.active?.name ?? '');
+  const rigName = $derived(rig.standby !== 'none' ? 'WSJT-X' : (rig.active?.name ?? ''));
 
   const utcTime = $derived(now.toISOString().slice(11, 19));
   const utcDate = $derived(

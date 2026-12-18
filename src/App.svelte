@@ -135,6 +135,14 @@
       {#if rig.wsjtxCfg.enabled}<button class="st" class:on={!!rig.wsjtx} onclick={() => app.openSettings('wsjtx')}>WSJT-X</button>{/if}
       {#if rotor.cfg.enabled}<button class="st" class:on={rotor.live.connected} class:err={!rotor.live.connected} onclick={() => app.openSettings('rotor')}>{t('Rotor')}</button>{/if}
     {/if}
+    {#if rig.standby !== 'none'}
+      <span class="upd">
+        {rig.wsjtx ? t('Frequência pelo WSJT-X') : t('CAT solto, esperando o WSJT-X')}
+        <button class="ghost small" onclick={() => void rig.applyRig()} title={t('Tenta ligar o rádio pelo CAT de novo. Ao fechar o WSJT-X ele volta sozinho.')}>{t('Voltar ao CAT')}</button>
+      </span>
+    {:else if rig.live.connected && rig.usesPort && rig.wsjtxCfg.enabled}
+      <button class="ghost small" onclick={() => void rig.releasePort()} title={t('Solta a porta COM para o WSJT-X usar o rádio. O ZuluLog segue a frequência dele e volta ao CAT quando ele fechar.')}>{t('Soltar o CAT para o WSJT-X')}</button>
+    {/if}
     <span>{t('DXCC {0} trabalhados · {1} confirmados', tot.dxccWorked, tot.dxccConfirmed)}</span>
     <span>{t('Base de países: {0}', app.cty.size ? t('{0} entidades', app.cty.size) : t('não carregada'))}</span>
     {#if updater.available}

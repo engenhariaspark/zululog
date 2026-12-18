@@ -101,7 +101,9 @@ export const HELP: HelpTopic[] = [
 <li><b>Flex</b>: crie uma porta no SmartSDR CAT e escolha aqui a porta par dela.</li>
 <li>Rádio fora da lista: use <b>Hamlib (rigctld)</b>.</li></ul>
 <p>Com <b>split</b> ligado no rádio aparece um segundo mostrador (TX, em vermelho) com a frequência de transmissão.</p>
-<p>A porta COM só pode ser usada por um programa de cada vez. Se o WSJT-X já usa o rádio, escolha <b>Pela frequência do WSJT-X / JTDX</b>.</p>`,
+<p>A porta COM só pode ser usada por um programa de cada vez. Com o WSJT-X aberto e o CAT sem resposta, o ZuluLog <b>segue sozinho a frequência do WSJT-X</b> e para de tentar abrir a porta; ao fechar o WSJT-X, volta ao CAT em uns 10 segundos. Para isso, ligue o UDP do WSJT-X (aba WSJT-X).</p>
+<p>Se o ZuluLog já estava com o rádio quando você abriu o WSJT-X, clique em <b>Soltar o CAT para o WSJT-X</b>, no rodapé, e depois em Retry no WSJT-X. Enquanto a frequência vem do WSJT-X, clicar num spot não muda o rádio.</p>
+<p>Quem só usa o WSJT-X pode escolher o rádio <b>Pela frequência do WSJT-X / JTDX</b>.</p>`,
   },
   {
     id: 'wsjtx',

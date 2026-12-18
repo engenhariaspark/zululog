@@ -30,7 +30,7 @@ class PrefsStore {
   async ptt(on: boolean) {
     if (on === this.tx) return;
     clearTimeout(this.cut);
-    if (on && (!isTauri() || !rig.live.connected || rig.active?.kind === 'wsjtx')) {
+    if (on && (!isTauri() || !rig.live.connected || rig.followsWsjtx)) {
       app.notify(t('PTT pela tecla: o rádio precisa estar ligado no ZuluLog pelo CAT'), 'erro');
       return;
     }
