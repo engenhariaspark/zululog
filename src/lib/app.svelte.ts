@@ -259,15 +259,28 @@ class AppState {
   }
 
   /** Memória de frequência: só banda, modo e rádio; o QSO que está sendo digitado fica. Fora das bandas, só o rádio vai. */
-  tune(mhz: number, mode: string) {
+  /**
+   * `'ok'`: o rádio aceitou frequência e modo; `'falha'`: recusou um dos dois; `'sem'`: não há rádio para mandar.
+   * Cliques seguidos vão em fila: o modo de uma memória não chega depois da frequência da seguinte.
+   */
+  tune(mhz: number, mode: string): Promise<'ok' | 'falha' | 'sem'> {
     const band = bandOf(mhz);
     if (band) {
       this.draft.band = band;
       this.draft.freq = mhz.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
       this.setMode(mode);
     }
-    void rig.setFreq(mhz * 1e6).then(() => rig.setMode(rigModeFor(mode, mhz)));
+    const run = async (): Promise<'ok' | 'falha' | 'sem'> => {
+      const f = await rig.setFreq(mhz * 1e6);
+      if (f === undefined) return 'sem';
+      if (!f) return 'falha';
+      return (await rig.setMode(rigModeFor(mode, mhz))) === false ? 'falha' : 'ok';
+    };
+    const done = this.tuning.then(run, run);
+    this.tuning = done;
+    return done;
   }
+  private tuning: Promise<unknown> = Promise.resolve();
 
   /** Indicativo que o WSJT-X pôs no campo (para não atropelar o que o operador digitou). */
   private wsjtxDraft = '';

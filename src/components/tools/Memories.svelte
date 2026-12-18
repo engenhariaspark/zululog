@@ -37,11 +37,13 @@
     memories.remove(m.id);
     if (f.id === m.id) f = blank();
   }
-  function go(m: Memory) {
-    app.tune(m.mhz, m.mode);
+  async function go(m: Memory) {
+    const sent = app.tune(m.mhz, m.mode);
     tools.open = null;
     // pelo WSJT-X o ZuluLog só lê a frequência, não manda
-    if (rig.live.connected && rig.active?.kind !== 'wsjtx') app.notify(t('Rádio em {0} MHz · {1}', fmt(m.mhz), m.name));
+    const res = await sent;
+    if (res === 'ok') app.notify(t('Rádio em {0} MHz · {1}', fmt(m.mhz), m.name));
+    else if (res === 'falha') app.notify(t('O rádio não aceitou {0} MHz · {1}: confira a conexão do rádio.', fmt(m.mhz), m.name), 'erro');
     else if (bandOf(m.mhz)) app.notify(t('Sem controle do rádio: pus {0} MHz só no QSO · {1}', fmt(m.mhz), m.name));
     else app.notify(t('Sem controle do rádio, e {0} MHz não é banda de radioamador: nada mudou.', fmt(m.mhz)), 'erro');
   }

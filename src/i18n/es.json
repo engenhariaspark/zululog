@@ -1929,6 +1929,7 @@
  "Confira a frequência (ex.: 7,100 ou 7100).": "Revise la frecuencia (ej.: 7,100 o 7100).",
  "Apagar a memória \"{0}\"?": "¿Borrar la memoria \"{0}\"?",
  "Rádio em {0} MHz · {1}": "Radio en {0} MHz · {1}",
+ "O rádio não aceitou {0} MHz · {1}: confira a conexão do rádio.": "La radio no aceptó {0} MHz · {1}: revise la conexión de la radio.",
  "Sem controle do rádio: pus {0} MHz só no QSO · {1}": "Sin control del radio: puse {0} MHz solo en el QSO · {1}",
  "Sem controle do rádio, e {0} MHz não é banda de radioamador: nada mudou.": "Sin control del radio, y {0} MHz no es banda de radioaficionado: nada cambió.",
  "Pasta": "Carpeta",

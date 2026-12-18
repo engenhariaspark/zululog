@@ -286,7 +286,9 @@ function confirmWith(orig: Qso, c: Confirmation, which: QslService): Qso {
   };
   if (!cur.dxcc && num('DXCC', 999)) {
     cur.dxcc = num('DXCC', 999);
-    cur.country ||= c.fields.COUNTRY || undefined;
+    // o nome vem junto com o código: um país escrito sem código (log importado) pode ser de outra entidade
+    if (c.fields.COUNTRY) cur.country = c.fields.COUNTRY;
+    else if (cur.country) cur.country = undefined;
   }
   cur.cqz ||= num('CQZ', 40);
   cur.ituz ||= num('ITUZ', 90);
@@ -355,7 +357,8 @@ export function applyConfirmations(
  * hora, de modo…). O que era do país antigo sai: estado, condado, IOTA e zonas, e o grid se ele não cabe no país novo.
  */
 export function acceptCountry(q: Qso | undefined, c: Confirmation, which: QslService, entities: Entity[]): Qso | undefined {
-  const dxcc = Number(c.fields.DXCC) || 0;
+  const n = Number(c.fields.DXCC);
+  const dxcc = Number.isInteger(n) && n > 0 && n <= 999 ? n : 0;
   if (!q || !dxcc || !c.otherDxcc || q.id !== c.otherDxcc.id || q.dxcc !== c.otherDxcc.dxcc) return undefined;
   const of = (n: number | undefined) => entities.find((x) => x.dxcc === n && !x.waeOnly);
   const [was, now] = [of(q.dxcc), of(dxcc)];

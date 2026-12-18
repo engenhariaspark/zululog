@@ -22,6 +22,7 @@ import { prop } from './propagation.svelte';
 import { matchConfirmation } from './qsl';
 import { qsl } from './qslsync.svelte';
 import { sameContact } from './qsodiff';
+import { sameQso } from './contact';
 import { mhzText, typedMhz } from './qsoentry';
 import { rig, type WsjtxStatus } from './rig.svelte';
 import { updater } from './update.svelte';
@@ -155,7 +156,8 @@ describe('identidade do QSO', () => {
   });
   it('submodos diferentes são outro contato; USB e LSB não', () => {
     const j = (submode?: string) => Q('K1ABC', { mode: 'JT65', submode });
-    expect([sameContact(j('JT65A'), j('JT65B')), sameContact(j('JT65A'), j('JT65A')), sameContact(j(), j('JT65B'))]).toEqual([false, true, true]);
+    expect([sameContact(j('JT65A'), j('JT65B')), sameContact(j('JT65A'), j('JT65A')), sameContact(j(), j('JT65B'))]).toEqual([false, true, false]); // 0.33.2: submodo que aparece também muda (sameQso segue tolerante)
+    expect(sameQso(j(), j('JT65B'))).toBe(true);
     expect(importPlan([j('JT65A')], [j('JT65B')]).fresh).toHaveLength(1);
     expect([submodesClash({ submode: 'USB' }, { submode: 'LSB' }), submodesClash({ submode: 'BPSK31' }, { submode: 'PSK31' }), submodesClash({ submode: 'D-STAR' }, { submode: 'DSTAR' })]).toEqual([false, false, false]);
   });

@@ -35,11 +35,9 @@ export function readReply(text: string, which: QslService): ServiceReply {
   if (which === 'lotw') {
     // a contagem vale só no cabeçalho: a mesma marca dentro de um comentário é texto de alguém
     const n = file.header.APP_LOTW_NUMREC;
-    if (n !== undefined) {
-      want = /^\d+$/.test(n) ? Number(n) : NaN;
-      // ele termina o arquivo com <APP_LoTW_EOF>
-      cut ||= file.last !== 'APP_LOTW_EOF';
-    }
+    if (n !== undefined) want = /^\d+$/.test(n) ? Number(n) : NaN;
+    // ele termina todo arquivo com <APP_LoTW_EOF>, diga a contagem ou não: sem ele, a conexão caiu no meio
+    cut ||= file.last !== 'APP_LOTW_EOF';
   } else if (which === 'qrz') {
     // o logbook inteiro vem junto: só os confirmados (C) interessam
     const all = records;

@@ -99,5 +99,17 @@ export const twoContacts = (a: Qso, b: Qso): boolean => !sameQso(a, b) || compar
 export function sameContact(a: Qso, b: Qso): boolean {
   const k = (q: Qso) => [q.call, q.start, q.band, q.mode].join('|').toUpperCase();
   const c = compare(ident(a), ident(b));
-  return k(a) === k(b) && c.station === 'sim' && c.prop === 'sim' && c.sat === 'sim' && !submodesClash(a, b);
+  return k(a) === k(b) && c.station === 'sim' && c.prop === 'sim' && c.sat === 'sim' && sameSubmode(a, b);
+}
+
+/**
+ * Submodo igual, contando quando ele aparece ou some (JT65 × JT65B). Só a banda lateral do SSB (USB/LSB) não muda o
+ * contato: ela não vai para o LoTW nem para o QRZ como modo.
+ */
+function sameSubmode(a: Qso, b: Qso): boolean {
+  const [x, y] = [a, b].map((q) => (q.submode ?? '').trim().toUpperCase());
+  if (x === y) return true;
+  if (submodesClash(a, b)) return false;
+  if (x && y) return true;
+  return /^(USB|LSB)$/.test(x || y) && (a.mode ?? '').toUpperCase() === 'SSB';
 }

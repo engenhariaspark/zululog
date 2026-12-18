@@ -71,8 +71,8 @@ describe('memórias de frequência', () => {
   });
   it('chamar a memória muda banda, modo e rádio, e não apaga o indicativo digitado', async () => {
     const sent: unknown[] = [];
-    vi.spyOn(rig, 'setFreq').mockImplementation(async (hz) => void sent.push(hz));
-    vi.spyOn(rig, 'setMode').mockImplementation(async (m) => void sent.push(m));
+    vi.spyOn(rig, 'setFreq').mockImplementation(async (hz) => (sent.push(hz), true));
+    vi.spyOn(rig, 'setMode').mockImplementation(async (m) => (sent.push(m), true));
     app.draft.call = 'PY2ABC';
     app.tune(7.1, 'SSB');
     await new Promise((r) => setTimeout(r));

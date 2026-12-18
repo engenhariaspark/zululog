@@ -1931,6 +1931,7 @@
  "Confira a frequência (ex.: 7,100 ou 7100).": "Check the frequency (e.g. 7.100 or 7100).",
  "Apagar a memória \"{0}\"?": "Delete the memory \"{0}\"?",
  "Rádio em {0} MHz · {1}": "Radio on {0} MHz · {1}",
+ "O rádio não aceitou {0} MHz · {1}: confira a conexão do rádio.": "The radio did not accept {0} MHz · {1}: check the radio connection.",
  "Sem controle do rádio: pus {0} MHz só no QSO · {1}": "No radio control: {0} MHz set in the QSO only · {1}",
  "Sem controle do rádio, e {0} MHz não é banda de radioamador: nada mudou.": "No radio control, and {0} MHz is not an amateur band: nothing changed.",
  "Pasta": "Folder",

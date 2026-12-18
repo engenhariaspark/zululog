@@ -81,6 +81,8 @@ export function qrzlogAdif(raw: string): string {
 
 /** A resposta diz que o QSO já estava lá? "Not a duplicate" e "no duplicate found" dizem o contrário. */
 function saysDuplicate(text: string, re: RegExp): boolean {
+  // "Duplicate check failed", "could not check for duplicates": a checagem falhou, não diz que o QSO estava lá
+  if (/\bdup\w*[\s-]+(?:check|test|verif|detect|lookup|search)\w*|\b(?:check|test|verif|detect|look|search)\w*\s+(?:for\s+)?(?:a\s+|any\s+)?dup\w*/i.test(text)) return false;
   const s = text.replace(/\b(?:not|no|non|never|isn't|wasn't|without)[\s-]+(?:(?:a|an|any|the|is|be|been|considered|as)\s+)*(?:dup\w*|already\s+\w+)/gi, ' ');
   return re.test(s);
 }
@@ -108,7 +110,9 @@ export function qrzlogReason(r: Record<string, string>): string {
 export function qrzlogNothing(r: Record<string, string>): boolean {
   const why = (r.REASON ?? '').trim();
   if (why && (qrzlogFatal(r) || /error|denied|limit|expired|fail|timeout|unavailable|suspend/i.test(why))) return false;
-  return /no log entries/i.test(why) || (r.COUNT === '0' && (!why || /\b(no|none|not found|empty|0)\b/i.test(why)));
+  // só frases que dizem "não há registros": "No permission…" também começa com "no"
+  const none = /\bno\s+(?:log\s+)?(?:entries|records|qsos?|results|matches|matching\s+(?:records|entries|qsos?))\b|\b(?:records|entries|qsos?)\s+not\s+found\b|\bnothing\s+(?:new|found)\b/i;
+  return /no log entries/i.test(why) || (r.COUNT === '0' && (!why || none.test(why)));
 }
 
 // ---------------------------------------------------------------- Club Log (REST API v1, nov/2026)

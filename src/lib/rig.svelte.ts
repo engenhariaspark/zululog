@@ -292,10 +292,14 @@ class RigStore {
     }
   }
 
-  async setFreq(hz: number) {
-    if (!isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return;
+  /** true: o rádio aceitou; false: recusou (porta, cabo); undefined: não há rádio para mandar. */
+  async setFreq(hz: number): Promise<boolean | undefined> {
+    if (!isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return undefined;
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('rig_set_freq', { hz: Math.round(hz) }).catch(() => undefined);
+    return invoke('rig_set_freq', { hz: Math.round(hz) }).then(
+      () => true,
+      () => false,
+    );
   }
 
   /** Clicar num spot troca também o modo do rádio (SSB → LSB/USB, CW, digitais → DATA-U). */
@@ -305,11 +309,14 @@ class RigStore {
   }
 
   /** Manda o modo ao rádio (nome do CAT: LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L). */
-  async setMode(mode: string | undefined) {
-    if (!mode || !isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return;
+  async setMode(mode: string | undefined): Promise<boolean | undefined> {
+    if (!mode || !isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return undefined;
     // manda sempre: Icom e Kenwood leem "USB" mesmo em USB-DATA, então comparar com o lido engana
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('rig_set_mode', { mode }).catch(() => undefined);
+    return invoke('rig_set_mode', { mode }).then(
+      () => true,
+      () => false,
+    );
   }
 
   async listPorts(): Promise<PortInfo[]> {
