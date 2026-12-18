@@ -1,11 +1,11 @@
 {
-  "version": "0.33.1",
-  "notes": "**Luz CONFIRMADO corrigida**\n- A luz verde **CONFIRMADO**, na aba Estatística (F1), acendia quando o **país** já estava confirmado nessa banda e modo, mesmo que a estação digitada nunca tivesse confirmado nada. Agora ela só acende quando um contato **com aquela estação** foi confirmado por LoTW, eQSL, QSL de papel ou QRZ.com. Passando o mouse, ela mostra por onde, em que banda e modo.\n- Os avisos do cluster e da tela moderna agora dizem \"**País** já confirmado\", e os quadros indicam o que é do país e o que é da estação.\n- O erro era só na tela: nada foi marcado no seu log.\n",
-  "pub_date": "2026-12-17T21:15:06Z",
+  "version": "0.33.2",
+  "notes": "**Confirmações e envios mais seguros**\n- **QRZ.com:** uma resposta de erro com zero registros (por exemplo, sem permissão no logbook) era lida como \"nada novo\", e a próxima busca pulava os dias. Agora só a resposta que diz que não há registros vale como vazia.\n- **QRZ.com, Wavelog/Cloudlog e Ham365:** \"a checagem de duplicata falhou\" era lida como \"o QSO já estava lá\", e o QSO ficava marcado como enviado. Agora é erro, e ele continua na fila.\n- **LoTW:** o arquivo só vale inteiro quando termina com a marca de fim do LoTW.\n- Uma confirmação que preenche o país (DXCC) de um QSO sem código agora traz o nome do país junto, sem misturar com o nome antigo.\n- Tirar ou pôr o submodo (JT65 × JT65B) agora conta como outro contato para as marcas de envio que chegam com a edição aberta.\n\n**Memórias de frequência**\n- Frequência em kHz agora vale em todas as bandas: 475 (630 m), 10136 (30 m), 144300 (2 m), 432100 (70 cm).\n- Se o rádio recusar a frequência ou o modo, aparece o aviso em vez de \"Rádio em …\". Cliques seguidos vão em fila: o rádio fica no modo da última memória.\n",
+  "pub_date": "2026-12-18T11:16:25Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1Y5NURSbTVZaUZzbkY5UGFaWDYzZk9OQ2JIaUlOb3JsU0FNbnl5bGpBRERlK0lXSXUyMmNYVmJmSnlMakdCSEhoK0ZXbmJ6bEJ6bHhiVS9iUWJYVlFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTQyMTA2CWZpbGU6WnVsdUxvZ18wLjMzLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzMuMQpNeGRkY1c1MzhFY2JmRUpPZmdObFBocFFOKzd4TzRVYVUwQnN0Rml3Y3ZaS242OEt6V3lKeDlSYXJ2bE5kNWUyMWRqWnlDSWpiNWk2TU5kYmttR21Edz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.33.1/ZuluLog_0.33.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1dVOGM5VE9JWVBWOEg2ckQxYjhDdi9kUSs4MXJrMklLbXRKdzl0NE9zeU9wQStrK1F0Sjc2LzJEVU1ncXg5ai9jM2VxK002VGZzR01MdmFzTElaZXc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTkyNTg0CWZpbGU6WnVsdUxvZ18wLjMzLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzMuMgpvMXdzU2Q4akV1QWpwOHJrZEcya1hjb1prU2haZS9aa1JGMVNjWkNERjN4MkkrTTVhV09oQzZVQnV2SzZhMWNzR2FRRm9IeWtocWdZSHozTW1vdXFBUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.33.2/ZuluLog_0.33.2_x64-setup.exe"
     }
   }
 }
