@@ -4,14 +4,16 @@
   import { feature, mesh } from 'topojson-client';
   import type { Topology, GeometryCollection } from 'topojson-specification';
   import world from 'world-atlas/countries-50m.json';
-  import { gridToLatLon, isGrid } from '../lib/geo';
+  import { gridToLatLon, isGrid, latLonToGrid } from '../lib/geo';
   import type { GridCell } from '../lib/awards';
 
   /**
    * Mapa de grids (Maidenhead, 4 letras = 2° × 1°): trabalhado em azul, confirmado em verde.
    * Roda do mouse aproxima, arrastar move, duplo clique volta para a sua região.
    */
-  let { cells, home = '' }: { cells: Map<string, GridCell>; home?: string } = $props();
+  let { cells, home = '', onpick }: { cells: Map<string, GridCell>; home?: string; onpick?: (grid: string) => void } = $props();
+  /** Escolhendo o grid da estação: aproxima mais e o clique devolve o grid de 6 letras. */
+  const maxZoom = $derived(onpick ? 400 : 40);
 
   // ------------------------------------------------ geometria do mundo (uma vez)
   const topo = world as unknown as Topology<{ countries: GeometryCollection; land: GeometryCollection }>;
@@ -82,7 +84,7 @@
     if (homeLL) {
       cx = homeLL.lon;
       cy = homeLL.lat;
-      zoom = 3;
+      zoom = onpick ? 25 : 3;
     } else {
       zoom = 1;
       cx = cy = 0;
@@ -184,6 +186,21 @@
       String(Math.floor((lat + 90) % 10))
     );
   }
+  function latLonAt(x: number, y: number): { lat: number; lon: number } | undefined {
+    const lon = cx + (x - W / 2) / s;
+    const lat = cy - (y - H / 2) / s;
+    return lon < -180 || lon >= 180 || lat < -90 || lat >= 90 ? undefined : { lat, lon };
+  }
+  /** Soltou o botão sem arrastar: é um clique. */
+  function up(e: MouseEvent) {
+    const d = drag;
+    drag = null;
+    if (!onpick || !d) return;
+    const p = rel(e);
+    if (Math.hypot(p.x - d.x, p.y - d.y) > 4) return;
+    const ll = latLonAt(p.x, p.y);
+    if (ll) onpick(latLonToGrid(ll.lat, ll.lon, 6));
+  }
   function down(e: MouseEvent) {
     const p = rel(e);
     drag = { x: p.x, y: p.y, cx, cy };
@@ -195,6 +212,11 @@
       cy = drag.cy + (p.y - drag.y) / s;
       clampView();
       tip = null;
+      return;
+    }
+    if (onpick) {
+      const ll = latLonAt(p.x, p.y);
+      tip = ll ? { x: p.x, y: p.y, text: latLonToGrid(ll.lat, ll.lon, 6) } : null;
       return;
     }
     const g = gridAt(p.x, p.y);
@@ -213,7 +235,7 @@
     const p = rel(e);
     const lon = cx + (p.x - W / 2) / s;
     const lat = cy - (p.y - H / 2) / s;
-    zoom = Math.max(1, Math.min(40, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
+    zoom = Math.max(1, Math.min(maxZoom, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
     cx = lon - (p.x - W / 2) / s;
     cy = lat + (p.y - H / 2) / s;
     clampView();
@@ -243,12 +265,12 @@
     style:height="{H}px"
     onmousedown={down}
     onmousemove={move}
-    onmouseup={() => (drag = null)}
+    onmouseup={up}
     onmouseleave={() => {
       tip = null;
       drag = null;
     }}
-    ondblclick={centerHome}
+    ondblclick={() => !onpick && centerHome()}
   ></canvas>
   <div class="ctl">
     <button class="ghost" onclick={centerHome}>{t('Minha região')}</button>
@@ -260,11 +282,11 @@
       }}>{t('Mundo')}</button
     >
   </div>
-  <div class="leg">
+  {#if !onpick}<div class="leg">
     <span><i style:background="#3b82f6"></i>{t('Trabalhado')}</span>
     <span><i style:background="#22c55e"></i>{t('Confirmado')}</span>
     <span><i style:background="#f472b6" class="dot"></i>{t('Você')}</span>
-  </div>
+  </div>{/if}
   {#if tip}<div class="tip" style:left="{tip.x + 12}px" style:top="{tip.y + 12}px">{tip.text}</div>{/if}
 </div>
 

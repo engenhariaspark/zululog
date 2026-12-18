@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { prefs } from './lib/prefs.svelte';
   import { LOCALE, t } from './lib/i18n';
   import { onMount } from 'svelte';
   import { keyer } from './lib/keyer.svelte';
@@ -124,6 +125,8 @@
     </main>
   {/if}
 
+  {#if prefs.tx}<button class="pttx" onclick={() => prefs.release()} title={t('Transmitindo pela tecla de PTT. Clique para parar.')}>TX</button>{/if}
+
   <footer>
     <span>{t('{0} QSOs', tot.qsos.toLocaleString(LOCALE))}</span>
     {#if app.layout === 'classica'}
@@ -150,7 +153,12 @@
 </div>
 
 {/if}
-<svelte:window onkeydown={keys} />
+<svelte:window
+  onkeydown={keys}
+  onkeydowncapture={(e) => unlocked && !(e.target as HTMLElement | null)?.closest?.('[data-pttcapture]') && prefs.keydown(e) && e.stopPropagation()}
+  onkeyupcapture={(e) => prefs.keyup(e)}
+  onblur={() => prefs.release()}
+/>
 
 {#if unlocked}
 {#if rotor.open && rotor.cfg.enabled}<RotorCompass />{/if}
@@ -314,5 +322,20 @@
   .toast.erro {
     background: #7f1d1d;
     border-color: #ef444488;
+  }
+  .pttx {
+    position: fixed;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    background: #dc2626;
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    padding: 4px 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    box-shadow: 0 0 12px #dc262699;
   }
 </style>

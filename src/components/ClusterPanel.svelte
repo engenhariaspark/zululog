@@ -14,6 +14,7 @@
   import { bearing } from '../lib/geo';
   import { dx } from '../lib/dxpath.svelte';
   import { cardinal, fmtAz, rotor } from '../lib/rotor.svelte';
+  import { prefs } from '../lib/prefs.svelte';
 
   // mandar spot: o indicativo e a frequência do QSO de agora (ou do último gravado)
   let spotOpen = $state(false);
@@ -77,7 +78,10 @@
     const info = beam === undefined ? undefined : app.lookup(s.call);
     return spotPasses(s, filter, callText, worked, info && dx.myPos ? bearing(dx.myPos, info) : undefined, beam);
   }
-  const shown = $derived(nFilters ? cluster.spots.filter(passes) : cluster.spots);
+  /** Só as bandas preferidas (Configurações → Preferências). */
+  const prefBands = $derived(prefs.cfg.clusterBands && prefs.cfg.bands.length ? new Set(prefs.cfg.bands) : null);
+  const inPref = (s: SpotItem) => !prefBands || prefBands.has(s.band);
+  const shown = $derived(nFilters || prefBands ? cluster.spots.filter((s) => inPref(s) && (!nFilters || passes(s))) : cluster.spots);
   let cmd = $state('');
   let now = $state(Date.now());
   const tick = setInterval(() => (now = Date.now()), 30_000);

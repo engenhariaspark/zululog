@@ -6,6 +6,8 @@ import { t } from './i18n';
  */
 import { isTauri } from './store';
 import { MODELS } from './rigmodels';
+import { rigHzFor, shiftLive } from './transverter';
+export { rigHzFor, shiftLive };
 
 export type RigKind = 'yaesu' | 'yaesu-old' | 'kenwood' | 'icom' | 'rigctld' | 'wsjtx';
 
@@ -25,6 +27,8 @@ export interface RigProfile {
   dtr: boolean;
   rts: boolean;
   pollMs: number;
+  /** Transverter: soma esta frequência (kHz, pode ser negativa) à do rádio. Ex.: 144 MHz com o rádio em 28 MHz = 116000. */
+  offsetKHz?: number;
 }
 
 export interface WsjtxSettings {
@@ -233,7 +237,7 @@ class RigStore {
     if (!isTauri()) return;
     const { listen } = await import('@tauri-apps/api/event');
     await listen<RigLive>('rig-state', (e) => {
-      if (this.active?.kind !== 'wsjtx') this.live = e.payload;
+      if (this.active?.kind !== 'wsjtx') this.live = shiftLive(e.payload, this.offsetHz);
     });
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
       this.wsjtxStatus(e.payload);
@@ -292,11 +296,18 @@ class RigStore {
     }
   }
 
-  /** true: o rádio aceitou; false: recusou (porta, cabo); undefined: não há rádio para mandar. */
+  /** Deslocamento do transverter do rádio em uso, em Hz. */
+  get offsetHz(): number {
+    return Math.round((Number(this.active?.offsetKHz) || 0) * 1000);
+  }
+
+  /** true: o rádio aceitou; false: recusou (porta, cabo, fora do alcance); undefined: não há rádio para mandar. */
   async setFreq(hz: number): Promise<boolean | undefined> {
     if (!isTauri() || !this.live.connected || this.active?.kind === 'wsjtx') return undefined;
+    const r = rigHzFor(hz, this.offsetHz);
+    if (r === undefined) return false;
     const { invoke } = await import('@tauri-apps/api/core');
-    return invoke('rig_set_freq', { hz: Math.round(hz) }).then(
+    return invoke('rig_set_freq', { hz: r }).then(
       () => true,
       () => false,
     );

@@ -9,6 +9,9 @@ import { isTauri } from './store';
 const CTY_URL = 'https://www.country-files.com/bigcty/cty.csv';
 import { keepStatus, rebaseQso, sameContact } from './qsodiff';
 import { httpGo } from './nethttp';
+import { writeKml } from './kml';
+import { gridToLatLon, isGrid } from './geo';
+import { isConfirmed } from './worked';
 import { DupIndex, importPlan, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
@@ -52,7 +55,7 @@ export type Layout = 'classica' | 'moderna';
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
 export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'falta' | 'diplomas' | 'qsl' | 'papel';
 
-export type SettingsTab = 'estacao' | 'radio' | 'rotor' | 'cw' | 'voz' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
+export type SettingsTab = 'estacao' | 'preferencias' | 'radio' | 'rotor' | 'cw' | 'voz' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
 
 class AppState {
   draft = $state<Draft>(emptyDraft());
@@ -901,6 +904,21 @@ class AppState {
     const name = `${this.station.call || 'zululog'}-${day}.adi`.replace(/[\\/]/g, '-');
     const path = await this.saveText(t('Exportar ADIF'), name, 'adi', writeAdif(this.log, VERSION));
     if (path) this.notify(t('{0} QSOs exportados para {1}', this.log.length, path));
+  }
+
+  async exportKml() {
+    const day = new Date().toISOString().slice(0, 10);
+    const name = `${this.station.call || 'zululog'}-${day}.kml`.replace(/[\\/]/g, '-');
+    const home = isGrid(this.station.grid) ? gridToLatLon(this.station.grid) : undefined;
+    const text = writeKml(this.log, {
+      call: this.station.call,
+      home,
+      countryPos: (c) => this.lookup(c),
+      confirmed: isConfirmed,
+      labels: { confirmed: t('Confirmados'), worked: t('Não confirmados'), lines: t('Linhas'), qsos: 'QSOs', bands: t('Bandas'), modes: t('Modos'), first: t('Primeiro'), last: t('Último') },
+    });
+    const path = await this.saveText(t('Exportar para o Google Earth (KML)'), name, 'kml', text);
+    if (path) this.notify(t('Mapa do log salvo em {0}. Abra no Google Earth.', path) + (home ? '' : ' ' + t('Sem o grid da estação, saiu sem as linhas.')));
   }
 
   async loadCty() {

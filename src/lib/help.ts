@@ -250,6 +250,18 @@ export const HELP: HelpTopic[] = [
 <p>Passe o mouse numa barra para ver o número e a porcentagem. <b>Ver como tabela</b> troca os gráficos por tabelas.</p>`,
   },
   {
+    id: 'preferencias',
+    group: 'Rádio e programas',
+    title: 'Preferências, transverter e PTT pelo teclado',
+    body: `<p><b>Configurações → Preferências</b>:</p>
+<ul><li><b>Bandas e modos preferidos</b>: marque só os que você usa e as listas do QSO ficam curtas. Nenhum marcado = todos. O que vier do rádio ou de um spot aparece sempre. Dá para mostrar no DX Cluster só as bandas preferidas.</li>
+<li><b>Limpar ao girar o VFO</b>: com o rádio ligado pelo CAT, se o indicativo digitado e não gravado ficar para trás (o rádio andou mais que o limite, 10 kHz por padrão), o QSO limpa sozinho. Spot clicado e WSJT-X não contam.</li>
+<li><b>PTT pelo teclado</b>: escolha uma tecla (ex.: <code>\\</code>, Pause, F12). Segurar transmite; ou marque para apertar uma vez e outra para parar. Usa a mesma linha das mensagens de voz (CAT, DTR ou RTS). Um <b>TX</b> vermelho aparece no alto; clique nele para parar. Corta sozinho em 3 minutos ou se o ZuluLog perder o foco.</li></ul>
+<p><b>Transverter</b>: em Configurações → Rádio, no rádio, preencha <b>somar à frequência do rádio (kHz)</b>. Ex.: 2 m com o rádio em 10 m = 116000. O log grava 144 MHz e, ao clicar num spot de 144 MHz, o rádio vai para 28 MHz.</p>
+<p><b>Grid pelo mapa</b>: em Configurações → Estação, botão <b>Mapa…</b> ao lado do grid. Aproxime com a roda do mouse e clique no seu local.</p>
+<p><b>Google Earth</b>: Utilitários → Exportar para o Google Earth (KML) salva um mapa com cada estação do log (verde = confirmada, azul = só trabalhada) e a linha da sua estação até ela.</p>`,
+  },
+  {
     id: 'manutencao',
     group: 'Utilitários',
     title: 'Manutenção e listas',

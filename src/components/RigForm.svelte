@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../lib/i18n';
+  import { LOCALE, t } from '../lib/i18n';
   import { onMount } from 'svelte';
   import { fmtHz, KIND_LABEL, PRESETS, rig, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
 
@@ -119,6 +119,16 @@
     <p class="note">
       {t('O ZuluLog lê a frequência que o WSJT-X/JTDX manda pela rede. Ligue o UDP no WSJT-X (aba WSJT-X/JTDX) e deixe-o aberto.')}
     </p>
+  {/if}
+
+  {#if profile.kind !== 'wsjtx'}
+    <div class="grid g2">
+      <label
+        >{t('Transverter: somar à frequência do rádio (kHz)')}
+        <input class="mono" type="number" step="1" bind:value={profile.offsetKHz} placeholder="0" title={t('Ex.: 2 m com o rádio em 10 m (28 MHz → 144 MHz) = 116000. Use número negativo para tirar. 0 = sem transverter.')} />
+      </label>
+      {#if Number(profile.offsetKHz)}<p class="note">{t('Com o rádio em {0} kHz o log grava {1} kHz.', '28.000', (28000 + Number(profile.offsetKHz)).toLocaleString(LOCALE))}</p>{/if}
+    </div>
   {/if}
 
   {#if hint}<p class="note">💡 {hint}</p>{/if}

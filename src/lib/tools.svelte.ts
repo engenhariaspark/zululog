@@ -3,7 +3,7 @@ import { app } from './app.svelte';
 import { isTauri } from './store';
 
 export type ToolId = 'qsomgr' | 'check' | 'stats' | 'falta' | 'lazylog' | 'logprint' | 'awardrep' | 'net' | 'psk' | 'web' | 'cw' | 'mem' | 'clock' | 'manut' | 'help' | 'about';
-export type MenuId = ToolId | 'qsl' | 'awards' | 'labels' | 'card' | 'qslprint';
+export type MenuId = ToolId | 'qsl' | 'awards' | 'labels' | 'card' | 'qslprint' | 'kml';
 
 class Tools {
   open = $state<ToolId | null>(null);
@@ -12,6 +12,8 @@ class Tools {
 
   run(id: MenuId) {
     switch (id) {
+      case 'kml':
+        return void import('./app.svelte').then(({ app }) => app.exportKml());
       case 'qsl':
         return this.showQsl('resumo');
       case 'labels':

@@ -25,6 +25,7 @@
     ['psk', '📡', t('Quem me ouve (PSK Reporter)')],
     null,
     ['web', '🌐', t('Gerar página web agora')],
+    ['kml', '🗺', t('Exportar para o Google Earth (KML)')],
     null,
     ['manut', '⚙', t('Manutenção e listas')],
     null,

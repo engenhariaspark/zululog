@@ -129,6 +129,7 @@
   <div class="btns">
     <button class="ghost" onclick={() => db.info && db.openFolder(db.info.dir)}>{t('Abrir pasta do log')}</button>
     <button class="ghost" onclick={() => app.exportAdif()}>{t('Exportar ADIF…')}</button>
+    <button class="ghost" onclick={() => app.exportKml()} disabled={!app.log.length}>{t('Google Earth (KML)…')}</button>
   </div>
 
   <h3>{t('Outro arquivo de log')}</h3>

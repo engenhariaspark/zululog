@@ -12,6 +12,8 @@
   import { logModeFromRig, rig } from '../lib/rig.svelte';
   import { lookup } from '../lib/net.svelte';
   import { stationExtra } from '../lib/station';
+  import { prefs } from '../lib/prefs.svelte';
+  import { qsyTooFar, shown } from '../lib/prefs';
 
   /** Campos do QRZ.com/HamQTH que vão para o ADIF (estado, condado dos EUA, IOTA, e-mail, QSL via). */
   function qrzExtra(call: string): Record<string, string> {
@@ -32,6 +34,8 @@
     const day = new Date().toISOString().slice(0, 10);
     return app.log.some((q) => q.call === c && q.band === app.draft.band && q.mode === app.draft.mode && q.start.startsWith(day));
   });
+  const bandList = $derived(shown(BANDS, (b) => b.band, prefs.cfg.bands, app.draft.band));
+  const modeList = $derived(shown(MODES, (m) => m.mode, prefs.cfg.modes, app.draft.mode));
   let callEl = $state<HTMLInputElement>();
   /** Hora em que o indicativo começou a ser digitado (início do QSO). */
   let startedAt: Date | null = null;
@@ -69,6 +73,7 @@
     const fkey = tx + "|" + (split ? freqHz : 0);
     if (fkey !== lastHz) {
       lastHz = fkey;
+      untrack(() => qsyCheck(tx));
       const mhz = tx / 1e6;
       if (!app.locks.freq) app.draft.freq = mhzTxt(tx);
       const b = bandOf(mhz);
@@ -86,6 +91,36 @@
       }
     }
   });
+
+  // Limpar o QSO ao girar o VFO: o indicativo digitado e não gravado era da frequência de antes.
+  /** Frequência do rádio quando o indicativo atual entrou, e quando ele mudou. */
+  let callHz = 0;
+  let callAt = 0;
+  let callSeen = '';
+  $effect(() => {
+    const c = app.draft.call;
+    if (c === callSeen) return;
+    callSeen = c;
+    callAt = Date.now();
+    callHz = untrack(() => rigTxHz());
+  });
+  function rigTxHz(): number {
+    const { connected, freqHz, txHz } = rig.live;
+    if (!connected || !freqHz) return 0;
+    return txHz && txHz !== freqHz ? txHz : freqHz;
+  }
+  function qsyCheck(tx: number) {
+    if (!app.draft.call) return;
+    // o indicativo acabou de chegar (spot clicado, WSJT-X): o rádio ainda está indo para a frequência dele
+    if (!callHz || Date.now() - callAt < 3000) {
+      callHz = tx;
+      return;
+    }
+    if (!prefs.cfg.clearOnQsy || !qsyTooFar(callHz, tx, prefs.cfg.qsyKHz)) return;
+    app.clearDraft();
+    app.draftCleared++;
+    error = '';
+  }
 
   // o QSO digitado foi limpo por fora (WSJT-X gravou): em split a RX Freq volta, e a hora começa de novo
   let lastCleared = app.draftCleared;
@@ -284,14 +319,14 @@
 
     <span class="k">{t('Banda')}</span>
     <span class="w"><select bind:value={app.draft.band} onchange={onBand}>
-      {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
+      {#each bandList as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
     </select>{@render lk('band')}</span>
     <span class="k full">{t('Fim')}</span>
     <span class="w full"><span class="pair"><input class="mono" bind:value={app.draft.endDate} placeholder={t('data')} title={t('Data UTC do fim (AAAA-MM-DD); vazio = a do início')} /><input class="mono" bind:value={app.draft.endTime} placeholder={t('ao gravar')} title={t('Hora UTC do fim (HHMM); vazio = hora de gravar')} /></span>{@render lk('end')}</span>
 
     <span class="k">{t('Modo')}</span>
     <span class="w"><select bind:value={app.draft.mode} onchange={onMode}>
-      {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
+      {#each modeList as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
     </select>{@render lk('mode')}</span>
     <span class="k full">{t('Potência')}</span><span class="w full"><input class="mono" bind:value={app.draft.txPwr} placeholder={String(app.station.txPwr || '')} title={t('Potência (W)')} />{@render lk('txPwr')}</span>
 
@@ -349,13 +384,13 @@
       <label>
         {t('Banda')}
         <select bind:value={app.draft.band} onchange={onBand}>
-          {#each BANDS as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
+          {#each bandList as b (b.band)}<option value={b.band}>{b.band}</option>{/each}
         </select>
       </label>
       <label>
         {t('Modo')}
         <select bind:value={app.draft.mode} onchange={onMode}>
-          {#each MODES as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
+          {#each modeList as m (m.mode)}<option value={m.mode}>{m.mode}</option>{/each}
         </select>
       </label>
     </div>

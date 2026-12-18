@@ -1,5 +1,9 @@
 <script lang="ts">
   import { registro } from '../lib/registro.svelte';
+  import PrefsForm from './PrefsForm.svelte';
+  import GridMap from './GridMap.svelte';
+  import { prefs } from '../lib/prefs.svelte';
+  import type { Prefs } from '../lib/prefs';
   import { emailOk } from '../lib/registro';
   import { ask } from '../lib/ask.svelte';
   import { t, lang, LANGS, setLang } from '../lib/i18n';
@@ -32,6 +36,7 @@
   type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
     ['estacao', t('Estação')],
+    ['preferencias', t('Preferências')],
     ['radio', t('Rádio')],
     ['rotor', t('Rotor')],
     ['cw', 'CW'],
@@ -47,6 +52,8 @@
   ];
 
   let regEmail = $state(registro.cfg.email);
+  let pf = $state<Prefs>({ ...prefs.cfg, bands: [...prefs.cfg.bands], modes: [...prefs.cfg.modes] });
+  let pickMap = $state(false);
   let tab = $state<Tab>(app.settingsTab);
   let s = $state({ ...app.station });
   let profName = $state(app.profile.name);
@@ -181,6 +188,8 @@
     if (kChanged) await keyer.apply();
     else await keyer.setWpm(keyer.cfg.wpm);
 
+    prefs.save({ ...($state.snapshot(pf) as Prefs), qsyKHz: Math.max(1, Number(pf.qsyKHz) || 10) });
+
     alerts.cfg = $state.snapshot(al) as AlertSettings;
     alerts.save();
 
@@ -231,7 +240,10 @@
     <p class="muted hint">{t('Cada perfil tem a sua estação (indicativo, local, grid, equipamento, POTA/SOTA) e lembra o Station Location do LoTW. Trocar de perfil descarta o que não foi salvo nesta aba.')}</p>
     <div class="grid">
       <label>{t('Indicativo')} <input class="mono" bind:value={s.call} placeholder={t('PR8EP')} /></label>
-      <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder={t('GI85ma')} /></label>
+      <label
+        >{t('Grid locator')}
+        <span class="gridpick"><input class="mono" bind:value={s.grid} placeholder={t('GI85ma')} /><button class="small ghost" onclick={() => (pickMap = !pickMap)} title={t('Escolher o grid clicando no mapa')}>{pickMap ? t('Fechar mapa') : t('Mapa…')}</button></span>
+      </label>
       <label>{t('Nome')} <input bind:value={s.name} /></label>
       <label>QTH <input bind:value={s.qth} /></label>
       <label>{t('Operador')} <input class="mono" bind:value={s.operator} placeholder={t('se não for o dono do indicativo')} /></label>
@@ -244,6 +256,13 @@
         </select>
       </label>
     </div>
+
+    {#if pickMap}
+      <div class="pickmap">
+        <GridMap cells={new Map()} home={s.grid} onpick={(g) => (s.grid = g)} />
+      </div>
+      <p class="muted hint">{t('Roda do mouse aproxima, arrastar move. Clique no seu local: o grid de 6 letras vai para o campo. Quanto mais perto, mais exato.')}</p>
+    {/if}
 
     <div class="reg">
       <label class="ck"
@@ -289,6 +308,8 @@
       <label>WWFF <input class="mono" bind:value={s.wwff} /></label>
     </div>
     <p class="muted hint">{t('Esses dados vão em cada QSO novo (campos MY_ do ADIF) e no cartão QSL.')}</p>
+  {:else if tab === 'preferencias'}
+    <PrefsForm bind:pf />
   {:else if tab === 'radio'}
     <div class="riglist">
       {#each profiles as p (p.id)}
@@ -595,5 +616,23 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .gridpick {
+    display: flex;
+    gap: 4px;
+  }
+  .gridpick input {
+    flex: 1;
+    min-width: 0;
+  }
+  .pickmap {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    height: 300px;
+    margin-top: 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
   }
 </style>
