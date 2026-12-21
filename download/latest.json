@@ -1,11 +1,11 @@
 {
-  "version": "0.34.1",
-  "notes": "**WSJT-X e rádio na mesma porta COM**\n- Com o WSJT-X (ou JTDX) aberto e o CAT sem resposta, o ZuluLog passa sozinho a mostrar a frequência, a banda e o modo dele, e para de tentar abrir a porta COM.\n- Ao fechar o WSJT-X, o ZuluLog volta ao rádio pelo CAT em uns 10 segundos.\n- Botão novo no rodapé, **Soltar o CAT para o WSJT-X**: para quando o ZuluLog já está usando a porta e você quer abrir o WSJT-X. Depois, clique em Retry no WSJT-X.\n- Precisa do UDP ligado no WSJT-X (Settings → Reporting → Accept UDP requests).\n",
-  "pub_date": "2026-12-18T13:22:26Z",
+  "version": "0.34.2",
+  "notes": "**Correções (auditoria da 0.34.1)**\n- **Potência do QSO vindo do WSJT-X/JTDX:** \"5W\", \"0,5\" ou \"500 mW\" no campo Tx power agora são gravados como estão. Antes, o ZuluLog gravava a potência padrão da estação (ex.: 100 W) no lugar. Texto que não é número (\"QRP\") fica guardado no QSO para você conferir.\n- **Perfil WSJT-X:** ao trocar para ele, a frequência, a banda e o modo aparecem na hora, sem esperar você mexer no WSJT-X. Sem frequência válida, o rádio não aparece mais como conectado.\n- **Soltar o CAT para o WSJT-X:** o CAT volta sozinho ao fechar o WSJT-X também quando ele só tinha dado sinal de vida.\n- **DX Cluster:** se o rádio não aceitar a frequência do spot, o modo não é trocado e aparece um aviso. Cliques seguidos vão em fila.\n- **Duas janelas (WSJT-X e JTDX):** cada decodificação usa a banda da sua janela, e responder a uma janela que fechou mostra erro em vez de mandar para a outra. As linhas da janela fechada saem da lista.\n- **Google Earth (KML):** os QSOs antigos sem grid entram na contagem, nas bandas e na confirmação da estação.\n- **Log:** QSO com indicativo vazio ou data que não existe (ex.: 30/02) fica de fora e é avisado ao abrir; o arquivo e os backups não são mexidos.\n- **Importação ADIF:** DXCC, zona CQ e zona ITU só entram se forem números inteiros válidos. O valor estranho fica guardado no QSO.\n",
+  "pub_date": "2026-12-21T00:14:43Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2Q1UFptOExGVDZvbWNMS2g4L3FPU3cyMENwOWVhb0c3NVNiZzVzZ29Md01aZXBuUDEvUTJETFl5WlRCTkdmeXVRQllkdWdmMFZtQ09VQmRNRm9PK3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjAwMTQ1CWZpbGU6WnVsdUxvZ18wLjM0LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzQuMQpRQ3R4ckFndU4xaVNLellmQVdaTUFUckl6MzdycGJsUHQ3dmVDclZoOEV1VVdVSnNtdjI2U2V6VWpNNmV3aE04MnczWlhUVkRoaXlSWDdRUmRaMC9CQT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.34.1/ZuluLog_0.34.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1VXc1oxZzVhYWNxRks2U0JRdnZWN2VjdnlrVnROL2lyYU16V1BONUQ1RDIxSU43TnRiY1N5TnNiaWdaazNqbFZtVGlMTUxjb0dYUURTLzFhM3NiamdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODEyMDgzCWZpbGU6WnVsdUxvZ18wLjM0LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzQuMgpFa0FoZXFXVTBvSFk2SVN5ODVDaDEveHQ5d2JKK1hqUWsxdkU4NVVYakQzZ0JWSjRRdHpSZTQ1cnNZd2Njekw3RDdXSkhrQllrVnQ4bE1MVzNmckhDQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.34.2/ZuluLog_0.34.2_x64-setup.exe"
     }
   }
 }
