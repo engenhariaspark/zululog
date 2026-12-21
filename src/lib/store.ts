@@ -5,6 +5,9 @@
  * O log inteiro também fica em memória: 100 mil QSOs cabem com folga.
  */
 import { cleanStatus } from './status';
+import { fromAdifMode } from './bands';
+import { canonUtc } from './utc';
+export { canonUtc };
 import { currentLogFile, sqliteUrl } from './logfile';
 import { t } from './i18n';
 import type { Qso } from './types';
@@ -105,6 +108,12 @@ function normalize(q: Qso): Qso {
   const x = o.extra;
   const fields = x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [];
   o.extra = Object.fromEntries(fields.map(([k, v]) => [k, text(v)]).filter(([, v]) => v !== undefined));
+  // uma forma só para modo e hora: MFSK+FT4 é FT4, USB é SSB+USB, "12:00" é "12:00:00Z"; senão o mesmo QSO
+  // parece outro na hora de achar repetido, e o ADIF exportado sai com hora inválida (0.34.3)
+  const md = fromAdifMode(String(o.mode), typeof o.submode === 'string' ? o.submode : undefined);
+  if (md.mode !== o.mode || md.submode !== o.submode) [o.mode, o.submode] = [md.mode, md.submode];
+  o.start = canonUtc(String(o.start)) ?? o.start;
+  if (typeof o.end === 'string') o.end = canonUtc(o.end);
   return cleanStatus(o as unknown as Qso);
 }
 
@@ -131,12 +140,9 @@ export function readRows(rows: { id: number; data: string }[], skipped: number[]
 
 /** Data e hora UTC que existem de fato ("2026-02-30" não passa). */
 export function validStart(s: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?$/.exec(s.trim());
-  if (!m) return false;
-  const [y, mo, d, h, mi, se] = m.slice(1).map((x) => Number(x ?? 0));
-  const dt = new Date(Date.UTC(y, mo - 1, d, h, mi, se));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && h < 24 && mi < 60 && se < 60;
+  return canonUtc(s) !== undefined;
 }
+
 
 /** Um QSO guardado como texto; undefined se o texto está estragado. */
 function readQso(data: string, id: number): Qso | undefined {

@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
-  import { endIso, entryExtra, mhzText, parseUtc, typedMhz } from '../lib/qsoentry';
+  import { bandConflict, endIso, entryExtra, mhzText, parseUtc, typedMhz, typedPower } from '../lib/qsoentry';
   import { completeFromLookup } from '../lib/bulkfill';
   import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
@@ -209,8 +209,15 @@
       error = t('Frequência inválida (em MHz, ex.: 14.074).');
       return;
     }
-    const pwr = dr.txPwr.trim() ? Number(dr.txPwr.replace(',', '.')) : undefined;
-    if (pwr !== undefined && !(pwr >= 0 && isFinite(pwr))) {
+    // a frequência diz outra banda (banda travada e o rádio em outra): gravar assim mandaria a banda errada ao LoTW (0.34.3)
+    const other = bandConflict(freq, dr.band);
+    if (other) {
+      error = t('A frequência {0} MHz é da banda {1}, não {2}. Corrija a banda ou a frequência.', String(freq), other, dr.band);
+      return;
+    }
+    // "100 W", "0,5", "1,5 kW": como no resto do programa (0.34.3)
+    const pwr = typedPower(dr.txPwr);
+    if (pwr === null) {
       error = t('Potência inválida.');
       return;
     }

@@ -7,6 +7,7 @@ import { isSat } from './entity';
 import { parsePower } from './numbers';
 import { satKey } from './satname';
 import { cleanStatus } from './status';
+import { canonUtc } from './utc';
 
 export type AdifRecord = Record<string, string>;
 
@@ -224,11 +225,12 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
   });
 }
 
+// pela forma única: "2026-12-18T12:00Z" (sem segundos) daria TIME_ON=1200Z e o QSO não voltaria (0.34.3)
 function ymd(iso: string): string {
-  return iso.slice(0, 10).replaceAll('-', '');
+  return (canonUtc(iso) ?? iso).slice(0, 10).replaceAll('-', '');
 }
 function hms(iso: string): string {
-  return iso.slice(11, 19).replaceAll(':', '');
+  return (canonUtc(iso) ?? iso).slice(11, 19).replaceAll(':', '');
 }
 
 export function qsoToRecord(q: Qso): AdifRecord {
@@ -299,6 +301,8 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
   return lines.join('\n') + '\n';
 }
 
+const canonMode = (q: Qso) => fromAdifMode(q.mode ?? '', q.submode).mode;
+
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
 export class DupIndex {
   private map = new Map<string, Qso[]>();
@@ -320,7 +324,8 @@ export class DupIndex {
   /** O repetido que mais combina: mesma estação, satélite e submodo, e depois o mais perto no horário. `sure`: nenhum outro combina igual; `only`: não há outro candidato. */
   match(q: Qso): { qso: Qso; sure: boolean; only: boolean } | undefined {
     const l = (this.map.get(this.key(q)) ?? []).filter((x) => sameQso(x, q));
-    const own = l.filter((x) => x.mode === q.mode);
+    // modo pela forma única: SSB e USB, FT4 e MFSK+FT4 são o mesmo (0.34.3)
+    const own = l.filter((x) => canonMode(x) === canonMode(q));
     const list = own.length ? own : q.mode === 'DATA' ? l.filter((x) => modeGroup(x.mode) === 'DIGI') : [];
     if (!list.length) return undefined;
     const eq = (a: string | undefined, b: string | undefined) => (!!a?.trim() && a.trim().toUpperCase() === b?.trim().toUpperCase() ? 1 : 0);

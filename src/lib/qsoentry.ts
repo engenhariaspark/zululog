@@ -1,5 +1,6 @@
 /** Contas da entrada do QSO: horas de início/fim e campos extras do ADIF. */
 import { bandOf, toMhz } from './bands';
+import { parsePower } from './numbers';
 
 /** "2026-12-10" + "1432" → "2026-12-10T14:32:00Z". Data vazia = hoje (UTC). null = inválida. */
 export function parseUtc(date: string, time: string, now = new Date()): string | null {
@@ -137,3 +138,19 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
   };
 }
 
+
+/** Potência digitada: "100", "0,5", "100 W", "1,5 kW", "500 mW". Vazia = undefined; null = não é potência (0.34.3). */
+export function typedPower(v: string): number | undefined | null {
+  if (!v.trim()) return undefined;
+  const n = parsePower(v);
+  return n !== undefined && n >= 0 ? n : null;
+}
+
+/**
+ * A banda que a frequência diz, quando ela contradiz a banda escolhida (banda travada em 20 m e o rádio em 7 MHz).
+ * Sem frequência, ou frequência fora de qualquer banda: undefined, nada a conferir (0.34.3).
+ */
+export function bandConflict(mhz: number | undefined, band: string): string | undefined {
+  const b = bandOf(mhz);
+  return b && band && b !== band ? b : undefined;
+}

@@ -107,8 +107,10 @@ function parentMode(sub: string): string | undefined {
 
 /** Converte modo/submodo do ADIF para o modo que mostramos. */
 export function fromAdifMode(mode: string, submode?: string): { mode: string; submode?: string } {
-  const m = mode.toUpperCase();
-  const s = submode?.toUpperCase();
+  const m = mode.trim().toUpperCase();
+  const s = submode?.trim().toUpperCase() || undefined;
+  // USB/LSB como modo é do ADIF antigo: hoje é SSB com a banda lateral no submodo (0.34.3)
+  if (m === 'USB' || m === 'LSB') return { mode: 'SSB', submode: s ?? m };
   if (s) {
     const bySub = MODES.find((d) => d.adifMode === m && d.adifSubmode === s);
     if (bySub) return { mode: bySub.mode };
