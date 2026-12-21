@@ -180,15 +180,35 @@ class RigStore {
   /** Cada ligar/desligar do CAT: um pedido antigo não abre a porta depois de um novo. */
   private catJob = 0;
 
-  /** Estado da janela `id`; sem ela, o da que está na tela. */
+  /** Estado da janela `id`. Sem status próprio, null: com duas abertas, a frequência de uma não serve para a outra (0.34.2). */
   wsjtxOf(id: string): WsjtxStatus | null {
-    return this.windows.get(id)?.status ?? this.wsjtx;
+    return this.windows.get(id)?.status ?? null;
+  }
+
+  /** Há outra janela do WSJT-X/JTDX além de `id` (então a frequência do rádio pode ser a dela). */
+  otherWsjtx(id: string): boolean {
+    return [...this.windows.keys()].some((k) => k !== id);
+  }
+
+  /** Alguma janela deu sinal há pouco (status ou só o sinal de vida). */
+  private wsjtxPresent(now = Date.now()): boolean {
+    return [...this.windows.values()].some((w) => now - w.seen <= WSJTX_GONE_MS);
+  }
+
+  /** O status mais recente que ainda vale: o da tela ou o da última janela que falou. */
+  private latestWsjtx(): WsjtxStatus | null {
+    if (this.wsjtx) return this.wsjtx;
+    const now = Date.now();
+    const vivas = [...this.windows.values()].filter((w) => w.status && now - w.seen <= WSJTX_GONE_MS).sort((a, b) => b.seen - a.seen);
+    return vivas[0]?.status ?? null;
   }
 
   private showWsjtx(s: WsjtxStatus | null) {
     this.wsjtx = s;
     if (!this.followsWsjtx) return;
-    this.live = s ? { connected: true, freqHz: s.dialHz, mode: 'DATA-U', error: null } : { connected: false, freqHz: 0, mode: '', error: null };
+    // o programa aberto não é o mesmo que um rádio com frequência: sem frequência válida, não está "conectado" (0.34.2)
+    const hz = s && Number.isFinite(s.dialHz) && s.dialHz > 0 ? s.dialHz : 0;
+    this.live = hz ? { connected: true, freqHz: hz, mode: 'DATA-U', error: null } : { connected: false, freqHz: 0, mode: '', error: null };
   }
 
   /** Uma janela mudou de estado. A tela fica numa só, e passa para a outra quando o operador mexe nela. */
@@ -258,12 +278,14 @@ class RigStore {
   async checkStandby() {
     if (!this.active || this.active.kind === 'wsjtx' || this.tested) return;
     const now = Date.now();
-    if (this.wsjtx) this.wsjtxOpenAt = now;
+    // aberto = deu sinal, mesmo que só o sinal de vida (sem status ainda): assim o fechamento também é notado (0.34.2)
+    const open = !!this.wsjtx || this.wsjtxPresent(now);
+    if (open) this.wsjtxOpenAt = now;
     const next = nextStandby({
       now: this.standby,
       catOk: this.catOk,
       catOffMs: now - this.catOffAt,
-      wsjtxOpen: !!this.wsjtx,
+      wsjtxOpen: open,
       wsjtxHz: this.wsjtx?.dialHz ?? 0,
       wsjtxGoneMs: this.wsjtxOpenAt === undefined ? undefined : now - this.wsjtxOpenAt,
     });
@@ -280,7 +302,7 @@ class RigStore {
   private async enterStandby(s: Standby) {
     this.standby = s;
     this.catOk = false;
-    this.wsjtxOpenAt = this.wsjtx ? Date.now() : undefined;
+    this.wsjtxOpenAt = this.wsjtx || this.wsjtxPresent() ? Date.now() : undefined;
     this.showWsjtx(this.wsjtx);
     // sem isto o CAT tentaria abrir a porta sem parar e a tomaria do WSJT-X
     if (!this.usesPort || !isTauri()) return;
@@ -343,7 +365,9 @@ class RigStore {
     if (job !== this.catJob) return;
     this.live = { connected: false, freqHz: 0, mode: '', error: null };
     const p = this.active;
-    if (!p || p.kind === 'wsjtx') return;
+    if (!p) return;
+    // perfil WSJT-X: o núcleo só repete o status quando ele muda; usa o que já chegou em vez de esperar (0.34.2)
+    if (p.kind === 'wsjtx') return this.showWsjtx(this.latestWsjtx());
     try {
       await invoke('rig_connect', { config: { ...$state.snapshot(p) } });
     } catch (e) {

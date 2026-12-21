@@ -489,11 +489,18 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
     Ok(())
 }
 
+/// Endereço da janela `id`. Sem ela, erro: mandar para outra janela faria a tela dizer "chamando" sem ninguém chamar (0.34.2).
+fn peer_for<A: Copy>(peers: &HashMap<String, A>, id: &str) -> Result<A, String> {
+    if peers.is_empty() {
+        return Err("ainda não ouvi o WSJT-X".into());
+    }
+    peers.get(id).copied().ok_or_else(|| format!("a janela {id} não está mais aberta"))
+}
+
 fn send_to_peer(mgr: &WsjtxManager, id: &str, bytes: &[u8]) -> Result<(), String> {
     let g = mgr.0.lock().unwrap();
     let r = g.as_ref().ok_or("o WSJT-X não está ligado no ZuluLog")?;
-    let peers = r.peers.lock().unwrap();
-    let addr = peers.get(id).or_else(|| peers.values().next()).ok_or("ainda não ouvi o WSJT-X")?;
+    let addr = peer_for(&r.peers.lock().unwrap(), id)?;
     r.sock.send_to(bytes, addr).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -705,5 +712,30 @@ mod tests {
     fn lixo_nao_quebra() {
         assert_eq!(parse(&[1, 2, 3]), None);
         assert_eq!(parse(&head(5)[..14]), None);
+    }
+
+    /// 0.34.2: resposta para uma janela que fechou não vai para a outra que está aberta.
+    #[test]
+    fn resposta_so_para_a_janela_certa() {
+        let mut peers: HashMap<String, SocketAddr> = HashMap::new();
+        assert!(peer_for(&peers, "WSJT-X").unwrap_err().contains("ainda não ouvi"));
+        let jtdx: SocketAddr = "127.0.0.1:50001".parse().unwrap();
+        peers.insert("JTDX".into(), jtdx);
+        assert_eq!(peer_for(&peers, "JTDX"), Ok(jtdx));
+        assert!(peer_for(&peers, "WSJT-X").unwrap_err().contains("WSJT-X"));
+    }
+
+    /// 0.34.2: com dois sockets de verdade, pedir para uma janela ausente não manda nada para a outra.
+    #[test]
+    fn nada_chega_na_outra_janela() {
+        let outra = UdpSocket::bind("127.0.0.1:0").unwrap();
+        outra.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        let eu = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let mut peers = HashMap::new();
+        peers.insert("JTDX".to_string(), outra.local_addr().unwrap());
+        let r = peer_for(&peers, "WSJT-X").and_then(|a| eu.send_to(b"x", a).map(|_| ()).map_err(|e| e.to_string()));
+        assert!(r.is_err());
+        let mut buf = [0u8; 8];
+        assert!(outra.recv_from(&mut buf).is_err());
     }
 }

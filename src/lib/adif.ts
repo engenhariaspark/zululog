@@ -154,11 +154,13 @@ function num(v?: string): number | undefined {
   return isFinite(n) ? n : undefined;
 }
 
-/** Número que começa em 1 (país, zona): 0 é como alguns programas gravam "não sei". */
-const pos = (v?: string): number | undefined => {
+/** Código inteiro de 1 até `max` (país, zona): 0 é como alguns programas gravam "não sei"; 29.5 ou 41 não existem (0.34.2). */
+const code = (v: string | undefined, max: number): number | undefined => {
   const n = num(v);
-  return n !== undefined && n > 0 ? n : undefined;
+  return n !== undefined && Number.isInteger(n) && n >= 1 && n <= max ? n : undefined;
 };
+/** Limites do ADIF: DXCC até 999 (os códigos vão até 522 hoje), CQ 1 a 40, ITU 1 a 90. */
+const MAX_CODE = { DXCC: 999, CQZ: 40, ITUZ: 90 } as const;
 
 /** Campos que viram propriedades do Qso; o resto vai para `extra`. */
 const KNOWN = new Set([
@@ -183,6 +185,11 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
   const txPwr = power !== undefined && power >= 0 ? power : undefined;
   // potência que não deu para entender ("QRP"): fica guardada como veio
   if (r.TX_PWR?.trim() && txPwr === undefined) extra.APP_ZULULOG_TX_PWR = r.TX_PWR.trim();
+  // código que não existe não vira país nem zona; o valor fica guardado como veio, para conferir
+  for (const k of ['DXCC', 'CQZ', 'ITUZ'] as const) {
+    const v = r[k]?.trim();
+    if (v && v !== '0' && code(v, MAX_CODE[k]) === undefined) extra[`APP_ZULULOG_${k}`] = v;
+  }
   // só o nome do satélite já diz como foi o contato
   if (extra.SAT_NAME?.trim() && !extra.PROP_MODE?.trim()) extra.PROP_MODE = 'SAT';
   return cleanStatus<Qso>({
@@ -199,11 +206,11 @@ export function recordToQso(r: AdifRecord): Qso | undefined {
     qth: r.QTH,
     grid: r.GRIDSQUARE,
     comment: r.COMMENT,
-    dxcc: pos(r.DXCC),
+    dxcc: code(r.DXCC, MAX_CODE.DXCC),
     country: r.COUNTRY,
     cont: r.CONT,
-    cqz: pos(r.CQZ),
-    ituz: pos(r.ITUZ),
+    cqz: code(r.CQZ, MAX_CODE.CQZ),
+    ituz: code(r.ITUZ, MAX_CODE.ITUZ),
     qslSent: r.QSL_SENT,
     qslRcvd: r.QSL_RCVD,
     lotwSent: r.LOTW_QSL_SENT,

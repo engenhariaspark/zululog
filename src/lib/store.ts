@@ -119,12 +119,23 @@ export function readRows(rows: { id: number; data: string }[], skipped: number[]
     try {
       const q = JSON.parse(r.data) as Qso;
       if (!q || typeof q !== 'object' || typeof q.call !== 'string' || typeof q.start !== 'string') throw new Error('sem indicativo/data');
+      // JSON certo não basta: indicativo vazio ou data que não existe estragam estatística, diploma e ADIF (0.34.2)
+      if (!q.call.trim() || !validStart(q.start)) throw new Error('indicativo ou data inválidos');
       out.push({ ...normalize(q), id: r.id });
     } catch {
       skipped.push(r.id);
     }
   }
   return out;
+}
+
+/** Data e hora UTC que existem de fato ("2026-02-30" não passa). */
+export function validStart(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?$/.exec(s.trim());
+  if (!m) return false;
+  const [y, mo, d, h, mi, se] = m.slice(1).map((x) => Number(x ?? 0));
+  const dt = new Date(Date.UTC(y, mo - 1, d, h, mi, se));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && h < 24 && mi < 60 && se < 60;
 }
 
 /** Um QSO guardado como texto; undefined se o texto está estragado. */

@@ -2021,5 +2021,8 @@
  "Tenta ligar o rádio pelo CAT de novo. Ao fechar o WSJT-X ele volta sozinho.": "Intenta conectar la radio por CAT de nuevo. Al cerrar WSJT-X vuelve sola.",
  "Voltar ao CAT": "Volver al CAT",
  "Solta a porta COM para o WSJT-X usar o rádio. O ZuluLog segue a frequência dele e volta ao CAT quando ele fechar.": "Libera el puerto COM para que WSJT-X use la radio. ZuluLog sigue su frecuencia y vuelve al CAT cuando se cierra.",
- "Soltar o CAT para o WSJT-X": "Liberar el CAT para WSJT-X"
+ "Soltar o CAT para o WSJT-X": "Liberar el CAT para WSJT-X",
+ "Pedido enviado ao {0} para chamar {1}": "Pedido enviado a {0} para llamar a {1}",
+ "O rádio não aceitou {0} kHz: o modo ficou como estava.": "La radio no aceptó {0} kHz: el modo quedó como estaba.",
+ "O rádio foi para {0} kHz, mas não aceitou o modo {1}.": "La radio fue a {0} kHz, pero no aceptó el modo {1}."
 }

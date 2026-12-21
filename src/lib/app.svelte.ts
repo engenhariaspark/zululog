@@ -24,6 +24,7 @@ import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
 import { LOCALE, t } from './i18n';
+import { parsePower } from './numbers';
 import { stationExtra } from './station';
 import { clearAuto, fillEmpty, type AutoValues } from './autofill';
 
@@ -277,7 +278,15 @@ class AppState {
     this.draft.band = s.band;
     this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
     this.setMode(s.mode);
-    void rig.setFreq(s.freqKhz * 1000).then(() => (rig.spotMode ? rig.setMode(rigModeFor(s.mode, s.freqKhz / 1000)) : undefined));
+    // na mesma fila das memórias, e o modo só vai se o rádio aceitou a frequência (0.34.2)
+    const run = async () => {
+      const f = await rig.setFreq(s.freqKhz * 1000);
+      if (f === false) return this.notify(t('O rádio não aceitou {0} kHz: o modo ficou como estava.', s.freqKhz), 'erro');
+      if (f && rig.spotMode && (await rig.setMode(rigModeFor(s.mode, s.freqKhz / 1000))) === false)
+        this.notify(t('O rádio foi para {0} kHz, mas não aceitou o modo {1}.', s.freqKhz, s.mode), 'erro');
+    };
+    const done = this.tuning.then(run, run);
+    this.tuning = done;
   }
 
   /** Memória de frequência: só banda, modo e rádio; o QSO que está sendo digitado fica. Fora das bandas, só o rádio vai. */
@@ -337,7 +346,7 @@ class AppState {
    * QSOs que chegaram há pouco de outro programa: número → hora e o QSO como ficou. O número não basta: outro log, ou um
    * backup de volta, repete os números, e o operador pode ter feito dele outro contato.
    */
-  private fromOther = new Map<number, { at: number; q: Qso }>();
+  private fromOther = new Map<number, { at: number; q: Qso; auto: (keyof Qso)[] }>();
 
   /** A segunda mensagem do mesmo QSO (o ADIF) traz o que a primeira não tinha: concurso, satélite… Só completa. */
   private async completeFromOther(q: Qso) {
@@ -348,12 +357,19 @@ class AppState {
       const cur = m.qso;
       const it = this.fromOther.get(cur.id ?? -1);
       if (!it || !sameContact(it.q, cur) || Date.now() - it.at > 5 * 60_000) return;
-      const fill = <T extends object>(a: T, b: T): T => {
+      // campo preenchido pela estação (potência padrão, grid) cede ao valor que o programa mandou de fato (0.34.2)
+      const auto = new Set<string>(it.auto);
+      const fill = <T extends object>(a: T, b: T, top: boolean): T => {
         const out = { ...a } as Record<string, unknown>;
-        for (const [k, v] of Object.entries(b)) if (k !== 'id' && k !== 'extra' && v !== undefined && v !== '' && (out[k] === undefined || out[k] === '')) out[k] = v;
+        for (const [k, v] of Object.entries(b))
+          if (k !== 'id' && k !== 'extra' && v !== undefined && v !== '' && (out[k] === undefined || out[k] === '' || (top && auto.has(k)))) {
+            if (top) auto.delete(k);
+            out[k] = v;
+          }
         return out as T;
       };
-      const out: Qso = { ...fill(cur, q), extra: fill(cur.extra, q.extra) };
+      const out: Qso = { ...fill(cur, q, true), extra: fill(cur.extra, q.extra, false) };
+      it.auto = [...auto] as (keyof Qso)[];
       if (JSON.stringify(out) === JSON.stringify(cur)) return;
       await this.need().update(out, false);
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
@@ -410,10 +426,11 @@ class AppState {
           grid: str('dxGrid') || undefined,
           name: str('name') || undefined,
           comment: str('comments') || undefined,
-          txPwr: Number(str('txPower')) || undefined,
+          // escrito por gente: "5W", "0,5", "100" (0.34.2); o que não der para entender fica guardado como veio
+          txPwr: parsePower(str('txPower')),
           stationCall: str('myCall') || undefined,
           myGrid: str('myGrid') || undefined,
-          extra: {},
+          extra: str('txPower') && parsePower(str('txPower')) === undefined ? { APP_ZULULOG_TX_PWR: str('txPower') } : {},
         });
       }
     }
@@ -437,6 +454,9 @@ class AppState {
         q = fillQsoFromLookup(q, d);
       }
       q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...q.extra };
+      const auto: (keyof Qso)[] = [];
+      if (!q.myGrid && st?.grid) auto.push('myGrid');
+      if (q.txPwr === undefined && st?.txPwr) auto.push('txPwr');
       q.myGrid ||= st?.grid || undefined;
       q.txPwr ??= st?.txPwr || undefined;
       seen.add(q);
@@ -446,7 +466,7 @@ class AppState {
         await this.completeFromOther(q);
         continue;
       }
-      if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved });
+      if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved, auto });
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
       for (const h of this.qsoAddedHooks) h(saved);

@@ -43,7 +43,8 @@ interface Station {
 
 /** Junta os QSOs por indicativo; posição pelo grid mais recente, senão pelo país. */
 export function kmlStations(log: Qso[], o: KmlOptions): Station[] {
-  const by = new Map<string, Station>();
+  // todos os QSOs entram na conta; a posição se resolve no fim (0.34.2: os sem grid antes do primeiro grid se perdiam)
+  const by = new Map<string, Omit<Station, 'pos'> & { pos?: Station['pos'] }>();
   const sorted = [...log].sort((a, b) => a.start.localeCompare(b.start));
   for (const q of sorted) {
     const call = (q.call ?? '').trim().toUpperCase();
@@ -51,16 +52,14 @@ export function kmlStations(log: Qso[], o: KmlOptions): Station[] {
     const g = isGrid(q.grid) ? gridToLatLon(q.grid!) : undefined;
     let st = by.get(call);
     if (!st) {
-      const c = o.countryPos(call);
-      const pos = g ?? (c ? { lat: c.lat, lon: c.lon } : undefined);
-      if (!pos) continue;
-      st = { call, pos, exact: !!g, country: c?.name ?? q.country ?? '', name: q.name ?? '', qsos: 0, bands: new Set(), modes: new Set(), first: q.start, last: q.start, confirmed: false };
+      st = { call, exact: false, country: q.country ?? '', name: q.name ?? '', qsos: 0, bands: new Set(), modes: new Set(), first: q.start, last: q.start, confirmed: false };
       by.set(call, st);
     }
     if (g) {
       st.pos = g;
       st.exact = true;
     }
+    if (!st.country && q.country) st.country = q.country;
     if (q.name) st.name = q.name;
     st.qsos++;
     if (q.band) st.bands.add(q.band);
@@ -68,7 +67,15 @@ export function kmlStations(log: Qso[], o: KmlOptions): Station[] {
     st.last = q.start;
     if (o.confirmed(q)) st.confirmed = true;
   }
-  return [...by.values()];
+  const out: Station[] = [];
+  for (const st of by.values()) {
+    const c = o.countryPos(st.call);
+    if (c?.name) st.country = c.name;
+    const pos = st.pos ?? (c ? { lat: c.lat, lon: c.lon } : undefined);
+    // sem grid e sem país: não há onde pôr no mapa
+    if (pos) out.push({ ...st, pos });
+  }
+  return out;
 }
 
 export function writeKml(log: Qso[], o: KmlOptions): string {

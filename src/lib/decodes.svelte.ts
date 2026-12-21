@@ -113,6 +113,14 @@ class DecodeStore {
     const { listen } = await import('@tauri-apps/api/event');
     await listen<RawDecode>('wsjtx-decode', (e) => this.add(e.payload));
     await listen<string>('wsjtx-clear', () => this.clear());
+    // janela fechada: as linhas dela não respondem mais (responder iria para outra janela) (0.34.2)
+    await listen<string>('wsjtx-close', (e) => this.dropWindow(e.payload));
+  }
+
+  /** Tira as linhas de uma janela que fechou. */
+  dropWindow(id: string) {
+    this.rows = this.rows.filter((r) => r.raw.id !== id);
+    if (this.lastAlert?.raw.id === id) this.lastAlert = null;
   }
 
   clear() {
@@ -125,8 +133,10 @@ class DecodeStore {
     const msg = parseFt8(raw.message);
     // da janela que decodificou: com duas abertas, cada uma está numa frequência
     const win = rig.wsjtxOf(raw.id);
-    const dial = win?.dialHz ?? (rig.live.connected ? rig.live.freqHz : 0);
-    const band = (dial ? bandOf((dial + raw.df) / 1e6) : undefined) ?? app.draft.band;
+    // sem status desta janela e com outra aberta, o rádio na tela pode ser o da outra: melhor sem banda que a banda errada (0.34.2)
+    const outra = !win && rig.otherWsjtx(raw.id);
+    const dial = win?.dialHz || (!outra && rig.live.connected ? rig.live.freqHz : 0);
+    const band = (dial ? bandOf((dial + raw.df) / 1e6) : undefined) ?? (outra ? '' : app.draft.band);
     const mode = SYMBOL[raw.mode] ?? (win?.mode || raw.mode || 'FT8').toUpperCase();
     let worth: Worth | undefined;
     let country = '';
@@ -197,7 +207,8 @@ class DecodeStore {
     const { invoke } = await import('@tauri-apps/api/core');
     try {
       await invoke('wsjtx_reply', { decode: row.raw });
-      app.notify(t('WSJT-X chamando {0}', row.msg?.call ?? ''));
+      // o pedido saiu; quem confirma que ele está chamando é o próprio WSJT-X (0.34.2)
+      app.notify(t('Pedido enviado ao {0} para chamar {1}', row.raw.id, row.msg?.call ?? ''));
     } catch (e) {
       app.notify(t('Não consegui falar com o WSJT-X: {0}', String(e)), 'erro');
     }
