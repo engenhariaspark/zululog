@@ -2026,5 +2026,7 @@
  "Soltar o CAT para o WSJT-X": "Release CAT for WSJT-X",
  "Pedido enviado ao {0} para chamar {1}": "Request sent to {0} to call {1}",
  "O rádio não aceitou {0} kHz: o modo ficou como estava.": "The radio did not accept {0} kHz: the mode was left unchanged.",
- "O rádio foi para {0} kHz, mas não aceitou o modo {1}.": "The radio went to {0} kHz but did not accept mode {1}."
+ "O rádio foi para {0} kHz, mas não aceitou o modo {1}.": "The radio went to {0} kHz but did not accept mode {1}.",
+ "QSO com {0} gravado, mas uma integração falhou: {1}": "QSO with {0} saved, but an integration failed: {1}",
+ "{0}: QSO com {1} chegou sem o modo e não foi gravado. Registre-o à mão.": "{0}: QSO with {1} arrived without a mode and was not saved. Log it manually."
 }

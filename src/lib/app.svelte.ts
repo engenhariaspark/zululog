@@ -357,8 +357,11 @@ class AppState {
       const cur = m.qso;
       const it = this.fromOther.get(cur.id ?? -1);
       if (!it || !sameContact(it.q, cur) || Date.now() - it.at > 5 * 60_000) return;
-      // campo preenchido pela estação (potência padrão, grid) cede ao valor que o programa mandou de fato (0.34.2)
-      const auto = new Set<string>(it.auto);
+      // campo preenchido pela estação (potência padrão, grid) cede ao valor que o programa mandou de fato (0.34.2);
+      // mas só enquanto ainda é o valor que a estação pôs: corrigido à mão, é do operador e não muda mais (0.34.3)
+      const was = it.q as unknown as Record<string, unknown>;
+      const now = cur as unknown as Record<string, unknown>;
+      const auto = new Set<string>(it.auto.filter((k) => now[k] === was[k]));
       const fill = <T extends object>(a: T, b: T, top: boolean): T => {
         const out = { ...a } as Record<string, unknown>;
         for (const [k, v] of Object.entries(b))
@@ -369,9 +372,13 @@ class AppState {
         return out as T;
       };
       const out: Qso = { ...fill(cur, q, true), extra: fill(cur.extra, q.extra, false) };
-      it.auto = [...auto] as (keyof Qso)[];
-      if (JSON.stringify(out) === JSON.stringify(cur)) return;
+      if (JSON.stringify(out) === JSON.stringify(cur)) {
+        it.auto = [...auto] as (keyof Qso)[];
+        return;
+      }
       await this.need().update(out, false);
+      // só depois de gravado: se o banco recusar, o mesmo ADIF reenviado ainda completa o QSO (0.34.3)
+      it.auto = [...auto] as (keyof Qso)[];
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
       it.q = out;
       this.behind([[cur, out]]);
@@ -419,7 +426,7 @@ class AppState {
           start,
           end: str('timeOff') || undefined,
           band: bandOf(freq) ?? '',
-          mode: str('mode').toUpperCase() || 'FT8',
+          mode: str('mode').toUpperCase(),
           freq,
           rstSent: str('reportSent') || undefined,
           rstRcvd: str('reportRcvd') || undefined,
@@ -437,6 +444,11 @@ class AppState {
     const seen = new DupIndex(this.log);
     for (let q of list) {
       if (!q.band) continue;
+      // sem modo não é um QSO completo: inventar um (FT8) ou gravar vazio estraga ADIF, diplomas e envios (0.34.3)
+      if (!q.mode) {
+        this.notify(t('{0}: QSO com {1} chegou sem o modo e não foi gravado. Registre-o à mão.', source, q.call), 'erro');
+        continue;
+      }
       q.stationCall ||= active.call || undefined;
       const st = this.stationOf(q.stationCall, active);
       if (seen.find(q)) {
@@ -469,7 +481,7 @@ class AppState {
       if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved, auto });
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
-      for (const h of this.qsoAddedHooks) h(saved);
+      this.runAddedHooks(saved);
       if (this.draft.call === q.call && this.wsjtxDraft === q.call) {
         this.clearDraft();
         this.draftCleared++;
@@ -534,14 +546,33 @@ class AppState {
   async addQso(q: Qso) {
     const saved = await this.addToLog(q);
     this.notify(t('QSO com {0} gravado', q.call));
-    for (const h of this.qsoAddedHooks) h(saved);
+    this.runAddedHooks(saved);
   }
 
   /** Grava se ainda não estiver no log; diz se gravou. */
   async addQsoIfNew(q: Qso): Promise<boolean> {
     const saved = await this.addToLog(q, true);
-    if (saved) for (const h of this.qsoAddedHooks) h(saved);
+    if (saved) this.runAddedHooks(saved);
     return !!saved;
+  }
+
+  /**
+   * O que vem depois de gravar (repasse, envio automático). O QSO já está no log: erro de uma integração vira aviso
+   * e não faz a gravação parecer que falhou, o que levaria o operador a gravar de novo (0.34.3).
+   */
+  private runAddedHooks(saved: Qso) {
+    const fail = (e: unknown) => {
+      console.error(e);
+      this.notify(t('QSO com {0} gravado, mas uma integração falhou: {1}', saved.call, e instanceof Error ? e.message : String(e)), 'erro');
+    };
+    for (const h of this.qsoAddedHooks) {
+      try {
+        const r: unknown = h(saved);
+        if (r instanceof Promise) r.catch(fail);
+      } catch (e) {
+        fail(e);
+      }
+    }
   }
 
   /** Uma gravação de cada vez: o operador e a sincronização podem mexer no mesmo QSO. */
@@ -579,7 +610,13 @@ class AppState {
     const conf = (q: Qso) => [q.lotwRcvd, q.eqslRcvd, q.extra?.QRZCOM_QSO_DOWNLOAD_STATUS].join();
     const other = (a: Qso | undefined, b: Qso) => !a || !sameContact(a, b) || (!!a.dxcc && a.dxcc !== b.dxcc && conf(a) === conf(b));
     const days = pairs.filter(([a, b]) => other(a, b)).map(([, b]) => b.start.slice(0, 10));
-    if (days.length) this.onLogBehind(days.reduce((a, b) => (b < a ? b : a)));
+    // roda depois de gravar: um erro aqui não pode fazer a gravação parecer que falhou (0.34.3)
+    if (days.length)
+      try {
+        this.onLogBehind(days.reduce((a, b) => (b < a ? b : a)));
+      } catch (e) {
+        console.error(e);
+      }
   }
 
   /** `base`: o QSO como estava ao abrir a edição; só o que mudou dali para cá é gravado. */

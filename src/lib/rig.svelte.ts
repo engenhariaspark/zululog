@@ -182,12 +182,15 @@ class RigStore {
 
   /** Estado da janela `id`. Sem status próprio, null: com duas abertas, a frequência de uma não serve para a outra (0.34.2). */
   wsjtxOf(id: string): WsjtxStatus | null {
-    return this.windows.get(id)?.status ?? null;
+    const w = this.windows.get(id);
+    // janela muda há mais que o limite: o status dela já não vale (0.34.3)
+    return w && Date.now() - w.seen <= WSJTX_GONE_MS ? (w.status ?? null) : null;
   }
 
-  /** Há outra janela do WSJT-X/JTDX além de `id` (então a frequência do rádio pode ser a dela). */
+  /** Há outra janela do WSJT-X/JTDX viva além de `id` (então a frequência do rádio pode ser a dela). */
   otherWsjtx(id: string): boolean {
-    return [...this.windows.keys()].some((k) => k !== id);
+    const now = Date.now();
+    return [...this.windows].some(([k, w]) => k !== id && now - w.seen <= WSJTX_GONE_MS);
   }
 
   /** Alguma janela deu sinal há pouco (status ou só o sinal de vida). */
@@ -237,6 +240,7 @@ class RigStore {
   /** Fechou (`id`) ou ficou mudo: fica a outra janela, se houver. */
   wsjtxGone(id?: string) {
     if (id !== undefined) this.windows.delete(id);
+    // a muda continua na tabela (se voltar, o status dela volta junto), mas wsjtxOf/otherWsjtx já não a contam (0.34.3)
     const alive = [...this.windows.values()].filter((w) => Date.now() - w.seen <= WSJTX_GONE_MS);
     if (!alive.length) this.wsjtxSeen = 0;
     const cur = this.wsjtx;

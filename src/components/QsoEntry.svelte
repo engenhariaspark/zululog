@@ -234,7 +234,7 @@
       comment: dr.comment.trim() || undefined,
       stationCall: app.station.call || undefined,
       myGrid: app.station.grid || undefined,
-      txPwr: pwr || app.station.txPwr || undefined,
+      txPwr: pwr ?? (app.station.txPwr || undefined), // 0 digitado é 0, não a potência padrão (0.34.3)
       extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...sat, ...clubs.extraFor(dr.call) },
     };
     saving = true;

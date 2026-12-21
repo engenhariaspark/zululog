@@ -112,7 +112,8 @@ class DecodeStore {
     if (!isTauri()) return;
     const { listen } = await import('@tauri-apps/api/event');
     await listen<RawDecode>('wsjtx-decode', (e) => this.add(e.payload));
-    await listen<string>('wsjtx-clear', () => this.clear());
+    // limpar uma janela não apaga as linhas da outra (0.34.3)
+    await listen<string>('wsjtx-clear', (e) => (e.payload ? this.dropWindow(e.payload) : this.clear()));
     // janela fechada: as linhas dela não respondem mais (responder iria para outra janela) (0.34.2)
     await listen<string>('wsjtx-close', (e) => this.dropWindow(e.payload));
   }
@@ -134,8 +135,10 @@ class DecodeStore {
     // da janela que decodificou: com duas abertas, cada uma está numa frequência
     const win = rig.wsjtxOf(raw.id);
     // sem status desta janela e com outra aberta, o rádio na tela pode ser o da outra: melhor sem banda que a banda errada (0.34.2)
-    const outra = !win && rig.otherWsjtx(raw.id);
-    const dial = win?.dialHz || (!outra && rig.live.connected ? rig.live.freqHz : 0);
+    // status com frequência zero ou inválida conta como sem status: não pode herdar a frequência da outra janela (0.34.3)
+    const winHz = win && Number.isFinite(win.dialHz) && win.dialHz > 0 ? win.dialHz : 0;
+    const outra = !winHz && rig.otherWsjtx(raw.id);
+    const dial = winHz || (!outra && rig.live.connected ? rig.live.freqHz : 0);
     const band = (dial ? bandOf((dial + raw.df) / 1e6) : undefined) ?? (outra ? '' : app.draft.band);
     const mode = SYMBOL[raw.mode] ?? (win?.mode || raw.mode || 'FT8').toUpperCase();
     let worth: Worth | undefined;

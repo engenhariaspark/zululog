@@ -240,7 +240,8 @@ export function clublogUpload(text: string): ClublogUpload {
  */
 export function clublogFileOutcome(st: ClublogUpload, sent: number): 'all' | 'none' | 'check' {
   const inside = st.accepted + st.duplicates;
-  if (!st.faults && inside >= sent) return 'all';
+  // conta que não fecha (mais aceitos do que enviados) não é prova de entrega: conferir (0.34.3)
+  if (!st.faults && inside === sent) return 'all';
   if (!inside && st.faults >= sent) return 'none';
   return 'check';
 }
