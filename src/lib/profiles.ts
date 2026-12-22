@@ -6,6 +6,8 @@ import type { Station } from './types';
 export interface Profile {
   id: string;
   name: string;
+  /** O nome ainda é o de fábrica (acompanha o idioma). */
+  std?: boolean;
   station: Station;
   /** Station Location do TQSL usado com este perfil (LoTW). */
   lotwLocation: string;
@@ -30,13 +32,16 @@ export function loadProfiles(raw: string | null, current: Station, lotwLocation 
     const v = JSON.parse(raw ?? 'null') as ProfileSet | null;
     if (v && Array.isArray(v.list) && v.list.length) {
       const active = v.list.some((p) => p.id === v.active) ? v.active : v.list[0].id;
-      return { active, list: v.list.map((p) => ({ ...p, name: factoryName(p.name ?? '', 'Principal'), station: { ...emptyStation, ...(p.id === active ? current : {}), ...p.station }, lotwLocation: p.lotwLocation ?? '' })) };
+      const named = v.list.map((p) => factoryName(p.name ?? '', 'Principal', p.std));
+      // sem a marca, só o primeiro pode ser o de fábrica; e nome traduzido nunca fica igual ao de outro perfil
+      const own = (i: number) => named[i].std && (v.list[i].std || i === 0) && !v.list.some((p, j) => j !== i && p.name === named[i].name);
+      return { active, list: v.list.map((p, i) => ({ ...p, name: own(i) ? named[i].name : (p.name ?? ''), std: own(i) || (named[i].std && !!p.std) || undefined, station: { ...emptyStation, ...(p.id === active ? current : {}), ...p.station }, lotwLocation: p.lotwLocation ?? '' })) };
     }
   } catch {
     /* estragado: recomeça */
   }
   const id = newId();
-  return { active: id, list: [{ id, name: t('Principal'), station: { ...current }, lotwLocation }] };
+  return { active: id, list: [{ id, name: t('Principal'), std: true, station: { ...current }, lotwLocation }] };
 }
 
 /**
@@ -72,7 +77,7 @@ export function removeProfile(s: ProfileSet, id: string): ProfileSet {
 }
 
 export function updateProfile(s: ProfileSet, id: string, ch: Partial<Omit<Profile, 'id'>>): ProfileSet {
-  return { ...s, list: s.list.map((p) => (p.id === id ? { ...p, ...ch, name: (ch.name ?? p.name).trim() || p.name } : p)) };
+  return { ...s, list: s.list.map((p) => (p.id === id ? { ...p, ...ch, name: (ch.name ?? p.name).trim() || p.name, std: (p.std && (!ch.name?.trim() || ch.name.trim() === p.name)) || undefined } : p)) };
 }
 
 /** Rótulo curto para a barra: "Portátil · PR8EP/P". */

@@ -5,6 +5,7 @@
  */
 import en from '../i18n/en.json';
 import es from '../i18n/es.json';
+import one from '../i18n/one.json';
 import { singular } from './plural';
 
 export type Lang = 'pt' | 'en' | 'es';
@@ -45,17 +46,24 @@ export function showDate(iso: string, short = false): string {
 
 export function t(key: string, ...args: unknown[]): string {
   let s = DICTS[lang]?.[key] ?? key;
-  const one = (i: number) => args[i] === 1 || args[i] === '1';
-  if (args.some((_, i) => one(i))) s = singular(s, lang, one);
+  const is1 = (i: number) => args[i] === 1 || args[i] === '1';
+  if (args.some((_, i) => is1(i))) {
+    // frase em que o singular muda mais que a palavra ao lado do número: está escrita inteira em one.json
+    const full = (one as Record<string, { arg: number } & Record<Lang, string>>)[key];
+    if (full && is1(full.arg)) s = full[lang];
+    s = singular(s, lang, is1);
+  }
   return args.length ? s.replace(/\{(\d+)\}/g, (m, i) => (Number(i) < args.length ? String(args[Number(i)]) : m)) : s;
 }
 
 /**
- * Nome de fábrica guardado no PC (memória de CW e de voz, regra de alerta, perfil): enquanto for o original, em
- * qualquer um dos idiomas, sai no idioma da tela; o que o operador escreveu fica como está.
+ * Nome de fábrica guardado no PC (memória de CW e de voz, regra de alerta, perfil). `std` diz se o nome ainda é o do
+ * programa: só ele acompanha o idioma, e sai assim que o operador escreve outro. Gravado antes de existir a marca
+ * (0.34 e anteriores, sempre em português), é de fábrica o que está igual ao original.
  */
-export function factoryName(saved: string, key: string): string {
-  return saved === key || saved === en[key as keyof typeof en] || saved === es[key as keyof typeof es] ? t(key) : saved;
+export function factoryName(saved: string, key: string, std?: boolean): { name: string; std: boolean } {
+  const own = std ?? saved === key;
+  return { name: own ? t(key) : saved, std: own };
 }
 
 export function setLang(l: Lang) {

@@ -18,7 +18,7 @@
 
   const HELP: Record<IssueKind, string> = {
     dup: t('Mesmo indicativo, banda, modo e satélite a poucos minutos do primeiro (acontece ao importar o mesmo ADIF duas vezes). De cada grupo fica o mais confirmado; na dúvida, ficam os dois.'),
-    freq: t('A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário.'),
+    freq: t('A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário. A banda que não existe (ex.: "2OM", com a letra O) também aparece aqui.'),
     future: t('A data ou a hora é depois de agora: relógio do PC errado no dia do QSO ou data digitada errada.'),
     old: t('Data vazia ou muito antiga: erro de importação.'),
     call: t('O indicativo não tem cara de indicativo (falta o número, tem espaço ou letra demais).'),

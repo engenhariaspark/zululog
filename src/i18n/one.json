@@ -1,0 +1,176 @@
+{
+ "{0} QSOs excluídos (estão na lixeira e no backup)": {
+  "arg": 0,
+  "pt": "{0} QSO excluído (está na lixeira e no backup)",
+  "en": "{0} QSO deleted (it is in the trash and in the backup)",
+  "es": "{0} QSO borrado (está en la papelera y en la copia)"
+ },
+ "{0} QSOs da rodada gravados": {
+  "arg": 0,
+  "pt": "{0} QSO da rodada gravado",
+  "en": "{0} net QSO logged",
+  "es": "{0} QSO de la rueda guardado"
+ },
+ "{0} linhas com erro continuam no texto: corrija e grave de novo.": {
+  "arg": 0,
+  "pt": "{0} linha com erro continua no texto: corrija e grave de novo.",
+  "en": "{0} line with errors is still in the text: fix it and save again.",
+  "es": "{0} línea con error sigue en el texto: corríjala y guarde de nuevo."
+ },
+ "Faltaram {0} QSOs; envie de novo depois de acertar as datas.": {
+  "arg": 0,
+  "pt": "Faltou {0} QSO; envie de novo depois de acertar a data.",
+  "en": "{0} QSO was not sent; upload again after fixing the date.",
+  "es": "Faltó {0} QSO; envíe de nuevo después de corregir la fecha."
+ },
+ "eQSL recusou {0} QSOs (continuam pendentes): {1}": {
+  "arg": 0,
+  "pt": "eQSL recusou {0} QSO (continua pendente): {1}",
+  "en": "eQSL rejected {0} QSO (still pending): {1}",
+  "es": "eQSL rechazó {0} QSO (sigue pendiente): {1}"
+ },
+ "eQSL: {0} QSOs ficaram de fora porque o QTH cadastrado no eQSL não cobre a data deles (eQSL → My Profile → datas do QTH): {1}": {
+  "arg": 0,
+  "pt": "eQSL: {0} QSO ficou de fora porque o QTH cadastrado no eQSL não cobre a data dele (eQSL → My Profile → datas do QTH): {1}",
+  "en": "eQSL: {0} QSO was left out because your eQSL QTH does not cover its date (eQSL → My Profile → QTH dates): {1}",
+  "es": "eQSL: {0} QSO quedó fuera porque el QTH de eQSL no cubre su fecha (eQSL → My Profile → fechas del QTH): {1}"
+ },
+ "eQSL: não deu para conferir {0} QSOs um a um; ficam pendentes e vão de novo no próximo envio (os que já entraram voltam como \"já estavam lá\").": {
+  "arg": 0,
+  "pt": "eQSL: não deu para conferir {0} QSO; fica pendente e vai de novo no próximo envio (se já entrou, volta como \"já estava lá\").",
+  "en": "eQSL: could not check {0} QSO; it stays pending and goes again next upload (if already in eQSL, it comes back as \"already there\").",
+  "es": "eQSL: no se pudo verificar {0} QSO; sigue pendiente y va de nuevo en el próximo envío (si ya entró, vuelve como \"ya estaba\")."
+ },
+ "{0} QSOs do banco não puderam ser lidos e ficaram de fora (números {1}). O arquivo não foi mexido; os backups guardam esses QSOs.": {
+  "arg": 0,
+  "pt": "{0} QSO do banco não pôde ser lido e ficou de fora (número {1}). O arquivo não foi mexido; os backups guardam esse QSO.",
+  "en": "{0} QSO in the database could not be read and was left out (number {1}). The file was not touched; the backups keep this QSO.",
+  "es": "No se pudo leer {0} QSO de la base y quedó fuera (número {1}). El archivo no se tocó; las copias guardan ese QSO."
+ },
+ "{0} itens da lixeira não puderam ser lidos (dado estragado no banco); os outros aparecem normalmente.": {
+  "arg": 0,
+  "pt": "{0} item da lixeira não pôde ser lido (dado estragado no banco); os outros aparecem normalmente.",
+  "en": "{0} trash item could not be read (damaged data in the database); the others are shown normally.",
+  "es": "{0} elemento de la papelera no se pudo leer (dato dañado en la base); los demás aparecen normalmente."
+ },
+ "{0} deles já foram enviados ou confirmados, e essas marcas continuam: confira depois.": {
+  "arg": 0,
+  "pt": "{0} deles já foi enviado ou confirmado, e essa marca continua: confira depois.",
+  "en": "{0} of them was already uploaded or confirmed, and that mark stays: check it afterwards.",
+  "es": "{0} de ellos ya fue enviado o confirmado, y esa marca continúa: revísela después."
+ },
+ "{0} que estavam como DATA ganharam o modo certo": {
+  "arg": 0,
+  "pt": "{0} que estava como DATA ganhou o modo certo",
+  "en": "{0} logged as DATA got the right mode",
+  "es": "{0} que estaba como DATA recibió el modo correcto"
+ },
+ "{0} que já estavam no log ganharam o satélite que o arquivo informa": {
+  "arg": 0,
+  "pt": "{0} que já estava no log ganhou o satélite que o arquivo informa",
+  "en": "{0} already in the log got the satellite given in the file",
+  "es": "{0} que ya estaba en el log recibió el satélite que indica el archivo"
+ },
+ "LoTW: {0} QSOs ficaram de fora porque nenhum certificado seu cobre a data deles: {1}": {
+  "arg": 0,
+  "pt": "LoTW: {0} QSO ficou de fora porque nenhum certificado seu cobre a data dele: {1}",
+  "en": "LoTW: {0} QSO was left out because none of your certificates covers its date: {1}",
+  "es": "LoTW: {0} QSO quedó fuera porque ningún certificado suyo cubre su fecha: {1}"
+ },
+ "LoTW: {0} QSOs entregues (os novos e os que já estavam lá).": {
+  "arg": 0,
+  "pt": "LoTW: {0} QSO entregue (novo ou que já estava lá).",
+  "en": "LoTW: {0} QSO delivered (new or already there).",
+  "es": "LoTW: {0} QSO entregado (nuevo o que ya estaba)."
+ },
+ "LoTW: o TQSL recusou {0} QSOs, que continuam pendentes: {1}": {
+  "arg": 0,
+  "pt": "LoTW: o TQSL recusou {0} QSO, que continua pendente: {1}",
+  "en": "LoTW: TQSL refused {0} QSO, which remains pending: {1}",
+  "es": "LoTW: TQSL rechazó {0} QSO, que sigue pendiente: {1}"
+ },
+ "LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}": {
+  "arg": 0,
+  "pt": "LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviado. Resposta dele: {1}",
+  "en": "LoTW: TQSL left QSOs out without saying which; {0} was not marked as sent. Its answer: {1}",
+  "es": "LoTW: TQSL dejó QSOs fuera sin decir cuáles; no marqué {0} como enviado. Su respuesta: {1}"
+ },
+ "{0} QSOs ficam de fora: são de datas que o seu certificado não cobre ({1}). O LoTW não aceita. Se são de antes, peça à ARRL um certificado com início mais antigo.": {
+  "arg": 0,
+  "pt": "{0} QSO fica de fora: é de uma data que o seu certificado não cobre ({1}). O LoTW não aceita. Se é de antes, peça à ARRL um certificado com início mais antigo.",
+  "en": "{0} QSO is left out: its date is not covered by your certificate ({1}). LoTW does not accept it. If it is earlier, ask ARRL for a certificate with an earlier start date.",
+  "es": "{0} QSO queda fuera: es de una fecha que su certificado no cubre ({1}). LoTW no lo acepta. Si es anterior, pida a la ARRL un certificado con inicio más antiguo."
+ },
+ "{0} QSOs ficam de fora: foram feitos com outro indicativo seu ({1}), e esta conta é de {2}. Para mandá-los, use a conta deles.": {
+  "arg": 0,
+  "pt": "{0} QSO fica de fora: foi feito com outro indicativo seu ({1}), e esta conta é de {2}. Para mandá-lo, use a conta dele.",
+  "en": "{0} QSO is left out: it was made with another callsign of yours ({1}), and this account belongs to {2}. To upload it, use its own account.",
+  "es": "{0} QSO queda fuera: se hizo con otro indicativo suyo ({1}), y esta cuenta es de {2}. Para enviarlo, use la cuenta de ese indicativo."
+ },
+ "Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?": {
+  "arg": 0,
+  "pt": "Há {0} linha com erro, que fica de fora. Gravar os outros {1} QSOs?",
+  "en": "There is {0} line with errors, which is left out. Log the other {1} QSOs?",
+  "es": "Hay {0} línea con error, que queda fuera. ¿Guardar los otros {1} QSOs?"
+ },
+ "Excluir {0} QSOs do log? Antes é feita uma cópia do banco na pasta de backup, mas no log eles somem.": {
+  "arg": 0,
+  "pt": "Excluir {0} QSO do log? Antes é feita uma cópia do banco na pasta de backup, mas no log ele some.",
+  "en": "Delete {0} QSO from the log? A copy of the database is made first in the backup folder, but it disappears from the log.",
+  "es": "¿Eliminar {0} QSO del log? Antes se hace una copia de la base en la carpeta de copias, pero del log desaparece."
+ },
+ "Apagar {0} QSOs repetidos e deixar o mais confirmado de cada grupo? Vão para a lixeira, e antes é feito um backup.": {
+  "arg": 0,
+  "pt": "Apagar {0} QSO repetido e deixar o mais confirmado do grupo? Vai para a lixeira, e antes é feito um backup.",
+  "en": "Delete {0} duplicate QSO and keep the most confirmed of the group? It goes to the trash, and a backup is made first.",
+  "es": "¿Borrar {0} QSO repetido y dejar el más confirmado del grupo? Va a la papelera, y antes se hace una copia de seguridad."
+ },
+ "Apagar {0} QSOs repetidos e deixar o primeiro de cada grupo? Vão para a lixeira, e antes é feito um backup.": {
+  "arg": 0,
+  "pt": "Apagar {0} QSO repetido e deixar o primeiro do grupo? Vai para a lixeira, e antes é feito um backup.",
+  "en": "Delete {0} duplicate QSO and keep the first of the group? It goes to the trash, and a backup is made first.",
+  "es": "¿Borrar {0} QSO repetido y dejar el primero del grupo? Va a la papelera, y antes se hace una copia de seguridad."
+ },
+ "Apagar de vez os {0} QSOs da lixeira? Não tem volta (só pelos backups).": {
+  "arg": 0,
+  "pt": "Apagar de vez o {0} QSO da lixeira? Não tem volta (só pelos backups).",
+  "en": "Permanently delete the {0} QSO in the trash? This cannot be undone (only from backups).",
+  "es": "¿Borrar para siempre el {0} QSO de la papelera? No se puede deshacer (solo con las copias)."
+ },
+ "{0} entraram com o modo DATA: o arquivo só diz \"digital\" (troque no Gerenciador de QSOs)": {
+  "arg": 0,
+  "pt": "{0} entrou com o modo DATA: o arquivo só diz \"digital\" (troque no Gerenciador de QSOs)",
+  "en": "{0} was added with mode DATA: the file only says \"digital\" (change it in the QSO Manager)",
+  "es": "{0} entró con el modo DATA: el archivo solo dice \"digital\" (cámbielo en el Gestor de QSOs)"
+ },
+ "{0} ficaram de fora porque um campo essencial veio cortado (tamanho errado no arquivo): {1}": {
+  "arg": 0,
+  "pt": "{0} ficou de fora porque um campo essencial veio cortado (tamanho errado no arquivo): {1}",
+  "en": "{0} was left out because an essential field was cut short (wrong length in the file): {1}",
+  "es": "{0} quedó fuera porque un campo esencial vino cortado (tamaño incorrecto en el archivo): {1}"
+ },
+ "{0} entraram sem um campo secundário, que veio cortado (frequência, país, zona…)": {
+  "arg": 0,
+  "pt": "{0} entrou sem um campo secundário, que veio cortado (frequência, país, zona…)",
+  "en": "{0} was added without a secondary field, which was cut short (frequency, country, zone…)",
+  "es": "{0} entró sin un campo secundario, que vino cortado (frecuencia, país, zona…)"
+ },
+ "{0} mudaram enquanto isso e ficaram como estão": {
+  "arg": 0,
+  "pt": "{0} mudou enquanto isso e ficou como está",
+  "en": "{0} changed in the meantime and was left as is",
+  "es": "{0} cambió mientras tanto y quedó como está"
+ },
+ "QRZ: enviando {0} QSOs, um por vez…": {
+  "arg": 0,
+  "pt": "QRZ: enviando {0} QSO…",
+  "en": "QRZ: uploading {0} QSO…",
+  "es": "QRZ: enviando {0} QSO…"
+ },
+ "QRZ: lidos {0} QSOs…": {
+  "arg": 0,
+  "pt": "QRZ: lido {0} QSO…",
+  "en": "QRZ: {0} QSO read…",
+  "es": "QRZ: {0} QSO leído…"
+ }
+}

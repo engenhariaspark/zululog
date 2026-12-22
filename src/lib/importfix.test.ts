@@ -75,10 +75,11 @@ describe('Cabrillo', () => {
 
 describe('LazyLog', () => {
   const p = (t: string, date = '2026-12-08') => parseLazy(t, { date, band: '40m', mode: 'SSB' });
-  it('data que não existe é erro e não derruba as próximas linhas', () => {
+  it('data que não existe é erro, e quem dependia dela espera a correção (0.35.1)', () => {
     const r = p('date 2026-13-01\ndate +\n1200 py2abc\ndate 31/02/2026\n');
-    expect(r.errors.map((e) => e.line)).toEqual([1, 4]);
-    expect(r.qsos[0].start).toBe('2026-12-09T12:00:00Z');
+    expect(r.errors.map((e) => e.line)).toEqual([1, 2, 3, 4]);
+    expect(r.qsos).toEqual([]);
+    expect(p('date 2026-13-01\ndate 2026-12-09\n1200 py2abc').qsos[0].start).toBe('2026-12-09T12:00:00Z');
   });
   it('sem data nenhuma avisa em vez de quebrar', () => {
     const r = p('date +\n1200 py2abc', '');

@@ -162,14 +162,29 @@ export class SqliteStore implements LogStore {
     const { default: Database } = await import('@tauri-apps/plugin-sql');
     const file = currentLogFile();
     const db = await Database.load(sqliteUrl(file));
+    try {
+      await SqliteStore.prepare(db, file);
+    } catch (e) {
+      // sem isto o arquivo recusado continuava preso pelo programa
+      await db.close().catch(() => undefined);
+      throw e;
+    }
+    return new SqliteStore(db as never);
+  }
+
+  private static async prepare(db: { execute: (q: string, b?: unknown[]) => Promise<unknown>; select: <T>(q: string, b?: unknown[]) => Promise<T> }, file: string) {
+    // só leitura até aqui embaixo: um banco que não é do ZuluLog não ganha tabela, índice nem gatilho
     if (file) {
       // não mexer num banco de outro programa (ex.: o .SQLite do Log4OM)
       const tabs = await db.select<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
       if (tabs.length && !tabs.some((x) => x.name === 'qso')) {
-        await db.close().catch(() => undefined);
         throw new Error(t('{0} não é um log do ZuluLog (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file));
       }
     }
+    // outro programa também pode ter uma tabela "qso": todo log do ZuluLog, desde a primeira versão, tem estas colunas
+    const cols = (await db.select<{ name: string }[]>("SELECT name FROM pragma_table_info('qso')")).map((x) => x.name);
+    if (cols.length && !['id', 'call', 'start', 'band', 'mode', 'data'].every((c) => cols.includes(c)))
+      throw new Error(t('{0} não é um log do ZuluLog (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file || 'zululog.db'));
     await db.execute(`CREATE TABLE IF NOT EXISTS qso (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       call TEXT NOT NULL,
@@ -255,7 +270,6 @@ export class SqliteStore implements LogStore {
     const lim = cutoffIso();
     await db.execute('DELETE FROM qso_lixeira WHERE apagado < $1', [lim]);
     await db.execute('DELETE FROM qso_hist WHERE quando < $1', [lim]);
-    return new SqliteStore(db as never);
   }
 
   skipped: number[] = [];
@@ -382,18 +396,40 @@ class BrowserStore implements LogStore {
   }
   private nextId(qs: Qso[]) {
     // como o AUTOINCREMENT do SQLite: número de QSO na lixeira não é reaproveitado
-    const tr = this.read<TrashItem>(this.key + '.lixeira');
-    return Math.max(qs.reduce((m, q) => Math.max(m, q.id ?? 0), 0), tr.reduce((m, x) => Math.max(m, x.qso.id ?? 0), 0)) + 1;
+    // nem o de um QSO apagado de vez: o histórico dele apareceria no novo
+    const ids = [...qs, ...this.read<TrashItem>(this.key + '.lixeira').map((x) => x.qso), ...this.read<HistItem>(this.key + '.hist').map((x) => x.qso)].map((q) => q.id ?? 0);
+    return ids.reduce((m, id) => Math.max(m, id), Number(localStorage.getItem(this.key + '.ultimo')) || 0) + 1;
   }
+  /** Tudo ou nada: o log, a lixeira e o histórico ficam em chaves separadas, e a gravação pode falhar no meio (espaço). */
+  private async whole<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.inside) return fn();
+    const keys = ['', '.lixeira', '.hist', '.ultimo'].map((k) => this.key + k);
+    const before = keys.map((k) => localStorage.getItem(k));
+    this.inside = true;
+    try {
+      return await fn();
+    } catch (e) {
+      // primeiro abre espaço, depois devolve: o que havia antes cabia
+      keys.forEach((k) => localStorage.removeItem(k));
+      keys.forEach((k, i) => before[i] !== null && localStorage.setItem(k, before[i]!));
+      throw e;
+    } finally {
+      this.inside = false;
+    }
+  }
+  private inside = false;
   async all() {
     return this.load().sort((a, b) => a.start.localeCompare(b.start));
   }
   async add(q: Qso) {
-    const qs = this.load();
-    const n = { ...q, id: this.nextId(qs) };
-    qs.push(n);
-    this.save(qs);
-    return n;
+    return this.whole(async () => {
+      const qs = this.load();
+      const n = { ...q, id: this.nextId(qs) };
+      localStorage.setItem(this.key + '.ultimo', String(n.id));
+      qs.push(n);
+      this.save(qs);
+      return n;
+    });
   }
   private read<T>(k: string): T[] {
     try {
@@ -406,6 +442,9 @@ class BrowserStore implements LogStore {
     localStorage.setItem(k, JSON.stringify(v));
   }
   async update(q: Qso, history = true) {
+    return this.whole(async () => this.change(q, history));
+  }
+  private change(q: Qso, history: boolean) {
     const qs = this.load();
     const old = qs.find((x) => x.id === q.id);
     if (history && old && JSON.stringify(strip(old)) !== JSON.stringify(strip(q))) {
@@ -416,12 +455,15 @@ class BrowserStore implements LogStore {
     this.save(qs.map((x) => (x.id === q.id ? q : x)));
   }
   async updateMany(list: Qso[], history = true) {
-    for (const q of list) await this.update(q, history);
+    await this.whole(async () => list.forEach((q) => this.change(q, history)));
   }
   async removeMany(ids: number[]) {
-    for (const id of ids) await this.remove(id);
+    await this.whole(async () => ids.forEach((id) => this.drop(id)));
   }
   async remove(id: number) {
+    return this.whole(async () => this.drop(id));
+  }
+  private drop(id: number) {
     const qs = this.load();
     const q = qs.find((x) => x.id === id);
     if (q) {
@@ -443,12 +485,21 @@ class BrowserStore implements LogStore {
     if (!it) return undefined;
     const qs = this.load();
     const q = id > 0 && !qs.some((x) => x.id === id) ? it.qso : { ...it.qso, id: this.nextId(qs) };
-    this.save([...qs, q]);
-    this.put(this.key + '.lixeira', tr.filter((x) => x.qso.id !== id));
-    return q;
+    return this.whole(async () => {
+      this.save([...qs, q]);
+      this.put(this.key + '.lixeira', tr.filter((x) => x.qso.id !== id));
+      return q;
+    });
   }
   async emptyTrash() {
-    this.put(this.key + '.lixeira', []);
+    // saiu de vez: o histórico sai junto, como no SQLite
+    await this.whole(async () => {
+      const log = new Set(this.load().map((q) => q.id));
+      const last = this.nextId(this.load()) - 1;
+      localStorage.setItem(this.key + '.ultimo', String(last));
+      this.put(this.key + '.lixeira', []);
+      this.put(this.key + '.hist', this.read<HistItem>(this.key + '.hist').filter((h) => log.has(h.qso.id)));
+    });
   }
   async history(id: number) {
     return this.read<HistItem>(this.key + '.hist')
@@ -457,15 +508,20 @@ class BrowserStore implements LogStore {
       .sort((a, b) => b.changedAt.localeCompare(a.changedAt));
   }
   async addMany(add: Qso[]) {
-    const qs = this.load();
-    let id = this.nextId(qs);
-    for (const q of add) qs.push({ ...q, id: id++ });
-    this.save(qs);
-    return this.all();
+    return this.whole(async () => {
+      const qs = this.load();
+      let id = this.nextId(qs);
+      for (const q of add) qs.push({ ...q, id: id++ });
+      localStorage.setItem(this.key + '.ultimo', String(id - 1));
+      this.save(qs);
+      return this.all();
+    });
   }
   async importMany(changed: Qso[], fresh: Qso[]) {
-    await this.updateMany(changed);
-    return this.addMany(fresh);
+    return this.whole(async () => {
+      await this.updateMany(changed);
+      return this.addMany(fresh);
+    });
   }
 }
 

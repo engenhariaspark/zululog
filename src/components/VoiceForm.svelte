@@ -74,7 +74,7 @@
 {#each Array(VOICE_SLOTS) as _, i (i)}
   <div class="row" class:rec={voice.recording === i}>
     <b class="mono k">F{i + 1}</b>
-    <input class="lbl" bind:value={voice.cfg.labels[i]} onchange={save} placeholder={t('nome no botão')} />
+    <input class="lbl" bind:value={voice.cfg.labels[i]} oninput={() => (voice.cfg.std[i] = false)} onchange={save} placeholder={t('nome no botão')} />
     <span class="mono dur">{voice.durs[i] ? voice.durs[i].toFixed(1) + ' s' : t('vazia')}</span>
     <button class="ghost small" class:recbtn={voice.recording === i} disabled={voice.recording !== null && voice.recording !== i} onclick={() => voice.record(i)}>
       {voice.recording === i ? '■ ' + t('Parar a gravação') : '● ' + t('Gravar')}

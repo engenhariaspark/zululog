@@ -19,7 +19,7 @@ import { pickTextFile, saveTextFile } from './fileio';
 import { printHtml } from './qslprint';
 import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
-import { bandOf, defaultRst, modeGroup, rigModeFor } from './bands';
+import { bandOf, defaultRst, knownBand, modeGroup, rigModeFor } from './bands';
 import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup } from './qrz';
 import type { SpotItem } from './spots';
@@ -411,7 +411,9 @@ class AppState {
   private async logFromWsjtx(adif: string | null, raw: Record<string, unknown> | null, source = 'WSJT-X', active = this.stationNow()) {
     const list: Qso[] = [];
     if (adif) {
-      for (const r of parseAdif(adif).records) {
+      const file = parseAdif(adif);
+      for (const x of file.refused) this.notify(t('{0}: um QSO chegou com defeito ({1}) e não foi gravado. Registre-o à mão.', source, x.what), 'erro');
+      for (const r of file.records) {
         const q = recordToQso(r);
         if (q) list.push(q);
       }
@@ -848,16 +850,32 @@ class AppState {
     await this.locked(async () => {
       await closeLogFile();
       this.store = undefined;
+      let old = '';
       try {
-        const old = await db.restore(path);
-        localStorage.setItem(RESTORED_KEY, old);
-        this.onLogBehind();
+        old = await db.restore(path);
       } catch (e) {
         this.notify(t('Não voltei o backup, e o log continua como estava: {0}', e instanceof Error ? e.message : String(e)), 'erro');
-        this.store = await openStore().catch(() => undefined);
+        // o que está na tela sai do arquivo que abriu, nunca do que estava antes
+        const s = await openStore().catch(() => undefined);
+        const log = await s?.all().catch(() => undefined);
+        this.dbOpen = !!log;
+        if (log) this.log = log;
+        this.store = log && s;
         return;
       }
-      location.reload();
+      // daqui em diante o arquivo já é outro: com o log fechado, nada do que está na tela pode ser gravado nele
+      this.dbOpen = false;
+      this.log = [];
+      const failed: string[] = [];
+      for (const step of [() => localStorage.setItem(RESTORED_KEY, old), () => this.onLogBehind()])
+        try {
+          step();
+        } catch (e) {
+          failed.push(e instanceof Error ? e.message : String(e));
+        }
+      if (!failed.length) return location.reload();
+      this.notify(t('O backup voltou, e o log de antes ficou guardado como {0}. Só não consegui anotar isso no programa ({1}). Vou recarregar.', old, failed.join('; ')), 'erro');
+      setTimeout(() => location.reload(), 6000);
     });
   }
 
@@ -884,10 +902,12 @@ class AppState {
     let badQuotes: number[] = [];
     let badZones: string[] = [];
     let unsureFreqs: string[] = [];
+    let refused: { what: string }[] = [];
+    let trimmed = 0;
     if (fmt === 'csv') ({ records, ignored, badQuotes, badZones, unsureFreqs } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
-    else records = parseAdif(f.text).records;
-    if (!records.length && !badZones.length) {
+    else ({ records, refused, trimmed } = parseAdif(f.text));
+    if (!records.length && !badZones.length && !refused.length) {
       this.notify(t('Não achei nenhum QSO em {0}. Aceito ADIF, CSV com os nomes das colunas na primeira linha, ou Cabrillo.', f.name), 'erro');
       return;
     }
@@ -946,6 +966,10 @@ class AppState {
     if (ambiguous.length)
       parts.push(t('{0} podem ser de mais de um QSO do log, e deixei o log como estava; confira à mão: {1}', ambiguous.length, few(ambiguous.map((q) => `${q.call} ${q.start.slice(0, 16).replace('T', ' ')} ${q.submode || q.mode} ${q.extra.SAT_NAME ?? ''}`.trim()))));
     if (unsureFreqs.length) parts.push(t('{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}', unsureFreqs.length, few(unsureFreqs)));
+    if (refused.length) parts.push(t('{0} ficaram de fora porque um campo essencial veio cortado (tamanho errado no arquivo): {1}', refused.length, few(refused.map((x) => x.what))));
+    if (trimmed) parts.push(t('{0} entraram sem um campo secundário, que veio cortado (frequência, país, zona…)', trimmed));
+    const oddBands = [...new Set(fresh.filter((q) => !knownBand(q.band)).map((q) => q.band))];
+    if (oddBands.length) parts.push(t('banda que não existe ({0}): corrija em Utilitários → Conferir o log', few(oddBands)));
     if (bad) parts.push(t('{0} sem indicativo, data, hora válida, banda ou modo', bad));
     if (badDates.length) parts.push(t('datas que não existem: {0}', badDates.slice(0, 5).join(', ') + (badDates.length > 5 ? '…' : '')));
     if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));
@@ -953,7 +977,7 @@ class AppState {
     if (badZones.length) parts.push(t('{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}', badZones.length, badZones.slice(0, 5).join(', ') + (badZones.length > 5 ? '…' : '')));
     if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));
     if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
-    this.notify(parts.join(' · '), fresh.length || named.length || sat.length || !(bad || badZones.length) ? 'ok' : 'erro');
+    this.notify(parts.join(' · '), fresh.length || named.length || sat.length || !(bad || badZones.length || refused.length) ? 'ok' : 'erro');
   }
 
   async exportAdif() {

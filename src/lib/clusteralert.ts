@@ -10,6 +10,8 @@ export type Group = 'PHONE' | 'CW' | 'DIGI';
 export interface AlertRule {
   id: string;
   name: string;
+  /** O nome ainda é o de fábrica (acompanha o idioma). */
+  std?: boolean;
   enabled: boolean;
   /** Indicativos separados por vírgula/espaço, com * (ex.: "PY0F*, 3Y0J"). Vazio = qualquer. */
   calls: string;
@@ -36,12 +38,12 @@ const RULE_NAMES: Record<string, string> = { 'novo-pais': 'País novo', 'banda-m
 
 /** Regras guardadas: a de fábrica que ninguém renomeou acompanha o idioma da tela. */
 export const localRules = (rules: AlertRule[]): AlertRule[] =>
-  rules.map((r) => (RULE_NAMES[r.id] ? { ...r, name: factoryName(r.name, RULE_NAMES[r.id]) } : r));
+  rules.map((r) => (RULE_NAMES[r.id] ? { ...r, ...factoryName(r.name, RULE_NAMES[r.id], r.std) } : r));
 
 export const DEFAULT_RULES: AlertRule[] = [
-  { id: 'novo-pais', name: t('País novo'), enabled: true, calls: '', levels: ['NEW_ONE'], bands: [], groups: [], sound: true, telegram: true },
-  { id: 'banda-modo', name: t('Banda ou modo novo'), enabled: true, calls: '', levels: ['NEW_BAND', 'NEW_MODE'], bands: [], groups: [], sound: true, telegram: false },
-  { id: 'vigiados', name: t('Indicativos vigiados'), enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
+  { id: 'novo-pais', name: t('País novo'), std: true, enabled: true, calls: '', levels: ['NEW_ONE'], bands: [], groups: [], sound: true, telegram: true },
+  { id: 'banda-modo', name: t('Banda ou modo novo'), std: true, enabled: true, calls: '', levels: ['NEW_BAND', 'NEW_MODE'], bands: [], groups: [], sound: true, telegram: false },
+  { id: 'vigiados', name: t('Indicativos vigiados'), std: true, enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
 ];
 
 /** Horário de silêncio (hora do PC): o alerta só entra na lista. */

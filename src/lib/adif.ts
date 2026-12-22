@@ -21,9 +21,21 @@ export interface AdifFile {
    * registro em que ele ficou curto demais (<CALL:4>K1ABC) não entra: seria outro indicativo.
    */
   bad: number;
+  /**
+   * Registros de um arquivo do operador que ficaram de fora: um campo que diz qual é o contato veio com o tamanho
+   * menor que o valor (<CALL:4>K1ABC), e o pedaço que sobra seria outro contato. `what`: o valor inteiro e o campo.
+   */
+  refused: { call: string; what: string }[];
+  /** Registros que entraram sem um campo secundário (frequência, país, zona…), que veio cortado. */
+  trimmed: number;
   /** A última marca do texto (nome em maiúsculas). */
   last: string;
 }
+
+/** Cortado, muda o contato: o registro não entra. */
+const ESSENTIAL = /^(CALL|QSO_DATE|TIME_ON|BAND|MODE|SUBMODE|STATION_CALLSIGN)$/;
+/** Cortado, vira outro valor que parece certo (DXCC 291 → 29): melhor sem ele. */
+const DROP = /^(FREQ|FREQ_RX|BAND_RX|DXCC|CQZ|ITUZ|IOTA|PROP_MODE|SAT_NAME)$/;
 
 /** Fim do valor que começa em `from`, com o tamanho contado em letras ou em bytes UTF-8 (-1 = passa do fim do texto). */
 function valueEnd(text: string, from: number, len: number, unit: 'letra' | 'byte'): number {
@@ -76,6 +88,19 @@ export function parseAdif(text: string, strict = false): AdifFile {
   let cur: AdifRecord = {};
   let bad = 0;
   let spoiled = false;
+  /** Campos essenciais cortados no registro de agora, e se algum secundário saiu. */
+  let hurt: string[] = [];
+  let dropped = false;
+  const refused: AdifFile['refused'] = [];
+  let trimmed = 0;
+  /** Fecha o registro de agora: entra, ou fica entre os recusados. */
+  const close = () => {
+    if (!strict && hurt.length) refused.push({ call: cur.CALL ?? '?', what: hurt.join(', ') });
+    else {
+      records.push(cur);
+      if (dropped) trimmed++;
+    }
+  };
   let inHeader = !text.trimStart().startsWith('<');
   /** Arquivo com texto no começo e sem <EOH>: o "cabeçalho" já era o primeiro QSO. */
   const endHeader = () => {
@@ -99,12 +124,16 @@ export function parseAdif(text: string, strict = false): AdifFile {
       if (!inHeader && !records.length) Object.assign(header, cur);
       inHeader = false;
       cur = {};
+      hurt = [];
+      dropped = false;
       continue;
     }
     if (name === 'EOR') {
       if (inHeader) endHeader();
-      if (Object.keys(cur).length && !(strict && spoiled)) records.push(cur);
+      if (Object.keys(cur).length && !(strict && spoiled)) close();
       spoiled = false;
+      hurt = [];
+      dropped = false;
       cur = {};
       continue;
     }
@@ -120,12 +149,21 @@ export function parseAdif(text: string, strict = false): AdifFile {
     }
     const value = text.slice(startData, end);
     tag.lastIndex = read = end;
+    if (!strict && wrong === 'curto') {
+      const whole = text.slice(startData).match(/^[^<]*/)![0].trim();
+      // 1200 de 120000: a hora está certa, só faltam os segundos
+      if (ESSENTIAL.test(name) && !(name === 'TIME_ON' && /^\d{4}$/.test(value) && /^\d{6}$/.test(whole))) hurt.push(`${name} ${whole.slice(0, 30)}`);
+      else if (DROP.test(name)) {
+        dropped = true;
+        continue;
+      }
+    }
     (inHeader ? header : cur)[name] = value.trim();
   }
   if (inHeader) endHeader();
-  if (cur.CALL && !strict) records.push(cur);
+  if (cur.CALL && !strict) close();
   // "<CAL" no fim: a conexão caiu no meio de uma marca
-  return { header, records, bad, cut: Object.keys(cur).length > 0 || /<[A-Za-z0-9_]*(:[^<>]*)?$/.test(text.slice(read).trimEnd()), last };
+  return { header, records, bad, refused, trimmed, cut: Object.keys(cur).length > 0 || /<[A-Za-z0-9_]*(:[^<>]*)?$/.test(text.slice(read).trimEnd()), last };
 }
 
 function adifDateTime(date?: string, time?: string): string | undefined {

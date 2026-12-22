@@ -56,7 +56,7 @@
 <div class="mems">
   {#each k.memories as m, i (i)}
     <span class="f mono">F{i + 1}</span>
-    <input class="lab" bind:value={m.label} maxlength="8" aria-label={t('Nome da memória F{0}', i + 1)} />
+    <input class="lab" bind:value={m.label} oninput={() => (m.std = false)} maxlength="8" aria-label={t('Nome da memória F{0}', i + 1)} />
     <input class="mono txt" bind:value={m.text} aria-label={t('Texto da memória F{0}', i + 1)} />
     <button class="ghost" onclick={() => (k.memories[i] = { ...DEFAULT_MEMORIES[i] })} title={t('Voltar ao padrão')}>↺</button>
   {/each}

@@ -79,14 +79,14 @@ describe('nomes de fábrica', () => {
   });
   it('memórias de CW', async () => {
     const c = await load<typeof import('./cwmacro')>('en', './cwmacro');
-    const m = c.localMemories([{}, { label: 'Troca', text: 'MEU TEXTO' }, {}, { label: 'EU' }, { label: 'Su indic' }]);
+    const m = c.localMemories([{}, { label: 'Troca', text: 'MEU TEXTO' }, {}, { label: 'EU' }, { label: 'Su indic', std: true }]);
     expect(m.map((x) => x.label)).toEqual(['CQ', 'Exchange', 'TU 73', 'EU', 'DX call', 'RST', 'AGN?', 'QRZ?']);
     expect(m[1].text).toBe('MEU TEXTO');
     for (const d of [en, es] as Record<string, string>[]) for (const k of ['Troca', 'Meu', 'Dele']) expect(d[k].length).toBeLessThanOrEqual(8);
   });
   it('alertas', async () => {
     const a = await load<typeof import('./clusteralert')>('es', './clusteralert');
-    expect(a.localRules([{ ...a.DEFAULT_RULES[0], name: 'País novo' }, { ...a.DEFAULT_RULES[1], name: 'Minha regra' }]).map((r) => r.name)).toEqual(['País nuevo', 'Minha regra']);
+    expect(a.localRules([{ ...a.DEFAULT_RULES[0], name: 'País novo' }, { ...a.DEFAULT_RULES[1], name: 'Minha regra', std: false }]).map((r) => r.name)).toEqual(['País nuevo', 'Minha regra']);
     expect(a.alertText('X', { call: 'PY0FX', freqKhz: 14025, band: '20m', mode: 'CW', spotter: 'W3LPL', comment: '' }, '')).toContain('(de W3LPL)');
   });
 });

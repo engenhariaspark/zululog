@@ -50,7 +50,7 @@
   <div class="rule" class:off={!r.enabled}>
     <div class="row">
       <input type="checkbox" bind:checked={r.enabled} title={t('Ligada')} />
-      <input class="name" bind:value={r.name} aria-label={t('Nome da regra')} />
+      <input class="name" bind:value={r.name} oninput={() => (r.std = false)} aria-label={t('Nome da regra')} />
       <label class="ck"><input type="checkbox" bind:checked={r.sound} /> {t('Som')}</label>
       <label class="ck"><input type="checkbox" bind:checked={r.telegram} /> Telegram</label>
       <button class="ghost small" onclick={() => remove(r)} title={t('Apagar a regra')}>✕</button>

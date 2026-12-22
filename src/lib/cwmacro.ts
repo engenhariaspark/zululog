@@ -3,6 +3,8 @@ import { factoryName, t } from './i18n';
 
 export interface CwMemory {
   label: string;
+  /** O nome ainda é o de fábrica (acompanha o idioma). */
+  std?: boolean;
   text: string;
 }
 
@@ -43,13 +45,14 @@ const FACTORY: CwMemory[] = [
 ];
 
 /** Memórias de fábrica, com o nome do botão no idioma da tela (o texto do CW é o mesmo em todos). */
-export const DEFAULT_MEMORIES: CwMemory[] = FACTORY.map((m) => ({ ...m, label: t(m.label) }));
+export const DEFAULT_MEMORIES: CwMemory[] = FACTORY.map((m) => ({ ...m, label: t(m.label), std: true }));
 
 /** Memórias guardadas sobre as de fábrica: nome que ninguém mudou acompanha o idioma. */
 export const localMemories = (saved: Partial<CwMemory>[]): CwMemory[] =>
   FACTORY.map((d, i) => {
     const m = { ...d, ...(saved[i] ?? {}) };
-    return { ...m, label: factoryName(m.label, d.label) };
+    const f = factoryName(m.label, d.label, m.std);
+    return { ...m, label: f.name, std: f.std };
   });
 
 /** "599" → "5NN" (números cortados, como no concurso). */

@@ -23,15 +23,23 @@
   const fresh = $derived(res.qsos.filter((q) => !isDup(q)));
 
   async function save() {
-    if (!fresh.length) return;
-    if (res.errors.length && !(await ask(t('Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?', res.errors.length, fresh.length)))) return;
-    const bad = res.errors.length;
-    // a lista inteira é de uma estação só, mesmo que o perfil mude durante a gravação
-    const st = app.stationNow();
+    if (!fresh.length || busy) return;
+    // o que se confirma é o que se grava: a tela fica travada até o fim, e só sai do texto o que estava nele agora
     busy = true;
     try {
+      await saveList(text, [...fresh], res.errors.length);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveList(src: string, list: Qso[], bad: number) {
+    if (bad && !(await ask(t('Há {0} linhas com erro, que ficam de fora. Gravar os outros {1} QSOs?', bad, list.length)))) return;
+    // a lista inteira é de uma estação só, mesmo que o perfil mude durante a gravação
+    const st = app.stationNow();
+    try {
       let n = 0;
-      for (const q of [...fresh]) {
+      for (const q of list) {
         const ok = await app.addQsoIfNew({
           ...q,
           stationCall: st.call || undefined,
@@ -45,25 +53,23 @@
       if (bad) app.notify(t('{0} QSOs gravados pelo LazyLog', n) + '. ' + t('{0} linhas com erro continuam no texto: corrija e grave de novo.', bad), 'erro');
       else {
         app.notify(t('{0} QSOs gravados pelo LazyLog', n));
-        text = '';
+        if (text === src) text = '';
       }
     } catch (e) {
       // os que já entraram saem da conta; o texto fica para tentar de novo
       app.notify(t('Não consegui gravar: {0}', e instanceof Error ? e.message : String(e)), 'erro');
-    } finally {
-      busy = false;
     }
   }
 </script>
 
 <div class="tool lazy">
   <div class="row">
-    <label>{t('Data inicial')}<input type="date" bind:value={date} /></label>
+    <label>{t('Data inicial')}<input type="date" bind:value={date} disabled={busy} /></label>
     <label
-      >{t('Banda inicial')}<select bind:value={band}>{#each BANDS as b (b.band)}<option>{b.band}</option>{/each}</select></label
+      >{t('Banda inicial')}<select bind:value={band} disabled={busy}>{#each BANDS as b (b.band)}<option>{b.band}</option>{/each}</select></label
     >
     <label
-      >{t('Modo inicial')}<select bind:value={mode}>{#each MODES as m (m.mode)}<option>{m.mode}</option>{/each}</select></label
+      >{t('Modo inicial')}<select bind:value={mode} disabled={busy}>{#each MODES as m (m.mode)}<option>{m.mode}</option>{/each}</select></label
     >
     <p class="hint grow">
       {t('Uma linha por QSO. Banda, modo, frequência, data e hora valem até mudar.')}
@@ -74,7 +80,7 @@
 
   <div class="cols">
     <!-- svelte-ignore a11y_autofocus -->
-    <textarea class="mono" bind:value={text} autofocus spellcheck="false" placeholder={'40m ssb\n1305 py2abc 57 59 @João\n07 pu8xyz\n12 lu1aaa 59 55 #GF05'}></textarea>
+    <textarea class="mono" bind:value={text} readonly={busy} autofocus spellcheck="false" placeholder={'40m ssb\n1305 py2abc 57 59 @João\n07 pu8xyz\n12 lu1aaa 59 55 #GF05'}></textarea>
     <div class="scroll">
       <table class="grid">
         <thead><tr><th>{t('Data')}</th><th>UTC</th><th>{t('Indicativo')}</th><th>{t('Banda')}</th><th>{t('Modo')}</th><th>RST</th><th>{t('Nome')}</th><th>Grid</th><th></th></tr></thead>
@@ -105,7 +111,7 @@
 
   <div class="row end">
     <span class="hint grow">{t('{0} QSOs prontos · {1} já estavam no log · {2} linhas com erro', fresh.length, res.qsos.length - fresh.length, res.errors.length)}</span>
-    <button class="ghost" onclick={() => (text = '')} disabled={!text}>{t('Limpar')}</button>
+    <button class="ghost" onclick={() => (text = '')} disabled={!text || busy}>{t('Limpar')}</button>
     <button class="primary" onclick={save} disabled={busy || !fresh.length}>{t('Gravar {0} QSOs no log', fresh.length)}</button>
   </div>
 </div>

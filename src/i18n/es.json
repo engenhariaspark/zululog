@@ -935,7 +935,6 @@
  "{0} de {1} indicativos · {2} achados · {3} QSOs completados": "{0} de {1} indicativos · {2} encontrados · {3} QSOs completados",
  "Completar os {0}": "Completar los {0}",
  "Mesmo indicativo, banda e modo a poucos minutos um do outro (acontece ao importar o mesmo ADIF duas vezes). O primeiro de cada grupo fica.": "Mismo indicativo, banda y modo a pocos minutos (pasa al importar el mismo ADIF dos veces). El primero de cada grupo queda.",
- "A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário.": "La frecuencia guardada no cae en la banda del QSO. En general la banda está bien y la frecuencia vino mal del radio, o al revés.",
  "A data é depois de hoje: relógio do PC errado no dia do QSO ou data digitada errada.": "La fecha es posterior a hoy: reloj del PC errado ese día o fecha mal escrita.",
  "Data vazia ou muito antiga: erro de importação.": "Fecha vacía o muy antigua: error de importación.",
  "O indicativo não tem cara de indicativo (falta o número, tem espaço ou letra demais).": "El indicativo no parece un indicativo (falta el número, tiene espacio o letras de más).",
@@ -2184,5 +2183,13 @@
  "FlexRadio (pelo Hamlib)": "FlexRadio (por Hamlib)",
  "Hamlib (rigctld) — qualquer rádio": "Hamlib (rigctld) — cualquier radio",
  "Estação Espacial (FM/APRS)": "Estación Espacial (FM/APRS)",
- "Es'hail-2 (geoestacionário)": "Es'hail-2 (geoestacionario)"
+ "Es'hail-2 (geoestacionário)": "Es'hail-2 (geoestacionario)",
+ "A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário. A banda que não existe (ex.: \"2OM\", com a letra O) também aparece aqui.": "La frecuencia guardada no cae en la banda del QSO. En general la banda está bien y la frecuencia vino mal del radio, o al revés. La banda que no existe (ej.: \"2OM\", con la letra O) también aparece aquí.",
+ "{0}: um QSO chegou com defeito ({1}) e não foi gravado. Registre-o à mão.": "{0}: un QSO llegó con defecto ({1}) y no se guardó. Regístrelo a mano.",
+ "{0} ficaram de fora porque um campo essencial veio cortado (tamanho errado no arquivo): {1}": "{0} quedaron fuera porque un campo esencial vino cortado (tamaño incorrecto en el archivo): {1}",
+ "{0} entraram sem um campo secundário, que veio cortado (frequência, país, zona…)": "{0} entraron sin un campo secundario, que vino cortado (frecuencia, país, zona…)",
+ "banda que não existe ({0}): corrija em Utilitários → Conferir o log": "banda que no existe ({0}): corríjala en Utilidades → Revisar el log",
+ "O backup voltou, e o log de antes ficou guardado como {0}. Só não consegui anotar isso no programa ({1}). Vou recarregar.": "La copia se restauró, y el log anterior quedó guardado como {0}. Solo no pude anotarlo en el programa ({1}). Voy a recargar.",
+ "a banda \"{0}\" não existe{1}": "la banda \"{0}\" no existe{1}",
+ "depende da linha {0}, que tem erro": "depende de la línea {0}, que tiene un error"
 }

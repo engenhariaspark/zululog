@@ -1016,7 +1016,6 @@
  "{0} de {1} indicativos · {2} achados · {3} QSOs completados": "{0} of {1} callsigns · {2} found · {3} QSOs completed",
  "Completar os {0}": "Complete the {0}",
  "Mesmo indicativo, banda e modo a poucos minutos um do outro (acontece ao importar o mesmo ADIF duas vezes). O primeiro de cada grupo fica.": "Same callsign, band and mode a few minutes apart (happens when the same ADIF is imported twice). The first of each group stays.",
- "A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário.": "The saved frequency is not in the QSO band. Usually the band is right and the frequency came wrong from the radio, or the other way round.",
  "A data é depois de hoje: relógio do PC errado no dia do QSO ou data digitada errada.": "The date is after today: wrong PC clock on the day, or a typo.",
  "Data vazia ou muito antiga: erro de importação.": "Empty or very old date: import error.",
  "O indicativo não tem cara de indicativo (falta o número, tem espaço ou letra demais).": "The callsign does not look like one (missing digit, space or too many letters).",
@@ -2184,5 +2183,13 @@
  "FlexRadio (pelo Hamlib)": "FlexRadio (through Hamlib)",
  "Hamlib (rigctld) — qualquer rádio": "Hamlib (rigctld) — any radio",
  "Estação Espacial (FM/APRS)": "Space Station (FM/APRS)",
- "Es'hail-2 (geoestacionário)": "Es'hail-2 (geostationary)"
+ "Es'hail-2 (geoestacionário)": "Es'hail-2 (geostationary)",
+ "A frequência gravada não cai na banda do QSO. Em geral a banda está certa e a frequência veio errada do rádio, ou o contrário. A banda que não existe (ex.: \"2OM\", com a letra O) também aparece aqui.": "The saved frequency is not in the QSO band. Usually the band is right and the frequency came wrong from the radio, or the other way round. A band that does not exist (e.g. \"2OM\", with the letter O) also shows up here.",
+ "{0}: um QSO chegou com defeito ({1}) e não foi gravado. Registre-o à mão.": "{0}: a QSO arrived damaged ({1}) and was not logged. Enter it by hand.",
+ "{0} ficaram de fora porque um campo essencial veio cortado (tamanho errado no arquivo): {1}": "{0} were left out because an essential field was cut short (wrong length in the file): {1}",
+ "{0} entraram sem um campo secundário, que veio cortado (frequência, país, zona…)": "{0} were added without a secondary field, which was cut short (frequency, country, zone…)",
+ "banda que não existe ({0}): corrija em Utilitários → Conferir o log": "band that does not exist ({0}): fix it in Utilities → Check the log",
+ "O backup voltou, e o log de antes ficou guardado como {0}. Só não consegui anotar isso no programa ({1}). Vou recarregar.": "The backup was restored, and the previous log was kept as {0}. I just could not save a note about it in the program ({1}). Reloading.",
+ "a banda \"{0}\" não existe{1}": "band \"{0}\" does not exist{1}",
+ "depende da linha {0}, que tem erro": "depends on line {0}, which has an error"
 }

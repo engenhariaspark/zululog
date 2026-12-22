@@ -3,7 +3,7 @@
  * futuro, indicativo ou grid inválido, fim antes do início, sem país).
  */
 import { t } from './i18n';
-import { BANDS, bandOf, fmtMhz } from './bands';
+import { BANDS, bandOf, fmtMhz, knownBand } from './bands';
 import { isGrid } from './geo';
 import { compare, ident, sameQso } from './contact';
 import { isSat } from './entity';
@@ -136,7 +136,10 @@ export function checkLog(log: Qso[], o: Partial<CheckOptions> = {}): Issue[] {
 
   for (const q of log) {
     const ts = Date.parse(q.start);
-    if (q.freq !== undefined && isFinite(q.freq) && q.freq > 0) {
+    if (!knownBand(q.band)) {
+      const b = bandOf(q.freq);
+      out.push({ kind: 'freq', qso: q, why: t('a banda "{0}" não existe{1}', q.band, b ? t(' (é {0})', b) : '') });
+    } else if (q.freq !== undefined && isFinite(q.freq) && q.freq > 0) {
       const b = bandOf(q.freq);
       if (b !== q.band && BANDS.some((x) => x.band === q.band))
         out.push({ kind: 'freq', qso: q, why: t('{0} MHz não é {1}{2}', fmtMhz(q.freq), q.band, b ? t(' (é {0})', b) : '') });

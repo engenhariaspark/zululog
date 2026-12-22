@@ -19,6 +19,8 @@ export interface VoiceSettings {
   /** espera entre o fim do áudio e soltar o PTT (ms) */
   tailMs: number;
   labels: string[];
+  /** Quais nomes ainda são os de fábrica (acompanham o idioma). */
+  std: boolean[];
 }
 
 const KEY = 'zululog.voz';
@@ -27,11 +29,15 @@ const FACTORY_LABELS = ['CQ', 'Indicativo', '59', 'TU', 'QRZ?', 'AGN', '', ''];
 const DEFAULT_LABELS = FACTORY_LABELS.map((l) => l && t(l));
 
 function load(): VoiceSettings {
-  const def: VoiceSettings = { enabled: false, ptt: 'cat', outputId: '', inputId: '', leadMs: 200, tailMs: 150, labels: DEFAULT_LABELS };
+  const def: VoiceSettings = { enabled: false, ptt: 'cat', outputId: '', inputId: '', leadMs: 200, tailMs: 150, labels: DEFAULT_LABELS, std: FACTORY_LABELS.map(() => true) };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<VoiceSettings>;
-    const labels = Array.from({ length: VOICE_SLOTS }, (_, i) => (Array.isArray(v.labels) && typeof v.labels[i] === 'string' ? factoryName(v.labels[i], FACTORY_LABELS[i]) : DEFAULT_LABELS[i]));
-    return { ...def, ...v, labels };
+    const names = FACTORY_LABELS.map((k, i) => {
+      const saved = Array.isArray(v.labels) && typeof v.labels[i] === 'string' ? v.labels[i] : k;
+      // o botão sem nome de fábrica fica com o que está nele
+      return k ? factoryName(saved, k, v.std?.[i]) : { name: saved, std: !saved };
+    });
+    return { ...def, ...v, labels: names.map((n) => n.name), std: names.map((n) => n.std) };
   } catch {
     return def;
   }
