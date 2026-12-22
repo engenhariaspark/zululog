@@ -101,6 +101,11 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - Falta: **mapa de propagação** (mapa-múndi colorido por banda), alerta para quem ainda não foi trabalhado no ano, desfazer no LazyLog, sol e lua no mapa.
 - Fora: concurso (N1MM), banco em rede, rádio por TCI.
 
+### 17. Vindo do Logger32 (22/12/2026, olhado na 4.0.307)
+- ✅ feito na 0.36.0: rádio compartilhado com o WSJT-X (o "slave port" dele), QSO na espera (o "scratchpad"), alerta por palavra no comentário do spot e o L de quem usa o LoTW nas listas.
+- Pode vir depois: esconder o próprio país/continente no FT8, escolher as colunas do log, direções prontas e correção de graus no rotor, seletor de antena por banda (com hardware), bloco de notas.
+- Fora: chamada automática no FT8, PSK/RTTY próprios (FLDigi), dois rádios.
+
 ### Fora (de propósito)
 - Log em rede (MySQL) — só se houver mais de uma estação.
 - App de celular — o usuário não tem interesse (12/12/2026).

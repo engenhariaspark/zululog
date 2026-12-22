@@ -98,6 +98,23 @@ export interface Draft {
   satMode: string;
 }
 
+/** QSO deixado pela metade para atender outra estação. */
+export interface Parked {
+  draft: Draft;
+  /** Hora em que o indicativo começou a ser digitado (ISO); vazio = não se sabe. */
+  startedAt: string;
+  auto: Record<string, string>;
+}
+
+/** Quantos QSOs cabem na espera: o mais antigo NÃO sai sozinho, o novo é que não entra. */
+export const MAX_PARKED = 6;
+
+/** Põe na espera; o mesmo indicativo de novo troca o que estava lá. undefined = cheio. */
+export function parkIn(list: Parked[], p: Parked): Parked[] | undefined {
+  const rest = list.filter((x) => x.draft.call !== p.draft.call);
+  return rest.length >= MAX_PARKED ? undefined : [...rest, p];
+}
+
 /** Campos que podem ser travados (cadeado): ficam para o próximo QSO e o rádio não muda. */
 export type LockField = 'band' | 'mode' | 'freq' | 'rxFreq' | 'txPwr' | 'comment' | 'note' | 'start' | 'end' | 'sat';
 /** Rascunho limpo para o próximo QSO, mantendo o que está travado. */

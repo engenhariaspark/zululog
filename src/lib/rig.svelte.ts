@@ -30,6 +30,9 @@ export interface RigProfile {
   pollMs: number;
   /** Transverter: soma esta frequência (kHz, pode ser negativa) à do rádio. Ex.: 144 MHz com o rádio em 28 MHz = 116000. */
   offsetKHz?: number;
+  /** Compartilhar com o WSJT-X e outros programas: o ZuluLog atende como um rigctld nesta porta. */
+  share?: boolean;
+  sharePort?: number;
 }
 
 export interface WsjtxSettings {
@@ -87,6 +90,14 @@ export interface Preset {
   rts?: boolean;
   hint: string;
 }
+
+/** Porta padrão do Hamlib (a que o WSJT-X usa em "Hamlib NET rigctl"). */
+export const SHARE_PORT = 4532;
+/** Porta digitada; vazia ou fora da faixa = a padrão. */
+export const sharePortOf = (p: Pick<RigProfile, 'sharePort'>): number => {
+  const n = Number(p.sharePort);
+  return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : SHARE_PORT;
+};
 
 /** Modelos prontos (lista por fabricante em rigmodels.ts): escolher um preenche protocolo e velocidade. */
 export const PRESETS: Preset[] = MODELS;
@@ -267,6 +278,13 @@ class RigStore {
     return !!k && k !== 'wsjtx' && k !== 'rigctld';
   }
 
+  /** O rádio em uso está compartilhado: o WSJT-X fala com ele pelo ZuluLog, e a porta não pode ser solta. */
+  get shared(): boolean {
+    return this.usesPort && !!this.active?.share;
+  }
+  /** Programas ligados no rádio compartilhado, ou por que a porta não abriu. */
+  shareState = $state<{ clients: number; error: string | null }>({ clients: 0, error: null });
+
   /** Estado que chega do CAT. */
   catState(s: RigLive) {
     if (!this.active || this.active.kind === 'wsjtx') return;
@@ -280,7 +298,8 @@ class RigStore {
 
   /** De tempos em tempos: o CAT sumiu com o WSJT-X aberto, ou o WSJT-X fechou? */
   async checkStandby() {
-    if (!this.active || this.active.kind === 'wsjtx' || this.tested) return;
+    // compartilhado: soltar a porta desligaria o próprio WSJT-X
+    if (!this.active || this.active.kind === 'wsjtx' || this.tested || this.shared) return;
     const now = Date.now();
     // aberto = deu sinal, mesmo que só o sinal de vida (sem status ainda): assim o fechamento também é notado (0.34.2)
     const open = !!this.wsjtx || this.wsjtxPresent(now);
@@ -300,7 +319,7 @@ class RigStore {
 
   /** Solta a porta COM para o WSJT-X e segue a frequência dele; volta ao CAT quando ele fechar. */
   async releasePort() {
-    if (this.usesPort) await this.enterStandby('manual');
+    if (this.usesPort && !this.shared) await this.enterStandby('manual');
   }
 
   private async enterStandby(s: Standby) {
@@ -329,6 +348,7 @@ class RigStore {
     if (!isTauri()) return;
     const { listen } = await import('./native');
     await listen<RigLive>('rig-state', (e) => this.catState(e.payload));
+    await listen<{ clients: number; error: string | null }>('rig-share', (e) => (this.shareState = e.payload));
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
       this.wsjtxStatus(e.payload);
     });
@@ -368,12 +388,13 @@ class RigStore {
     await invoke('rig_disconnect');
     if (job !== this.catJob) return;
     this.live = { connected: false, freqHz: 0, mode: '', error: null };
+    this.shareState = { clients: 0, error: null };
     const p = this.active;
     if (!p) return;
     // perfil WSJT-X: o núcleo só repete o status quando ele muda; usa o que já chegou em vez de esperar (0.34.2)
     if (p.kind === 'wsjtx') return this.showWsjtx(this.latestWsjtx());
     try {
-      await invoke('rig_connect', { config: { ...$state.snapshot(p) } });
+      await invoke('rig_connect', { config: { ...$state.snapshot(p), share: this.shared, sharePort: sharePortOf(p) } });
     } catch (e) {
       this.live = { ...this.live, error: String(e) };
     }
@@ -448,7 +469,7 @@ class RigStore {
     this.tested = true;
     const { invoke } = await import('./native');
     try {
-      const r = await invoke<RigLive>('rig_test', { config: { ...$state.snapshot(p) } });
+      const r = await invoke<RigLive>('rig_test', { config: { ...$state.snapshot(p), share: false, sharePort: sharePortOf(p) } });
       return { ok: true, freqHz: r.freqHz, mode: r.mode };
     } catch (e) {
       return { ok: false, error: String(e) };

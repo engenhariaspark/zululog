@@ -15,6 +15,8 @@ export interface AlertRule {
   enabled: boolean;
   /** Indicativos separados por vírgula/espaço, com * (ex.: "PY0F*, 3Y0J"). Vazio = qualquer. */
   calls: string;
+  /** Palavras no comentário do spot, separadas por vírgula, com * (ex.: "IOTA, POTA, SA-*"). Vazio = qualquer. */
+  words?: string;
   /** O que o spot vale para o log. Vazio = qualquer. */
   levels: Level[];
   /** Bandas ("20m"…). Vazio = todas. */
@@ -80,10 +82,28 @@ export function callMatches(list: string, call: string): boolean {
   });
 }
 
+/**
+ * "IOTA, POTA, SA-*" contra o comentário do spot. Vale a palavra inteira (SOTA não bate em "MINNESOTA"),
+ * sem diferença de maiúscula nem de acento; a vírgula separa, então "5 W" é uma expressão só.
+ */
+export function commentMatches(list: string | undefined, comment: string | undefined): boolean {
+  const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const pats = norm(list ?? '').split(/[,;]/).map((p) => p.trim()).filter((p) => /[^*?\s]/.test(p));
+  if (!pats.length) return true;
+  const text = norm(comment ?? '');
+  return pats.some((p) => {
+    const re = p.replace(/[.+^${}()|[\]\\/-]/g, '\\$&').replace(/\*/g, '[A-Z0-9/-]*').replace(/\?/g, '[A-Z0-9]');
+    return new RegExp(`(?<![A-Z0-9])${re}(?![A-Z0-9])`).test(text);
+  });
+}
+
+type RuleSpot = Pick<SpotItem, 'call' | 'band' | 'mode'> & { comment?: string };
+
 /** O spot dispara a regra? `alert` = o que ele vale (undefined = país desconhecido). */
-export function ruleMatches(r: AlertRule, s: Pick<SpotItem, 'call' | 'band' | 'mode'>, alert: Alert | undefined): boolean {
+export function ruleMatches(r: AlertRule, s: RuleSpot, alert: Alert | undefined): boolean {
   if (!r.enabled) return false;
   if (!callMatches(r.calls, s.call)) return false;
+  if (!commentMatches(r.words, s.comment)) return false;
   if (r.bands.length && !r.bands.includes(s.band)) return false;
   if (r.groups.length && !r.groups.includes(modeGroup(s.mode))) return false;
   if (!r.levels.length || r.levels.includes('ANY')) return true;
@@ -97,7 +117,7 @@ export function ruleMatches(r: AlertRule, s: Pick<SpotItem, 'call' | 'band' | 'm
  * O alerta de um spot: junta todas as regras que bateram (toca se uma toca, vai ao Telegram se uma
  * manda). Um vigiado que também é banda nova não pode perder o Telegram por causa da ordem das regras.
  */
-export function combineRules(rules: AlertRule[], s: Pick<SpotItem, 'call' | 'band' | 'mode'>, alert: Alert | undefined): Pick<AlertRule, 'name' | 'sound' | 'telegram'> | undefined {
+export function combineRules(rules: AlertRule[], s: RuleSpot, alert: Alert | undefined): Pick<AlertRule, 'name' | 'sound' | 'telegram'> | undefined {
   const hit = rules.filter((r) => ruleMatches(r, s, alert));
   if (!hit.length) return undefined;
   return { name: hit.map((r) => r.name).join(' + '), sound: hit.some((r) => r.sound), telegram: hit.some((r) => r.telegram) };

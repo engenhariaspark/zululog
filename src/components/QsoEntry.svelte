@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
-  import { bandConflict, endIso, entryExtra, mhzText, parseUtc, typedMhz, typedPower } from '../lib/qsoentry';
+  import { bandConflict, endIso, entryExtra, mhzText, MAX_PARKED, parseUtc, typedMhz, typedPower } from '../lib/qsoentry';
   import { completeFromLookup } from '../lib/bulkfill';
   import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
@@ -258,6 +258,10 @@
 
   function clear() {
     app.clearDraft();
+    fresh();
+  }
+  /** Depois de limpar: RX Freq do rádio, RST padrão e o foco no indicativo. */
+  function fresh() {
     rxFromRig();
     app.draft.rstSent = defaultRst(app.draft.mode);
     app.draft.rstRcvd = defaultRst(app.draft.mode);
@@ -266,7 +270,31 @@
     callEl?.focus();
   }
 
+  /** Põe o QSO na espera (atender outra estação) e deixa a entrada limpa. */
+  function park() {
+    if (!app.draft.call) return;
+    if (!app.park(startedAt?.toISOString() ?? '')) {
+      error = t('Já há {0} QSOs na espera: grave ou apague um deles.', MAX_PARKED);
+      return;
+    }
+    fresh();
+  }
+  function unpark(call: string) {
+    const at = app.unpark(call, startedAt?.toISOString() ?? '');
+    if (at === undefined) return;
+    startedAt = at ? new Date(at) : null;
+    error = '';
+    callEl?.focus();
+  }
+
   function onKey(e: KeyboardEvent) {
+    // Alt+G: guarda o QSO na espera; com a entrada vazia, traz o último de volta
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'g') {
+      e.preventDefault();
+      if (app.draft.call) park();
+      else if (app.parked.length) unpark(app.parked[app.parked.length - 1].draft.call);
+      return;
+    }
     // Enter com o foco num botão é o clique dele (Limpar, cadeado…), não "gravar"
     if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
@@ -293,6 +321,21 @@
   >{app.locks[f] ? '🔒' : '🔓'}</button>
 {/snippet}
 
+{#snippet waiting()}
+  {#if app.parked.length}
+    <div class="parked" role="group" aria-label={t('QSOs na espera')}>
+      <span class="k">{t('Na espera')}</span>
+      {#each app.parked as p (p.draft.call)}
+        <span class="pk">
+          <button type="button" class="go" onclick={() => unpark(p.draft.call)} title={t('Voltar para este QSO (o que está sendo digitado vai para a espera)')}
+            ><b class="mono">{p.draft.call}</b> {p.draft.band} {p.draft.mode}{p.startedAt ? ` ${p.startedAt.slice(11, 16)}Z` : ''}</button
+          ><button type="button" class="rm" onclick={() => app.dropParked(p.draft.call)} title={t('Apagar da espera')} aria-label={t('Apagar {0} da espera', p.draft.call)}>✕</button>
+        </span>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 {#if variant === 'classica'}
 <section class="cl-entry" class:compact={app.compact} onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
@@ -313,10 +356,13 @@
     <span class="acts">
       {#if dupe}<span class="dupe" title={t('Já tem QSO com ele hoje nesta banda e modo')}>!</span>{/if}
       <button class="ghost small" onclick={() => app.toggleCompact()} title={app.compact ? t('Mostrar todos os campos') : t('Entrada compacta: só o essencial')}>{app.compact ? t('Completa') : t('Compacta')}</button>
+      <button class="ghost hold" onclick={park} disabled={!app.draft.call} title={t('Deixar este QSO na espera e atender outro (Alt+G)')} aria-label={t('Espera')}
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg></button>
       <button class="ghost" onclick={clear} title="Esc">{t('Limpar')}</button>
       <button class="primary" onclick={save} title="Enter">{t('Gravar')}</button>
     </span>
   </div>
+  {@render waiting()}
   <div class="cl-grid">
     <span class="k">{t('Nome')}</span><input bind:value={app.draft.name} placeholder={t('Nome do operador')} />
     <span class="k full">{t('Grid')}</span><input class="mono grid full" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" />
@@ -453,7 +499,9 @@
 
     {#if error}<div class="error">{error}</div>{/if}
 
+    {@render waiting()}
     <div class="actions">
+      <button class="ghost" onclick={park} disabled={!app.draft.call} title={t('Deixar este QSO na espera e atender outro (Alt+G)')}>{t('Espera')}</button>
       <button class="ghost" onclick={clear}>{t('Limpar')}</button>
       <button class="primary" onclick={save}>{t('Gravar QSO')}</button>
     </div>
@@ -471,13 +519,14 @@
   }
   .cl-row {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
   }
   .cl-call {
     /* largura de um indicativo longo (PY2ABC/MM), não da linha toda */
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     width: 14ch;
+    min-width: 9.5ch;
     font-size: 22px;
     font-weight: 800;
     letter-spacing: 0.05em;
@@ -495,7 +544,32 @@
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    width: 72px;
+    flex: none;
+    width: 64px;
+  }
+  .parked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    align-items: center;
+  }
+  .pk {
+    display: inline-flex;
+    border: 1px solid #f59e0b88;
+    border-radius: 4px;
+    background: #f59e0b22;
+    overflow: hidden;
+  }
+  .pk button {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 2px 7px;
+    font-size: 12px;
+  }
+  .pk .rm {
+    border-left: 1px solid #f59e0b55;
+    color: var(--muted);
   }
   .cl-grid {
     display: grid;
@@ -576,7 +650,20 @@
     align-items: center;
   }
   .acts button {
-    padding: 3px 12px;
+    padding: 3px 9px;
+    white-space: nowrap;
+  }
+  .acts .hold {
+    padding: 3px 5px;
+  }
+  .hold svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
   }
   .dupe {
     width: 24px;

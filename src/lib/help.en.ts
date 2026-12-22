@@ -33,6 +33,7 @@ export const HELP_EN: Record<string, HelpText> = {
 <tr><td>${k('Esc')}</td><td>clears the QSO being typed / closes windows</td></tr>
 <tr><td>${k('F1')}–${k('F5')}</td><td>top panels (Stats, Info, Awards, My station, Extended)</td></tr>
 <tr><td>${k('F6')}–${k('F12')}</td><td>bottom tabs (Main, Recent, Cluster, Propagation, Worked before, Weather, FT8 Alerts)</td></tr>
+<tr><td>${k('Alt')}+${k('G')}</td><td>puts the QSO on hold; with an empty entry, brings the last one back</td></tr>
 <tr><td>${k('Ctrl')}+${k('R')}</td><td>turns the rotator to the callsign's short path</td></tr>
 <tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>long path</td></tr>
 <tr><td>${k('Ctrl')}+${k('F1')}…${k('F8')}</td><td>CW memories (Esc stops; Ctrl+PgUp/PgDn changes the speed)</td></tr>
@@ -44,7 +45,8 @@ export const HELP_EN: Record<string, HelpText> = {
 <p>Date and time left blank = <b>now (UTC)</b>. To enter an old QSO, fill in the date (YYYY-MM-DD) and time (HHMM).</p>
 <p>With the radio connected through CAT, band, frequency and mode follow the radio. Without a radio, choose them by hand.</p>
 <p>To correct a QSO, double-click it in the list.</p>
-<p><b>Padlock</b> 🔒 next to a field: the value stays for the next QSO (e.g. the comment "POTA"), and locked Band/Mode/Freq do not follow the radio. Empty <b>End</b> = the time you log it. <b>RX Freq</b> = receive frequency (split and satellite; in split it fills in by itself). The <b>Compact</b> button leaves only the essentials.</p>`,
+<p><b>Padlock</b> 🔒 next to a field: the value stays for the next QSO (e.g. the comment "POTA"), and locked Band/Mode/Freq do not follow the radio. Empty <b>End</b> = the time you log it. <b>RX Freq</b> = receive frequency (split and satellite; in split it fills in by itself). The <b>Compact</b> button leaves only the essentials.</p>
+<p><b>Hold</b>: did another station call in the middle of a QSO? <b>Hold</b> (${k('Alt')}+${k('G')}) keeps what you have typed, with the start time, and clears the entry. Click the stored callsign to go back; whatever is being typed takes its place. It holds up to 6, and they are gone when you close the program.</p>`,
   },
   adif: {
     title: 'Importing and exporting ADIF',
@@ -83,6 +85,10 @@ export const HELP_EN: Record<string, HelpText> = {
 <p>With <b>split</b> on at the radio, a second display (TX, in red) shows the transmit frequency.</p>
 <p>A COM port can only be used by one program at a time. With WSJT-X open and CAT not answering, ZuluLog <b>follows the WSJT-X frequency by itself</b> and stops trying to open the port; when WSJT-X closes, it goes back to CAT in about 10 seconds. For that, turn on UDP in WSJT-X (WSJT-X tab).</p>
 <p>If ZuluLog already had the radio when you opened WSJT-X, click <b>Release CAT for WSJT-X</b> in the footer and then Retry in WSJT-X. While the frequency comes from WSJT-X, clicking a spot does not tune the radio.</p>
+<p><b>Sharing the radio</b> avoids that swap: check <b>Share the radio with WSJT-X and other programs</b> and save. ZuluLog keeps the COM port and WSJT-X uses the radio through it, both at the same time. In WSJT-X or JTDX, under <b>Settings → Radio</b>:</p>
+<ul><li><b>Rig</b>: Hamlib NET rigctl · <b>Network Server</b>: <code>127.0.0.1:4532</code></li>
+<li><b>PTT Method</b>: CAT · <b>Mode</b>: Data/Pkt · <b>Split Operation</b>: Fake It</li></ul>
+<p>Click <b>Test CAT</b>: it must turn green. Open ZuluLog before WSJT-X; if you close ZuluLog, WSJT-X loses the radio. The footer shows <b>Shared radio</b> and how many programs are connected. The WSJT-X "Rig" split does not work this way, and with the radio in split it reports an error: turn split off on the radio. Only programs on this computer can connect.</p>
 <p>If you only use WSJT-X, you can choose the radio <b>From WSJT-X / JTDX frequency</b>.</p>`,
   },
   wsjtx: {
@@ -142,7 +148,7 @@ export const HELP_EN: Record<string, HelpText> = {
 <p>Spots are colored according to your log: <b>new country</b>, <b>new band</b>, <b>new mode</b> or already confirmed. Click a spot to put callsign, band and mode in the QSO; with CAT, the radio goes to the frequency and changes mode (SSB becomes LSB below 10 MHz and USB above; CW becomes CW; FT8, FT4, RTTY and other digital modes become DATA-U). You can turn off the mode change in <b>Settings → Radio</b>.</p>
 <p><b>Filters:</b> the <b>Filters</b> button hides CW, phone or digital, removes FT8/FT4, hides stations already in your log on that band and in that type of mode, searches for part of a callsign (or with * and ?) and shows only spots from one <b>direction</b>, 30° to each side. With the rotator connected, choose <i>Where the antenna points</i>. The direction is that of the spot's country and needs the station grid. The filters apply to the list and to the band map; alerts still see everything.</p>
 <p><b>Super Cluster:</b> on the same screen, check other sources (for example the <b>RBN</b>) to connect as well. The same spot from two sources becomes one, and the source appears on a tag. Since the RBN sends many spots, leave the option to <i>keep only spots that matter</i> checked.</p>
-<p><b>Alerts:</b> the rules are in <b>Settings → Alerts</b> (new country, new band/mode, watched callsigns with * and ?, bands and modes). When a spot matches, it beeps, ZuluLog flashes on the taskbar and the spot goes into the 🔔 list in the cluster panel. Each rule can also send to Telegram (bot token and chat id; there is a test button). During <b>quiet hours</b> alerts do not sound, do not flash and do not go to Telegram: they only go into the list.</p>`,
+<p><b>Alerts:</b> the rules are in <b>Settings → Alerts</b> (new country, new band/mode, watched callsigns with * and ?, words in the spot comment, bands and modes). To be told about all IOTA or POTA activity, create a rule with the words <code>IOTA, POTA</code> and, under Worth, <b>Any</b>: whole words count, commas separate and * completes (<code>SA-*</code>). When a spot matches, it beeps, ZuluLog flashes on the taskbar and the spot goes into the 🔔 list in the cluster panel. Each rule can also send to Telegram (bot token and chat id; there is a test button). During <b>quiet hours</b> alerts do not sound, do not flash and do not go to Telegram: they only go into the list.</p>`,
   },
   memorias: {
     title: 'Frequency memories',
@@ -231,6 +237,7 @@ export const HELP_EN: Record<string, HelpText> = {
   lotwatividade: {
     title: 'Who uses LoTW',
     body: `<p>In <b>QSL Manager → Summary</b>, <b>Download the ARRL list</b> gets the date of each callsign's last upload to LoTW (about 240 thousand). After that the list updates itself every 7 days.</p>
+<p>With the list downloaded, a green <b>L</b> appears in the cluster, on the band map and in FT8 Alerts next to stations that uploaded their log in the last 3 months (yellow: 3 to 12 months).</p>
 <p>The callsign card shows a badge: <b>green</b> = uploaded in the last 3 months (worth waiting for the confirmation), <b>yellow</b> = 3 to 12 months, <b>red</b> = inactive for more than 1 year, <b>gray</b> = does not use LoTW (send a card or eQSL). The summary counts how many unconfirmed QSOs fall into each case.</p>`,
   },
   lazylog: {

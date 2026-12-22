@@ -11,6 +11,8 @@
 //! para a tela. Se o rádio cai, tenta de novo sozinho.
 
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use crate::rigshare::{run_server, Net, Shared};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -52,6 +54,11 @@ pub struct RigConfig {
     pub rts: bool,
     #[serde(default = "default_poll")]
     pub poll_ms: u64,
+    /// Compartilhar o rádio com outros programas (servidor rigctld, ver rigshare.rs).
+    #[serde(default)]
+    pub share: bool,
+    #[serde(default = "default_tcp")]
+    pub share_port: u16,
 }
 
 fn default_baud() -> u32 {
@@ -1022,7 +1029,9 @@ fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
 
 // ---------------------------------------------------------------- laço e comandos
 
-enum Cmd {
+pub(crate) enum Cmd {
+    /// Pedido de outro programa (rádio compartilhado): responde quando termina.
+    Net(Net),
     SetFreq(u64),
     SetMode(String),
     /// CW pelo rádio: `line` vazio = texto pelo CAT; "dtr"/"rts" = chaveia a linha da porta do CAT.
@@ -1031,6 +1040,9 @@ enum Cmd {
     /// PTT: `line` "cat", "dtr" ou "rts".
     Ptt { on: bool, line: String },
 }
+
+/// Avisos para a tela (evento, dados). Assim o laço roda também nos testes, sem janela.
+type Events<'a> = &'a (dyn Fn(&str, Value) + Send + Sync);
 
 /// Divide o CW em pedaços que o rádio aceita por vez, sem cortar palavra. Cada pedaço vai com um
 /// espaço no fim, que também conta no limite do rádio.
@@ -1062,6 +1074,13 @@ fn drop_stale(rx: &Receiver<Cmd>) -> (Option<String>, bool) {
         match cmd {
             Cmd::Ptt { on: false, line } => release = Some(line),
             Cmd::SendCw { .. } => cw = true,
+            // de outro programa: sem resposta ele recebe erro; soltar o PTT vale
+            Cmd::Net(n) => {
+                if let Cmd::Ptt { on: false, line } = *n.cmd {
+                    release = Some(line);
+                    let _ = n.done.send(Ok(()));
+                }
+            }
             _ => {}
         }
     }
@@ -1070,10 +1089,10 @@ fn drop_stale(rx: &Receiver<Cmd>) -> (Option<String>, bool) {
 
 /// Toca o CW pelo rádio, no laço do CAT (que tem a porta aberta). Para com StopCw.
 /// O que chega enquanto toca (outra mensagem, frequência, PTT) vai para `later`: antes se perdia.
-fn rig_cw(app: &AppHandle, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &AtomicBool, later: &mut VecDeque<Cmd>, text: &str, wpm: u32, line: &str) {
+fn rig_cw(ev: Events, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &AtomicBool, later: &mut VecDeque<Cmd>, text: &str, wpm: u32, line: &str) {
     use crate::keyer::{duration_ms, play, KeyerState};
     let emit = |busy: bool, error: Option<String>| {
-        let _ = app.emit("keyer-state", KeyerState { connected: true, busy, wpm, version: 0, error });
+        ev("keyer-state", json!(KeyerState { connected: true, busy, wpm, version: 0, error }));
     };
     emit(true, None);
     let mut stopped = false;
@@ -1137,6 +1156,7 @@ struct Running {
     live: Arc<AtomicBool>,
     tx: Sender<Cmd>,
     join: Option<JoinHandle<()>>,
+    server: Option<JoinHandle<()>>,
 }
 
 impl Running {
@@ -1160,12 +1180,53 @@ fn set_ptt(rig: &mut Box<dyn Rig>, line: &str, on: bool) -> Result<(), String> {
     }
 }
 
-fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicBool>, rx: Receiver<Cmd>) {
+/// Troca a frequência ou o modo e conta ao servidor o que o rádio passou a mostrar: o outro programa
+/// pergunta logo em seguida, e a leitura de antes diria o valor velho.
+fn set_and_check(rig: &mut Box<dyn Rig>, cmd: &Cmd, sh: &Shared) -> Result<(), String> {
+    let want = match cmd {
+        Cmd::SetFreq(hz) => {
+            rig.set_freq(*hz)?;
+            Some(*hz)
+        }
+        Cmd::SetMode(m) => {
+            rig.set_mode(m)?;
+            None
+        }
+        _ => return Ok(()),
+    };
+    let mut st = sh.state.lock().unwrap().clone();
+    if st.rx_vfo == "B" {
+        // a leitura simples é a do VFO A: fica o pedido até a próxima volta do laço
+        match cmd {
+            Cmd::SetFreq(hz) => st.freq_hz = *hz,
+            Cmd::SetMode(m) => st.mode = m.clone(),
+            _ => {}
+        }
+    } else {
+        for last in [false, true] {
+            if let Ok((hz, mode)) = rig.read() {
+                (st.freq_hz, st.mode) = (hz, mode);
+                // rádio que ainda não trocou: lê mais uma vez. Se arredondou, vale o que ele diz
+                if last || want.is_none_or(|w| w == hz) {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
+    sh.set(&st);
+    Ok(())
+}
+
+fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicBool>, rx: Receiver<Cmd>, sh: Arc<Shared>) {
     let mut last = RigState::default();
     let mut last_emit = Instant::now() - Duration::from_secs(10);
     let mut emit = |st: RigState, force: bool| {
+        if st.connected && st.freq_hz > 0 {
+            sh.set(&st);
+        }
         if force || st != last || last_emit.elapsed() > Duration::from_secs(5) {
-            let _ = app.emit("rig-state", &st);
+            ev("rig-state", json!(st));
             last = st;
             last_emit = Instant::now();
         }
@@ -1196,11 +1257,27 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<Ato
                 release = line.or(release);
                 if cw {
                     let error = Some(msg!("o rádio não está respondendo pelo CAT"));
-                    let _ = app.emit("keyer-state", crate::keyer::KeyerState { connected: true, busy: false, wpm: 0, version: 0, error });
+                    ev("keyer-state", json!(crate::keyer::KeyerState { connected: true, busy: false, wpm: 0, version: 0, error }));
                 }
             }
             while let Some(cmd) = later.pop_front().or_else(|| rx.try_recv().ok()) {
+                // de outro programa: faz e responde, sem aviso de erro na tela
+                let (cmd, done) = match cmd {
+                    Cmd::Net(n) => {
+                        let off = matches!(*n.cmd, Cmd::Ptt { on: false, .. });
+                        if n.gone.load(Ordering::Relaxed) && !off {
+                            continue;
+                        }
+                        if !matches!(*n.cmd, Cmd::Ptt { .. }) {
+                            let _ = n.done.send(set_and_check(&mut rig, &n.cmd, &sh));
+                            continue;
+                        }
+                        (*n.cmd, Some(n.done))
+                    }
+                    c => (c, None),
+                };
                 match cmd {
+                    Cmd::Net(_) => {}
                     Cmd::SetFreq(hz) => {
                         if let Err(e) = rig.set_freq(hz) {
                             emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
@@ -1211,7 +1288,7 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<Ato
                             emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
                         }
                     }
-                    Cmd::SendCw { text, wpm, line } => rig_cw(&app, &mut rig, &rx, &stop, &mut later, &text, wpm, &line),
+                    Cmd::SendCw { text, wpm, line } => rig_cw(ev, &mut rig, &rx, &stop, &mut later, &text, wpm, &line),
                     Cmd::StopCw => {
                         let _ = rig.stop_cw();
                     }
@@ -1220,8 +1297,12 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<Ato
                         // se falhou ao soltar, tenta de novo na saída
                         if on || r.is_ok() {
                             keyed = on.then_some(line);
+                            sh.ptt.store(on && r.is_ok(), Ordering::Relaxed);
                         }
-                        let _ = app.emit("rig-ptt", PttState { on: on && r.is_ok(), error: r.err() });
+                        if let Some(d) = done {
+                            let _ = d.send(r.clone());
+                        }
+                        ev("rig-ptt", json!(PttState { on: on && r.is_ok(), error: r.err() }));
                     }
                 }
             }
@@ -1237,7 +1318,7 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<Ato
                             Ok(v) => {
                                 vfo_fails = 0;
                                 emit(v.into_state(mode), false);
-                                sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
+                                wait_cmd(&rx, &mut later, &stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
                                 continue;
                             }
                             Err(_) => {
@@ -1265,23 +1346,40 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<Ato
                     }
                 }
             }
-            sleep_until_stop(&stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
+            wait_cmd(&rx, &mut later, &stop, Duration::from_millis(cfg.poll_ms.clamp(200, 5000)));
         }
         live.store(false, Ordering::Relaxed);
+        sh.ptt.store(false, Ordering::Relaxed);
         while let Some(cmd) = later.pop_front().or_else(|| rx.try_recv().ok()) {
+            let cmd = if let Cmd::Net(n) = cmd { *n.cmd } else { cmd };
             if let Cmd::Ptt { on: false, line } = cmd {
                 keyed = Some(line);
             }
         }
         if let Some(line) = keyed {
             let _ = set_ptt(&mut rig, &line, false);
-            let _ = app.emit("rig-ptt", PttState { on: false, error: None });
+            ev("rig-ptt", json!(PttState { on: false, error: None }));
             release = Some(line);
         }
         drop(rig);
         sleep_until_stop(&stop, Duration::from_secs(2));
     }
-    let _ = app.emit("rig-state", RigState::default());
+    ev("rig-state", json!(RigState::default()));
+}
+
+/// Espera a hora da próxima leitura, mas acorda assim que chega um comando: o PTT do WSJT-X e o clique
+/// num spot não esperam o intervalo inteiro.
+fn wait_cmd(rx: &Receiver<Cmd>, later: &mut VecDeque<Cmd>, stop: &AtomicBool, d: Duration) {
+    let end = Instant::now() + d;
+    while !stop.load(Ordering::Relaxed) && later.is_empty() {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return;
+        }
+        if let Ok(c) = rx.recv_timeout(left.min(Duration::from_millis(50))) {
+            later.push_back(c);
+        }
+    }
 }
 
 fn sleep_until_stop(stop: &AtomicBool, d: Duration) {
@@ -1296,6 +1394,9 @@ pub(crate) fn stop_running(mgr: &RigManager) {
     if let Some(mut r) = old {
         r.stop.store(true, Ordering::Relaxed);
         if let Some(j) = r.join.take() {
+            let _ = j.join();
+        }
+        if let Some(j) = r.server.take() {
             let _ = j.join();
         }
     }
@@ -1368,11 +1469,27 @@ pub fn rig_connect(app: AppHandle, mgr: State<'_, RigManager>, config: RigConfig
     let s2 = stop.clone();
     let live = Arc::new(AtomicBool::new(false));
     let l2 = live.clone();
+    let shared = Arc::new(Shared::default());
+    // o rigctld já é um servidor que os outros programas podem usar direto
+    let server = if config.share && config.kind != "rigctld" {
+        let (tx, sh, l3, s3, app, port) = (tx.clone(), shared.clone(), live.clone(), stop.clone(), app.clone(), config.share_port);
+        let notify = Arc::new(move |clients: u32, error: Option<String>| {
+            let _ = app.emit("rig-share", ShareState { clients, error });
+        });
+        std::thread::Builder::new().name("rig-server".into()).spawn(move || run_server(port, tx, sh, l3, s3, notify)).ok()
+    } else {
+        None
+    };
     let join = std::thread::Builder::new()
         .name("rig".into())
-        .spawn(move || run_loop(app, config, s2, l2, rx))
+        .spawn(move || {
+            let ev = |name: &str, v: Value| {
+                let _ = app.emit(name, v);
+            };
+            run_loop(&ev, config, s2, l2, rx, shared)
+        })
         .map_err(|e| e.to_string())?;
-    *mgr.0.lock().unwrap() = Some(Running { stop, live, tx, join: Some(join) });
+    *mgr.0.lock().unwrap() = Some(Running { stop, live, tx, join: Some(join), server });
     Ok(())
 }
 
@@ -1405,6 +1522,13 @@ pub fn rig_send_cw(mgr: State<'_, RigManager>, text: String, wpm: u32, line: Str
         Some(r) => r.send_live(Cmd::SendCw { text, wpm, line }),
         None => Err(msg!("rádio não conectado: o CW pelo CAT precisa do rádio ligado")),
     }
+}
+
+/// Rádio compartilhado: quantos programas estão ligados, ou por que a porta não abriu.
+#[derive(Serialize, Clone)]
+pub struct ShareState {
+    pub clients: u32,
+    pub error: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -1609,7 +1733,7 @@ mod tests {
     fn fila_com_o_radio_fora_nao_volta() {
         let (tx, rx) = mpsc::channel();
         let live = Arc::new(AtomicBool::new(false));
-        let r = Running { stop: Arc::new(AtomicBool::new(false)), live: live.clone(), tx, join: None };
+        let r = Running { stop: Arc::new(AtomicBool::new(false)), live: live.clone(), tx, join: None, server: None };
         assert!(r.send_live(Cmd::Ptt { on: true, line: "cat".into() }).is_err());
         assert!(rx.try_recv().is_err());
         live.store(true, Ordering::Relaxed);
@@ -1651,5 +1775,27 @@ mod tests {
         for _ in 0..4 {
             assert_eq!(r.read(), good);
         }
+    }
+
+    /// Prova com programa de verdade: `ZL_PORT=/dev/pts/N ZL_KIND=yaesu ZL_SECS=60 cargo test --lib prova_no_ar -- --ignored --nocapture`,
+    /// e o WSJT-X (ou `rigctl -m 2`) em 127.0.0.1:4532.
+    #[test]
+    #[ignore]
+    fn prova_no_ar() {
+        let env = |k: &str| std::env::var(k).unwrap_or_default();
+        let cfg: RigConfig = serde_json::from_value(json!({ "kind": env("ZL_KIND"), "port": env("ZL_PORT"), "share": true, "sharePort": 4532 })).unwrap();
+        let (stop, live, sh) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), Arc::new(Shared::default()));
+        let (tx, rx) = mpsc::channel();
+        let (sh2, live2, stop2) = (sh.clone(), live.clone(), stop.clone());
+        let notify = Arc::new(|n: u32, e: Option<String>| println!("clientes {n} {e:?}"));
+        let srv = std::thread::spawn(move || run_server(4532, tx, sh2, live2, stop2, notify));
+        let s3 = stop.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(env("ZL_SECS").parse().unwrap_or(20)));
+            s3.store(true, Ordering::Relaxed);
+        });
+        let ev = |n: &str, v: Value| println!("{n} {v}");
+        run_loop(&ev, cfg, stop, live, rx, sh);
+        srv.join().unwrap();
     }
 }

@@ -5,6 +5,7 @@
   import { rig } from '../lib/rig.svelte';
   import { decodes, WORTH_LABEL, type DecodeRow } from '../lib/decodes.svelte';
   import { isNeeded, WORTH_ORDER, type Worth } from '../lib/ft8';
+  import LotwMark from './LotwMark.svelte';
 
   /** Linhas do WSJT-X/JTDX coloridas pelo que valem (alertas tipo JTAlert). */
   let { compact = false }: { compact?: boolean } = $props();
@@ -102,6 +103,7 @@
         <span class="db">{r.raw.snr > 0 ? '+' : ''}{r.raw.snr}</span>
         {#if !compact}<span class="df">{r.raw.df}</span>{/if}
         <span class="msg">{r.raw.message}</span>
+        {#if r.msg}<LotwMark call={r.msg.call} />{/if}
         <span class="co">{r.country}</span>
         {#if r.worth && isNeeded(r.worth)}<span class="tag">{WORTH_LABEL[r.worth]}</span>{/if}
       </button>

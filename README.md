@@ -68,8 +68,8 @@ Configurações comuns de rádio:
 | FT-817 / FT-857 / FT-897 | interface CAT | 4800 (menu 019 no 897) | 8N2, já vem pronto |
 | Icom (CI-V) | USB | 19200 | endereço CI-V do modelo |
 
-A porta COM só abre em um programa de cada vez: se o WSJT-X controla o rádio, escolha
-*"Pela frequência do WSJT-X / JTDX"* no ZuluLog.
+A porta COM só abre em um programa de cada vez. Para usar o ZuluLog e o WSJT-X juntos, marque *Compartilhar o rádio*
+em Configurações → Rádio e, no WSJT-X, escolha *Hamlib NET rigctl* em `127.0.0.1:4532`.
 
 ---
 

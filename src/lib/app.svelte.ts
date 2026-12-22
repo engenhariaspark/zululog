@@ -32,7 +32,7 @@ import { clearAuto, fillEmpty, type AutoValues } from './autofill';
 export const VERSION: string = __APP_VERSION__;
 
 export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
-import { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
+import { emptyDraft, nextDraft, parkIn, type Draft, type LockField, type Parked } from './qsoentry';
 import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
 
@@ -96,6 +96,41 @@ class AppState {
   fillAuto(call: string, vals: AutoValues) {
     if (this.draft.call !== call) return;
     this.autoVals = fillEmpty(this.draft, vals, this.autoVals);
+  }
+
+  /** QSOs na espera (deixados pela metade). Só na memória: somem ao fechar o programa. */
+  parked = $state<Parked[]>([]);
+
+  /** Guarda o QSO digitado na espera e limpa a entrada. false = a espera está cheia. */
+  park(startedAt: string): boolean {
+    const p: Parked = { draft: $state.snapshot(this.draft) as Draft, startedAt, auto: { ...this.autoVals } as Record<string, string> };
+    const list = parkIn(this.parked, p);
+    if (!list) return false;
+    this.parked = list;
+    this.clearDraft();
+    this.autoVals = {};
+    this.wsjtxDraft = '';
+    return true;
+  }
+
+  /**
+   * Volta um QSO da espera para a entrada; o que estava sendo digitado vai para o lugar dele.
+   * Devolve a hora de início do que voltou, ou undefined se ele não está mais lá.
+   */
+  unpark(call: string, startedAt: string): string | undefined {
+    const p = this.parked.find((x) => x.draft.call === call);
+    if (!p) return undefined;
+    this.parked = this.parked.filter((x) => x !== p);
+    if (this.draft.call) this.park(startedAt);
+    Object.assign(this.draft, $state.snapshot(p.draft));
+    this.autoVals = { ...p.auto };
+    this.rstMode = this.draft.mode;
+    this.wsjtxDraft = '';
+    return p.startedAt;
+  }
+
+  dropParked(call: string) {
+    this.parked = this.parked.filter((x) => x.draft.call !== call);
   }
   log = $state<Qso[]>([]);
   station = $state<Station>(loadStation());

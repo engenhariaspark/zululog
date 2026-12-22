@@ -10,6 +10,7 @@ mod origem;
 mod janelas;
 mod keyer;
 mod rig;
+mod rigshare;
 mod rotor;
 mod tqsl;
 mod wsjtx;

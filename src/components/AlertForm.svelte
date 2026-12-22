@@ -56,6 +56,7 @@
       <button class="ghost small" onclick={() => remove(r)} title={t('Apagar a regra')}>✕</button>
     </div>
     <label class="in">{t('Indicativos (vazio = qualquer; * e ? valem)')} <input class="mono" bind:value={r.calls} placeholder="PY0F*, 3Y0J, VP8*" /></label>
+    <label class="in">{t('Palavras no comentário do spot, separadas por vírgula (vazio = qualquer)')} <input class="mono" bind:value={r.words} placeholder="IOTA, POTA, SA-*, QRP" /></label>
     <div class="chips">
       <span class="k">{t('Vale')}</span>
       {#each LEVELS as l (l)}<button class="chip" class:sel={r.levels.includes(l)} onclick={() => (r.levels = toggle(r.levels, l))}>{t(LEVEL_LABEL[l])}</button>{/each}

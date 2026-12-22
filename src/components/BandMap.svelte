@@ -5,6 +5,7 @@
   import { rig } from '../lib/rig.svelte';
   import type { SpotItem } from '../lib/spots';
   import type { Alert } from '../lib/worked';
+  import LotwMark from './LotwMark.svelte';
 
   /** Régua da banda atual com os spots na frequência e a marca do rádio. */
   let { spots, alertOf }: { spots: SpotItem[]; alertOf: (s: SpotItem) => Alert | undefined } = $props();
@@ -71,7 +72,7 @@
         <line x1="0" y1={p.fy <= p.ly ? 0 : Math.abs(p.ly - p.fy)} x2="22" y2={p.fy <= p.ly ? Math.abs(p.ly - p.fy) : 0} />
       </svg>
       <button class="spot {p.alert ?? ''}" style:top="{p.ly - 8}px" onclick={() => app.takeSpot(p.s)} title={t('{0} · {1} · por {2}{3}', p.s.freqKhz.toFixed(1), p.s.mode, p.s.spotter, p.s.comment ? ' · ' + p.s.comment : '')}>
-        <span class="mono c">{p.s.call}</span><span class="m">{p.s.mode}</span>
+        <span class="mono c">{p.s.call}</span><LotwMark call={p.s.call} /><span class="m">{p.s.mode}</span>
       </button>
     {/each}
   </div>

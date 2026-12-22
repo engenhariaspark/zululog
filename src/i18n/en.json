@@ -2191,5 +2191,21 @@
  "banda que não existe ({0}): corrija em Utilitários → Conferir o log": "band that does not exist ({0}): fix it in Utilities → Check the log",
  "O backup voltou, e o log de antes ficou guardado como {0}. Só não consegui anotar isso no programa ({1}). Vou recarregar.": "The backup was restored, and the previous log was kept as {0}. I just could not save a note about it in the program ({1}). Reloading.",
  "a banda \"{0}\" não existe{1}": "band \"{0}\" does not exist{1}",
- "depende da linha {0}, que tem erro": "depends on line {0}, which has an error"
+ "depende da linha {0}, que tem erro": "depends on line {0}, which has an error",
+ "O rádio não foi compartilhado: {0}": "The radio was not shared: {0}",
+ "Programas usando o rádio pelo ZuluLog: {0}": "Programs using the radio through ZuluLog: {0}",
+ "Esperando o WSJT-X ou outro programa se ligar": "Waiting for WSJT-X or another program to connect",
+ "Rádio compartilhado": "Shared radio",
+ "Palavras no comentário do spot, separadas por vírgula (vazio = qualquer)": "Words in the spot comment, separated by commas (empty = any)",
+ "Já há {0} QSOs na espera: grave ou apague um deles.": "There are already {0} QSOs on hold: save or delete one of them.",
+ "QSOs na espera": "QSOs on hold",
+ "Na espera": "On hold",
+ "Voltar para este QSO (o que está sendo digitado vai para a espera)": "Go back to this QSO (the one being typed goes on hold)",
+ "Apagar da espera": "Delete from hold",
+ "Apagar {0} da espera": "Delete {0} from hold",
+ "Deixar este QSO na espera e atender outro (Alt+G)": "Put this QSO on hold and work another station (Alt+G)",
+ "Espera": "Hold",
+ "Compartilhar o rádio com o WSJT-X e outros programas": "Share the radio with WSJT-X and other programs",
+ "No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o ZuluLog aberto antes do WSJT-X.": "In WSJT-X/JTDX, under Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Open ZuluLog before WSJT-X.",
+ "O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.": "ZuluLog keeps the COM port and WSJT-X uses the radio through it: both control the radio at the same time."
 }

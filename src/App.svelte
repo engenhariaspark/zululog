@@ -140,6 +140,9 @@
         {rig.wsjtx ? t('Frequência pelo WSJT-X') : t('CAT solto, esperando o WSJT-X')}
         <button class="ghost small" onclick={() => void rig.applyRig()} title={t('Tenta ligar o rádio pelo CAT de novo. Ao fechar o WSJT-X ele volta sozinho.')}>{t('Voltar ao CAT')}</button>
       </span>
+    {:else if rig.shared}
+      {@const s = rig.shareState}
+      <button class="st" class:on={s.clients > 0} class:err={!!s.error} onclick={() => app.openSettings('radio')} title={s.error ? t('O rádio não foi compartilhado: {0}', s.error) : s.clients ? t('Programas usando o rádio pelo ZuluLog: {0}', s.clients) : t('Esperando o WSJT-X ou outro programa se ligar')}>{t('Rádio compartilhado')}{s.clients ? ` (${s.clients})` : ''}</button>
     {:else if rig.live.connected && rig.usesPort && rig.wsjtxCfg.enabled}
       <button class="ghost small" onclick={() => void rig.releasePort()} title={t('Solta a porta COM para o WSJT-X usar o rádio. O ZuluLog segue a frequência dele e volta ao CAT quando ele fechar.')}>{t('Soltar o CAT para o WSJT-X')}</button>
     {/if}

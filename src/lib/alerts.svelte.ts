@@ -64,7 +64,7 @@ class AlertStore {
     cluster.wanted = (s) => {
       const { alert } = this.worth(s);
       if (alert && alert !== 'WORKED' && alert !== 'CONFIRMED') return true;
-      return this.cfg.rules.some((r) => r.enabled && r.calls.trim() && ruleMatches(r, s, alert));
+      return this.cfg.rules.some((r) => r.enabled && (r.calls.trim() || r.words?.trim()) && ruleMatches(r, s, alert));
     };
     cluster.onSpot = (s) => this.check(s);
   }

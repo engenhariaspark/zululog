@@ -33,6 +33,7 @@ export const HELP_ES: Record<string, HelpText> = {
 <tr><td>${k('Esc')}</td><td>borra el QSO que se está escribiendo / cierra ventanas</td></tr>
 <tr><td>${k('F1')}–${k('F5')}</td><td>paneles de arriba (Estadística, Info, Diplomas, Mi estación, Extra)</td></tr>
 <tr><td>${k('F6')}–${k('F12')}</td><td>pestañas de abajo (Principal, Recientes, Cluster, Propagación, Ya trabajado, Tiempo, Alertas FT8)</td></tr>
+<tr><td>${k('Alt')}+${k('G')}</td><td>pone el QSO en espera; con la entrada vacía, trae de vuelta el último</td></tr>
 <tr><td>${k('Ctrl')}+${k('R')}</td><td>gira el rotor hacia el rumbo corto del indicativo</td></tr>
 <tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>rumbo largo</td></tr>
 <tr><td>${k('Ctrl')}+${k('F1')}…${k('F8')}</td><td>memorias de CW (Esc detiene; Ctrl+PgUp/PgDn cambia la velocidad)</td></tr>
@@ -44,7 +45,8 @@ export const HELP_ES: Record<string, HelpText> = {
 <p>Fecha y hora en blanco = <b>ahora (UTC)</b>. Para cargar un QSO antiguo, complete la fecha (AAAA-MM-DD) y la hora (HHMM).</p>
 <p>Con la radio conectada por CAT, la banda, la frecuencia y el modo siguen a la radio. Sin radio, elíjalos a mano.</p>
 <p>Para corregir un QSO, haga doble clic en él en la lista.</p>
-<p><b>Candado</b> 🔒 al lado del campo: el valor queda para el próximo QSO (ej.: comentario "POTA"), y Banda/Modo/Frec. bloqueados no siguen a la radio. <b>Fin</b> vacío = hora de guardar. <b>RX Freq</b> = frecuencia de recepción (split y satélite; en split llega sola). El botón <b>Compacta</b> deja solo lo esencial.</p>`,
+<p><b>Candado</b> 🔒 al lado del campo: el valor queda para el próximo QSO (ej.: comentario "POTA"), y Banda/Modo/Frec. bloqueados no siguen a la radio. <b>Fin</b> vacío = hora de guardar. <b>RX Freq</b> = frecuencia de recepción (split y satélite; en split llega sola). El botón <b>Compacta</b> deja solo lo esencial.</p>
+<p><b>Espera</b>: ¿otra estación llamó en medio del QSO? <b>Espera</b> (${k('Alt')}+${k('G')}) guarda lo ya escrito, con la hora de inicio, y limpia la entrada. Haga clic en el indicativo guardado para volver; lo que se esté escribiendo pasa a su lugar. Caben 6, y desaparecen al cerrar el programa.</p>`,
   },
   adif: {
     title: 'Importar y exportar ADIF',
@@ -83,6 +85,10 @@ export const HELP_ES: Record<string, HelpText> = {
 <p>Con <b>split</b> activado en la radio aparece un segundo visor (TX, en rojo) con la frecuencia de transmisión.</p>
 <p>El puerto COM solo puede usarlo un programa a la vez. Con WSJT-X abierto y el CAT sin respuesta, ZuluLog <b>sigue por sí mismo la frecuencia de WSJT-X</b> y deja de intentar abrir el puerto; al cerrar WSJT-X, vuelve al CAT en unos 10 segundos. Para eso, active el UDP de WSJT-X (pestaña WSJT-X).</p>
 <p>Si ZuluLog ya tenía la radio cuando usted abrió WSJT-X, haga clic en <b>Liberar el CAT para WSJT-X</b>, abajo, y después en Retry en WSJT-X. Mientras la frecuencia viene de WSJT-X, hacer clic en un spot no cambia la radio.</p>
+<p><b>Compartir la radio</b> evita ese cambio: marque <b>Compartir la radio con WSJT-X y otros programas</b> y guarde. ZuluLog se queda con el puerto COM y WSJT-X usa la radio a través de él, los dos al mismo tiempo. En WSJT-X o JTDX, en <b>Settings → Radio</b>:</p>
+<ul><li><b>Rig</b>: Hamlib NET rigctl · <b>Network Server</b>: <code>127.0.0.1:4532</code></li>
+<li><b>PTT Method</b>: CAT · <b>Mode</b>: Data/Pkt · <b>Split Operation</b>: Fake It</li></ul>
+<p>Haga clic en <b>Test CAT</b>: tiene que ponerse verde. Abra ZuluLog antes que WSJT-X; si cierra ZuluLog, WSJT-X se queda sin la radio. El pie muestra <b>Radio compartida</b> y cuántos programas están conectados. El split "Rig" de WSJT-X no funciona así, y con la radio en split da error: apague el split en la radio. Solo pueden conectarse programas de este equipo.</p>
 <p>Quien solo usa WSJT-X puede elegir la radio <b>Por la frecuencia de WSJT-X / JTDX</b>.</p>`,
   },
   wsjtx: {
@@ -142,7 +148,7 @@ export const HELP_ES: Record<string, HelpText> = {
 <p>Los spots aparecen en colores según su log: <b>país nuevo</b>, <b>banda nueva</b>, <b>modo nuevo</b> o ya confirmado. Haga clic en un spot para poner el indicativo, la banda y el modo en el QSO; con CAT, la radio va a la frecuencia y cambia el modo (SSB pasa a LSB por debajo de 10 MHz y a USB por encima; CW pasa a CW; FT8, FT4, RTTY y otros digitales pasan a DATA-U). Puede desactivar el cambio de modo en <b>Configuración → Radio</b>.</p>
 <p><b>Filtros:</b> el botón <b>Filtros</b> oculta CW, fonía o digital, quita el FT8/FT4, oculta a quien ya está en su log en esa banda y en ese tipo de modo, busca por parte del indicativo (o con * y ?) y muestra solo los spots de una <b>dirección</b>, 30° a cada lado. Con el rotor conectado, elija <i>Hacia donde apunta la antena</i>. La dirección es la del país del spot y necesita el grid de la estación. Los filtros valen para la lista y para la regla de la banda; las alertas siguen viendo todo.</p>
 <p><b>Super Cluster:</b> en la misma pantalla marque otras fuentes (por ejemplo la <b>RBN</b>) para conectarlas a la vez. El mismo spot de dos fuentes queda en uno solo, y la fuente aparece en una etiqueta. Como la RBN envía muchos spots, deje marcado <i>guardar solo los spots que interesan</i>.</p>
-<p><b>Alertas:</b> en <b>Configuración → Alertas</b> están las reglas (país nuevo, banda/modo nuevo, indicativos vigilados con * y ?, bandas y modos). Cuando un spot coincide, suena un pitido, ZuluLog parpadea en la barra de tareas y el spot entra en la lista 🔔 del panel del cluster. Cada regla puede enviar también a Telegram (token del bot e id del chat; hay un botón de prueba). En el <b>horario de silencio</b> las alertas no suenan, no parpadean y no van a Telegram: quedan solo en la lista.</p>`,
+<p><b>Alertas:</b> en <b>Configuración → Alertas</b> están las reglas (país nuevo, banda/modo nuevo, indicativos vigilados con * y ?, palabras en el comentario del spot, bandas y modos). Para recibir aviso de toda actividad IOTA o POTA, cree una regla con las palabras <code>IOTA, POTA</code> y, en Vale, <b>Cualquiera</b>: cuenta la palabra entera, la coma separa y el * completa (<code>SA-*</code>). Cuando un spot coincide, suena un pitido, ZuluLog parpadea en la barra de tareas y el spot entra en la lista 🔔 del panel del cluster. Cada regla puede enviar también a Telegram (token del bot e id del chat; hay un botón de prueba). En el <b>horario de silencio</b> las alertas no suenan, no parpadean y no van a Telegram: quedan solo en la lista.</p>`,
   },
   memorias: {
     title: 'Memorias de frecuencia',
@@ -231,6 +237,7 @@ export const HELP_ES: Record<string, HelpText> = {
   lotwatividade: {
     title: 'Quién usa LoTW',
     body: `<p>En <b>QSL Manager → Resumen</b>, <b>Descargar la lista de la ARRL</b> trae la fecha del último envío de cada indicativo a LoTW (cerca de 240 mil). Después la lista se actualiza sola cada 7 días.</p>
+<p>Con la lista descargada, una <b>L</b> verde aparece en el cluster, en el mapa de banda y en las Alertas FT8 junto a quien envió el log en los últimos 3 meses (amarilla: de 3 a 12 meses).</p>
 <p>La ficha del indicativo muestra un sello: <b>verde</b> = envió en los últimos 3 meses (vale la pena esperar la confirmación), <b>amarillo</b> = 3 a 12 meses, <b>rojo</b> = parado hace más de 1 año, <b>gris</b> = no usa LoTW (envíe tarjeta o eQSL). El resumen cuenta cuántos QSOs sin confirmar hay en cada caso.</p>`,
   },
   lazylog: {

@@ -6,6 +6,7 @@
   import { CLUSTERS, type SpotItem } from '../lib/spots';
   import { alertFor, matrixIndex, type Alert } from '../lib/worked';
   import BandMap from './BandMap.svelte';
+  import LotwMark from './LotwMark.svelte';
   import { alerts } from '../lib/alerts.svelte';
   import { rig } from '../lib/rig.svelte';
   import { spotCommand, spotDefaults } from '../lib/spotout';
@@ -198,7 +199,7 @@
         {#each alerts.hits as h (h.at + h.spot.call)}
           <button class="spot {h.alert ?? ''}" onclick={() => app.takeSpot(h.spot)} title={`${h.rule} · ${h.country} · ${t('por')} ${h.spot.spotter}${h.spot.comment ? ' · ' + h.spot.comment : ''}`}>
             <span class="mono f">{h.spot.freqKhz.toFixed(1)}</span>
-            <span class="mono c">{h.spot.call}</span>
+            <span class="mono c">{h.spot.call} <LotwMark call={h.spot.call} /></span>
             <span class="m">{h.spot.mode}</span>
             <span class="co">{h.rule} · {h.country}</span>
             <span class="mono a">{age(h.at) < 1 ? t('agora') : `${age(h.at)}m`}</span>
@@ -239,7 +240,7 @@
       {#each rows as s (s.call + s.band + s.freqKhz)}
         <button class="spot {s.alert ?? ''}" onclick={() => app.takeSpot(s)} title={t('{0}{1} · por {2}{3}', s.alert ? TIP[s.alert] + ' · ' : '', s.country, s.spotter, s.comment ? ' · ' + s.comment : '')}>
           <span class="mono f">{s.freqKhz.toFixed(1)}</span>
-          <span class="mono c">{s.call}</span>
+          <span class="mono c">{s.call} <LotwMark call={s.call} /></span>
           <span class="m">{s.mode}</span>
           <span class="co">{#if srcLabel(s.source)}<i class="src">{srcLabel(s.source)}</i>{/if}{s.country || s.comment}</span>
           <span class="mono a">{age(s.at) < 1 ? t('agora') : `${age(s.at)}m`}</span>
@@ -276,6 +277,7 @@
     padding: 4px 8px;
   }
   .spot .c {
+    white-space: nowrap;
     width: 100px;
   }
   .spot .f {
@@ -455,7 +457,7 @@
   }
   .spot {
     display: grid;
-    grid-template-columns: 62px 84px 40px 1fr 34px;
+    grid-template-columns: 62px 92px 40px 1fr 34px;
     gap: 6px;
     width: 100%;
     text-align: left;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { LOCALE, t } from '../lib/i18n';
   import { onMount } from 'svelte';
-  import { fmtHz, KIND_LABEL, PRESETS, rig, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
+  import { fmtHz, KIND_LABEL, PRESETS, rig, SHARE_PORT, sharePortOf, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
 
   /** Formulário completo de um rádio: protocolo CAT, porta COM, velocidade, bits, handshake, DTR/RTS e teste. */
   let { profile }: { profile: RigProfile } = $props();
@@ -110,6 +110,18 @@
         <input type="checkbox" bind:checked={profile.rts} disabled={profile.flow === 'hardware'} /> {t('RTS ligado')}
       </label>
     </div>
+
+    <div class="share">
+      <label class="ck"><input type="checkbox" bind:checked={profile.share} /> {t('Compartilhar o rádio com o WSJT-X e outros programas')}</label>
+      {#if profile.share}
+        <label class="ck">{t('Porta TCP')} <input class="mono port" type="number" min="1024" max="65535" bind:value={profile.sharePort} placeholder={String(SHARE_PORT)} /></label>
+        <p class="note">
+          {t('No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o ZuluLog aberto antes do WSJT-X.', `127.0.0.1:${sharePortOf(profile)}`)}
+        </p>
+      {:else}
+        <p class="note">{t('O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.')}</p>
+      {/if}
+    </div>
   {:else if profile.kind === 'rigctld'}
     <div class="grid g2">
       <label>{t('Endereço do rigctld')} <input class="mono" bind:value={profile.host} /></label>
@@ -182,6 +194,25 @@
   }
   .ck input {
     width: auto;
+  }
+  .share {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: center;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .share .ck {
+    padding-bottom: 0;
+  }
+  .share .note {
+    flex-basis: 100%;
+  }
+  .share .port {
+    width: 90px;
+    padding: 2px 6px;
   }
   .note {
     margin: 0;
