@@ -3,7 +3,7 @@
  * Fica no IndexedDB; depois de baixada uma vez, o programa atualiza sozinho a cada 7 dias.
  */
 import { httpGo } from './nethttp';
-import { t } from './i18n';
+import { LOCALE, t } from './i18n';
 import { isTauri } from './store';
 import { listDelete, listGet, listPut } from './idblists';
 import { LOTW_ACTIVITY_URL, lotwStatus, parseLotwActivity, type LotwStatus } from './lotwact';
@@ -79,7 +79,7 @@ class LotwActivity {
       this.meta = meta;
       this.map = new Map(rows);
       this.version++;
-      this.msg = t('Lista do LoTW: {0} indicativos', rows.length.toLocaleString());
+      this.msg = t('Lista do LoTW: {0} indicativos', rows.length.toLocaleString(LOCALE));
     } catch (e) {
       if (!quiet) this.msg = t('Não consegui baixar a lista: ') + (e instanceof Error ? e.message : String(e));
     } finally {

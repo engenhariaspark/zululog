@@ -21,7 +21,7 @@ function load(): LinkSettings {
 }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core');
+  const { invoke } = await import('./native');
   return invoke<T>(cmd, args);
 }
 
@@ -42,7 +42,7 @@ class Links {
   async init() {
     if (this.started || !isTauri()) return;
     this.started = true;
-    const { listen } = await import('@tauri-apps/api/event');
+    const { listen } = await import('./native');
     await listen<{ source: string; adif: string }>('link-qso', (e) => app.queueExternal(e.payload.source, e.payload.adif));
     // mensagem de outro micro recusada (padrão: só deste PC); vale também para o WSJT-X
     await listen<{ ip: string; porta: number; programa: string }>('udp-recusado', (e) =>

@@ -1,4 +1,5 @@
 /** Configuração da ligação com outros programas e funções sem estado. */
+import { t } from './i18n';
 
 export interface Program {
   name: string;
@@ -57,7 +58,7 @@ export function portClash(c: LinkSettings, wsjtxPort: number | null): string {
   if (wsjtxPort) used.push(['WSJT-X', wsjtxPort]);
   if (c.n1mm) used.push(['N1MM/FLDigi', Number(c.n1mmPort)]);
   if (c.js8) used.push(['JS8Call', Number(c.js8Port)]);
-  if (c.forward && /^(127\.|localhost$)/.test(c.fwdHost.trim())) used.push(['o repasse de QSOs', Number(c.fwdPort)]);
-  for (let i = 0; i < used.length; i++) for (let j = i + 1; j < used.length; j++) if (used[i][1] === used[j][1]) return `${used[i][0]} e ${used[j][0]} na porta ${used[i][1]}`;
+  if (c.forward && /^(127\.|localhost$)/.test(c.fwdHost.trim())) used.push([t('o repasse de QSOs'), Number(c.fwdPort)]);
+  for (let i = 0; i < used.length; i++) for (let j = i + 1; j < used.length; j++) if (used[i][1] === used[j][1]) return t('{0} e {1} na porta {2}', used[i][0], used[j][0], used[i][1]);
   return '';
 }

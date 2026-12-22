@@ -44,6 +44,8 @@ const LABELS = [
   ...[0, 1, 3, 45, 51, 61, 71, 80, 85, 95].map(weatherText),
   ...['QSO Date/Time in Future', 'Bad QSO Date', 'Bad QSO Time', 'Bad Callsign', 'Bad Sat_Mode', 'Bad Band/Freq'].map((text) => eqslWarningPt({ text, dup: false })),
   'Fonia', 'Digital',
+  // nomes de fábrica (factoryName)
+  'Troca', 'Meu', 'Dele', 'Indicativo', 'País novo', 'Banda ou modo novo', 'Indicativos vigiados', 'Principal',
   'Cartão recebido em {0} QSOs', 'Cartão enviado em {0} QSOs', 'Cartão pedido em {0} QSOs', 'Situação do cartão limpa em {0} QSOs',
 ].filter(Boolean);
 
@@ -52,6 +54,10 @@ describe('traduções', () => {
   it.each([['en', en], ['es', es]])('%s não tem texto faltando', (_l, d) => {
     expect(keys.length).toBeGreaterThan(1500);
     expect(keys.filter((k) => !(k in d))).toEqual([]);
+  });
+  it('inglês e espanhol têm as mesmas chaves', () => {
+    expect(Object.keys(en).filter((k) => !(k in es))).toEqual([]);
+    expect(Object.keys(es).filter((k) => !(k in en))).toEqual([]);
   });
   it.each([['en', en], ['es', es]])('%s usa os mesmos {0}, {1}…', (_l, d) => {
     // o {1} de "confirmado{1}" é o plural, que o inglês não usa

@@ -11,7 +11,7 @@
 
   async function open(u: string) {
     if (isTauri()) {
-      const { invoke } = await import('@tauri-apps/api/core');
+      const { invoke } = await import('../../lib/native');
       await invoke('open_url', { url: u }).catch(() => undefined);
     } else window.open(u, '_blank');
   }

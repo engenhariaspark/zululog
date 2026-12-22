@@ -2,6 +2,7 @@
  * Listas oficiais de referências (POTA, SOTA, WWFF, IOTA): de onde baixar e como ler cada uma.
  * Guardamos só [código, nome] das referências válidas hoje.
  */
+import { t } from './i18n';
 import { splitCsv } from './importers';
 
 export type RefListId = 'pota' | 'sota' | 'wwff' | 'iota';
@@ -24,7 +25,7 @@ export const REF_SOURCES: Record<RefListId, RefListSource> = {
 /** A lista do IOTA vem em JSON: [{ refno: "SA-016", name: "…", sub_groups: [{ status }] }]. */
 function parseIota(text: string): [string, string][] {
   const data: unknown = JSON.parse(text);
-  if (!Array.isArray(data)) throw new Error('lista do IOTA sem a lista de grupos');
+  if (!Array.isArray(data)) throw new Error(t('a lista do {0} veio sem os grupos', 'IOTA'));
   const out: [string, string][] = [];
   for (const g of data as { refno?: unknown; name?: unknown; sub_groups?: { status?: unknown }[] }[]) {
     const ref = typeof g?.refno === 'string' ? g.refno.trim().toUpperCase() : '';
@@ -60,7 +61,7 @@ export function parseRefList(id: RefListId, text: string, today = new Date().toI
   const out: [string, string][] = [];
   if (id === 'pota') {
     const [r, n, a, loc] = [col(head, 'reference'), col(head, 'name'), col(head, 'active'), col(head, 'locationDesc')];
-    if (r < 0 || n < 0) throw new Error('lista do POTA sem as colunas reference/name');
+    if (r < 0 || n < 0) throw new Error(t('a lista do {0} veio sem as colunas {1}', 'POTA', 'reference/name'));
     for (const row of rows.slice(1)) {
       const ref = (row[r] ?? '').trim().toUpperCase();
       if (!ref || (a >= 0 && row[a] === '0')) continue;
@@ -69,7 +70,7 @@ export function parseRefList(id: RefListId, text: string, today = new Date().toI
     }
   } else if (id === 'sota') {
     const [r, n, reg, from, to] = [col(head, 'SummitCode'), col(head, 'SummitName'), col(head, 'RegionName'), col(head, 'ValidFrom'), col(head, 'ValidTo')];
-    if (r < 0 || n < 0) throw new Error('lista do SOTA sem as colunas SummitCode/SummitName');
+    if (r < 0 || n < 0) throw new Error(t('a lista do {0} veio sem as colunas {1}', 'SOTA', 'SummitCode/SummitName'));
     for (const row of rows.slice(1)) {
       const ref = (row[r] ?? '').trim().toUpperCase();
       if (!ref) continue;
@@ -82,7 +83,7 @@ export function parseRefList(id: RefListId, text: string, today = new Date().toI
     }
   } else {
     const [r, n, st] = [col(head, 'reference'), col(head, 'name'), col(head, 'status')];
-    if (r < 0 || n < 0) throw new Error('lista do WWFF sem as colunas reference/name');
+    if (r < 0 || n < 0) throw new Error(t('a lista do {0} veio sem as colunas {1}', 'WWFF', 'reference/name'));
     for (const row of rows.slice(1)) {
       const ref = (row[r] ?? '').trim().toUpperCase();
       if (!ref || (st >= 0 && (row[st] ?? '').trim().toLowerCase() !== 'active')) continue;

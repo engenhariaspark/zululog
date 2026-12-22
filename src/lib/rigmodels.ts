@@ -132,7 +132,7 @@ const elecraft = [
 // ---------- FlexRadio
 const flex = [
   m('FlexRadio', 'FlexRadio 6000 / 8000 / Aurora (SmartSDR CAT)', 'kenwood', 9600, t('No SmartSDR CAT crie uma porta "CAT" e escolha aqui a porta par dela (a velocidade não importa). Protocolo Kenwood TS-2000.')),
-  m('FlexRadio', 'FlexRadio (pelo Hamlib)', 'rigctld', 0, t('Também dá pelo rigctld com o modelo FlexRadio/SmartSDR.')),
+  m('FlexRadio', t('FlexRadio (pelo Hamlib)'), 'rigctld', 0, t('Também dá pelo rigctld com o modelo FlexRadio/SmartSDR.')),
 ];
 
 // ---------- Xiegu (CI-V)
@@ -158,8 +158,8 @@ const others = [
 ];
 
 const hamlib = [
-  m('Hamlib', 'Hamlib (rigctld) — qualquer rádio', 'rigctld', 0, t('Qualquer rádio do Hamlib: rode o rigctld e informe endereço e porta (padrão 4532).')),
-  m('Hamlib', 'Pela frequência do WSJT-X / JTDX', 'wsjtx', 0, t('Quando o WSJT-X controla o rádio: o ZuluLog lê a frequência dele, sem usar a porta COM.')),
+  m('Hamlib', t('Hamlib (rigctld) — qualquer rádio'), 'rigctld', 0, t('Qualquer rádio do Hamlib: rode o rigctld e informe endereço e porta (padrão 4532).')),
+  m('Hamlib', t('Pela frequência do WSJT-X / JTDX'), 'wsjtx', 0, t('Quando o WSJT-X controla o rádio: o ZuluLog lê a frequência dele, sem usar a porta COM.')),
 ];
 
 export const MODELS: Model[] = [...yaesu, ...yaesuHamlib, ...icom, ...kenwood, ...elecraft, ...flex, ...xiegu, ...others, ...hamlib];

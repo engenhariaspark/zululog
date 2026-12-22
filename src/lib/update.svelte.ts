@@ -157,7 +157,7 @@ class Updater {
 
   async openPage() {
     if (!this.latest) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('open_url', { url: this.latest.url }).catch(() => undefined);
   }
 

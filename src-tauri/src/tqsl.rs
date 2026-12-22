@@ -140,16 +140,16 @@ pub fn alias_in_xml(xml: &str, location: &str) -> Option<(String, String)> {
 }
 
 fn ensure_ascii_location(location: &str) -> Result<String, String> {
-    let path = station_data().ok_or("não achei a pasta do TQSL (APPDATA)")?;
-    let xml = std::fs::read_to_string(&path).map_err(|e| format!("não consegui ler o station_data do TQSL: {e}"))?;
+    let path = station_data().ok_or_else(|| msg!("não achei a pasta do TQSL (APPDATA)"))?;
+    let xml = std::fs::read_to_string(&path).map_err(|e| msg!("não consegui ler o station_data do TQSL: {0}", e))?;
     let (alias, new_xml) = alias_in_xml(&xml, location)
-        .ok_or_else(|| format!("o Station Location \"{location}\" não está no station_data do TQSL"))?;
+        .ok_or_else(|| msg!("o Station Location \"{0}\" não está no station_data do TQSL", location))?;
     if new_xml != xml {
         let bak = path.with_file_name("station_data.zululog.bak");
         if !bak.exists() {
             let _ = std::fs::copy(&path, &bak);
         }
-        std::fs::write(&path, new_xml).map_err(|e| format!("não consegui gravar o station_data do TQSL: {e}"))?;
+        std::fs::write(&path, new_xml).map_err(|e| msg!("não consegui gravar o station_data do TQSL: {0}", e))?;
     }
     Ok(alias)
 }
@@ -251,21 +251,21 @@ pub fn tqsl_certs() -> Vec<LotwCert> {
         .unwrap_or_default()
 }
 
-fn explain(code: i32) -> &'static str {
+fn explain(code: i32) -> String {
     match code {
-        0 => "QSOs assinados e enviados ao LoTW",
-        1 => "cancelado no TQSL",
-        2 => "o LoTW recusou o arquivo",
-        3 => "resposta inesperada do LoTW",
-        4 => "erro no TQSL (certificado ou Station Location)",
-        5 => "erro na biblioteca do TQSL",
-        6 => "o TQSL não abriu o arquivo",
-        7 => "o TQSL não gravou o arquivo assinado",
-        8 => "nenhum QSO novo para enviar",
-        9 => "enviados; o TQSL deixou alguns de fora",
-        10 => "comando inválido para o TQSL",
-        11 => "sem conexão com o LoTW",
-        _ => "o TQSL terminou com erro",
+        0 => msg!("QSOs assinados e enviados ao LoTW"),
+        1 => msg!("cancelado no TQSL"),
+        2 => msg!("o LoTW recusou o arquivo"),
+        3 => msg!("resposta inesperada do LoTW"),
+        4 => msg!("erro no TQSL (certificado ou Station Location)"),
+        5 => msg!("erro na biblioteca do TQSL"),
+        6 => msg!("o TQSL não abriu o arquivo"),
+        7 => msg!("o TQSL não gravou o arquivo assinado"),
+        8 => msg!("nenhum QSO novo para enviar"),
+        9 => msg!("enviados; o TQSL deixou alguns de fora"),
+        10 => msg!("comando inválido para o TQSL"),
+        11 => msg!("sem conexão com o LoTW"),
+        _ => msg!("o TQSL terminou com erro"),
     }
 }
 
@@ -294,10 +294,10 @@ pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000); // sem janela de console
         }
-        let out = cmd.output().map_err(|e| format!("não consegui abrir o TQSL: {e}"))?;
+        let out = cmd.output().map_err(|e| msg!("não consegui abrir o TQSL: {0}", e))?;
         let code = out.status.code().unwrap_or(-1);
         let output = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-        Ok(TqslResult { code, ok: matches!(code, 0 | 8 | 9), message: explain(code).to_string(), output })
+        Ok(TqslResult { code, ok: matches!(code, 0 | 8 | 9), message: explain(code), output })
     })
     .await
     .map_err(|e| e.to_string())?

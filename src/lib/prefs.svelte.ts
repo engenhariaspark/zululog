@@ -37,12 +37,12 @@ class PrefsStore {
     this.tx = on;
     if (on) this.cut = setTimeout(() => void this.ptt(false), PTT_MAX_MS);
     try {
-      const { invoke } = await import('@tauri-apps/api/core');
+      const { invoke } = await import('./native');
       await invoke('rig_ptt', { on, line: this.line() });
     } catch (e) {
       this.tx = false;
       app.notify(t('O rádio não aceitou o PTT: {0}', String(e)), 'erro');
-      if (on) await import('@tauri-apps/api/core').then(({ invoke }) => invoke('rig_ptt', { on: false, line: this.line() })).catch(() => {});
+      if (on) await import('./native').then(({ invoke }) => invoke('rig_ptt', { on: false, line: this.line() })).catch(() => {});
     }
   }
 

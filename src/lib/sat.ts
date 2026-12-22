@@ -1,4 +1,5 @@
 /** Satélites e modos de propagação (campos PROP_MODE, SAT_NAME, SAT_MODE do ADIF). */
+import { t } from './i18n';
 
 /** Modos de propagação do ADIF mais usados (vazio = não informado). */
 export const PROP_MODES: [string, string][] = [
@@ -24,9 +25,9 @@ export const SATS: [string, string][] = [
   ['AO-91', 'Fox-1B (FM)'],
   ['AO-27', 'AMRAD-OSCAR 27 (FM)'],
   ['PO-101', 'Diwata-2 (FM)'],
-  ['ISS', 'Estação Espacial (FM/APRS)'],
+  ['ISS', t('Estação Espacial (FM/APRS)')],
   ['IO-117', 'GreenCube (digipeater)'],
-  ['QO-100', 'Es\'hail-2 (geoestacionário)'],
+  ['QO-100', t("Es'hail-2 (geoestacionário)")],
   ['RS-44', 'DOSAAF-85 (linear)'],
   ['AO-7', 'AMSAT-OSCAR 7 (linear)'],
   ['FO-29', 'JAS-2 (linear)'],

@@ -1,4 +1,5 @@
 /** Memórias e macros do manipulador de CW (como as do Log4OM/N1MM). */
+import { factoryName, t } from './i18n';
 
 export interface CwMemory {
   label: string;
@@ -30,7 +31,7 @@ export const CW_MACROS: [string, string][] = [
   ['{LOG}', 'grava o QSO depois de mandar'],
 ];
 
-export const DEFAULT_MEMORIES: CwMemory[] = [
+const FACTORY: CwMemory[] = [
   { label: 'CQ', text: 'CQ CQ DE {MYCALL} {MYCALL} K' },
   { label: 'Troca', text: '{CALL} DE {MYCALL} GM UR RST {RST} {RST} NAME {MYNAME} QTH {MYQTH} HW? {CALL} DE {MYCALL} KN' },
   { label: 'TU 73', text: '{CALL} TNX QSO 73 DE {MYCALL} <SK> {LOG}' },
@@ -40,6 +41,16 @@ export const DEFAULT_MEMORIES: CwMemory[] = [
   { label: 'AGN?', text: 'AGN?' },
   { label: 'QRZ?', text: 'QRZ? DE {MYCALL}' },
 ];
+
+/** Memórias de fábrica, com o nome do botão no idioma da tela (o texto do CW é o mesmo em todos). */
+export const DEFAULT_MEMORIES: CwMemory[] = FACTORY.map((m) => ({ ...m, label: t(m.label) }));
+
+/** Memórias guardadas sobre as de fábrica: nome que ninguém mudou acompanha o idioma. */
+export const localMemories = (saved: Partial<CwMemory>[]): CwMemory[] =>
+  FACTORY.map((d, i) => {
+    const m = { ...d, ...(saved[i] ?? {}) };
+    return { ...m, label: factoryName(m.label, d.label) };
+  });
 
 /** "599" → "5NN" (números cortados, como no concurso). */
 export function cutNumbers(s: string): string {

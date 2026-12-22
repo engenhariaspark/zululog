@@ -1,4 +1,5 @@
 /** Clubes carregados: listas de sócios guardadas no computador. */
+import { t } from './i18n';
 import { clubExtra, memberships, parseRoster, rosterToText, type Club, type ClubAdif, type Membership } from './clubs';
 
 const KEY = 'zululog.clubes';
@@ -52,7 +53,7 @@ class Clubs {
     try {
       localStorage.setItem(ROSTER(id), rosterToText(m));
     } catch {
-      throw new Error('lista grande demais para guardar');
+      throw new Error(t('lista grande demais para guardar'));
     }
     this.rosters.set(id, m);
     const c = this.list.find((x) => x.id === id);

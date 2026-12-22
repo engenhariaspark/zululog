@@ -56,7 +56,7 @@
   let clouds = $state<{ name: string; path: string }[]>([]);
   async function loadClouds() {
     if (!isTauri()) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('../lib/native');
     clouds = await invoke<{ name: string; path: string }[]>('cloud_folders').catch(() => []);
   }
   const sep = (p: string) => (p.includes('/') && !p.includes('\\') ? '/' : '\\');
@@ -64,7 +64,7 @@
   const mirrorCloud = $derived(clouds.find((c) => db.cfg.mirror && norm(db.cfg.mirror).startsWith(norm(c.path))));
   async function useCloud(c: { name: string; path: string }) {
     const d = [c.path.replace(/[\\/]+$/, ''), 'ZuluLog', 'backup'].join(sep(c.path));
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('../lib/native');
     try {
       await invoke('ensure_dir', { path: d });
     } catch (e) {

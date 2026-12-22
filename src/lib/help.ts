@@ -1,17 +1,24 @@
 /**
  * Ajuda do ZuluLog: um texto curto por assunto, para achar depressa pela busca.
  * O corpo é HTML simples (escrito aqui, nada vindo de fora).
+ * Em inglês e espanhol os textos estão em help.en.ts e help.es.ts, pelo mesmo id: assunto novo entra nos três.
  */
-export interface HelpTopic {
-  id: string;
-  group: string;
+import { GROUPS_EN, HELP_EN } from './help.en';
+import { GROUPS_ES, HELP_ES } from './help.es';
+import { lang, type Lang } from './i18n';
+
+export interface HelpText {
   title: string;
   body: string;
+}
+export interface HelpTopic extends HelpText {
+  id: string;
+  group: string;
 }
 
 const k = (s: string) => `<kbd>${s}</kbd>`;
 
-export const HELP: HelpTopic[] = [
+export const HELP_PT: HelpTopic[] = [
   // ---------- começo
   {
     id: 'inicio',
@@ -348,17 +355,26 @@ day +              (dia seguinte)</pre>
     body: `<p><b>O rádio não responde.</b> Confira a porta COM (Yaesu USB: Enhanced), a velocidade igual à do menu do rádio e se outro programa não está com a porta aberta.</p>
 <p><b>A frequência aparece mas não muda o rádio pelo cluster.</b> Alguns rádios pedem CAT TOT/RTS no menu; deixe RTS ligado nas Yaesu.</p>
 <p><b>O LoTW não envia.</b> O TQSL precisa estar instalado, com o certificado e um Station Location. O nome do local pode ter acento.</p>
-<p><b>País errado num QSO antigo.</b> Atualize a base de países em <b>Configurações → Base e sobre</b> e use <b>Recalcular país</b> no Gerenciador de QSOs.</p>
-<p><b>Versão nova.</b> Quando sai uma versão, o rodapé avisa e o botão <b>Baixar</b> abre a página do instalador.</p>`,
+<p><b>País errado num QSO antigo.</b> Atualize a base de países em <b>Configurações → Base de países e versão</b> e use <b>Recalcular país</b> no Gerenciador de QSOs.</p>
+<p><b>Versão nova.</b> Quando sai uma versão, o rodapé avisa e o botão <b>Atualizar agora</b> instala.</p>`,
   },
 ];
 
-/** Busca sem acento e sem maiúsculas, no título e no texto. */
-export function searchHelp(q: string): HelpTopic[] {
+/** Os assuntos no idioma pedido (o que faltar traduzir sai em português). */
+export function helpFor(l: Lang): HelpTopic[] {
+  if (l === 'pt') return HELP_PT;
+  const [texts, groups] = l === 'es' ? [HELP_ES, GROUPS_ES] : [HELP_EN, GROUPS_EN];
+  return HELP_PT.map((h) => ({ ...h, ...texts[h.id], group: groups[h.group] ?? h.group }));
+}
+
+export const HELP: HelpTopic[] = helpFor(lang);
+
+/** Busca sem acento e sem maiúsculas, no título e no texto do idioma da tela. */
+export function searchHelp(q: string, topics: HelpTopic[] = HELP): HelpTopic[] {
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const words = norm(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return HELP;
-  return HELP.filter((h) => {
+  if (!words.length) return topics;
+  return topics.filter((h) => {
     const text = norm(h.title + ' ' + h.body.replace(/<[^>]+>/g, ' '));
     return words.every((w) => text.includes(w));
   });

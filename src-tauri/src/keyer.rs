@@ -187,14 +187,14 @@ pub struct KeyerManager(Mutex<Option<Running>>);
 
 fn open(cfg: &KeyerConfig) -> Result<Box<dyn serialport::SerialPort>, String> {
     if cfg.port.is_empty() {
-        return Err("escolha a porta COM do manipulador".into());
+        return Err(msg!("escolha a porta COM do manipulador"));
     }
     let wk = cfg.kind == "winkeyer";
     let mut p = serialport::new(&cfg.port, if wk { 1200 } else { 9600 })
         .stop_bits(if wk { serialport::StopBits::Two } else { serialport::StopBits::One })
         .timeout(Duration::from_millis(100))
         .open()
-        .map_err(|e| format!("não consegui abrir {}: {e} (é a mesma porta do CAT? use 'pela porta do CAT')", cfg.port))?;
+        .map_err(|e| msg!("não consegui abrir {0}: {1} (é a mesma porta do CAT? use 'pela porta do CAT')", cfg.port, e))?;
     if wk {
         // o WinKeyer é alimentado/resetado pelo DTR em algumas versões
         let _ = p.write_data_terminal_ready(true);
@@ -232,7 +232,7 @@ fn run(app: AppHandle, cfg: KeyerConfig, stop: Arc<AtomicBool>, rx: Receiver<Cmd
 }
 
 fn caiu(e: impl std::fmt::Display) -> String {
-    format!("o manipulador de CW parou de responder (cabo solto?): {e}")
+    msg!("o manipulador de CW parou de responder (cabo solto?): {0}", e)
 }
 
 /// Um período com a porta aberta. `Err`: a porta falhou (o CW não saiu, ou não saiu inteiro).
@@ -254,7 +254,7 @@ fn session(emit: &dyn Fn(KeyerState), cfg: &KeyerConfig, stop: &AtomicBool, rx: 
             }
         }
         if version == 0 {
-            return Err("o WinKeyer não respondeu (porta certa? 1200 bps)".into());
+            return Err(msg!("o WinKeyer não respondeu (porta certa? 1200 bps)"));
         }
         port.write_all(&wk::speed(wpm)).map_err(caiu)?;
     }
@@ -380,7 +380,7 @@ pub(crate) fn stop_running(mgr: &KeyerManager) {
 fn send(mgr: &KeyerManager, c: Cmd) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
         Some(r) => r.tx.send(c).map_err(|e| e.to_string()),
-        None => Err("manipulador de CW não conectado".into()),
+        None => Err(msg!("manipulador de CW não conectado")),
     }
 }
 

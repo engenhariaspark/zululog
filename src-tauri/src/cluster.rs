@@ -161,12 +161,12 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
         let mut sock = match conn {
             Ok(s) => s,
             Err(_) if addrs.is_empty() => {
-                emit_state(state(false, Some(format!("não achei o endereço {host}"))));
+                emit_state(state(false, Some(msg!("não achei o endereço {0}", host))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
             Err(e) => {
-                emit_state(state(false, Some(format!("não conectou em {host}: {e}"))));
+                emit_state(state(false, Some(msg!("não conectou em {0}: {1}", host, e))));
                 wait(&stop, Duration::from_secs(15));
                 continue;
             }
@@ -190,7 +190,7 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
                 }
             }
             match sock.read(&mut buf) {
-                Ok(0) => break Some("o cluster fechou a conexão".into()),
+                Ok(0) => break Some(msg!("o cluster fechou a conexão")),
                 Ok(n) => {
                     last_data = Instant::now();
                     // tira os comandos de negociação do telnet (IAC ...)
@@ -233,7 +233,7 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
                     }
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}
-                Err(e) => break Some(format!("conexão caiu: {e}")),
+                Err(e) => break Some(msg!("conexão caiu: {0}", e)),
             }
             // alguns clusters não pedem login com texto: manda o indicativo depois de 4 s
             if !logged && started.elapsed() > Duration::from_secs(4) {
@@ -248,7 +248,7 @@ fn run(app: AppHandle, cfg: ClusterConfig, stop: Arc<AtomicBool>, rx: Receiver<C
             }
             // sem nada por 10 min: considera caída
             if last_data.elapsed() > Duration::from_secs(600) {
-                break Some("sem dados há 10 minutos".into());
+                break Some(msg!("sem dados há 10 minutos"));
             }
         };
         let _ = sock.shutdown(std::net::Shutdown::Both);
@@ -291,7 +291,7 @@ fn stop_running(mgr: &ClusterManager, id: Option<&str>) -> Vec<String> {
 #[tauri::command]
 pub fn cluster_connect(app: AppHandle, mgr: State<'_, ClusterManager>, config: ClusterConfig) -> Result<(), String> {
     if config.call.trim().is_empty() {
-        return Err("configure o seu indicativo antes".into());
+        return Err(msg!("configure o seu indicativo antes"));
     }
     let id = config.id.clone();
     stop_running(&mgr, Some(&id));
@@ -325,7 +325,7 @@ pub fn cluster_sources(mgr: State<'_, ClusterManager>) -> Vec<String> {
 pub fn cluster_send(mgr: State<'_, ClusterManager>, text: String) -> Result<(), String> {
     match mgr.running.lock().unwrap().get("main") {
         Some(r) => r.tx.send(Cmd::Send(text)).map_err(|e| e.to_string()),
-        None => Err("cluster desligado".into()),
+        None => Err(msg!("cluster desligado")),
     }
 }
 

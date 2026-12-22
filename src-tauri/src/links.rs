@@ -172,7 +172,7 @@ struct Running {
 pub struct LinksManager(Mutex<Option<Running>>);
 
 fn listen(app: AppHandle, port: u16, stop: Arc<AtomicBool>, what: &'static str, lan: bool) -> Result<JoinHandle<()>, String> {
-    let sock = UdpSocket::bind(("0.0.0.0", port)).map_err(|e| format!("porta UDP {port} ({what}): {e}"))?;
+    let sock = UdpSocket::bind(("0.0.0.0", port)).map_err(|e| msg!("porta UDP {0} ({1}): {2}", port, what, e))?;
     sock.set_read_timeout(Some(Duration::from_millis(400))).ok();
     std::thread::Builder::new()
         .name(format!("link-{what}"))
@@ -250,7 +250,7 @@ pub fn link_forward(host: String, port: u16, adif: String) -> Result<(), String>
     let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
     let msg = crate::wsjtx::encode_logged_adif("ZuluLog", &adif);
     let to = crate::rig::udp_v4(&format!("{}:{port}", host.trim()))?;
-    sock.send_to(&msg, to).map(|_| ()).map_err(|e| format!("não mandei para {host}:{port}: {e}"))
+    sock.send_to(&msg, to).map(|_| ()).map_err(|e| msg!("não mandei para {0}:{1}: {2}", host, port, e))
 }
 
 // ---------------------------------------------------------------- FLDigi (XML-RPC)
@@ -291,7 +291,7 @@ pub async fn fldigi_poll(host: String, port: u16) -> Result<FldigiState, String>
         let c = client.clone();
         let u = url.clone();
         async move {
-            let r = c.post(&u).header("Content-Type", "text/xml").body(xmlrpc_body(m)).send().await.map_err(|_| "o FLDigi não respondeu (está aberto?)".to_string())?;
+            let r = c.post(&u).header("Content-Type", "text/xml").body(xmlrpc_body(m)).send().await.map_err(|_| msg!("o FLDigi não respondeu (está aberto?)"))?;
             let t = r.text().await.map_err(|e| e.to_string())?;
             Ok::<String, String>(xmlrpc_value(&t).unwrap_or_default())
         }
@@ -354,7 +354,7 @@ fn is_running(exe: &str) -> bool {
 pub fn launch_program(path: String, args: String) -> Result<bool, String> {
     let p = std::path::Path::new(path.trim());
     if !p.is_file() {
-        return Err(format!("não achei {}", p.display()));
+        return Err(msg!("não achei {0}", p.display()));
     }
     let exe = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
     #[cfg(windows)]
@@ -366,7 +366,7 @@ pub fn launch_program(path: String, args: String) -> Result<bool, String> {
         cmd.current_dir(dir);
     }
     cmd.args(split_args(&args));
-    cmd.spawn().map(|_| true).map_err(|e| format!("não abri {exe}: {e}"))
+    cmd.spawn().map(|_| true).map_err(|e| msg!("não abri {0}: {1}", exe, e))
 }
 
 #[cfg(test)]

@@ -311,7 +311,7 @@ class RigStore {
     // sem isto o CAT tentaria abrir a porta sem parar e a tomaria do WSJT-X
     if (!this.usesPort || !isTauri()) return;
     this.catJob++;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('rig_disconnect');
   }
 
@@ -327,7 +327,7 @@ class RigStore {
 
   async init() {
     if (!isTauri()) return;
-    const { listen } = await import('@tauri-apps/api/event');
+    const { listen } = await import('./native');
     await listen<RigLive>('rig-state', (e) => this.catState(e.payload));
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
       this.wsjtxStatus(e.payload);
@@ -364,7 +364,7 @@ class RigStore {
     this.standby = 'none';
     this.catOk = false;
     this.catOffAt = Date.now();
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('rig_disconnect');
     if (job !== this.catJob) return;
     this.live = { connected: false, freqHz: 0, mode: '', error: null };
@@ -381,7 +381,7 @@ class RigStore {
 
   async applyWsjtx() {
     if (!isTauri()) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     this.wsjtxError = null;
     await invoke('wsjtx_stop');
     this.windows.clear();
@@ -404,7 +404,7 @@ class RigStore {
     if (!isTauri() || !this.live.connected || this.followsWsjtx) return undefined;
     const r = rigHzFor(hz, this.offsetHz);
     if (r === undefined) return false;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     return invoke('rig_set_freq', { hz: r }).then(
       () => true,
       () => false,
@@ -421,7 +421,7 @@ class RigStore {
   async setMode(mode: string | undefined): Promise<boolean | undefined> {
     if (!mode || !isTauri() || !this.live.connected || this.followsWsjtx) return undefined;
     // manda sempre: Icom e Kenwood leem "USB" mesmo em USB-DATA, então comparar com o lido engana
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     return invoke('rig_set_mode', { mode }).then(
       () => true,
       () => false,
@@ -430,7 +430,7 @@ class RigStore {
 
   async listPorts(): Promise<PortInfo[]> {
     if (!isTauri()) return [];
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     return invoke<PortInfo[]>('list_serial_ports');
   }
 
@@ -446,7 +446,7 @@ class RigStore {
         : { ok: false, error: t('Nenhum sinal do WSJT-X/JTDX. Ele está aberto e com o UDP ligado?') };
     }
     this.tested = true;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     try {
       const r = await invoke<RigLive>('rig_test', { config: { ...$state.snapshot(p) } });
       return { ok: true, freqHz: r.freqHz, mode: r.mode };

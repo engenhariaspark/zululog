@@ -1,5 +1,7 @@
 //! Núcleo do ZuluLog: janela, SQLite, arquivos, rádio (CAT), rotor, WSJT-X/JTDX, DX Cluster e backup.
 
+#[macro_use]
+mod msg;
 mod backup;
 mod cluster;
 mod weblog;

@@ -361,7 +361,7 @@ export async function printHtml(html: string, title = 'ZuluLog — Imprimir'): P
   if (isTauri()) {
     // IndexedDB: no localStorage só cabem uns 5 milhões de letras (logbook grande, cartões com foto)
     await listPut(PRINT_KEY, html);
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('abrir_janela', { label: 'imprimir', title, width: 980, height: 820, recriar: true });
     return;
   }
@@ -406,7 +406,7 @@ export async function showPrintPage(): Promise<void> {
   // janela de impressão do Windows (escolher impressora); se não der, a do navegador
   const doPrint = async () => {
     try {
-      const { invoke } = await import('@tauri-apps/api/core');
+      const { invoke } = await import('./native');
       await invoke('imprimir_dialogo');
     } catch (e) {
       console.warn('imprimir_dialogo', e);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../lib/i18n';
+  import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { dx } from '../lib/dxpath.svelte';
   import { prop } from '../lib/propagation.svelte';
@@ -34,8 +34,8 @@
 <div class="fc">
   <div class="h">
     <b>{t('Previsão por hora e banda')}</b>
-    {#if chosen}<span>{t('até {0}', chosen.name)}{#if toPath}{` · ${Math.round(toPath.km).toLocaleString()} km · ${Math.round(toPath.az)}°`}{/if}</span>
-    {:else if dx.call && dx.info}<span>{t('até {0} · {1}', dx.call, dx.info.name)}{#if dx.path}{` · ${Math.round(dx.path.km).toLocaleString()} km · ${Math.round(dx.path.az)}°`}{/if}</span>{/if}
+    {#if chosen}<span>{t('até {0}', chosen.name)}{#if toPath}{` · ${Math.round(toPath.km).toLocaleString(LOCALE)} km · ${Math.round(toPath.az)}°`}{/if}</span>
+    {:else if dx.call && dx.info}<span>{t('até {0} · {1}', dx.call, dx.info.name)}{#if dx.path}{` · ${Math.round(dx.path.km).toLocaleString(LOCALE)} km · ${Math.round(dx.path.az)}°`}{/if}</span>{/if}
     {#if !target}
       <span class="pick">
         <input list="zl-pred-paises" bind:value={pick} placeholder={t('ou escolha um país…')} title={t('Previsão até um país, sem precisar de indicativo')} />

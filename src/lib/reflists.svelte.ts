@@ -3,7 +3,7 @@
  * localStorage) e só são lidas quando a aba do diploma abre.
  */
 import { httpGo } from './nethttp';
-import { t } from './i18n';
+import { LOCALE, t } from './i18n';
 import { isTauri } from './store';
 import { REF_SOURCES, parseRefList, type RefListId } from './reflists';
 import { listDelete, listGet, listPut } from './idblists';
@@ -73,7 +73,7 @@ class RefLists {
       this.meta[id] = meta;
       this.maps.set(id, new Map(rows));
       this.version++;
-      this.msg = t('Lista do {0}: {1} {2}', src.name, rows.length.toLocaleString(), t(src.unit));
+      this.msg = t('Lista do {0}: {1} {2}', src.name, rows.length.toLocaleString(LOCALE), t(src.unit));
     } catch (e) {
       this.msg = t('Não consegui baixar a lista: ') + (e instanceof Error ? e.message : String(e));
     } finally {

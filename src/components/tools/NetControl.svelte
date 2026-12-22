@@ -51,8 +51,8 @@
       page(
         `@page{size:210mm 297mm;margin:12mm}body{font-family:Arial,sans-serif}h1{font-size:15pt;margin:0}p{margin:1mm 0 4mm;font-size:9pt}
         table{border-collapse:collapse;width:100%;font-size:9pt}th{text-align:left;background:#eee;font-size:7.5pt}td,th{padding:1mm 1.5mm;border-bottom:0.2mm solid #ccc}`,
-        `<h1>NET ${esc(net.info.name)} — ${esc(net.info.station?.call || app.station.call)}</h1><p>${esc(net.info.freq)} MHz · ${esc(net.info.mode)} · ${net.info.started.slice(0, 10)} ${net.info.started.slice(11, 16)}Z · ${net.list.length} participantes</p>` +
-          `<table><tr><th>#</th><th>UTC</th><th>INDICATIVO</th><th>NOME</th><th>QTH</th><th>SITUAÇÃO</th><th>OBS.</th></tr>${rows}</table>`,
+        `<h1>NET ${esc(net.info.name)} — ${esc(net.info.station?.call || app.station.call)}</h1><p>${esc(net.info.freq)} MHz · ${esc(net.info.mode)} · ${net.info.started.slice(0, 10)} ${net.info.started.slice(11, 16)}Z · ${esc(t('{0} participantes', net.list.length))}</p>` +
+          `<table><tr><th>#</th><th>UTC</th><th>${esc(t('INDICATIVO'))}</th><th>${esc(t('NOME'))}</th><th>QTH</th><th>${esc(t('SITUAÇÃO'))}</th><th>${esc(t('OBS.'))}</th></tr>${rows}</table>`,
       ),
       t('ZuluLog — Rodada'),
     );

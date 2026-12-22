@@ -6,7 +6,7 @@ import { httpGo } from './nethttp';
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
-import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, isQuiet, NO_QUIET, ruleMatches, type AlertRule, type Quiet } from './clusteralert';
+import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, isQuiet, localRules, NO_QUIET, ruleMatches, type AlertRule, type Quiet } from './clusteralert';
 import { alertFor, matrixIndex, type Alert } from './worked';
 import { beep, flash } from './decodes.svelte';
 import type { SpotItem } from './spots';
@@ -34,7 +34,7 @@ function load(): AlertSettings {
   const def: AlertSettings = { enabled: true, rules: DEFAULT_RULES, telegramToken: '', telegramChat: '', quiet: NO_QUIET };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return v ? { ...def, ...v, rules: Array.isArray(v.rules) ? v.rules : def.rules, quiet: { ...NO_QUIET, ...v.quiet } } : def;
+    return v ? { ...def, ...v, rules: Array.isArray(v.rules) ? localRules(v.rules) : def.rules, quiet: { ...NO_QUIET, ...v.quiet } } : def;
   } catch {
     return def;
   }

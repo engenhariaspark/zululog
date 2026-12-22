@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCALE, t } from '../../lib/i18n';
+  import { LOCALE, showDate, t } from '../../lib/i18n';
   import { app, VERSION } from '../../lib/app.svelte';
   import { BANDS, MODES, fmtMhz } from '../../lib/bands';
   import { fieldOk, SEND_FIELDS, setField, type FieldId } from '../../lib/bulkedit';
@@ -269,7 +269,7 @@
     conf = '';
     only = '';
   }
-  const fmt = (q: Qso) => `${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
+  const fmt = (q: Qso) => `${showDate(q.start)} ${q.start.slice(11, 16)}`;
   const qsl = (q: Qso) => [q.lotwRcvd === 'Y' ? 'L' : '', q.qslRcvd === 'Y' ? 'Q' : '', q.eqslRcvd === 'Y' ? 'E' : '', qrzlogConfirmed(q) ? 'Z' : ''].join('') || '—';
 </script>
 

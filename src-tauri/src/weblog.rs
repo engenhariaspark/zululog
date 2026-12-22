@@ -14,7 +14,7 @@ pub struct WebReply {
 pub async fn weblog_post(url: String, body: String) -> Result<WebReply, String> {
     let lower = url.to_ascii_lowercase();
     if !(lower.starts_with("https://") || lower.starts_with("http://")) {
-        return Err("o endereço precisa começar com https:// ou http://".into());
+        return Err(msg!("o endereço precisa começar com https:// ou http://"));
     }
     let client = tauri_plugin_http::reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
@@ -28,7 +28,7 @@ pub async fn weblog_post(url: String, body: String) -> Result<WebReply, String> 
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("não conectou: {e}"))?;
+        .map_err(|e| msg!("não conectou: {0}", e))?;
     let status = r.status().as_u16();
     let text = r.text().await.unwrap_or_default();
     Ok(WebReply { status, text: text.chars().take(4000).collect() })
@@ -50,7 +50,7 @@ pub async fn hrdlog_post(body: String) -> Result<WebReply, String> {
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("não conectou no HRDlog: {e}"))?;
+        .map_err(|e| msg!("não conectou no HRDlog: {0}", e))?;
     let status = r.status().as_u16();
     let text = r.text().await.unwrap_or_default();
     Ok(WebReply { status, text: text.chars().take(4000).collect() })

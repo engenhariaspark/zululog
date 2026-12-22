@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../../lib/i18n';
+  import { showDate, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import { BANDS, MODES } from '../../lib/bands';
   import { parseLazy } from '../../lib/lazylog';
@@ -68,7 +68,7 @@
     <p class="hint grow">
       {t('Uma linha por QSO. Banda, modo, frequência, data e hora valem até mudar.')}
       <br /><code>40m cw</code> · <code>1305 py2abc 579 559</code> · <code>07 pu8xyz</code> {t('(só os minutos)')} · <code>7.074 ft8</code> ·
-      <code>@Nome</code> · <code>#GG66</code> {t('(grid)')} · <code>&lt;comentário&gt;</code> · <code>date 2026-12-08</code> · <code>day +</code>
+      <code>@{t('Nome')}</code> · <code>#GG66</code> {t('(grid)')} · <code>&lt;{t('comentário')}&gt;</code> · <code>date 2026-12-08</code> · <code>day +</code>
     </p>
   </div>
 
@@ -82,7 +82,7 @@
           {#each res.qsos as q, i (i)}
             {@const dup = isDup(q)}
             <tr class:dup>
-              <td class="mono">{q.start.slice(8, 10)}/{q.start.slice(5, 7)}</td>
+              <td class="mono">{showDate(q.start)}</td>
               <td class="mono">{q.start.slice(11, 16)}</td>
               <td class="c">{q.call}</td>
               <td>{q.band}{q.freq ? ` · ${q.freq}` : ''}</td>

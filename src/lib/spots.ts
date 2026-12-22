@@ -1,4 +1,5 @@
 /** Lista mundial de DX Clusters e regras para os spots. */
+import { t } from './i18n';
 import { bandOf } from './bands';
 
 export interface ClusterNode {
@@ -12,23 +13,23 @@ export interface ClusterNode {
 
 /** Clusters testados no ar em 07/12/2026. */
 export const CLUSTERS: ClusterNode[] = [
-  { id: 've7cc', label: 'VE7CC — CC Cluster (Canadá)', host: 'dxc.ve7cc.net', port: 23, region: 'América do Norte' },
-  { id: 'w3lpl', label: 'W3LPL (EUA)', host: 'w3lpl.net', port: 7373, region: 'América do Norte' },
-  { id: 'k3lr', label: 'K3LR (EUA)', host: 'dx.k3lr.com', port: 23, region: 'América do Norte' },
-  { id: 'k1ttt', label: 'K1TTT (EUA)', host: 'k1ttt.net', port: 7373, region: 'América do Norte' },
-  { id: 'nc7j', label: 'NC7J — AR-Cluster (EUA)', host: 'dxc.nc7j.com', port: 7373, region: 'América do Norte' },
-  { id: 'wa9pie', label: 'WA9PIE — DXSpider (EUA)', host: 'dxc.wa9pie.net', port: 8000, region: 'América do Norte' },
-  { id: 'k0xm', label: 'K0XM (EUA)', host: 'dxc.k0xm.net', port: 7300, region: 'América do Norte' },
-  { id: 'dxfun', label: 'DXFun (EUA)', host: 'dxfun.com', port: 8000, region: 'América do Norte' },
-  { id: 'gb7djk', label: 'GB7DJK — DXSpider (Inglaterra)', host: 'gb7djk.dxcluster.net', port: 7300, region: 'Europa' },
-  { id: 'dxspideruk', label: 'DXSpider UK (Inglaterra)', host: 'dxspider.co.uk', port: 7300, region: 'Europa' },
-  { id: 'db0sue', label: 'DB0SUE (Alemanha)', host: 'db0sue.de', port: 8000, region: 'Europa' },
-  { id: 'on0dxk', label: 'ON0DXK (Bélgica)', host: 'on0dxk.dyndns.org', port: 8000, region: 'Europa' },
-  { id: 'hamqth', label: 'HamQTH (Rep. Tcheca)', host: 'hamqth.com', port: 7300, region: 'Europa' },
+  { id: 've7cc', label: `VE7CC — CC Cluster (${t('Canadá')})`, host: 'dxc.ve7cc.net', port: 23, region: t('América do Norte') },
+  { id: 'w3lpl', label: `W3LPL (${t('EUA')})`, host: 'w3lpl.net', port: 7373, region: t('América do Norte') },
+  { id: 'k3lr', label: `K3LR (${t('EUA')})`, host: 'dx.k3lr.com', port: 23, region: t('América do Norte') },
+  { id: 'k1ttt', label: `K1TTT (${t('EUA')})`, host: 'k1ttt.net', port: 7373, region: t('América do Norte') },
+  { id: 'nc7j', label: `NC7J — AR-Cluster (${t('EUA')})`, host: 'dxc.nc7j.com', port: 7373, region: t('América do Norte') },
+  { id: 'wa9pie', label: `WA9PIE — DXSpider (${t('EUA')})`, host: 'dxc.wa9pie.net', port: 8000, region: t('América do Norte') },
+  { id: 'k0xm', label: `K0XM (${t('EUA')})`, host: 'dxc.k0xm.net', port: 7300, region: t('América do Norte') },
+  { id: 'dxfun', label: `DXFun (${t('EUA')})`, host: 'dxfun.com', port: 8000, region: t('América do Norte') },
+  { id: 'gb7djk', label: `GB7DJK — DXSpider (${t('Inglaterra')})`, host: 'gb7djk.dxcluster.net', port: 7300, region: t('Europa') },
+  { id: 'dxspideruk', label: `DXSpider UK (${t('Inglaterra')})`, host: 'dxspider.co.uk', port: 7300, region: t('Europa') },
+  { id: 'db0sue', label: `DB0SUE (${t('Alemanha')})`, host: 'db0sue.de', port: 8000, region: t('Europa') },
+  { id: 'on0dxk', label: `ON0DXK (${t('Bélgica')})`, host: 'on0dxk.dyndns.org', port: 8000, region: t('Europa') },
+  { id: 'hamqth', label: `HamQTH (${t('Rep. Tcheca')})`, host: 'hamqth.com', port: 7300, region: t('Europa') },
   { id: 'rbn', label: 'RBN — Skimmers CW/RTTY', host: 'telnet.reversebeacon.net', port: 7000, region: 'Reverse Beacon Network' },
   { id: 'rbn-ft', label: 'RBN — FT8/FT4', host: 'telnet.reversebeacon.net', port: 7001, region: 'Reverse Beacon Network' },
   // programa de decodificação/cluster rodando neste PC (porta telnet mais comum)
-  { id: 'local', label: 'Neste computador (outro programa)', host: '127.0.0.1', port: 7300, region: 'Local' },
+  { id: 'local', label: t('Neste computador (outro programa)'), host: '127.0.0.1', port: 7300, region: t('Local') },
 ];
 
 export interface SpotItem {

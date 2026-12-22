@@ -6,7 +6,7 @@
 
   /** Gera um index.html para o site da estação: números, bandas, modos, últimos QSOs e a busca "fizemos QSO?". */
   const KEY = 'zululog.web';
-  let o = $state<WebOptions>(webOptions(localStorage.getItem(KEY), lang === 'pt' ? 'pt' : 'en'));
+  let o = $state<WebOptions>(webOptions(localStorage.getItem(KEY), lang));
   const owns = $derived(ownCalls(app.log).filter((c) => c !== app.station.call));
   const count = $derived(o.station === '*' ? app.log.length : fromStation(app.log, o.station || app.station.call).length);
   const build = (x: WebOptions) => buildWebPage(app.log, app.station, x, new Date(), app.cty.entities, app.profiles.list.map((p) => p.station));
@@ -33,7 +33,7 @@
         ></label
       >
     {/if}
-    <label>{t('Idioma')}<select bind:value={o.lang}><option value="pt">Português</option><option value="en">English</option></select></label>
+    <label>{t('Idioma')}<select bind:value={o.lang}><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select></label>
     <label class="ck"><input type="checkbox" bind:checked={o.search} /> {t('Busca "fizemos QSO?" com o log inteiro')}</label>
     <label class="ck"><input type="checkbox" bind:checked={o.hideTime} /> {t('Esconder a hora')}</label>
   </div>

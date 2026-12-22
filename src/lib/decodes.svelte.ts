@@ -110,7 +110,7 @@ class DecodeStore {
 
   async init() {
     if (!isTauri()) return;
-    const { listen } = await import('@tauri-apps/api/event');
+    const { listen } = await import('./native');
     await listen<RawDecode>('wsjtx-decode', (e) => this.add(e.payload));
     // limpar uma janela não apaga as linhas da outra (0.34.3)
     await listen<string>('wsjtx-clear', (e) => (e.payload ? this.dropWindow(e.payload) : this.clear()));
@@ -196,7 +196,7 @@ class DecodeStore {
     if (!this.cfg.highlight || !row.worth || !isTauri()) return;
     const c = HL[row.worth];
     if (!c) return;
-    void import('@tauri-apps/api/core').then(({ invoke }) =>
+    void import('./native').then(({ invoke }) =>
       invoke('wsjtx_highlight', { id: row.raw.id, call: row.msg!.call, bg: c[0], fg: c[1] }).catch(() => undefined),
     );
   }
@@ -207,7 +207,7 @@ class DecodeStore {
       app.notify(t('Responder só funciona no programa instalado'), 'erro');
       return;
     }
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     try {
       await invoke('wsjtx_reply', { decode: row.raw });
       // o pedido saiu; quem confirma que ele está chamando é o próprio WSJT-X (0.34.2)

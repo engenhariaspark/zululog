@@ -76,7 +76,7 @@ export interface DbCheck {
 /** Linhas do PRAGMA integrity_check → problemas (vazio = arquivo inteiro). */
 export function integrityProblems(rows: Record<string, unknown>[]): string[] {
   const lines = rows.map((r) => String(Object.values(r)[0] ?? '').trim()).filter(Boolean);
-  return lines.length === 1 && lines[0].toLowerCase() === 'ok' ? [] : lines.length ? lines.slice(0, 10) : ['sem resposta do integrity_check'];
+  return lines.length === 1 && lines[0].toLowerCase() === 'ok' ? [] : lines.length ? lines.slice(0, 10) : [t('sem resposta do integrity_check')];
 }
 
 export const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

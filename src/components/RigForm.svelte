@@ -77,7 +77,7 @@
       <label
         >{t('Paridade')}
         <select bind:value={profile.parity}>
-          <option value="none">{t('Nenhuma')}</option><option value="even">Par</option><option value="odd">{t('Ímpar')}</option>
+          <option value="none">{t('Nenhuma')}</option><option value="even">{t('Par')}</option><option value="odd">{t('Ímpar')}</option>
         </select>
       </label>
       <label
@@ -127,7 +127,7 @@
         >{t('Transverter: somar à frequência do rádio (kHz)')}
         <input class="mono" type="number" step="1" bind:value={profile.offsetKHz} placeholder="0" title={t('Ex.: 2 m com o rádio em 10 m (28 MHz → 144 MHz) = 116000. Use número negativo para tirar. 0 = sem transverter.')} />
       </label>
-      {#if Number(profile.offsetKHz)}<p class="note">{t('Com o rádio em {0} kHz o log grava {1} kHz.', '28.000', (28000 + Number(profile.offsetKHz)).toLocaleString(LOCALE))}</p>{/if}
+      {#if Number(profile.offsetKHz)}<p class="note">{t('Com o rádio em {0} kHz o log grava {1} kHz.', (28000).toLocaleString(LOCALE), (28000 + Number(profile.offsetKHz)).toLocaleString(LOCALE))}</p>{/if}
     </div>
   {/if}
 

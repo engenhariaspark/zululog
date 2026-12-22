@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../lib/i18n';
+  import { LOCALE, t } from '../lib/i18n';
   import { clubs } from '../lib/clubs.svelte';
   import { CLUB_ADIF, CLUB_PRESETS } from '../lib/clubs';
   import { pickTextFile } from '../lib/fileio';
@@ -16,7 +16,7 @@
     try {
       msg = t('{0}: {1} sócios carregados', f.name, clubs.setRoster(id, f.text));
     } catch (e) {
-      msg = '✖ ' + String(e);
+      msg = '✖ ' + (e instanceof Error ? e.message : String(e));
     }
   }
   function usePaste(id: string) {
@@ -39,7 +39,7 @@
           {#each CLUB_ADIF as a}<option value={a}>{ADIF_LABEL[a]}</option>{/each}
         </select>
       </label>
-      <span class="muted">{c.count ? t('{0} sócios · {1}', c.count.toLocaleString(), c.loaded) : t('sem lista')}</span>
+      <span class="muted">{c.count ? t('{0} sócios · {1}', c.count.toLocaleString(LOCALE), c.loaded) : t('sem lista')}</span>
       <button class="ghost" onclick={() => load(c.id)}>{t('Carregar lista…')}</button>
       <button class="ghost" onclick={() => clubs.remove(c.id)} title={t('Tirar o clube')}>✕</button>
     </div>

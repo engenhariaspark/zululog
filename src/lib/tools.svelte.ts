@@ -46,7 +46,7 @@ class Tools {
       this.open = 'clock';
       return;
     }
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('abrir_janela', { label: 'relogio', title: 'ZuluLog — UTC', width: 420, height: 190, alwaysOnTop: true });
   }
 }

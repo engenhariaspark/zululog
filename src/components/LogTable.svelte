@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCALE, t } from '../lib/i18n';
+  import { LOCALE, showDate, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import type { Qso } from '../lib/types';
   import { fold } from '../lib/text';
@@ -32,7 +32,7 @@
   });
   const shown = $derived(filtered.slice(0, limit));
 
-  const fmt = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+  const fmt = (iso: string) => showDate(iso, true);
   const confirmed = (q: Qso) => q.lotwRcvd === 'Y' || q.qslRcvd === 'Y';
 
   function onScroll(e: Event) {

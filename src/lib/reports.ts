@@ -6,6 +6,7 @@
 import { confirmedBy, findAward, itemResolver, type AwardDef, type AwardId, type ConfirmBy } from './awards';
 import { fmtMhz } from './bands';
 import { ownCalls } from './entity';
+import { LOCALE, showDate, t } from './i18n';
 import { esc, page, qslMode } from './qslprint';
 import type { Entity, Qso, Station } from './types';
 
@@ -18,6 +19,9 @@ export interface LogbookOptions {
   /** mostrar nome/QTH/comentário (só na deitada) */
   wide: boolean;
 }
+
+/** Cabeçalho de coluna. */
+const th = (s: string) => `<th>${esc(s)}</th>`;
 
 const ROWS_PER_PAGE = { a4p: 46, a4l: 30 };
 
@@ -38,8 +42,8 @@ export function logbookHtml(qsos: Qso[], st: Station, o: LogbookOptions): string
   const multi = ownCalls(qsos).length > 1;
   const total = Math.max(1, Math.ceil(qsos.length / per));
   const head =
-    `<tr><th>#</th><th>DATA</th><th>UTC</th><th>INDICATIVO</th>${multi ? '<th>ESTAÇÃO</th>' : ''}<th>MHz</th><th>BANDA</th><th>MODO</th><th>RST ↑</th><th>RST ↓</th>` +
-    (wide ? `<th>NOME</th><th>QTH</th><th>PAÍS</th><th>OBS.</th>` : `<th>PAÍS</th>`) +
+    `<tr><th>#</th>${th(t('DATA'))}<th>UTC</th>${th(t('INDICATIVO'))}${multi ? th(t('ESTAÇÃO')) : ''}<th>MHz</th>${th(t('BANDA'))}${th(t('MODO'))}<th>RST ↑</th><th>RST ↓</th>` +
+    (wide ? `${th(t('NOME'))}<th>QTH</th>${th(t('PAÍS'))}${th(t('OBS.'))}` : `${th(t('PAÍS'))}`) +
     `<th>QSL</th></tr>`;
   for (let p = 0; p < total; p++) {
     const rows = qsos
@@ -47,7 +51,7 @@ export function logbookHtml(qsos: Qso[], st: Station, o: LogbookOptions): string
       .map((q, i) => {
         const n = p * per + i + 1;
         return (
-          `<tr><td class="n">${n}</td><td>${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)}</td><td>${q.start.slice(11, 16)}</td>` +
+          `<tr><td class="n">${n}</td><td>${showDate(q.start)}</td><td>${q.start.slice(11, 16)}</td>` +
           `<td class="c">${esc(q.call)}</td>${multi ? `<td>${esc(q.stationCall ?? '')}</td>` : ''}<td>${fmtMhz(q.freq)}</td><td>${esc(q.band)}</td><td>${esc(qslMode(q))}</td>` +
           `<td>${esc(q.rstSent ?? '')}</td><td>${esc(q.rstRcvd ?? '')}</td>` +
           (wide
@@ -60,7 +64,7 @@ export function logbookHtml(qsos: Qso[], st: Station, o: LogbookOptions): string
     pages.push(
       `<section class="pg"><div class="hd"><b>${esc(o.title || `Logbook ${st.call}`)}</b><span>${esc(st.call)} · ${esc(st.name)} · ${esc(st.grid)}</span></div>` +
         `<table>${head}${rows}</table>` +
-        `<div class="ft"><span>ZuluLog · QSL: Q = cartão, L = LoTW, E = eQSL</span><span>${p + 1} / ${total}</span></div></section>`,
+        `<div class="ft"><span>ZuluLog · ${esc(t('QSL: Q = cartão, L = LoTW, E = eQSL'))}</span><span>${p + 1} / ${total}</span></div></section>`,
     );
   }
   const land = o.paper === 'a4l';
@@ -143,7 +147,10 @@ const csvCell = (v: unknown) => {
   return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-/** CSV com ponto e vírgula (abre direto no Excel em português). */
+/**
+ * CSV com ponto e vírgula (abre direto no Excel em português). Cabeçalho e S/N não mudam com o idioma: é um
+ * formato fixo, para não quebrar planilha e programa que já leem este arquivo.
+ */
 export function awardReportCsv(rows: AwardReportRow[]): string {
   const head = ['Item', 'Código', 'Indicativo', 'Data', 'UTC', 'Banda', 'Modo', 'Confirmado', 'Por', 'Estação'];
   const lines = rows.map((r) =>
@@ -177,7 +184,7 @@ export function awardReportHtml(d: AwardId | AwardDef, rows: AwardReportRow[], s
     td.n{color:#666}
     .tot{margin-top:3mm;font-size:9pt}`,
     `<h1>${esc(name)} — ${esc(st.call)}</h1><div class="sub">${esc(st.name)} · ${esc(st.grid)} · ${esc(subtitle)} · ${new Date().toISOString().slice(0, 10)}</div>` +
-      `<table><thead><tr><th>#</th><th>ITEM</th><th>CÓDIGO</th><th>INDICATIVO</th>${multi ? '<th>ESTAÇÃO</th>' : ''}<th>DATA</th><th>UTC</th><th>BANDA</th><th>MODO</th><th>CONFIRMAÇÃO</th></tr></thead><tbody>${body}</tbody></table>` +
-      `<div class="tot">${rows.length} itens · ${conf} confirmados · gerado pelo ZuluLog</div>`,
+      `<table><thead><tr><th>#</th>${th(t('ITEM'))}${th(t('CÓDIGO'))}${th(t('INDICATIVO'))}${multi ? th(t('ESTAÇÃO')) : ''}${th(t('DATA'))}<th>UTC</th>${th(t('BANDA'))}${th(t('MODO'))}${th(t('CONFIRMAÇÃO'))}</tr></thead><tbody>${body}</tbody></table>` +
+      `<div class="tot">${esc(t('{0} itens · {1} confirmados · gerado pelo ZuluLog', rows.length.toLocaleString(LOCALE), conf.toLocaleString(LOCALE)))}</div>`,
   );
 }

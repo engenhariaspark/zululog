@@ -85,7 +85,7 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
       if (d) {
         date = d;
         hh = mm = -1;
-      } else errors.push({ line: lineNo, text: raw, msg: 'data inválida' });
+      } else errors.push({ line: lineNo, text: raw, msg: t('data inválida') });
       return;
     }
 
@@ -176,11 +176,11 @@ export function parseLazy(text: string, def: LazyDefaults): LazyResult {
     }
     if (!call) return; // linha só com banda/modo/hora
     if (!realDate(date)) {
-      errors.push({ line: lineNo, text: raw, msg: 'falta a data (ex.: date 2026-12-08)' });
+      errors.push({ line: lineNo, text: raw, msg: t('falta a data (ex.: date 2026-12-08)') });
       return;
     }
     if (hh < 0) {
-      errors.push({ line: lineNo, text: raw, msg: 'falta a hora (ex.: 1305)' });
+      errors.push({ line: lineNo, text: raw, msg: t('falta a hora (ex.: 1305)') });
       return;
     }
     const rst = defaultRst(mode);

@@ -145,7 +145,7 @@ impl Gs232 {
             }
         }
         if buf.is_empty() {
-            Err("o rotor não respondeu (porta e velocidade certas?)".into())
+            Err(msg!("o rotor não respondeu (porta e velocidade certas?)"))
         } else {
             Ok(String::from_utf8_lossy(&buf).to_string())
         }
@@ -161,7 +161,7 @@ impl Rotor for Gs232 {
         text.split(['\r', '\n'])
             .rev()
             .find_map(parse_gs232_azel)
-            .ok_or_else(|| "resposta estranha do rotor".into())
+            .ok_or_else(|| msg!("resposta estranha do rotor"))
     }
     fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
         if !self.el {
@@ -183,7 +183,7 @@ impl Rotor for Gs232 {
                     // espera a linha inteira (\r ou \n) com número
                     if let Some(line) = text.split(['\r', '\n']).rev().find(|l| parse_gs232(l).is_some()) {
                         if text.ends_with('\r') || text.ends_with('\n') {
-                            return parse_gs232(line).ok_or_else(|| "resposta estranha".into());
+                            return parse_gs232(line).ok_or_else(|| msg!("resposta estranha"));
                         }
                     }
                 }
@@ -191,9 +191,9 @@ impl Rotor for Gs232 {
             }
         }
         if buf.is_empty() {
-            Err("o rotor não respondeu (porta e velocidade certas?)".into())
+            Err(msg!("o rotor não respondeu (porta e velocidade certas?)"))
         } else {
-            parse_gs232(&String::from_utf8_lossy(&buf)).ok_or_else(|| "resposta estranha do rotor".into())
+            parse_gs232(&String::from_utf8_lossy(&buf)).ok_or_else(|| msg!("resposta estranha do rotor"))
         }
     }
     fn goto(&mut self, az: f64) -> Result<(), String> {
@@ -264,7 +264,7 @@ impl Spid {
 impl Rotor for Spid {
     fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
         let buf = self.raw()?;
-        let az = spid_parse(&buf).ok_or_else(|| if buf.is_empty() { "o rotor não respondeu".to_string() } else { "resposta estranha do rotor".to_string() })?;
+        let az = spid_parse(&buf).ok_or_else(|| if buf.is_empty() { msg!("o rotor não respondeu") } else { msg!("resposta estranha do rotor") })?;
         Ok((az, if self.el { spid_parse_el(&buf) } else { None }))
     }
     fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
@@ -282,7 +282,7 @@ impl Rotor for Spid {
                 buf.extend_from_slice(&b[..n]);
             }
         }
-        spid_parse(&buf).ok_or_else(|| if buf.is_empty() { "o rotor não respondeu".into() } else { "resposta estranha do rotor".into() })
+        spid_parse(&buf).ok_or_else(|| if buf.is_empty() { msg!("o rotor não respondeu") } else { msg!("resposta estranha do rotor") })
     }
     fn goto(&mut self, az: f64) -> Result<(), String> {
         self.port.write_all(&spid_packet(0x2F, az)).map_err(|e| e.to_string())
@@ -309,7 +309,7 @@ struct Rotctld {
 
 impl Rotctld {
     fn dial(addr: &str) -> Result<(BufReader<TcpStream>, TcpStream), String> {
-        let w = crate::rig::connect_host(addr).map_err(|e| format!("rotctld em {addr}: {e}"))?;
+        let w = crate::rig::connect_host(addr).map_err(|e| msg!("rotctld em {0}: {1}", addr, e))?;
         w.set_read_timeout(Some(Duration::from_secs(2))).ok();
         Ok((BufReader::new(w.try_clone().map_err(|e| e.to_string())?), w))
     }
@@ -331,7 +331,7 @@ impl Rotctld {
         })?;
         if s.is_empty() {
             self.broken = true;
-            return Err("o rotctld fechou a conexão".into());
+            return Err(msg!("o rotctld fechou a conexão"));
         }
         Ok(s.trim().to_string())
     }
@@ -339,7 +339,7 @@ impl Rotctld {
         self.send(c)?;
         let l = self.line()?;
         if l.starts_with("RPRT") && l != "RPRT 0" {
-            return Err(format!("rotctld: {l}"));
+            return Err(msg!("rotctld: {0}", l));
         }
         Ok(())
     }
@@ -350,10 +350,10 @@ impl Rotor for Rotctld {
         self.send("p")?;
         let az = self.line()?;
         if az.starts_with("RPRT") {
-            return Err(format!("rotctld: {az}"));
+            return Err(msg!("rotctld: {0}", az));
         }
         let el = self.line()?;
-        Ok((az.parse().map_err(|_| format!("resposta estranha: {az}"))?, if self.el { el.parse().ok() } else { None }))
+        Ok((az.parse().map_err(|_| msg!("resposta estranha: {0}", az))?, if self.el { el.parse().ok() } else { None }))
     }
     fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
         let el = if self.el { el } else { 0.0 };
@@ -363,10 +363,10 @@ impl Rotor for Rotctld {
         self.send("p")?;
         let az = self.line()?;
         if az.starts_with("RPRT") {
-            return Err(format!("rotctld: {az}"));
+            return Err(msg!("rotctld: {0}", az));
         }
         let _el = self.line()?;
-        az.parse().map_err(|_| format!("resposta estranha: {az}"))
+        az.parse().map_err(|_| msg!("resposta estranha: {0}", az))
     }
     fn goto(&mut self, az: f64) -> Result<(), String> {
         self.cmd(&format!("P {az:.1} 0"))
@@ -425,8 +425,8 @@ impl Rotor for Pst {
     fn read(&mut self) -> Result<f64, String> {
         self.sock.send_to(b"<PST>AZ?</PST>", &self.to).map_err(|e| e.to_string())?;
         let mut b = [0u8; 256];
-        let (n, _) = self.sock.recv_from(&mut b).map_err(|_| "o PstRotator não respondeu (porta 12001 livre?)".to_string())?;
-        parse_pst(&String::from_utf8_lossy(&b[..n])).ok_or_else(|| "resposta estranha do PstRotator".into())
+        let (n, _) = self.sock.recv_from(&mut b).map_err(|_| msg!("o PstRotator não respondeu (porta 12001 livre?)"))?;
+        parse_pst(&String::from_utf8_lossy(&b[..n])).ok_or_else(|| msg!("resposta estranha do PstRotator"))
     }
     fn goto(&mut self, az: f64) -> Result<(), String> {
         let m = format!("<PST><AZIMUTH>{}</AZIMUTH></PST>", az.round() as i64);
@@ -441,7 +441,7 @@ impl Rotor for Pst {
 
 fn open_serial(cfg: &RotorConfig, stop_bits: serialport::StopBits) -> Result<Box<dyn serialport::SerialPort>, String> {
     if cfg.port.is_empty() {
-        return Err("escolha a porta COM do rotor".into());
+        return Err(msg!("escolha a porta COM do rotor"));
     }
     let mut p = serialport::new(&cfg.port, cfg.baud)
         .data_bits(serialport::DataBits::Eight)
@@ -450,7 +450,7 @@ fn open_serial(cfg: &RotorConfig, stop_bits: serialport::StopBits) -> Result<Box
         .flow_control(serialport::FlowControl::None)
         .timeout(Duration::from_millis(150))
         .open()
-        .map_err(|e| format!("não abriu a {}: {e}", cfg.port))?;
+        .map_err(|e| msg!("não abriu a {0}: {1}", cfg.port, e))?;
     let _ = p.write_data_terminal_ready(cfg.dtr);
     let _ = p.write_request_to_send(cfg.rts);
     Ok(p)
@@ -466,11 +466,11 @@ fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
             Ok(Box::new(Rotctld { addr, w, r, el: cfg.elevation, broken: false }))
         }
         "pst" => {
-            let sock = UdpSocket::bind("0.0.0.0:12001").map_err(|e| format!("porta UDP 12001: {e}"))?;
+            let sock = UdpSocket::bind("0.0.0.0:12001").map_err(|e| msg!("porta UDP 12001: {0}", e))?;
             sock.set_read_timeout(Some(Duration::from_millis(800))).ok();
             Ok(Box::new(Pst { sock, to: crate::rig::udp_v4(&format!("{}:{}", cfg.host.trim(), if cfg.tcp_port == 4533 { 12000 } else { cfg.tcp_port }))?, el: cfg.elevation }))
         }
-        k => Err(format!("rotor desconhecido: {k}")),
+        k => Err(msg!("rotor desconhecido: {0}", k)),
     }
 }
 
@@ -698,7 +698,7 @@ fn run_server(port: u16, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc<AtomicB
     let l = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) => {
-            let _ = app.emit("rotor-server-error", format!("porta {port}: {e}"));
+            let _ = app.emit("rotor-server-error", msg!("porta {0}: {1}", port, e));
             return;
         }
     };
@@ -768,7 +768,7 @@ pub fn rotor_disconnect(mgr: State<'_, RotorManager>) {
 pub fn rotor_goto(mgr: State<'_, RotorManager>, az: f64) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
         Some(r) => r.tx.send(Cmd::Goto(az.rem_euclid(360.0))).map_err(|e| e.to_string()),
-        None => Err("rotor não conectado".into()),
+        None => Err(msg!("rotor não conectado")),
     }
 }
 
@@ -776,7 +776,7 @@ pub fn rotor_goto(mgr: State<'_, RotorManager>, az: f64) -> Result<(), String> {
 pub fn rotor_stop(mgr: State<'_, RotorManager>) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
         Some(r) => r.tx.send(Cmd::Stop).map_err(|e| e.to_string()),
-        None => Err("rotor não conectado".into()),
+        None => Err(msg!("rotor não conectado")),
     }
 }
 

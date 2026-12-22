@@ -39,7 +39,7 @@
     if (!url) return;
     const u = /^https?:\/\//.test(url) ? url : `https://${url}`;
     if (isTauri()) {
-      const { invoke } = await import('@tauri-apps/api/core');
+      const { invoke } = await import('../lib/native');
       await invoke('open_url', { url: u }).catch(() => undefined);
     } else window.open(u, '_blank');
   }

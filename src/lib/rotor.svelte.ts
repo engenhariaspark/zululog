@@ -111,7 +111,7 @@ class RotorStore {
 
   async init() {
     if (!isTauri()) return;
-    const { listen } = await import('@tauri-apps/api/event');
+    const { listen } = await import('./native');
     await listen<RotorLive>('rotor-state', (e) => (this.live = e.payload));
     await listen<string>('rotor-server-error', (e) => (this.serverError = e.payload));
     await this.apply();
@@ -124,7 +124,7 @@ class RotorStore {
 
   async apply() {
     if (!isTauri()) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('rotor_disconnect');
     this.live = { connected: false, az: 0, target: null, error: null };
     this.serverError = '';
@@ -144,7 +144,7 @@ class RotorStore {
       return;
     }
     if (!this.live.connected) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     this.live = { ...this.live, target: az };
     await invoke('rotor_goto', { az }).catch((e) => (this.live = { ...this.live, error: String(e) }));
   }
@@ -152,14 +152,14 @@ class RotorStore {
   async stop() {
     this.live = { ...this.live, target: null };
     if (!isTauri()) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('rotor_stop').catch(() => undefined);
   }
 
   async test(c: RotorSettings): Promise<{ ok: boolean; az?: number; error?: string }> {
     if (!isTauri()) return { ok: false, error: t('O teste só funciona no programa instalado') };
     this.tested = true;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     try {
       return { ok: true, az: await invoke<number>('rotor_test', { config: { ...c } }) };
     } catch (e) {

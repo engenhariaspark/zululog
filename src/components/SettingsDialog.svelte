@@ -141,7 +141,7 @@
     }
     if (ro.enabled && isSerialRotor(ro.kind) && act && isSerial(act) && act.port === ro.port) {
       tab = 'rotor';
-      error = `A ${ro.port} já é do rádio; o rotor precisa de outra porta.`;
+      error = t('A {0} já é do rádio; o rotor precisa de outra porta.', ro.port);
       return;
     }
     const clash = portClash(lk, w.enabled ? Number(w.port) || 2237 : null);

@@ -3,7 +3,7 @@
  * toca na placa de som ligada ao rádio e aperta o PTT (CAT, DTR/RTS ou VOX do rádio).
  */
 import { isTauri } from './store';
-import { t } from './i18n';
+import { factoryName, t } from './i18n';
 
 export type PttLine = 'cat' | 'dtr' | 'rts' | 'vox';
 
@@ -23,13 +23,14 @@ export interface VoiceSettings {
 
 const KEY = 'zululog.voz';
 export const VOICE_SLOTS = 8;
-const DEFAULT_LABELS = ['CQ', 'Indicativo', '59', 'TU', 'QRZ?', 'AGN', '', ''];
+const FACTORY_LABELS = ['CQ', 'Indicativo', '59', 'TU', 'QRZ?', 'AGN', '', ''];
+const DEFAULT_LABELS = FACTORY_LABELS.map((l) => l && t(l));
 
 function load(): VoiceSettings {
   const def: VoiceSettings = { enabled: false, ptt: 'cat', outputId: '', inputId: '', leadMs: 200, tailMs: 150, labels: DEFAULT_LABELS };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<VoiceSettings>;
-    const labels = Array.from({ length: VOICE_SLOTS }, (_, i) => (Array.isArray(v.labels) && typeof v.labels[i] === 'string' ? v.labels[i] : DEFAULT_LABELS[i]));
+    const labels = Array.from({ length: VOICE_SLOTS }, (_, i) => (Array.isArray(v.labels) && typeof v.labels[i] === 'string' ? factoryName(v.labels[i], FACTORY_LABELS[i]) : DEFAULT_LABELS[i]));
     return { ...def, ...v, labels };
   } catch {
     return def;
@@ -65,7 +66,7 @@ async function idbDo<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBR
 }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core');
+  const { invoke } = await import('./native');
   return invoke<T>(cmd, args);
 }
 
@@ -119,7 +120,7 @@ class Voice {
     if (this.loaded) return;
     this.loaded = true;
     if (isTauri()) {
-      const { listen } = await import('@tauri-apps/api/event');
+      const { listen } = await import('./native');
       await listen<{ on: boolean; error: string | null }>('rig-ptt', (e) => {
         this.tx = e.payload.on;
         if (e.payload.error) this.error = e.payload.error;

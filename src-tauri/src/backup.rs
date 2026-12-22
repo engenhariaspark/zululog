@@ -46,7 +46,7 @@ pub fn db_info(app: AppHandle, path: Option<String>) -> Result<DbInfo, String> {
 /// Cria a pasta (backup de um log que não é o principal vai numa subpasta).
 #[tauri::command]
 pub fn ensure_dir(path: String) -> Result<(), String> {
-    std::fs::create_dir_all(&path).map_err(|e| format!("não criei {path}: {e}"))
+    std::fs::create_dir_all(&path).map_err(|e| msg!("não criei {0}: {1}", path, e))
 }
 
 /// Documentos\ZuluLog\backup (cria se não existir).
@@ -58,7 +58,7 @@ pub fn backup_default_dir(app: AppHandle) -> Result<String, String> {
         .or_else(|_| app.path().home_dir())
         .map_err(|e| e.to_string())?;
     let d = base.join("ZuluLog").join("backup");
-    std::fs::create_dir_all(&d).map_err(|e| format!("não criei {}: {e}", d.display()))?;
+    std::fs::create_dir_all(&d).map_err(|e| msg!("não criei {0}: {1}", d.display(), e))?;
     Ok(d.display().to_string())
 }
 
@@ -126,30 +126,30 @@ pub fn backup_prune(dir: String, keep: usize) -> Result<Vec<BackupFile>, String>
 pub fn backup_copy(src: String, dir: String, sub: Option<String>, keep: usize) -> Result<Vec<BackupFile>, String> {
     let mut d = PathBuf::from(dir.trim());
     if d.as_os_str().is_empty() {
-        return Err("pasta da cópia extra vazia".into());
+        return Err(msg!("pasta da cópia extra vazia"));
     }
     if !d.is_dir() {
-        return Err(format!("a pasta {} não existe (pendrive fora?)", d.display()));
+        return Err(msg!("a pasta {0} não existe (pendrive fora?)", d.display()));
     }
     if let Some(s) = sub.filter(|s| !s.trim().is_empty()) {
         d = d.join(s.trim());
-        std::fs::create_dir_all(&d).map_err(|e| format!("não criei {}: {e}", d.display()))?;
+        std::fs::create_dir_all(&d).map_err(|e| msg!("não criei {0}: {1}", d.display(), e))?;
     }
     let s = PathBuf::from(&src);
-    let name = s.file_name().ok_or("backup sem nome")?;
+    let name = s.file_name().ok_or_else(|| msg!("backup sem nome"))?;
     let fim = d.join(name);
     let tmp = d.join(format!("{}.parcial", name.to_string_lossy()));
-    std::fs::copy(&s, &tmp).map_err(|e| format!("não copiei para {}: {e}", d.display()))?;
+    std::fs::copy(&s, &tmp).map_err(|e| msg!("não copiei para {0}: {1}", d.display(), e))?;
     let a = std::fs::metadata(&s).map(|m| m.len()).unwrap_or(0);
     let b = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(u64::MAX);
     if a != b {
         let _ = std::fs::remove_file(&tmp);
-        return Err(format!("cópia incompleta em {}", d.display()));
+        return Err(msg!("cópia incompleta em {0}", d.display()));
     }
     // o rename troca o arquivo de mesmo nome de uma vez: a cópia antiga só sai quando a nova entra
     if let Err(e) = std::fs::rename(&tmp, &fim) {
         let _ = std::fs::remove_file(&tmp);
-        return Err(format!("não concluí a cópia extra: {e}"));
+        return Err(msg!("não concluí a cópia extra: {0}", e));
     }
     backup_prune(d.display().to_string(), keep)
 }
@@ -166,23 +166,23 @@ fn prepara(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
     let mut head = [0u8; 16];
     std::fs::File::open(src)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .map_err(|e| format!("não li {}: {e}", src.display()))?;
+        .map_err(|e| msg!("não li {0}: {1}", src.display(), e))?;
     if &head != b"SQLite format 3\0" {
-        return Err(format!("{} não é um backup do ZuluLog", src.display()));
+        return Err(msg!("{0} não é um backup do ZuluLog", src.display()));
     }
     for s in ["", "-wal", "-journal"] {
         let (from, to) = (with_suffix(src, s), with_suffix(tmp, s));
         if !from.exists() {
             continue;
         }
-        std::fs::copy(&from, &to).map_err(|e| format!("não copiei o backup: {e}"))?;
+        std::fs::copy(&from, &to).map_err(|e| msg!("não copiei o backup: {0}", e))?;
         if std::fs::metadata(&from).map(|m| m.len()).ok() != std::fs::metadata(&to).map(|m| m.len()).ok() {
-            return Err("a cópia do backup ficou incompleta".into());
+            return Err(msg!("a cópia do backup ficou incompleta"));
         }
     }
     tauri::async_runtime::block_on(confere(tmp)).map_err(|e| format!("{}: {e}", src.display()))?;
     if std::fs::metadata(with_suffix(tmp, "-wal")).is_ok_and(|m| m.len() > 0) {
-        return Err("não consegui juntar o arquivo auxiliar do backup".into());
+        return Err(msg!("não consegui juntar o arquivo auxiliar do backup"));
     }
     Ok(())
 }
@@ -191,18 +191,18 @@ fn prepara(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
 /// de outro programa também o tem.
 async fn confere(p: &std::path::Path) -> Result<(), String> {
     use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection, Row};
-    let ruim = |e: sqlx::Error| format!("o backup está estragado ({e})");
+    let ruim = |e: sqlx::Error| msg!("o backup está estragado ({0})", e);
     let mut c = SqliteConnectOptions::new().filename(p).create_if_missing(false).connect().await.map_err(ruim)?;
     let r = async {
         let linhas = sqlx::query("PRAGMA integrity_check").fetch_all(&mut c).await.map_err(ruim)?;
         let diz: String = linhas.first().and_then(|r| r.try_get(0).ok()).unwrap_or_default();
         if diz != "ok" {
-            return Err(format!("o backup está estragado ({})", diz.lines().next().unwrap_or("sem resposta")));
+            return Err(msg!("o backup está estragado ({0})", diz.lines().next().unwrap_or("?")));
         }
         let cols = sqlx::query("SELECT name FROM pragma_table_info('qso')").fetch_all(&mut c).await.map_err(ruim)?;
         let tem: Vec<String> = cols.iter().filter_map(|r| r.try_get(0).ok()).collect();
         if !["id", "call", "start", "band", "mode", "data"].iter().all(|n| tem.iter().any(|t| t == n)) {
-            return Err("não é um log do ZuluLog (é de outro programa)".into());
+            return Err(msg!("não é um log do ZuluLog (é de outro programa)"));
         }
         sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").fetch_all(&mut c).await.map_err(ruim)?;
         Ok(())
@@ -219,7 +219,7 @@ async fn confere(p: &std::path::Path) -> Result<(), String> {
 pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> Result<String, String> {
     const AUX: [&str; 3] = ["-wal", "-shm", "-journal"];
     if src == db {
-        return Err("esse arquivo já é o log aberto".into());
+        return Err(msg!("esse arquivo já é o log aberto"));
     }
     let tmp = with_suffix(db, ".parcial");
     let limpa = || {
@@ -236,7 +236,7 @@ pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> 
     let old = db.with_file_name(format!("{stem}-antes-de-voltar-{stamp}.db"));
     if ["", "-wal", "-shm", "-journal"].iter().any(|s| with_suffix(&old, s).exists()) {
         let _ = std::fs::remove_file(&tmp);
-        return Err("já existe uma salvaguarda com essa data; tente novamente em um segundo".into());
+        return Err(msg!("já existe uma salvaguarda com essa data; tente novamente em um segundo"));
     }
     // primeiro os auxiliares: se um estiver em uso, o log ainda não saiu do lugar
     let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -253,13 +253,13 @@ pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> 
         }
         if let Err(e) = std::fs::rename(&from, &to) {
             undo(&moved);
-            return Err(format!("não consegui guardar o log de agora ({}): {e}", from.display()));
+            return Err(msg!("não consegui guardar o log de agora ({0}): {1}", from.display(), e));
         }
         moved.push((from, to));
     }
     if let Err(e) = std::fs::rename(&tmp, db) {
         undo(&moved);
-        return Err(format!("não pus o backup no lugar do log: {e}"));
+        return Err(msg!("não pus o backup no lugar do log: {0}", e));
     }
     Ok(old.file_name().unwrap_or_default().to_string_lossy().to_string())
 }
@@ -272,7 +272,7 @@ pub fn backup_restore(app: AppHandle, src: String, path: Option<String>, stamp: 
         None => db_path(&app)?,
     };
     if !stamp.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err("nome inválido".into());
+        return Err(msg!("nome inválido"));
     }
     swap_backup(&PathBuf::from(src), &db, &stamp)
 }
@@ -359,7 +359,7 @@ pub fn open_folder(path: String) -> Result<(), String> {
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("endereço inválido".into());
+        return Err(msg!("endereço inválido"));
     }
     #[cfg(windows)]
     let r = std::process::Command::new("explorer").arg(&url).spawn();

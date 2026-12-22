@@ -6,7 +6,7 @@
 import { isTauri } from './store';
 import { app } from './app.svelte';
 import { rig } from './rig.svelte';
-import { DEFAULT_MEMORIES, expandCw, type CwMemory } from './cwmacro';
+import { DEFAULT_MEMORIES, expandCw, localMemories, type CwMemory } from './cwmacro';
 import { t } from './i18n';
 
 export type KeyerKind = 'off' | 'winkeyer' | 'serial' | 'cat' | 'catline';
@@ -40,7 +40,7 @@ function load(): KeyerSettings {
     const mem = Array.isArray(v.memories) ? v.memories : [];
     // só os campos do manipulador: até a 0.31.5 o treino de CW gravava os dele na mesma chave
     const own = Object.fromEntries(Object.keys(def).filter((k) => v[k] !== undefined).map((k) => [k, v[k]]));
-    return { ...def, ...own, memories: DEFAULT_MEMORIES.map((d, i) => ({ ...d, ...(mem[i] ?? {}) })) };
+    return { ...def, ...own, memories: localMemories(mem) };
   } catch {
     return def;
   }
@@ -72,7 +72,7 @@ class KeyerStore {
   async init() {
     if (!isTauri() || this.started) return;
     this.started = true;
-    const { listen } = await import('@tauri-apps/api/event');
+    const { listen } = await import('./native');
     await listen<{ connected: boolean; busy: boolean; wpm: number; error: string | null }>('keyer-state', (e) => {
       const p = e.payload;
       this.connected = p.connected;
@@ -99,7 +99,7 @@ class KeyerStore {
   /** Liga o manipulador conforme a configuração. */
   async apply() {
     if (!isTauri()) return;
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke('keyer_disconnect');
     this.error = null;
     this.connected = this.viaRig;
@@ -145,7 +145,7 @@ class KeyerStore {
       }, 800);
       return;
     }
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     try {
       if (this.viaRig) {
         if (!rig.live.connected) throw new Error(t('o rádio não está conectado'));
@@ -173,7 +173,7 @@ class KeyerStore {
       this.busy = false;
       return;
     }
-    const { invoke } = await import('@tauri-apps/api/core');
+    const { invoke } = await import('./native');
     await invoke(this.viaRig ? 'rig_stop_cw' : 'keyer_stop').catch(() => undefined);
   }
 
@@ -181,7 +181,7 @@ class KeyerStore {
     this.cfg.wpm = Math.max(5, Math.min(60, Math.round(w)));
     this.save();
     if (isTauri() && !this.viaRig && this.connected) {
-      const { invoke } = await import('@tauri-apps/api/core');
+      const { invoke } = await import('./native');
       await invoke('keyer_wpm', { wpm: this.cfg.wpm }).catch(() => undefined);
     }
   }

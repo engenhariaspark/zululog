@@ -381,9 +381,9 @@ fn open_socket(cfg: &WsjtxConfig) -> Result<UdpSocket, String> {
     let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).map_err(|e| e.to_string())?;
     s.set_reuse_address(true).map_err(|e| e.to_string())?;
     let bind = SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, cfg.port);
-    s.bind(&SockAddr::from(bind)).map_err(|e| format!("não consegui escutar a porta UDP {}: {e}", cfg.port))?;
+    s.bind(&SockAddr::from(bind)).map_err(|e| msg!("não consegui escutar a porta UDP {0}: {1}", cfg.port, e))?;
     if !cfg.multicast.trim().is_empty() {
-        let group: Ipv4Addr = cfg.multicast.trim().parse().map_err(|_| format!("grupo multicast inválido: {}", cfg.multicast))?;
+        let group: Ipv4Addr = cfg.multicast.trim().parse().map_err(|_| msg!("grupo multicast inválido: {0}", cfg.multicast))?;
         s.join_multicast_v4(&group, &Ipv4Addr::UNSPECIFIED).map_err(|e| format!("multicast {group}: {e}"))?;
     }
     let u: UdpSocket = s.into();
@@ -492,14 +492,14 @@ pub fn wsjtx_start(app: AppHandle, mgr: State<'_, WsjtxManager>, config: WsjtxCo
 /// Endereço da janela `id`. Sem ela, erro: mandar para outra janela faria a tela dizer "chamando" sem ninguém chamar (0.34.2).
 fn peer_for<A: Copy>(peers: &HashMap<String, A>, id: &str) -> Result<A, String> {
     if peers.is_empty() {
-        return Err("ainda não ouvi o WSJT-X".into());
+        return Err(msg!("ainda não ouvi o WSJT-X"));
     }
-    peers.get(id).copied().ok_or_else(|| format!("a janela {id} não está mais aberta"))
+    peers.get(id).copied().ok_or_else(|| msg!("a janela {0} não está mais aberta", id))
 }
 
 fn send_to_peer(mgr: &WsjtxManager, id: &str, bytes: &[u8]) -> Result<(), String> {
     let g = mgr.0.lock().unwrap();
-    let r = g.as_ref().ok_or("o WSJT-X não está ligado no ZuluLog")?;
+    let r = g.as_ref().ok_or_else(|| msg!("o WSJT-X não está ligado no ZuluLog"))?;
     let addr = peer_for(&r.peers.lock().unwrap(), id)?;
     r.sock.send_to(bytes, addr).map_err(|e| e.to_string())?;
     Ok(())

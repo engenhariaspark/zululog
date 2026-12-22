@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCALE, t } from '../../lib/i18n';
+  import { LOCALE, showDate, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import { ask } from '../../lib/ask.svelte';
   import { ISSUE_LABEL, stillDups, checkLog, countByKind, bandFix, bandFixCount, type IssueKind } from '../../lib/logcheck';
@@ -27,7 +27,7 @@
     country: t('O QSO não tem país: use "Recalcular país" para achar pela base de países.'),
   };
 
-  const fmt = (q: Qso) => `${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
+  const fmt = (q: Qso) => `${showDate(q.start)} ${q.start.slice(11, 16)}`;
 
   async function deleteDups() {
     const ms = Math.max(1, Number(minutes) || 10) * 60_000;

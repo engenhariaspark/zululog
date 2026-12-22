@@ -27,7 +27,7 @@ pub async fn abrir_janela(
     recriar: Option<bool>,
 ) -> Result<(), String> {
     if !PERMITIDAS.contains(&label.as_str()) {
-        return Err(format!("janela desconhecida: {label}"));
+        return Err(msg!("janela desconhecida: {0}", label));
     }
     if let Some(w) = app.get_webview_window(&label) {
         if recriar.unwrap_or(false) {
@@ -84,6 +84,6 @@ pub async fn imprimir_dialogo(webview: tauri::Webview) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         let _ = webview;
-        Err("a janela de impressão do sistema só existe no Windows".into())
+        Err(msg!("a janela de impressão do sistema só existe no Windows"))
     }
 }

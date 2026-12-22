@@ -57,7 +57,7 @@ import {
 import type { UpSvc } from './autosync';
 import { currentLogFile } from './logfile';
 import { textHash } from './text';
-import { LOCALE, t } from './i18n';
+import { LOCALE, showDate, t } from './i18n';
 
 const KEY = 'zululog.qsl';
 
@@ -83,7 +83,7 @@ function load(): QslSettings {
 }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core');
+  const { invoke } = await import('./native');
   return invoke<T>(cmd, args);
 }
 
@@ -180,7 +180,7 @@ class QslSync {
   /** Quais foram recusados, um a um e com o motivo: sem isso, o operador não sabe o que corrigir. */
   private refused(name: string, list: { q: Qso; why: string }[]) {
     if (!list.length) return;
-    const line = ({ q, why }: { q: Qso; why: string }) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.band} — ${why}`;
+    const line = ({ q, why }: { q: Qso; why: string }) => `${q.call} ${showDate(q.start)} ${q.band} — ${why}`;
     this.say(
       t('{0} recusou {1} QSOs, que continuam a enviar: {2}', name, list.length, list.slice(0, 8).map(line).join('; ') + (list.length > 8 ? t(' e mais {0}', list.length - 8) : '')) +
         // o Wavelog e o Ham365 não têm esse campo no Gerenciador
@@ -752,7 +752,7 @@ class QslSync {
       const { location } = this.cfg;
       if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
       if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
-      const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)}`;
+      const label = (q: Qso) => `${q.call} ${showDate(q.start)}`;
       const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
       const out = all.filter(this.noCert);
       const qs = all.filter((q) => !this.noCert(q));
@@ -914,7 +914,7 @@ class QslSync {
     const nick = this.cfg.eqslNick.trim();
     const user = this.cfg.eqslUser.trim();
     const password = this.cfg.eqslPassword;
-    const label = (q: Qso) => `${q.call} ${q.start.slice(8, 10)}/${q.start.slice(5, 7)}/${q.start.slice(0, 4)} ${q.start.slice(11, 16)}`;
+    const label = (q: Qso) => `${q.call} ${showDate(q.start)} ${q.start.slice(11, 16)}`;
     const list = (items: string[]) => items.slice(0, 8).join('; ') + (items.length > 8 ? t(' e mais {0}', items.length - 8) : '');
     try {
       while (retry.length || queue.length) {

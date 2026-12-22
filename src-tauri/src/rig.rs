@@ -131,18 +131,18 @@ trait Rig: Send {
     fn set_freq(&mut self, hz: u64) -> Result<(), String>;
     /// Troca o modo do rádio. `mode` no nosso nome: LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L.
     fn set_mode(&mut self, _mode: &str) -> Result<(), String> {
-        Err("este rádio não troca o modo pelo CAT".into())
+        Err(msg!("este rádio não troca o modo pelo CAT"))
     }
     /// `Ok(Some(tx))` = split ligado transmitindo em `tx`; `Ok(None)` = sem split.
     /// `Err` = o rádio/protocolo não informa o split (o laço para de perguntar).
     fn read_split(&mut self) -> Result<Option<u64>, String> {
-        Err("split não suportado".into())
+        Err(msg!("split não suportado"))
     }
     /// Lê os dois VFOs (A e B) e qual recebe/transmite. `cur` = frequência que
     /// `read` acabou de ler. `Err` = o rádio não informa o VFO B (o laço passa a
     /// usar só `read_split`).
     fn read_vfos(&mut self, _cur: u64) -> Result<Vfos, String> {
-        Err("VFO B não suportado".into())
+        Err(msg!("VFO B não suportado"))
     }
     /// Quantos caracteres de CW o rádio aceita por vez pelo CAT (0 = não manda CW pelo CAT).
     fn cw_max(&self) -> usize {
@@ -150,18 +150,18 @@ trait Rig: Send {
     }
     /// Manda um pedaço de texto para o manipulador interno do rádio tocar.
     fn send_cw(&mut self, _text: &str, _wpm: u32) -> Result<(), String> {
-        Err("este rádio não manda CW pelo CAT: use a linha DTR/RTS ou um WinKeyer".into())
+        Err(msg!("este rádio não manda CW pelo CAT: use a linha DTR/RTS ou um WinKeyer"))
     }
     fn stop_cw(&mut self) -> Result<(), String> {
         Ok(())
     }
     /// Liga/desliga a linha DTR (ou RTS) da porta do CAT, para chavear CW.
     fn key_line(&mut self, _rts: bool, _on: bool) -> Result<(), String> {
-        Err("o rádio não está numa porta COM".into())
+        Err(msg!("o rádio não está numa porta COM"))
     }
     /// Transmitir (PTT) pelo CAT.
     fn ptt(&mut self, _on: bool) -> Result<(), String> {
-        Err("este rádio não aceita PTT pelo CAT: use DTR/RTS ou o VOX".into())
+        Err(msg!("este rádio não aceita PTT pelo CAT: use DTR/RTS ou o VOX"))
     }
 }
 
@@ -327,7 +327,7 @@ pub(crate) fn hamlib_mode_name(mode: &str) -> Option<&'static str> {
 }
 
 fn no_mode(mode: &str) -> String {
-    format!("modo {mode} não existe neste rádio")
+    msg!("modo {0} não existe neste rádio", mode)
 }
 
 struct AsciiRig {
@@ -367,7 +367,7 @@ impl AsciiRig {
     fn ask(&mut self, cmd: &str, prefix: &str) -> Result<String, String> {
         let _ = self.port.clear(serialport::ClearBuffer::Input);
         self.buf.clear();
-        self.port.write_all(cmd.as_bytes()).map_err(|e| format!("erro ao escrever na porta: {e}"))?;
+        self.port.write_all(cmd.as_bytes()).map_err(|e| msg!("erro ao escrever na porta: {0}", e))?;
         let deadline = Instant::now() + Duration::from_millis(700);
         let mut byte = [0u8; 64];
         while Instant::now() < deadline {
@@ -381,23 +381,23 @@ impl AsciiRig {
                             return Ok(s);
                         }
                         if s == "?;" {
-                            return Err(format!("o rádio não aceitou o comando {cmd}"));
+                            return Err(msg!("o rádio não aceitou o comando {0}", cmd));
                         }
                     }
                 }
                 Ok(_) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
-                Err(e) => return Err(format!("erro ao ler a porta: {e}")),
+                Err(e) => return Err(msg!("erro ao ler a porta: {0}", e)),
             }
         }
-        Err("o rádio não respondeu (confira porta, velocidade e o menu CAT do rádio)".into())
+        Err(msg!("o rádio não respondeu (confira porta, velocidade e o menu CAT do rádio)"))
     }
 }
 
 impl Rig for AsciiRig {
     fn read(&mut self) -> Result<(u64, String), String> {
         let fa = self.ask("FA;", "FA")?;
-        let hz = parse_fa(&fa).ok_or("resposta de frequência inválida")?;
+        let hz = parse_fa(&fa).ok_or_else(|| msg!("resposta de frequência inválida"))?;
         self.fa_digits = fa_digit_count(&fa);
         let mode = match self.kind {
             Ascii::Kenwood => {
@@ -459,7 +459,7 @@ impl Rig for AsciiRig {
     /// Na Yaesu nova (FT-710, FTDX10, FT-991) o VFO A é sempre o que recebe: a tecla
     /// A/B troca o conteúdo dos dois.
     fn read_vfos(&mut self, cur: u64) -> Result<Vfos, String> {
-        let b = parse_fa(&self.ask("FB;", "FB")?).ok_or("resposta do VFO B inválida")?;
+        let b = parse_fa(&self.ask("FB;", "FB")?).ok_or_else(|| msg!("resposta do VFO B inválida"))?;
         let rx_b = match self.kind {
             Ascii::Kenwood => self.ask("FR;", "FR").and_then(|r| ascii_vfo(&r, "FR")).unwrap_or(false),
             Ascii::Yaesu => false,
@@ -477,7 +477,7 @@ impl Rig for AsciiRig {
 
     fn send_cw(&mut self, text: &str, wpm: u32) -> Result<(), String> {
         if self.kind != Ascii::Kenwood {
-            return Err("a Yaesu não manda CW digitado pelo CAT: ligue o menu PC KEYING em DTR ou RTS e escolha 'linha DTR/RTS'".into());
+            return Err(msg!("a Yaesu não manda CW digitado pelo CAT: ligue o menu PC KEYING em DTR ou RTS e escolha 'linha DTR/RTS'"));
         }
         let cmd = format!("KS{:03};KY {};", wpm.clamp(5, 60), cat_text(text, false));
         self.port.write_all(cmd.as_bytes()).map_err(|e| e.to_string())
@@ -511,7 +511,7 @@ pub(crate) fn ascii_vfo(resp: &str, prefix: &str) -> Result<bool, String> {
     match resp.trim_start_matches(prefix).trim_end_matches(';') {
         "0" => Ok(false),
         "1" => Ok(true),
-        o => Err(format!("resposta {prefix} inesperada: {o}")),
+        o => Err(msg!("resposta {0} inesperada: {1}", prefix, o)),
     }
 }
 
@@ -561,7 +561,7 @@ struct YaesuOld {
 impl YaesuOld {
     fn cmd(&mut self, frame: [u8; 5], want: usize) -> Result<Vec<u8>, String> {
         let _ = self.port.clear(serialport::ClearBuffer::Input);
-        self.port.write_all(&frame).map_err(|e| format!("erro ao escrever na porta: {e}"))?;
+        self.port.write_all(&frame).map_err(|e| msg!("erro ao escrever na porta: {0}", e))?;
         let deadline = Instant::now() + Duration::from_millis(700);
         let mut acc = Vec::new();
         let mut tmp = [0u8; 16];
@@ -569,11 +569,11 @@ impl YaesuOld {
             match self.port.read(&mut tmp) {
                 Ok(n) => acc.extend_from_slice(&tmp[..n]),
                 Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
-                Err(e) => return Err(format!("erro ao ler a porta: {e}")),
+                Err(e) => return Err(msg!("erro ao ler a porta: {0}", e)),
             }
         }
         if acc.len() < want {
-            return Err("o rádio não respondeu (confira porta, velocidade 4800/9600/38400 e o menu CAT RATE)".into());
+            return Err(msg!("o rádio não respondeu (confira porta, velocidade 4800/9600/38400 e o menu CAT RATE)"));
         }
         Ok(acc)
     }
@@ -584,7 +584,7 @@ impl Rig for YaesuOld {
         let r = self.cmd([0, 0, 0, 0, 0x03], 5)?;
         let hz = yaesu_old_bcd_to_hz(&r[..4]);
         if hz == 0 {
-            return Err("resposta de frequência inválida".into());
+            return Err(msg!("resposta de frequência inválida"));
         }
         Ok((hz, yaesu_old_mode(r[4])))
     }
@@ -689,7 +689,7 @@ impl IcomRig {
         let mut frame = vec![0xFE, 0xFE, self.addr, CIV_PC, cmd];
         frame.extend_from_slice(data);
         frame.push(0xFD);
-        self.port.write_all(&frame).map_err(|e| format!("erro ao escrever na porta: {e}"))?;
+        self.port.write_all(&frame).map_err(|e| msg!("erro ao escrever na porta: {0}", e))?;
         let deadline = Instant::now() + Duration::from_millis(700);
         let mut acc = Vec::new();
         let mut tmp = [0u8; 64];
@@ -701,7 +701,7 @@ impl IcomRig {
                         // f = [para, de, comando, dados...]; o eco do nosso comando vem "de" E0
                         if f.len() >= 3 && f[0] == CIV_PC && f[1] == self.addr {
                             if f[2] == 0xFA {
-                                return Err("o rádio recusou o comando (NG)".into());
+                                return Err(msg!("o rádio recusou o comando (NG)"));
                             }
                             if f[2] == cmd || f[2] == 0xFB {
                                 return Ok(f[3..].to_vec());
@@ -711,10 +711,10 @@ impl IcomRig {
                 }
                 Ok(_) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
-                Err(e) => return Err(format!("erro ao ler a porta: {e}")),
+                Err(e) => return Err(msg!("erro ao ler a porta: {0}", e)),
             }
         }
-        Err("o rádio não respondeu (confira porta, velocidade e o endereço CI-V)".into())
+        Err(msg!("o rádio não respondeu (confira porta, velocidade e o endereço CI-V)"))
     }
 }
 
@@ -722,7 +722,7 @@ impl Rig for IcomRig {
     fn read(&mut self) -> Result<(u64, String), String> {
         let f = self.ask(0x03, &[])?;
         if f.len() < 5 {
-            return Err("resposta de frequência curta".into());
+            return Err(msg!("resposta de frequência curta"));
         }
         let hz = bcd_to_hz(&f[..5]);
         let m = self.ask(0x04, &[])?;
@@ -776,7 +776,7 @@ impl Rig for IcomRig {
     fn read_vfos(&mut self, cur: u64) -> Result<Vfos, String> {
         let f = self.ask(0x25, &[0x01])?;
         if f.len() < 6 {
-            return Err("resposta do VFO B curta".into());
+            return Err(msg!("resposta do VFO B curta"));
         }
         let b = bcd_to_hz(&f[1..6]);
         let split = self.ask(0x0F, &[]).map(|s| s.first().copied() == Some(0x01)).unwrap_or(false);
@@ -838,7 +838,7 @@ struct Rigctld {
 
 impl Rigctld {
     fn dial(addr: &str) -> Result<(BufReader<TcpStream>, TcpStream), String> {
-        let s = connect_host(addr).map_err(|e| format!("não consegui conectar no rigctld em {addr}: {e}"))?;
+        let s = connect_host(addr).map_err(|e| msg!("não consegui conectar no rigctld em {0}: {1}", addr, e))?;
         s.set_read_timeout(Some(Duration::from_secs(2))).ok();
         s.set_nodelay(true).ok();
         let writer = s.try_clone().map_err(|e| e.to_string())?;
@@ -866,12 +866,12 @@ impl Rigctld {
         })?;
         if n == 0 {
             self.broken = true;
-            return Err("rigctld fechou a conexão".into());
+            return Err(msg!("rigctld fechou a conexão"));
         }
         let s = s.trim().to_string();
         if let Some(code) = s.strip_prefix("RPRT ") {
             if code != "0" {
-                return Err(format!("rigctld respondeu erro {code}"));
+                return Err(msg!("rigctld respondeu erro {0}", code));
             }
         }
         Ok(s)
@@ -882,7 +882,7 @@ impl Rig for Rigctld {
     fn read(&mut self) -> Result<(u64, String), String> {
         self.send("f\n")?;
         let f = self.line()?;
-        let hz: u64 = f.trim().parse::<f64>().map_err(|_| format!("frequência inválida: {f}"))? as u64;
+        let hz: u64 = f.trim().parse::<f64>().map_err(|_| msg!("frequência inválida: {0}", f))? as u64;
         self.send("m\n")?;
         let m = self.line()?;
         let _passband = self.line()?;
@@ -941,7 +941,7 @@ impl Rig for Rigctld {
 
 fn open_serial(cfg: &RigConfig) -> Result<Box<dyn serialport::SerialPort>, String> {
     if cfg.port.is_empty() {
-        return Err("escolha a porta COM do rádio".into());
+        return Err(msg!("escolha a porta COM do rádio"));
     }
     let mut p = serialport::new(&cfg.port, cfg.baud)
         .data_bits(match cfg.data_bits {
@@ -961,7 +961,7 @@ fn open_serial(cfg: &RigConfig) -> Result<Box<dyn serialport::SerialPort>, Strin
         })
         .timeout(Duration::from_millis(100))
         .open()
-        .map_err(|e| format!("não consegui abrir {}: {e} (outro programa está usando a porta?)", cfg.port))?;
+        .map_err(|e| msg!("não consegui abrir {0}: {1} (outro programa está usando a porta?)", cfg.port, e))?;
     // RTS/DTR desligados por padrão: em vários rádios eles fazem PTT ou CW.
     // Com controle de fluxo por hardware, o RTS é do sistema.
     let _ = p.write_data_terminal_ready(cfg.dtr);
@@ -973,8 +973,8 @@ fn open_serial(cfg: &RigConfig) -> Result<Box<dyn serialport::SerialPort>, Strin
 
 /// Aceita número ou nome ("localhost", "radio.local") e tenta cada endereço do nome.
 pub(crate) fn connect_host(addr: &str) -> Result<TcpStream, String> {
-    let list = std::net::ToSocketAddrs::to_socket_addrs(addr).map_err(|e| format!("endereço inválido: {e}"))?;
-    let mut last = "endereço inválido".to_string();
+    let list = std::net::ToSocketAddrs::to_socket_addrs(addr).map_err(|e| msg!("endereço inválido: {0}", e))?;
+    let mut last = msg!("endereço inválido");
     for a in list {
         match TcpStream::connect_timeout(&a, Duration::from_secs(2)) {
             Ok(s) => return Ok(s),
@@ -988,9 +988,9 @@ pub(crate) fn connect_host(addr: &str) -> Result<TcpStream, String> {
 /// soquete não alcança.
 pub(crate) fn udp_v4(addr: &str) -> Result<std::net::SocketAddr, String> {
     std::net::ToSocketAddrs::to_socket_addrs(addr)
-        .map_err(|e| format!("endereço inválido: {e}"))?
+        .map_err(|e| msg!("endereço inválido: {0}", e))?
         .find(|a| a.is_ipv4())
-        .ok_or_else(|| format!("{addr} não tem endereço IPv4"))
+        .ok_or_else(|| msg!("{0} não tem endereço IPv4", addr))
 }
 
 /// Texto que o manipulador do rádio aceita. Os prossinais "<SK>" não vão crus: o Icom recusa o
@@ -1016,7 +1016,7 @@ fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
         "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
         "rigctld" => Ok(Box::new(Rigctld::open(format!("{}:{}", cfg.host, cfg.tcp_port))?)),
-        other => Err(format!("tipo de rádio desconhecido: {other}")),
+        other => Err(msg!("tipo de rádio desconhecido: {0}", other)),
     }
 }
 
@@ -1143,7 +1143,7 @@ impl Running {
     /// Só vai para a fila com o rádio respondendo: senão o comando sairia sozinho quando ele voltasse.
     fn send_live(&self, cmd: Cmd) -> Result<(), String> {
         if !self.live.load(Ordering::Relaxed) {
-            return Err("o rádio não está respondendo pelo CAT".into());
+            return Err(msg!("o rádio não está respondendo pelo CAT"));
         }
         self.tx.send(cmd).map_err(|e| e.to_string())
     }
@@ -1195,7 +1195,7 @@ fn run_loop(app: AppHandle, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<Ato
                 let (line, cw) = drop_stale(&rx);
                 release = line.or(release);
                 if cw {
-                    let error = Some("o rádio não está respondendo pelo CAT".to_string());
+                    let error = Some(msg!("o rádio não está respondendo pelo CAT"));
                     let _ = app.emit("keyer-state", crate::keyer::KeyerState { connected: true, busy: false, wpm: 0, version: 0, error });
                 }
             }
@@ -1385,7 +1385,7 @@ pub fn rig_disconnect(mgr: State<'_, RigManager>) {
 pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
         Some(r) => r.send_live(Cmd::SetFreq(hz)),
-        None => Err("rádio não conectado".into()),
+        None => Err(msg!("rádio não conectado")),
     }
 }
 
@@ -1394,7 +1394,7 @@ pub fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
 pub fn rig_set_mode(mgr: State<'_, RigManager>, mode: String) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
         Some(r) => r.send_live(Cmd::SetMode(mode)),
-        None => Err("rádio não conectado".into()),
+        None => Err(msg!("rádio não conectado")),
     }
 }
 
@@ -1403,7 +1403,7 @@ pub fn rig_set_mode(mgr: State<'_, RigManager>, mode: String) -> Result<(), Stri
 pub fn rig_send_cw(mgr: State<'_, RigManager>, text: String, wpm: u32, line: String) -> Result<(), String> {
     match mgr.0.lock().unwrap().as_ref() {
         Some(r) => r.send_live(Cmd::SendCw { text, wpm, line }),
-        None => Err("rádio não conectado: o CW pelo CAT precisa do rádio ligado".into()),
+        None => Err(msg!("rádio não conectado: o CW pelo CAT precisa do rádio ligado")),
     }
 }
 
@@ -1420,7 +1420,7 @@ pub fn rig_ptt(mgr: State<'_, RigManager>, on: bool, line: String) -> Result<(),
         Some(r) if on => r.send_live(Cmd::Ptt { on, line }),
         Some(r) => r.tx.send(Cmd::Ptt { on, line }).map_err(|e| e.to_string()),
         None if !on => Ok(()),
-        None => Err("rádio não conectado: o PTT precisa do rádio ligado pelo CAT".into()),
+        None => Err(msg!("rádio não conectado: o PTT precisa do rádio ligado pelo CAT")),
     }
 }
 

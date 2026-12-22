@@ -1,4 +1,5 @@
 /** Regras de alerta do cluster (como o Cluster Alert do Log4OM). */
+import { factoryName, t } from './i18n';
 import type { Alert } from './worked';
 import type { SpotItem } from './spots';
 import { modeGroup } from './bands';
@@ -30,10 +31,17 @@ export const LEVEL_LABEL: Record<Level, string> = {
   ANY: 'Qualquer (até já trabalhado)',
 };
 
+/** Regras de fábrica: id → nome original (a chave da tradução). */
+const RULE_NAMES: Record<string, string> = { 'novo-pais': 'País novo', 'banda-modo': 'Banda ou modo novo', vigiados: 'Indicativos vigiados' };
+
+/** Regras guardadas: a de fábrica que ninguém renomeou acompanha o idioma da tela. */
+export const localRules = (rules: AlertRule[]): AlertRule[] =>
+  rules.map((r) => (RULE_NAMES[r.id] ? { ...r, name: factoryName(r.name, RULE_NAMES[r.id]) } : r));
+
 export const DEFAULT_RULES: AlertRule[] = [
-  { id: 'novo-pais', name: 'País novo', enabled: true, calls: '', levels: ['NEW_ONE'], bands: [], groups: [], sound: true, telegram: true },
-  { id: 'banda-modo', name: 'Banda ou modo novo', enabled: true, calls: '', levels: ['NEW_BAND', 'NEW_MODE'], bands: [], groups: [], sound: true, telegram: false },
-  { id: 'vigiados', name: 'Indicativos vigiados', enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
+  { id: 'novo-pais', name: t('País novo'), enabled: true, calls: '', levels: ['NEW_ONE'], bands: [], groups: [], sound: true, telegram: true },
+  { id: 'banda-modo', name: t('Banda ou modo novo'), enabled: true, calls: '', levels: ['NEW_BAND', 'NEW_MODE'], bands: [], groups: [], sound: true, telegram: false },
+  { id: 'vigiados', name: t('Indicativos vigiados'), enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
 ];
 
 /** Horário de silêncio (hora do PC): o alerta só entra na lista. */
@@ -109,5 +117,5 @@ export class AlertDedupe {
 
 /** Texto da mensagem (Telegram e aviso). */
 export function alertText(rule: string, s: Pick<SpotItem, 'call' | 'band' | 'mode' | 'freqKhz' | 'spotter' | 'comment'>, country: string): string {
-  return `${rule}: ${s.call} ${s.freqKhz.toFixed(1)} kHz ${s.band} ${s.mode}${country ? ' — ' + country : ''} (de ${s.spotter}${s.comment ? ': ' + s.comment : ''})`;
+  return `${rule}: ${s.call} ${s.freqKhz.toFixed(1)} kHz ${s.band} ${s.mode}${country ? ' — ' + country : ''} (${t('de {0}', s.spotter)}${s.comment ? ': ' + s.comment : ''})`;
 }

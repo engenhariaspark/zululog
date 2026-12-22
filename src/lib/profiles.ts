@@ -1,4 +1,5 @@
 /** Perfis de estação (casa, portátil, POTA, outro indicativo…): cada um com a sua estação. */
+import { factoryName, t } from './i18n';
 import { emptyStation } from './settings';
 import type { Station } from './types';
 
@@ -29,13 +30,13 @@ export function loadProfiles(raw: string | null, current: Station, lotwLocation 
     const v = JSON.parse(raw ?? 'null') as ProfileSet | null;
     if (v && Array.isArray(v.list) && v.list.length) {
       const active = v.list.some((p) => p.id === v.active) ? v.active : v.list[0].id;
-      return { active, list: v.list.map((p) => ({ ...p, station: { ...emptyStation, ...(p.id === active ? current : {}), ...p.station }, lotwLocation: p.lotwLocation ?? '' })) };
+      return { active, list: v.list.map((p) => ({ ...p, name: factoryName(p.name ?? '', 'Principal'), station: { ...emptyStation, ...(p.id === active ? current : {}), ...p.station }, lotwLocation: p.lotwLocation ?? '' })) };
     }
   } catch {
     /* estragado: recomeça */
   }
   const id = newId();
-  return { active: id, list: [{ id, name: 'Principal', station: { ...current }, lotwLocation }] };
+  return { active: id, list: [{ id, name: t('Principal'), station: { ...current }, lotwLocation }] };
 }
 
 /**
@@ -57,7 +58,7 @@ export function activeProfile(s: ProfileSet): Profile {
 /** Novo perfil copiando a estação dada; fica ativo. */
 export function addProfile(s: ProfileSet, name: string, from: Station, lotwLocation = ''): ProfileSet {
   const id = newId();
-  const base = name.trim() || `Perfil ${s.list.length + 1}`;
+  const base = name.trim() || t('Perfil {0}', s.list.length + 1);
   let n = base;
   for (let i = 2; s.list.some((p) => p.name === n); i++) n = `${base} ${i}`;
   return { active: id, list: [...s.list, { id, name: n, station: { ...from }, lotwLocation }] };

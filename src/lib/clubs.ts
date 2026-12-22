@@ -1,4 +1,5 @@
 /** Clubes (SKCC, CWops, FISTS, 10-10, LABRE…): listas de sócios para marcar o indicativo. */
+import { t } from './i18n';
 
 /** Campos ADIF que guardam o número de sócio. */
 export const CLUB_ADIF = ['', 'SKCC', 'FISTS', 'TEN_TEN', 'UKSMG'] as const;
@@ -29,7 +30,7 @@ export const CLUB_PRESETS: ClubPreset[] = [
   { name: 'FOC', adif: '', where: 'g4foc.org → Members' },
   { name: 'FISTS', adif: 'FISTS', where: 'fists.org → Members list' },
   { name: '10-10', adif: 'TEN_TEN', where: 'ten-ten.org → Roster' },
-  { name: 'LABRE', adif: '', where: 'lista do clube (indicativo e número por linha)' },
+  { name: 'LABRE', adif: '', where: t('lista do clube (indicativo e número por linha)') },
 ];
 
 const CALL_RE = /^(?:[A-Z0-9]{1,4}\/)?[A-Z0-9]{0,3}\d{1,2}[A-Z]{1,5}(?:\/[A-Z0-9]{1,4})?$/;

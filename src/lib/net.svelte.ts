@@ -15,7 +15,7 @@ function load<T>(key: string, def: T): T {
 }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core');
+  const { invoke } = await import('./native');
   return invoke<T>(cmd, args);
 }
 
@@ -64,7 +64,7 @@ class ClusterStore {
     if (!isTauri() || this.started) return;
     this.started = true;
     this.myCall = myCall;
-    const { listen } = await import('@tauri-apps/api/event');
+    const { listen } = await import('./native');
     await listen<{ source?: string; spotter: string; freqKhz: number; call: string; comment: string; time: string }>('cluster-spot', (e) => {
       const s = toSpotItem(e.payload);
       if (!s) return;

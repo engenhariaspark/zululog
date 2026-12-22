@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCALE, t } from '../lib/i18n';
+  import { LOCALE, showDate, t } from '../lib/i18n';
   import { onDestroy } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { MATRIX_BANDS } from '../lib/bands';
@@ -48,7 +48,7 @@
   // a tela clássica consulta o QRZ sozinha (este painel só aparece na aba F2)
   if (app.layout === 'moderna') autoLookup();
 
-  const fmtDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`;
+  const fmtDate = (iso: string) => `${showDate(iso)} ${iso.slice(11, 16)}`;
 </script>
 
 <section class="panel callpanel">

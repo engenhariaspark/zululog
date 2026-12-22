@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LOCALE, t } from '../../lib/i18n';
+  import { LOCALE, showDate, t } from '../../lib/i18n';
   import { app } from '../../lib/app.svelte';
   import BarChart from '../BarChart.svelte';
   import { byBand, byContinent, byCountry, byGroup, byHour, byMode, byMonth, byYear, monthKeys, periodFilter, summary, yearsOf } from '../../lib/logstats';
@@ -24,7 +24,7 @@
   const conts = $derived(byContinent(log, CONT));
 
   const n = (v: number) => v.toLocaleString(LOCALE);
-  const day = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  const day = (d: string) => showDate(d);
 </script>
 
 <div class="stats">
