@@ -7,6 +7,7 @@ import { parsePrefs, keyName, PTT_MAX_MS, type Prefs } from './prefs';
 import { rig } from './rig.svelte';
 import { voice } from './voice.svelte';
 import { app } from './app.svelte';
+import { sendPtt } from './pttline';
 
 const KEY = 'zululog.prefs';
 
@@ -14,6 +15,8 @@ class PrefsStore {
   cfg = $state<Prefs>(parsePrefs(localStorage.getItem(KEY)));
   /** Transmitindo pela tecla agora. */
   tx = $state(false);
+  /** Linha apertada pela tecla. */
+  private held = '';
   private cut: ReturnType<typeof setTimeout> | undefined;
 
   save(p: Prefs) {
@@ -35,14 +38,16 @@ class PrefsStore {
       return;
     }
     this.tx = on;
+    // solta a linha que apertou, mesmo que a configuração tenha mudado com a tecla presa
+    if (on) this.held = this.line();
+    const line = this.held;
     if (on) this.cut = setTimeout(() => void this.ptt(false), PTT_MAX_MS);
     try {
-      const { invoke } = await import('./native');
-      await invoke('rig_ptt', { on, line: this.line() });
+      await sendPtt(on, line);
     } catch (e) {
       this.tx = false;
       app.notify(t('O rádio não aceitou o PTT: {0}', String(e)), 'erro');
-      if (on) await import('./native').then(({ invoke }) => invoke('rig_ptt', { on: false, line: this.line() })).catch(() => {});
+      if (on) await sendPtt(false, line).catch(() => {});
     }
   }
 

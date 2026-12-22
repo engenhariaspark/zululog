@@ -123,14 +123,18 @@ export function combineRules(rules: AlertRule[], s: RuleSpot, alert: Alert | und
   return { name: hit.map((r) => r.name).join(' + '), sound: hit.some((r) => r.sound), telegram: hit.some((r) => r.telegram) };
 }
 
-/** Não repetir o mesmo alerta (indicativo + banda + modo) dentro de `ms`. */
+/** Não repetir o mesmo alerta (indicativo + banda + modo, em cada regra) dentro de `ms`. */
 export class AlertDedupe {
   private seen = new Map<string, number>();
   constructor(private ms = 30 * 60_000) {}
-  fresh(s: Pick<SpotItem, 'call' | 'band' | 'mode'>, now = Date.now()): boolean {
-    const k = `${s.call}|${s.band}|${modeGroup(s.mode)}`;
+  fresh(s: Pick<SpotItem, 'call' | 'band' | 'mode'>, now = Date.now(), rule = '', again = false): boolean {
+    const k = `${s.call}|${s.band}|${modeGroup(s.mode)}|${rule}`;
     const last = this.seen.get(k);
-    if (last !== undefined && now - last < this.ms) return false;
+    if (last !== undefined && now - last < this.ms) {
+      // `again`: a estação não saiu do ar. Enquanto ela ficar, o mesmo alerta não volta de meia em meia hora
+      if (again) this.seen.set(k, now);
+      return false;
+    }
     this.seen.set(k, now);
     if (this.seen.size > 2000) for (const [key, at] of this.seen) if (now - at > this.ms) this.seen.delete(key);
     return true;

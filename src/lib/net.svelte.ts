@@ -51,8 +51,8 @@ class ClusterStore {
   cfg = $state<ClusterSettings>(load(CLUSTER_KEY, { enabled: false, nodeId: 've7cc', host: '', port: 23, init: '', extra: [], extraOnlyNeeded: true }));
   /** Estado de cada fonte extra do Super Cluster. */
   sources = $state<Record<string, SourceState>>({});
-  /** Chamado com cada spot novo (alertas). */
-  onSpot: ((s: SpotItem) => void) | null = null;
+  /** Chamado com cada spot (alertas). `again` = o mesmo de há pouco, talvez com outro comentário ou modo. */
+  onSpot: ((s: SpotItem, again: boolean) => void) | null = null;
   /** O spot interessa? (para filtrar as fontes extras) */
   wanted: ((s: SpotItem) => boolean) | null = null;
   spots = $state<SpotItem[]>([]);
@@ -91,7 +91,7 @@ class ClusterStore {
     if (s.source && s.source !== 'main' && this.cfg.extraOnlyNeeded && this.wanted && !this.wanted(s)) return;
     const dup = this.spots.some((x) => x.call === s.call && x.band === s.band && Math.abs(x.freqKhz - s.freqKhz) <= 1 && s.at - x.at < 120_000);
     this.spots = addSpot(this.spots, s, 600);
-    if (!dup) this.onSpot?.(s);
+    this.onSpot?.(s, dup);
   }
 
   private addLine(l: string) {

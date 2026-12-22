@@ -1,6 +1,7 @@
 /** Contas da entrada do QSO: horas de início/fim e campos extras do ADIF. */
 import { bandOf, toMhz } from './bands';
 import { parsePower } from './numbers';
+import type { Station } from './types';
 
 /** "2026-12-10" + "1432" → "2026-12-10T14:32:00Z". Data vazia = hoje (UTC). null = inválida. */
 export function parseUtc(date: string, time: string, now = new Date()): string | null {
@@ -104,6 +105,8 @@ export interface Parked {
   /** Hora em que o indicativo começou a ser digitado (ISO); vazio = não se sabe. */
   startedAt: string;
   auto: Record<string, string>;
+  /** A estação de quando ele foi para a espera: é com ela que o QSO é gravado, mesmo que o perfil mude. */
+  station?: Station;
 }
 
 /** Quantos QSOs cabem na espera: o mais antigo NÃO sai sozinho, o novo é que não entra. */

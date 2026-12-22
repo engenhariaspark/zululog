@@ -66,15 +66,17 @@ class AlertStore {
       if (alert && alert !== 'WORKED' && alert !== 'CONFIRMED') return true;
       return this.cfg.rules.some((r) => r.enabled && (r.calls.trim() || r.words?.trim()) && ruleMatches(r, s, alert));
     };
-    cluster.onSpot = (s) => this.check(s);
+    cluster.onSpot = (s, again) => this.check(s, again);
   }
 
-  check(s: SpotItem) {
+  /** `again`: o mesmo spot de há pouco. Vale para a regra que ainda não tinha batido (o comentário agora diz IOTA). */
+  check(s: SpotItem, again = false) {
     if (!this.cfg.enabled) return;
     if (s.call === app.station.call) return;
     const { alert, country } = this.worth(s);
-    const rule = combineRules(this.cfg.rules, s, alert);
-    if (!rule || !this.dedupe.fresh(s)) return;
+    const now0 = Date.now();
+    const rule = combineRules(this.cfg.rules.filter((r) => ruleMatches(r, s, alert) && this.dedupe.fresh(s, now0, r.id, again)), s, alert);
+    if (!rule) return;
     this.hits = [{ at: Date.now(), rule: rule.name, spot: s, country, alert }, ...this.hits].slice(0, 100);
     this.unseen++;
     const now = new Date();

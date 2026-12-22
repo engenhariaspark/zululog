@@ -3,6 +3,7 @@
  * toca na placa de som ligada ao rádio e aperta o PTT (CAT, DTR/RTS ou VOX do rádio).
  */
 import { isTauri } from './store';
+import { sendPtt } from './pttline';
 import { factoryName, t } from './i18n';
 
 export type PttLine = 'cat' | 'dtr' | 'rts' | 'vox';
@@ -229,9 +230,23 @@ class Voice {
   }
 
   private async ptt(on: boolean) {
-    if (this.cfg.ptt === 'vox' || !isTauri()) return;
-    await invoke('rig_ptt', { on, line: this.cfg.ptt });
+    if (!isTauri()) return;
+    if (on) {
+      if (this.cfg.ptt === 'vox') return;
+      this.held = this.cfg.ptt;
+      return sendPtt(true, this.held);
+    }
+    // solta a linha que apertou, mesmo que a configuração tenha mudado no meio da mensagem
+    const line = this.held;
+    if (!line) return;
+    try {
+      await sendPtt(false, line);
+    } finally {
+      if (this.held === line) this.held = '';
+    }
   }
+  /** Linha do PTT apertada por esta mensagem ('' = nenhuma). */
+  private held = '';
 
   /** Toca a memória i: no rádio (com PTT) ou só no alto-falante (`local`, para conferir). */
   async play(i: number, local = false) {
@@ -310,7 +325,7 @@ class Voice {
   private async halt() {
     this.stopReq = true;
     this.audio?.pause();
-    if (this.cfg.ptt !== 'vox' && isTauri()) await invoke('rig_ptt', { on: false, line: this.cfg.ptt }).catch(() => {});
+    await this.ptt(false).catch((e) => (this.error = String(e)));
   }
 }
 

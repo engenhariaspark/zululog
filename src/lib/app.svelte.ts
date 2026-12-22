@@ -39,6 +39,8 @@ import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
 const RECENT_KEY = 'zululog.arquivos.recentes';
 
 const RESTORED_KEY = 'zululog.backup.voltou';
+/** Uma volta de backup parou no meio: o log está neste nome ({ file, old }). Enquanto existir, o log não é aberto. */
+const STUCK_KEY = 'zululog.backup.preso';
 const LOCKS_KEY = 'zululog.cadeados';
 const COMPACT_KEY = 'zululog.compacto';
 
@@ -79,6 +81,7 @@ class AppState {
 
   /** Limpa o QSO digitado, mantendo os campos travados. */
   clearDraft() {
+    this.draftStation = null;
     Object.assign(this.draft, nextDraft(this.draft, this.locks));
   }
   /** O que foi preenchido sozinho no QSO sendo digitado (sai ao trocar o indicativo). */
@@ -90,6 +93,7 @@ class AppState {
     clearAuto(this.draft, this.autoVals);
     this.autoVals = {};
     this.draft.call = call;
+    if (!call) this.draftStation = null;
   }
 
   /** Preenche nome/QTH/grid vazios para o indicativo dado (se ainda for o do QSO). */
@@ -100,11 +104,56 @@ class AppState {
 
   /** QSOs na espera (deixados pela metade). Só na memória: somem ao fechar o programa. */
   parked = $state<Parked[]>([]);
+  /** A estação do QSO que voltou da espera; null = a do perfil ativo. */
+  draftStation = $state<Station | null>(null);
+  /** O QSO digitado é de outra estação que não a do perfil ativo? */
+  get draftElsewhere(): boolean {
+    return this.isElsewhere(this.draftStation);
+  }
+  isElsewhere(s: Station | null | undefined): boolean {
+    return !!s && JSON.stringify(s) !== JSON.stringify(this.stationNow());
+  }
+
+  private snapDraft(startedAt: string): Parked {
+    return {
+      draft: $state.snapshot(this.draft) as Draft,
+      startedAt,
+      auto: { ...this.autoVals } as Record<string, string>,
+      station: this.draftStation ? ($state.snapshot(this.draftStation) as Station) : this.stationNow(),
+    };
+  }
+  private loadDraft(p: Parked) {
+    Object.assign(this.draft, $state.snapshot(p.draft));
+    this.autoVals = { ...p.auto };
+    this.rstMode = this.draft.mode;
+    this.wsjtxDraft = '';
+    this.draftStation = p.station ? ($state.snapshot(p.station) as Station) : null;
+  }
+
+  /**
+   * Grava o QSO digitado. A entrada é limpa já, e não quando o banco termina: o que o operador digitar nesse meio-tempo
+   * é do próximo QSO. Se não gravar, ele volta para a entrada, ou para a espera (mesmo cheia) se já houver outro nela.
+   */
+  async saveDraft(q: Qso, startedAt: string, cleared: () => void): Promise<{ error: unknown; back: 'entrada' | 'espera' } | undefined> {
+    const p = this.snapDraft(startedAt);
+    this.clearDraft();
+    cleared();
+    try {
+      await this.addQso(q);
+      return undefined;
+    } catch (error) {
+      if (!this.draft.call) {
+        this.loadDraft(p);
+        return { error, back: 'entrada' };
+      }
+      this.parked = [...this.parked.filter((x) => x.draft.call !== p.draft.call), p];
+      return { error, back: 'espera' };
+    }
+  }
 
   /** Guarda o QSO digitado na espera e limpa a entrada. false = a espera está cheia. */
   park(startedAt: string): boolean {
-    const p: Parked = { draft: $state.snapshot(this.draft) as Draft, startedAt, auto: { ...this.autoVals } as Record<string, string> };
-    const list = parkIn(this.parked, p);
+    const list = parkIn(this.parked, this.snapDraft(startedAt));
     if (!list) return false;
     this.parked = list;
     this.clearDraft();
@@ -122,10 +171,7 @@ class AppState {
     if (!p) return undefined;
     this.parked = this.parked.filter((x) => x !== p);
     if (this.draft.call) this.park(startedAt);
-    Object.assign(this.draft, $state.snapshot(p.draft));
-    this.autoVals = { ...p.auto };
-    this.rstMode = this.draft.mode;
-    this.wsjtxDraft = '';
+    this.loadDraft(p);
     return p.startedAt;
   }
 
@@ -210,6 +256,7 @@ class AppState {
     this.cty = CtyDb.parse(useSaved ? saved.text : bundledCty);
     this.ctyDate = useSaved ? saved.date : BUNDLED_CTY_DATE;
     const open = async () => {
+      await this.unstick();
       const s = await openStore();
       this.log = await s.all();
       this.store = s;
@@ -252,6 +299,24 @@ class AppState {
     } catch (e) {
       this.notify(t('Backup automático falhou: ') + String(e), 'erro');
     }
+  }
+
+  /** Termina de desfazer uma volta de backup que parou no meio. Dá erro (e o log não abre) se ainda não der. */
+  private async unstick() {
+    let s: { file?: string; old?: string } | null = null;
+    try {
+      s = JSON.parse(localStorage.getItem(STUCK_KEY) ?? 'null');
+    } catch {
+      /* anotação estragada */
+    }
+    if (!s?.old || (s.file ?? '') !== this.logFile) return;
+    const { invoke } = await import('./native');
+    try {
+      await invoke('backup_put_back', { path: s.file || null, old: s.old });
+    } catch (e) {
+      throw new Error(t('o log está guardado como {0} e não consegui pôr de volta no lugar ({1})', s.old, e instanceof Error ? e.message : String(e)));
+    }
+    localStorage.removeItem(STUCK_KEY);
   }
 
   /** Backup antes de algo arriscado (atualizar, apagar em lote). Dá erro se a cópia falhar. */
@@ -309,6 +374,7 @@ class AppState {
 
   /** Clique num spot: indicativo, banda, modo e o rádio vai para a frequência. */
   takeSpot(s: SpotItem) {
+    if (s.call !== this.draft.call) this.draftStation = null;
     this.setCall(s.call);
     this.draft.band = s.band;
     this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
@@ -451,13 +517,15 @@ class AppState {
       for (const r of file.records) {
         const q = recordToQso(r);
         if (q) list.push(q);
+        else this.lost(source, r.CALL?.trim().toUpperCase(), r.CALL ? t('a data ou a hora') : t('o indicativo'));
       }
     } else if (raw) {
       const str = (k: string) => (typeof raw[k] === 'string' ? (raw[k] as string).trim() : '');
       const start = str('timeOn') || str('timeOff');
       const hz = Number(raw.txFreqHz) || 0;
       const freq = hz ? hz / 1e6 : undefined;
-      if (str('dxCall') && start) {
+      if (!str('dxCall') || !start) this.lost(source, str('dxCall').toUpperCase(), str('dxCall') ? t('a data ou a hora') : t('o indicativo'), '', true);
+      else {
         list.push({
           call: str('dxCall').toUpperCase(),
           start,
@@ -480,7 +548,10 @@ class AppState {
     }
     const seen = new DupIndex(this.log);
     for (let q of list) {
-      if (!q.band) continue;
+      if (!q.band) {
+        this.lost(source, q.call, t('a banda (ou a frequência está fora das bandas)'), q.start, !adif);
+        continue;
+      }
       // sem modo não é um QSO completo: inventar um (FT8) ou gravar vazio estraga ADIF, diplomas e envios (0.34.3)
       if (!q.mode) {
         this.notify(t('{0}: QSO com {1} chegou sem o modo e não foi gravado. Registre-o à mão.', source, q.call), 'erro');
@@ -527,10 +598,24 @@ class AppState {
     }
   }
 
-  notify(text: string, kind: 'ok' | 'erro' = 'ok') {
+  /**
+   * QSO de outro programa que não dá para gravar: o operador precisa saber, senão só descobre no LoTW. `wait`: o WSJT-X manda
+   * o mesmo QSO duas vezes, e a segunda (o ADIF) costuma ter o que faltou na primeira; só avisa se ele não entrou.
+   */
+  private lost(source: string, call: string | undefined, what: string, start = '', wait = false) {
+    const warn = () => this.notify(t('{0}: QSO com {1} chegou sem {2} e não foi gravado. Registre-o à mão.', source, call || '?', what), 'erro', 60_000);
+    if (!wait) return warn();
+    const from = Date.now() - 15 * 60_000;
+    setTimeout(() => {
+      const near = (q: Qso) => (start ? Math.abs(Date.parse(q.start) - Date.parse(start)) < 60_000 : Date.parse(q.start) > from);
+      if (!call || !this.log.some((q) => q.call === call && near(q))) warn();
+    }, 5000);
+  }
+
+  notify(text: string, kind: 'ok' | 'erro' = 'ok', ms = kind === 'erro' ? 8000 : 4000) {
     this.toast = { text, kind };
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => (this.toast = null), kind === 'erro' ? 8000 : 4000);
+    this.toastTimer = setTimeout(() => (this.toast = null), ms);
   }
 
   /** Salva um arquivo de texto; se falhar (aberto no Excel, sem permissão), avisa e devolve null. */
@@ -889,6 +974,19 @@ class AppState {
       try {
         old = await db.restore(path);
       } catch (e) {
+        // nem desfazer deu certo: o log não está no lugar, e abrir agora criaria um vazio
+        const stuck = /^LOG-FORA-DO-LUGAR:([^|]+)\|([\s\S]*)$/.exec(e instanceof Error ? e.message : String(e));
+        if (stuck) {
+          this.dbOpen = false;
+          this.log = [];
+          try {
+            localStorage.setItem(STUCK_KEY, JSON.stringify({ file: this.logFile, old: stuck[1] }));
+          } catch {
+            /* o aviso abaixo diz o nome */
+          }
+          this.notify(t('Não voltei o backup, e o log não pôde ser posto de volta no lugar: {0}. Seus QSOs estão guardados em {1}, na pasta do log. Feche o ZuluLog e abra de novo: ele tenta terminar.', stuck[2], stuck[1]), 'erro', 3600_000);
+          return;
+        }
         this.notify(t('Não voltei o backup, e o log continua como estava: {0}', e instanceof Error ? e.message : String(e)), 'erro');
         // o que está na tela sai do arquivo que abriu, nunca do que estava antes
         const s = await openStore().catch(() => undefined);

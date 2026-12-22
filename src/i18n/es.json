@@ -2207,5 +2207,19 @@
  "Espera": "Espera",
  "Compartilhar o rádio com o WSJT-X e outros programas": "Compartir la radio con WSJT-X y otros programas",
  "No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o ZuluLog aberto antes do WSJT-X.": "En WSJT-X/JTDX, en Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Abra ZuluLog antes que WSJT-X.",
- "O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.": "ZuluLog se queda con el puerto COM y WSJT-X usa la radio a través de él: los dos controlan la radio al mismo tiempo."
+ "O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.": "ZuluLog se queda con el puerto COM y WSJT-X usa la radio a través de él: los dos controlan la radio al mismo tiempo.",
+ "a data ou a hora": "la fecha o la hora",
+ "o indicativo": "el indicativo",
+ "a banda (ou a frequência está fora das bandas)": "la banda (o la frecuencia está fuera de las bandas)",
+ "{0}: QSO com {1} chegou sem {2} e não foi gravado. Registre-o à mão.": "{0}: el QSO con {1} llegó sin {2} y no se guardó. Regístrelo a mano.",
+ "Não voltei o backup, e o log não pôde ser posto de volta no lugar: {0}. Seus QSOs estão guardados em {1}, na pasta do log. Feche o ZuluLog e abra de novo: ele tenta terminar.": "No restauré la copia, y el log no pudo volver a su lugar: {0}. Sus QSO están guardados en {1}, en la carpeta del log. Cierre ZuluLog y ábralo de nuevo: intentará terminar.",
+ "o log está guardado como {0} e não consegui pôr de volta no lugar ({1})": "el log está guardado como {0} y no pude volver a ponerlo en su lugar ({1})",
+ "Não gravei o QSO com {0}, e ele foi para a espera: {1}": "No guardé el QSO con {0}, y pasó a la espera: {1}",
+ "Este QSO é da estação {0} ({1}) e será gravado com ela, não com a do perfil ativo.": "Este QSO es de la estación {0} ({1}) y se guardará con ella, no con la del perfil activo.",
+ "o rádio ainda não soltou o PTT de antes": "la radio todavía no soltó el PTT anterior",
+ "outro programa já está transmitindo": "otro programa ya está transmitiendo",
+ "não consegui soltar o PTT, confira o rádio: {0}": "no pude soltar el PTT, revise la radio: {0}",
+ "o rádio demorou a responder": "la radio tardó en responder",
+ "{0} e {1} existem ao mesmo tempo": "{0} y {1} existen al mismo tiempo",
+ "não achei o log nem a salvaguarda {0}": "no encontré el log ni la copia de seguridad {0}"
 }

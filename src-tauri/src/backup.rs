@@ -217,7 +217,43 @@ async fn confere(p: &std::path::Path) -> Result<(), String> {
 /// faria o SQLite misturar os dois e estragar o log. Se algo falhar, tudo volta como estava.
 /// O log precisa estar fechado. Devolve o nome com que o log de antes ficou guardado.
 pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> Result<String, String> {
-    const AUX: [&str; 3] = ["-wal", "-shm", "-journal"];
+    swap_with(src, db, stamp, &mut |a, b| std::fs::rename(a, b))
+}
+
+type Rename<'a> = &'a mut dyn FnMut(&std::path::Path, &std::path::Path) -> std::io::Result<()>;
+
+const AUX: [&str; 3] = ["-wal", "-shm", "-journal"];
+
+/// Começo do erro quando nem desfazer deu certo: o log está (todo ou em parte) no nome da salvaguarda, que vem
+/// logo depois, até o "|". A tela não pode abrir o log assim: criaria um vazio no lugar dele.
+const PRESO: &str = "LOG-FORA-DO-LUGAR:";
+
+/// Põe de volta no lugar o log guardado como `old`, com os auxiliares. Nunca passa por cima de um arquivo que exista.
+fn put_back(db: &std::path::Path, old: &std::path::Path, mv: Rename) -> Result<(), String> {
+    // os auxiliares antes: enquanto faltar um, o log em si não aparece, e ninguém o abre sem eles
+    for s in AUX.iter().copied().chain([""]) {
+        let (from, to) = (with_suffix(old, s), with_suffix(db, s));
+        if !from.exists() {
+            continue;
+        }
+        if to.exists() {
+            return Err(msg!("{0} e {1} existem ao mesmo tempo", from.display(), to.display()));
+        }
+        let mut r = mv(&from, &to);
+        // antivírus ou nuvem costumam prender o arquivo só por um instante
+        for _ in 0..4 {
+            if r.is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            r = mv(&from, &to);
+        }
+        r.map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    Ok(())
+}
+
+fn swap_with(src: &std::path::Path, db: &std::path::Path, stamp: &str, mv: Rename) -> Result<String, String> {
     if src == db {
         return Err(msg!("esse arquivo já é o log aberto"));
     }
@@ -239,27 +275,25 @@ pub fn swap_backup(src: &std::path::Path, db: &std::path::Path, stamp: &str) -> 
         return Err(msg!("já existe uma salvaguarda com essa data; tente novamente em um segundo"));
     }
     // primeiro os auxiliares: se um estiver em uso, o log ainda não saiu do lugar
-    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
-    let undo = |moved: &[(PathBuf, PathBuf)]| {
-        for (from, to) in moved.iter().rev() {
-            let _ = std::fs::rename(to, from);
-        }
+    // a salvaguarda não existia: tudo o que houver com o nome dela saiu daqui
+    let undo = |mv: Rename, e: String| {
         let _ = std::fs::remove_file(&tmp);
+        match put_back(db, &old, mv) {
+            Ok(()) => e,
+            Err(e2) => format!("{PRESO}{}|{e}; {e2}", old.file_name().unwrap_or_default().to_string_lossy()),
+        }
     };
     for s in AUX.iter().copied().chain([""]) {
         let (from, to) = (with_suffix(db, s), with_suffix(&old, s));
         if !from.exists() {
             continue;
         }
-        if let Err(e) = std::fs::rename(&from, &to) {
-            undo(&moved);
-            return Err(msg!("não consegui guardar o log de agora ({0}): {1}", from.display(), e));
+        if let Err(e) = mv(&from, &to) {
+            return Err(undo(mv, msg!("não consegui guardar o log de agora ({0}): {1}", from.display(), e)));
         }
-        moved.push((from, to));
     }
-    if let Err(e) = std::fs::rename(&tmp, db) {
-        undo(&moved);
-        return Err(msg!("não pus o backup no lugar do log: {0}", e));
+    if let Err(e) = mv(&tmp, db) {
+        return Err(undo(mv, msg!("não pus o backup no lugar do log: {0}", e)));
     }
     Ok(old.file_name().unwrap_or_default().to_string_lossy().to_string())
 }
@@ -275,6 +309,23 @@ pub fn backup_restore(app: AppHandle, src: String, path: Option<String>, stamp: 
         return Err(msg!("nome inválido"));
     }
     swap_backup(&PathBuf::from(src), &db, &stamp)
+}
+
+/// Termina de desfazer uma volta de backup que parou no meio: `old` é o nome da salvaguarda.
+#[tauri::command]
+pub fn backup_put_back(app: AppHandle, path: Option<String>, old: String) -> Result<(), String> {
+    let db = match path.filter(|p| !p.trim().is_empty()) {
+        Some(p) => PathBuf::from(p),
+        None => db_path(&app)?,
+    };
+    if !old.contains("-antes-de-voltar-") || old.contains(['/', '\\', ':']) {
+        return Err(msg!("nome inválido"));
+    }
+    let old = db.with_file_name(old);
+    if !db.exists() && !old.exists() {
+        return Err(msg!("não achei o log nem a salvaguarda {0}", old.display()));
+    }
+    put_back(&db, &old, &mut |a, b| std::fs::rename(a, b))
 }
 
 #[derive(Serialize, Clone, PartialEq, Debug)]
@@ -419,6 +470,33 @@ mod tests {
         assert!(std::fs::read(d.join(&old)).unwrap().ends_with(b"velho"));
         assert_eq!(conta(&db), (300, "PY2NOVO".into()));
         assert_eq!(conta(&src), (300, "PY2NOVO".into()));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// O disco falha ao pôr o backup e também ao desfazer: o erro diz onde o log ficou, nada se perde, e dá para terminar depois.
+    #[test]
+    fn desfazer_que_falha_avisa_e_termina_depois() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-preso-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (db, src) = (d.join("zululog.db"), d.join("src.db"));
+        banco(&db, "qso", "PR8EP", 7);
+        std::fs::write(d.join("zululog.db-wal"), b"").unwrap();
+        banco(&src, "qso", "PY2NOVO", 3);
+        let ruim = || std::io::Error::other("em uso");
+        // 1: só a troca falha: tudo volta, e o erro é o comum
+        let e = swap_with(&src, &db, "a", &mut |a, b| if a.ends_with("zululog.db.parcial") { Err(ruim()) } else { std::fs::rename(a, b) }).unwrap_err();
+        assert!(!e.starts_with(PRESO), "{e}");
+        assert_eq!(conta(&db), (7, "PR8EP".into()));
+        // 2: a volta também falha: o log não está no lugar, e o erro diz isso
+        let e = swap_with(&src, &db, "b", &mut |a, b| if a == db || a.ends_with("zululog.db-wal") { std::fs::rename(a, b) } else { Err(ruim()) }).unwrap_err();
+        let nome = e.strip_prefix(PRESO).and_then(|x| x.split_once('|')).unwrap().0.to_string();
+        assert_eq!(nome, "zululog-antes-de-voltar-b.db");
+        assert!(!db.exists() && d.join(&nome).exists());
+        // 3: termina depois; e não passa por cima de um log que tenha aparecido no lugar
+        put_back(&db, &d.join(&nome), &mut |a, b| std::fs::rename(a, b)).unwrap();
+        assert_eq!(conta(&db), (7, "PR8EP".into()));
+        std::fs::copy(&db, d.join(&nome)).unwrap();
+        assert!(put_back(&db, &d.join(&nome), &mut |a, b| std::fs::rename(a, b)).is_err());
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -8,7 +8,7 @@
 use crate::rig::{hamlib_mode, Cmd, RigState};
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -38,11 +38,13 @@ impl Shared {
     }
 }
 
-/// Pedido vindo da rede: o laço responde em `done`. `gone` = quem pediu já desistiu.
+/// Pedido que espera resposta: o laço responde em `done`. `gone` = quem pediu já desistiu. `ui` = é da tela do
+/// ZuluLog (e não de outro programa pela rede).
 pub(crate) struct Net {
     pub cmd: Box<Cmd>,
     pub done: Sender<Result<(), String>>,
     pub gone: Arc<AtomicBool>,
+    pub ui: bool,
 }
 
 /// Nome do modo no Hamlib, para responder. Modo que não sabemos dizer: "NONE".
@@ -117,7 +119,7 @@ pub(crate) fn answer(line: &str, sh: &Shared, live: bool, run: &mut dyn FnMut(Cm
         "\\get_powerstat" => return Some(if live { "1\n".into() } else { format!("RPRT {EIO}\n") }),
         "_" | "\\get_info" => return Some("ZuluLog\n".into()),
         // soltar o PTT vale sempre, mesmo com o rádio sem responder
-        "T" | "\\set_ptt" if arg == "0" => return code(run(Cmd::Ptt { on: false, line: "cat".into() })),
+        "T" | "\\set_ptt" if arg == "0" => return code(run(Cmd::Ptt { on: false, line: "cat".into(), who: 0 })),
         _ => {}
     }
     let st = sh.state.lock().unwrap().clone();
@@ -156,7 +158,7 @@ pub(crate) fn answer(line: &str, sh: &Shared, live: bool, run: &mut dyn FnMut(Cm
             }
         }
         "T" | "\\set_ptt" => match arg {
-            "1" | "2" | "3" => code(run(Cmd::Ptt { on: true, line: "cat".into() })),
+            "1" | "2" | "3" => code(run(Cmd::Ptt { on: true, line: "cat".into(), who: 0 })),
             _ => code(EINVAL),
         },
         // o VFO em uso é o do rádio: só confirma, não troca
@@ -172,7 +174,7 @@ pub(crate) fn answer(line: &str, sh: &Shared, live: bool, run: &mut dyn FnMut(Cm
 fn run_cmd(tx: &Sender<Cmd>, cmd: Cmd, wait: Duration) -> i32 {
     let (done, back) = mpsc::channel();
     let gone = Arc::new(AtomicBool::new(false));
-    if tx.send(Cmd::Net(Net { cmd: Box::new(cmd), done, gone: gone.clone() })).is_err() {
+    if tx.send(Cmd::Net(Net { cmd: Box::new(cmd), done, gone: gone.clone(), ui: false })).is_err() {
         return EIO;
     }
     match back.recv_timeout(wait) {
@@ -188,6 +190,9 @@ fn run_cmd(tx: &Sender<Cmd>, cmd: Cmd, wait: Duration) -> i32 {
     }
 }
 
+/// Número de cada programa ligado (0 é o próprio ZuluLog): o PTT só é solto por quem apertou.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
 fn serve_client(sock: TcpStream, tx: &Sender<Cmd>, sh: &Shared, live: &AtomicBool, stop: &AtomicBool) {
     sock.set_read_timeout(Some(Duration::from_millis(300))).ok();
     sock.set_nodelay(true).ok();
@@ -199,6 +204,7 @@ fn serve_client(sock: TcpStream, tx: &Sender<Cmd>, sh: &Shared, live: &AtomicBoo
     let mut line = String::new();
     // este programa apertou o PTT: se ele sumir, o rádio não pode ficar transmitindo
     let mut keyed = false;
+    let me = NEXT.fetch_add(1, Ordering::Relaxed);
     while !stop.load(Ordering::Relaxed) {
         match r.read_line(&mut line) {
             Ok(0) => break,
@@ -207,10 +213,19 @@ fn serve_client(sock: TcpStream, tx: &Sender<Cmd>, sh: &Shared, live: &AtomicBoo
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => continue,
             Err(_) => break,
         }
-        let mut run = |cmd: Cmd| {
-            let ptt = if let Cmd::Ptt { on, .. } = &cmd { Some(*on) } else { None };
+        let mut run = |mut cmd: Cmd| {
+            let ptt = if let Cmd::Ptt { on, who, .. } = &mut cmd {
+                *who = me;
+                Some(*on)
+            } else {
+                None
+            };
             keyed |= ptt == Some(true);
             let c = run_cmd(tx, cmd, WAIT);
+            if ptt == Some(true) && c == ETIMEOUT {
+                // ele recebeu erro e não vai mandar soltar, mas o laço pode ter começado a apertar bem agora
+                let _ = tx.send(Cmd::Ptt { on: false, line: "cat".into(), who: me });
+            }
             if ptt == Some(false) && c == 0 {
                 keyed = false;
             }
@@ -224,7 +239,7 @@ fn serve_client(sock: TcpStream, tx: &Sender<Cmd>, sh: &Shared, live: &AtomicBoo
         }
     }
     if keyed {
-        let _ = tx.send(Cmd::Ptt { on: false, line: "cat".into() });
+        let _ = tx.send(Cmd::Ptt { on: false, line: "cat".into(), who: me });
     }
 }
 
@@ -318,7 +333,7 @@ mod tests {
             got.push(match c {
                 Cmd::SetFreq(hz) => format!("F{hz}"),
                 Cmd::SetMode(m) => m,
-                Cmd::Ptt { on, line } => format!("{line}{on}"),
+                Cmd::Ptt { on, line, .. } => format!("{line}{on}"),
                 _ => "?".into(),
             });
             0
@@ -337,7 +352,7 @@ mod tests {
     #[test]
     fn comando_que_demorou_fica_cancelado() {
         let (tx, rx) = mpsc::channel();
-        assert_eq!(run_cmd(&tx, Cmd::Ptt { on: true, line: "cat".into() }, Duration::from_millis(20)), ETIMEOUT);
+        assert_eq!(run_cmd(&tx, Cmd::Ptt { on: true, line: "cat".into(), who: 1 }, Duration::from_millis(20)), ETIMEOUT);
         match rx.try_recv() {
             Ok(Cmd::Net(n)) => assert!(n.gone.load(Ordering::Relaxed)),
             _ => panic!("devia estar na fila"),
@@ -365,7 +380,7 @@ mod tests {
             _ => panic!(),
         }
         drop(c);
-        assert!(matches!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Cmd::Ptt { on: false, .. }));
+        assert!(matches!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Cmd::Ptt { on: false, who: 1.., .. }));
         h.join().unwrap();
     }
 }

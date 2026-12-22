@@ -181,10 +181,12 @@
     return (startedAt ?? new Date()).toISOString().slice(0, 19) + 'Z';
   }
 
-  let saving = false;
+  let saving = 0;
   async function save() {
-    if (saving) return;
     const dr = app.draft;
+    // Enter apertado duas vezes: o primeiro já levou o QSO
+    if (saving && !dr.call) return;
+    const st = app.draftStation ?? app.station;
     if (!isCall(dr.call)) {
       error = t('Indicativo inválido');
       callEl?.focus();
@@ -239,21 +241,22 @@
       qth: dr.qth.trim() || undefined,
       grid: dr.grid.trim() || undefined,
       comment: dr.comment.trim() || undefined,
-      stationCall: app.station.call || undefined,
-      myGrid: app.station.grid || undefined,
-      txPwr: pwr ?? (app.station.txPwr || undefined), // 0 digitado é 0, não a potência padrão (0.34.3)
-      extra: { ...stationExtra(app.station), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...sat, ...clubs.extraFor(dr.call) },
+      stationCall: st.call || undefined,
+      myGrid: st.grid || undefined,
+      txPwr: pwr ?? (st.txPwr || undefined), // 0 digitado é 0, não a potência padrão (0.34.3)
+      extra: { ...stationExtra(st), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...sat, ...clubs.extraFor(dr.call) },
     };
-    saving = true;
-    try {
-      await app.addQso(q);
-      clear();
-    } catch (e) {
-      // o que foi digitado fica na tela
-      error = t('Não consegui gravar: {0}', e instanceof Error ? e.message : String(e));
-    } finally {
-      saving = false;
-    }
+    saving++;
+    const at = startedAt;
+    const r = await app.saveDraft(q, at?.toISOString() ?? '', fresh);
+    saving--;
+    if (!r) return;
+    const why = r.error instanceof Error ? r.error.message : String(r.error);
+    if (r.back === 'entrada') {
+      // o que foi digitado volta para a tela
+      startedAt = at;
+      error = t('Não consegui gravar: {0}', why);
+    } else error = t('Não gravei o QSO com {0}, e ele foi para a espera: {1}', q.call, why);
   }
 
   function clear() {
@@ -322,13 +325,16 @@
 {/snippet}
 
 {#snippet waiting()}
+  {#if app.draftElsewhere}
+    <div class="error">{t('Este QSO é da estação {0} ({1}) e será gravado com ela, não com a do perfil ativo.', app.draftStation?.call || '—', app.draftStation?.grid || '—')}</div>
+  {/if}
   {#if app.parked.length}
     <div class="parked" role="group" aria-label={t('QSOs na espera')}>
       <span class="k">{t('Na espera')}</span>
       {#each app.parked as p (p.draft.call)}
         <span class="pk">
           <button type="button" class="go" onclick={() => unpark(p.draft.call)} title={t('Voltar para este QSO (o que está sendo digitado vai para a espera)')}
-            ><b class="mono">{p.draft.call}</b> {p.draft.band} {p.draft.mode}{p.startedAt ? ` ${p.startedAt.slice(11, 16)}Z` : ''}</button
+            ><b class="mono">{p.draft.call}</b> {p.draft.band} {p.draft.mode}{p.startedAt ? ` ${p.startedAt.slice(11, 16)}Z` : ''}{app.isElsewhere(p.station) ? ` · ${p.station?.call ?? ''} ${p.station?.grid ?? ''}` : ''}</button
           ><button type="button" class="rm" onclick={() => app.dropParked(p.draft.call)} title={t('Apagar da espera')} aria-label={t('Apagar {0} da espera', p.draft.call)}>✕</button>
         </span>
       {/each}

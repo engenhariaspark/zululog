@@ -2207,5 +2207,19 @@
  "Espera": "Hold",
  "Compartilhar o rádio com o WSJT-X e outros programas": "Share the radio with WSJT-X and other programs",
  "No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o ZuluLog aberto antes do WSJT-X.": "In WSJT-X/JTDX, under Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Open ZuluLog before WSJT-X.",
- "O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.": "ZuluLog keeps the COM port and WSJT-X uses the radio through it: both control the radio at the same time."
+ "O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.": "ZuluLog keeps the COM port and WSJT-X uses the radio through it: both control the radio at the same time.",
+ "a data ou a hora": "the date or time",
+ "o indicativo": "the callsign",
+ "a banda (ou a frequência está fora das bandas)": "the band (or the frequency is outside the bands)",
+ "{0}: QSO com {1} chegou sem {2} e não foi gravado. Registre-o à mão.": "{0}: QSO with {1} arrived without {2} and was not saved. Log it manually.",
+ "Não voltei o backup, e o log não pôde ser posto de volta no lugar: {0}. Seus QSOs estão guardados em {1}, na pasta do log. Feche o ZuluLog e abra de novo: ele tenta terminar.": "The backup was not restored, and the log could not be put back in place: {0}. Your QSOs are safe in {1}, in the log folder. Close ZuluLog and open it again: it will try to finish.",
+ "o log está guardado como {0} e não consegui pôr de volta no lugar ({1})": "the log is stored as {0} and could not be put back in place ({1})",
+ "Não gravei o QSO com {0}, e ele foi para a espera: {1}": "The QSO with {0} was not saved and was put on hold: {1}",
+ "Este QSO é da estação {0} ({1}) e será gravado com ela, não com a do perfil ativo.": "This QSO belongs to station {0} ({1}) and will be saved with it, not with the active profile.",
+ "o rádio ainda não soltou o PTT de antes": "the radio has not released the previous PTT yet",
+ "outro programa já está transmitindo": "another program is already transmitting",
+ "não consegui soltar o PTT, confira o rádio: {0}": "could not release the PTT, check the radio: {0}",
+ "o rádio demorou a responder": "the radio took too long to respond",
+ "{0} e {1} existem ao mesmo tempo": "{0} and {1} both exist",
+ "não achei o log nem a salvaguarda {0}": "neither the log nor the safety copy {0} was found"
 }
