@@ -30,6 +30,10 @@ pub(crate) struct Shared {
     pub state: Mutex<RigState>,
     pub ptt: AtomicBool,
     pub clients: AtomicU32,
+    /// O painel do rádio está na tela: só então os ajustes são lidos.
+    pub panel: AtomicBool,
+    /// Uma barra nova entrou na tela e está vazia: manda tudo de novo, mesmo sem mudança.
+    pub panel_again: AtomicBool,
 }
 
 impl Shared {

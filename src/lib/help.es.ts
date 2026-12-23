@@ -89,6 +89,8 @@ export const HELP_ES: Record<string, HelpText> = {
 <ul><li><b>Rig</b>: Hamlib NET rigctl · <b>Network Server</b>: <code>127.0.0.1:4532</code></li>
 <li><b>PTT Method</b>: CAT · <b>Mode</b>: Data/Pkt · <b>Split Operation</b>: Fake It</li></ul>
 <p>Haga clic en <b>Test CAT</b>: tiene que ponerse verde. Abra ZuluLog antes que WSJT-X; si cierra ZuluLog, WSJT-X se queda sin la radio. El pie muestra <b>Radio compartida</b> y cuántos programas están conectados. El split "Rig" de WSJT-X no funciona así, y con la radio en split da error: apague el split en la radio. Solo pueden conectarse programas de este equipo.</p>
+<p><b>Panel de la radio (FT-710)</b>: con la radio conectada aparece una barra con potencia, ancho del filtro, NB, DNR, DNF (quita silbidos), atenuador, IPO/AMP, AGC y el sintonizador (ATU). Si cambia en la radio, cambia en la pantalla, y al revés también. Con <b>＋</b> usted crea sus botones: deje la radio como quiere, póngale un nombre y elija qué guarda el botón.</p>
+<p>Ningún botón del panel pone la radio en transmisión: el ATU solo enciende y apaga, y la sintonía se sigue haciendo en la radio. Durante la transmisión el panel no cambia nada. Quien usa lineal puede limitar la <b>Potencia máxima desde el panel (W)</b> en <b>Configuración → Radio</b>, donde también se muestra u oculta la barra.</p>
 <p>Quien solo usa WSJT-X puede elegir la radio <b>Por la frecuencia de WSJT-X / JTDX</b>.</p>`,
   },
   wsjtx: {

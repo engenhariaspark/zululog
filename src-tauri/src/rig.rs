@@ -12,6 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use crate::panel::{knob, Knob, Panel, FT710};
 use crate::rigshare::{run_server, Net, Shared};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -176,6 +177,17 @@ trait Rig: Send {
     /// Transmitir (PTT) pelo CAT.
     fn ptt(&mut self, _on: bool) -> Result<(), String> {
         Err(msg!("este rádio não aceita PTT pelo CAT: use DTR/RTS ou o VOX"))
+    }
+    /// O painel do rádio (ver panel.rs) serve neste rádio? `None` = ele não respondeu agora.
+    fn panel_ok(&mut self) -> Option<bool> {
+        Some(false)
+    }
+    fn panel_get(&mut self, _k: &Knob) -> Result<i32, String> {
+        Err(msg!("o painel do rádio só funciona com o FT-710"))
+    }
+    /// Muda um ajuste e devolve o que o rádio confirmou.
+    fn panel_set(&mut self, _k: &Knob, _v: i32) -> Result<i32, String> {
+        Err(msg!("o painel do rádio só funciona com o FT-710"))
     }
 }
 
@@ -356,6 +368,8 @@ struct AsciiRig {
     data_fails: u8,
     /// O rádio está recebendo no VFO B (Kenwood): a frequência nova vai para ele.
     rx_b: bool,
+    /// É um FT-710? `None` = ainda não perguntamos.
+    ft710: Option<bool>,
 }
 
 /// Quantos dígitos vieram no "FA...;" (0 se não for uma resposta de frequência).
@@ -508,6 +522,48 @@ impl Rig for AsciiRig {
     /// Kenwood/Elecraft "TX;"/"RX;"; Yaesu nova "TX1;"/"TX0;".
     fn ptt(&mut self, on: bool) -> Result<(), String> {
         self.port.write_all(ascii_ptt(self.kind == Ascii::Kenwood, on).as_bytes()).map_err(|e| e.to_string())
+    }
+
+    fn panel_ok(&mut self) -> Option<bool> {
+        if self.kind != Ascii::Yaesu {
+            return Some(false);
+        }
+        if self.ft710.is_none() {
+            self.ft710 = self.ask("ID;", "ID").ok().map(|r| r == FT710);
+        }
+        self.ft710
+    }
+
+    fn panel_get(&mut self, k: &Knob) -> Result<i32, String> {
+        let r = self.ask(&format!("{};", k.read), k.read)?;
+        k.parse(&r)
+    }
+
+    fn panel_set(&mut self, k: &Knob, v: i32) -> Result<i32, String> {
+        let cmd = k.command(v)?;
+        // antes de qualquer coisa: na Kenwood o "TX;" abaixo não é uma pergunta, é transmitir
+        match self.panel_ok() {
+            Some(true) => {}
+            Some(false) => return Err(msg!("o painel do rádio só funciona com o FT-710")),
+            None => return Err(msg!("o rádio não respondeu (confira porta, velocidade e o menu CAT do rádio)")),
+        }
+        // transmitindo pelo microfone ou pelo manipulador o ZuluLog não sabe: pergunta ao rádio
+        if self.ask("TX;", "TX")? != "TX0;" {
+            return Err(msg!("o rádio está transmitindo: mude o ajuste em RX"));
+        }
+        // com a antena ATAS o comando do sintonizador é outro: a leitura recusa
+        self.panel_get(k)?;
+        self.port.write_all(cmd.as_bytes()).map_err(|e| msg!("erro ao escrever na porta: {0}", e))?;
+        // o rádio não responde à mudança (ou responde "?;"): quem diz se ela aconteceu é a leitura
+        let mut got = Err(String::new());
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(40));
+            got = self.panel_get(k);
+            if got == Ok(v) {
+                return got;
+            }
+        }
+        got.and_then(|_| Err(msg!("o rádio não aceitou o ajuste e ficou como estava")))
     }
 }
 
@@ -1025,8 +1081,8 @@ pub(crate) fn cat_text(text: &str, join: bool) -> String {
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false, ft710: None })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false, ft710: None })),
         "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
         "rigctld" => Ok(Box::new(Rigctld::open(format!("{}:{}", cfg.host, cfg.tcp_port))?)),
@@ -1044,6 +1100,8 @@ pub(crate) enum Cmd {
     /// CW pelo rádio: `line` vazio = texto pelo CAT; "dtr"/"rts" = chaveia a linha da porta do CAT.
     SendCw { text: String, wpm: u32, line: String },
     StopCw,
+    /// Ajuste do painel do rádio (ver panel.rs).
+    Panel(String, i32),
     /// PTT: `line` "cat", "dtr" ou "rts". `who` = quem pediu: 0 é a voz do ZuluLog e KEY a tecla de PTT; os outros
     /// programas têm um número cada.
     Ptt { on: bool, line: String, who: u64 },
@@ -1176,6 +1234,7 @@ struct Running {
     tx: Sender<Cmd>,
     join: Option<JoinHandle<()>>,
     server: Option<JoinHandle<()>>,
+    shared: Arc<Shared>,
 }
 
 impl Running {
@@ -1445,6 +1504,7 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
         let mut vfos_ok = true;
         let mut vfo_fails = 0;
         let mut later: VecDeque<Cmd> = VecDeque::new();
+        let mut panel = Panel::default();
         // com PTT por soltar, não espera o intervalo inteiro
         let pause = |d: &PttDesk| Duration::from_millis(if d.pending.is_empty() { cfg.poll_ms.clamp(200, 5000) } else { 200 });
         while !stop.load(Ordering::Relaxed) {
@@ -1503,6 +1563,16 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                     Cmd::StopCw => {
                         let _ = rig.stop_cw();
                     }
+                    Cmd::Panel(name, v) => {
+                        let r = if desk.on_air() || !desk.pending.is_empty() {
+                            Err(msg!("o rádio está transmitindo: mude o ajuste em RX"))
+                        } else {
+                            knob(&name).and_then(|k| rig.panel_set(k, v).map(|got| ev("rig-panel", json!(panel.confirm(k.name, got)))))
+                        };
+                        if let Some(d) = done {
+                            let _ = d.send(r);
+                        }
+                    }
                     Cmd::Ptt { on, line, who } => {
                         let r = desk.set(&mut rig, line, on, who);
                         sh.ptt.store(desk.on_air(), Ordering::Relaxed);
@@ -1535,6 +1605,7 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                             Ok(v) => {
                                 vfo_fails = 0;
                                 emit(v.into_state(mode), false);
+                                panel_turn(ev, &mut rig, &desk, &sh, &mut panel);
                                 wait_cmd(&rx, &mut later, &stop, pause(&desk));
                                 continue;
                             }
@@ -1554,6 +1625,7 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                     }
                     // Sem leitura do VFO B: o B só aparece quando o split diz onde transmite.
                     emit(Vfos { a: hz, b: tx_hz, rx_b: false, tx_b: tx_hz > 0 }.into_state(mode), false);
+                    panel_turn(ev, &mut rig, &desk, &sh, &mut panel);
                 }
                 Err(e) => {
                     fails += 1;
@@ -1583,6 +1655,21 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
         sleep_until_stop(&stop, Duration::from_secs(2));
     }
     ev("rig-state", json!(RigState::default()));
+}
+
+/// Lê um pedaço do painel, se ele estiver na tela. Transmitindo, não: a vez é do PTT.
+fn panel_turn(ev: Events, rig: &mut Box<dyn Rig>, desk: &PttDesk, sh: &Shared, panel: &mut Panel) {
+    if desk.on_air() || !desk.pending.is_empty() {
+        return;
+    }
+    let on = sh.panel.load(Ordering::Relaxed);
+    if on && sh.panel_again.swap(false, Ordering::Relaxed) {
+        panel.resend();
+    }
+    let ok = if on && panel.view.supported.is_none() { rig.panel_ok() } else { None };
+    if let Some(v) = panel.step(on, &mut |k| rig.panel_get(k), &mut || ok) {
+        ev("rig-panel", json!(v));
+    }
 }
 
 /// Espera a hora da próxima leitura, mas acorda assim que chega um comando: o PTT do WSJT-X e o clique
@@ -1698,16 +1785,17 @@ pub fn rig_connect(app: AppHandle, mgr: State<'_, RigManager>, config: RigConfig
     } else {
         None
     };
+    let sh = shared.clone();
     let join = std::thread::Builder::new()
         .name("rig".into())
         .spawn(move || {
             let ev = |name: &str, v: Value| {
                 let _ = app.emit(name, v);
             };
-            run_loop(&ev, config, s2, l2, rx, shared)
+            run_loop(&ev, config, s2, l2, rx, sh)
         })
         .map_err(|e| e.to_string())?;
-    *mgr.0.lock().unwrap() = Some(Running { stop, live, tx, join: Some(join), server });
+    *mgr.0.lock().unwrap() = Some(Running { stop, live, tx, join: Some(join), server, shared });
     Ok(())
 }
 
@@ -1730,11 +1818,29 @@ async fn done(wait: impl FnOnce() -> Result<(), String> + Send + 'static) -> Res
 /// Frequência e modo podem ter de esperar o fim de uma mensagem de CW.
 const WAIT_TUNE: Duration = Duration::from_secs(60);
 const WAIT_PTT: Duration = Duration::from_secs(4);
+/// Um ajuste atrasado (fim de uma mensagem de CW) não vale mais: o operador já tentou de novo.
+const WAIT_PANEL: Duration = Duration::from_secs(8);
 
 #[tauri::command]
 pub async fn rig_set_freq(mgr: State<'_, RigManager>, hz: u64) -> Result<(), String> {
     let w = ask(&mgr, Cmd::SetFreq(hz), WAIT_TUNE)?;
     done(w).await
+}
+
+/// Muda um ajuste do painel do rádio. O valor confirmado chega pelo evento `rig-panel`.
+#[tauri::command]
+pub async fn rig_panel_set(mgr: State<'_, RigManager>, knob: String, value: i32) -> Result<(), String> {
+    let w = ask(&mgr, Cmd::Panel(knob, value), WAIT_PANEL)?;
+    done(w).await
+}
+
+/// O painel entrou na tela ou saiu dela.
+#[tauri::command]
+pub fn rig_panel_watch(mgr: State<'_, RigManager>, on: bool) {
+    if let Some(r) = mgr.0.lock().unwrap().as_ref() {
+        r.shared.panel_again.store(on, Ordering::Relaxed);
+        r.shared.panel.store(on, Ordering::Relaxed);
+    }
 }
 
 /// Troca o modo do rádio (LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L).
@@ -1963,7 +2069,7 @@ mod tests {
     fn fila_com_o_radio_fora_nao_volta() {
         let (tx, rx) = mpsc::channel();
         let live = Arc::new(AtomicBool::new(false));
-        let r = Running { stop: Arc::new(AtomicBool::new(false)), live: live.clone(), tx, join: None, server: None };
+        let r = Running { stop: Arc::new(AtomicBool::new(false)), live: live.clone(), tx, join: None, server: None, shared: Default::default() };
         assert!(r.send_live(Cmd::Ptt { on: true, line: "cat".into(), who: 0 }).is_err());
         assert!(rx.try_recv().is_err());
         live.store(true, Ordering::Relaxed);
@@ -2056,7 +2162,7 @@ mod tests {
         let ev: Ev = Default::default();
         let (e2, s2, l2) = (ev.clone(), stop.clone(), live.clone());
         let join = std::thread::spawn(move || run_loop(&move |n: &str, v: Value| if n == "rig-ptt" { e2.lock().unwrap().push(v.to_string()) }, cfg, s2, l2, rx, sh));
-        (Running { stop, live, tx, join: Some(join), server: None }, ev)
+        (Running { stop, live, tx, join: Some(join), server: None, shared: Default::default() }, ev)
     }
     fn wait_live(r: &Running) { for _ in 0..100 { if r.live.load(Ordering::Relaxed) { return; } std::thread::sleep(Duration::from_millis(30)); } panic!("sem radio") }
     fn end(mut r: Running) { r.stop.store(true, Ordering::Relaxed); r.join.take().unwrap().join().unwrap(); }
@@ -2155,7 +2261,7 @@ mod tests {
     #[test]
     fn ptt_que_demorou_e_solto() {
         let (tx, rx) = mpsc::channel();
-        let r = Running { stop: Default::default(), live: Arc::new(AtomicBool::new(true)), tx, join: None, server: None };
+        let r = Running { stop: Default::default(), live: Arc::new(AtomicBool::new(true)), tx, join: None, server: None, shared: Default::default() };
         assert!(r.ask(cat(true), Duration::from_millis(20)).unwrap()().is_err());
         assert!(matches!(rx.try_recv(), Ok(Cmd::Net(n)) if n.gone.load(Ordering::Relaxed)));
         assert!(matches!(rx.try_recv(), Ok(Cmd::Ptt { on: false, .. })));
@@ -2271,7 +2377,7 @@ mod tests {
         let ev: Ev = Default::default();
         let (e2, s2, l2) = (ev.clone(), stop.clone(), live.clone());
         let join = std::thread::spawn(move || run_loop(&move |n: &str, v: Value| if n == "keyer-state" { e2.lock().unwrap().push(v.to_string()) }, cfg, s2, l2, rx, sh));
-        let r = Running { stop, live, tx, join: Some(join), server: None };
+        let r = Running { stop, live, tx, join: Some(join), server: None, shared: Default::default() };
         wait_live(&r);
         go(&r, by(1, true)).unwrap();
         r.send_live(Cmd::SendCw { text: "CQ".into(), wpm: 20, line: String::new() }).unwrap();
@@ -2280,5 +2386,132 @@ mod tests {
         let e = ev.lock().unwrap();
         assert_eq!(e.len(), 1, "{e:?}");
         assert!(e[0].contains("o CW não saiu"), "{e:?}");
+    }
+
+    /// FT-710 de mentira numa porta serial virtual: guarda os ajustes, responde como o manual e anota o que recebe.
+    #[cfg(unix)]
+    fn ft710(id: &'static str) -> (RigConfig, Arc<Mutex<Vec<String>>>, Arc<Mutex<std::collections::HashMap<String, String>>>) {
+        use serialport::SerialPort;
+        let (mut m, s) = serialport::TTYPort::pair().unwrap();
+        let port = s.name().unwrap();
+        m.set_timeout(Duration::from_millis(50)).unwrap();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let st: std::collections::HashMap<String, String> = [("FA", "014200000"), ("FB", "007100000"), ("FT", "0"), ("MD0", "2"), ("TX", "0"), ("PC", "050"), ("SH0", "013"), ("NB0", "0"), ("NR0", "0"), ("RL0", "05"), ("BC0", "0"), ("RA0", "0"), ("PA0", "1"), ("GT0", "6"), ("AC", "000")]
+            .map(|(k, v)| (k.to_string(), v.to_string())).into();
+        let st = Arc::new(Mutex::new(st));
+        let (l2, s2) = (log.clone(), st.clone());
+        std::thread::spawn(move || {
+            let _keep = s; // sem ninguém na outra ponta a porta virtual fecharia
+            let (mut buf, mut b) = (Vec::new(), [0u8; 64]);
+            loop {
+                match m.read(&mut b) {
+                    Ok(n) => buf.extend_from_slice(&b[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
+                    Err(_) => return,
+                }
+                while let Some(p) = buf.iter().position(|&c| c == b';') {
+                    let c: Vec<u8> = buf.drain(..=p).collect();
+                    let c = String::from_utf8(c).unwrap();
+                    let c = c.trim_end_matches(';');
+                    let mut st = s2.lock().unwrap();
+                    let r = if c == "ID" { id.to_string() } else if let Some(v) = st.get(c) { format!("{c}{v};") } else {
+                        l2.lock().unwrap().push(c.to_string());
+                        let k = st.keys().filter(|k| c.starts_with(k.as_str())).max_by_key(|k| k.len()).cloned();
+                        match k {
+                            // 90 W: este rádio de mentira não aceita, para testar a recusa
+                            Some(k) if c != "PC090" => { st.insert(k.clone(), c[k.len()..].to_string()); String::new() }
+                            _ => "?;".into(),
+                        }
+                    };
+                    if m.write_all(r.as_bytes()).is_err() { return; }
+                }
+            }
+        });
+        let cfg = serde_json::from_value(json!({ "kind": "yaesu", "port": port, "pollMs": 200 })).unwrap();
+        (cfg, log, st)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn painel_no_ft710() {
+        let (cfg, log, st) = ft710("ID0800;");
+        let mut rig = open_rig(&cfg).unwrap();
+        let k = |n| knob(n).unwrap();
+        assert_eq!(rig.panel_ok(), Some(true));
+        assert_eq!([rig.panel_get(k("power")), rig.panel_get(k("width")), rig.panel_get(k("agc"))], [Ok(50), Ok(13), Ok(4)]);
+        for (n, v) in [("power", 20), ("width", 16), ("nb", 1), ("nr", 1), ("nrLevel", 12), ("notch", 1), ("att", 2), ("preamp", 0), ("agc", 1), ("tuner", 1), ("tuner", 0)] {
+            assert_eq!(rig.panel_set(k(n), v), Ok(v), "{n}");
+        }
+        assert_eq!(*log.lock().unwrap(), ["PC020", "SH0016", "NB01", "NR01", "RL012", "BC01", "RA02", "PA00", "GT01", "AC001", "AC000"]);
+        log.lock().unwrap().clear();
+        // recusado pelo rádio
+        assert!(rig.panel_set(k("power"), 90).is_err());
+        assert_eq!(rig.panel_get(k("power")), Ok(20));
+        // fora da faixa, transmitindo ou com a ATAS: nada é mandado
+        log.lock().unwrap().clear();
+        assert!(rig.panel_set(k("tuner"), 2).is_err() && rig.panel_set(k("power"), 200).is_err());
+        st.lock().unwrap().insert("TX".into(), "2".into());
+        assert!(rig.panel_set(k("tuner"), 1).is_err());
+        st.lock().unwrap().insert("TX".into(), "0".into());
+        st.lock().unwrap().insert("AC".into(), "020".into());
+        assert!(rig.panel_set(k("tuner"), 1).is_err());
+        assert!(log.lock().unwrap().is_empty());
+    }
+
+    /// Outro Yaesu (FTDX10): o painel não aparece e nada é mandado.
+    #[cfg(unix)]
+    #[test]
+    fn painel_so_no_ft710() {
+        let (cfg, log, _) = ft710("ID0761;");
+        let mut rig = open_rig(&cfg).unwrap();
+        assert_eq!(rig.panel_ok(), Some(false));
+        assert!(rig.panel_set(knob("nb").unwrap(), 1).is_err());
+        assert!(log.lock().unwrap().is_empty());
+        // Kenwood: o "TX;" não é pergunta, então nem ele pode sair
+        let mut cfg2 = cfg.clone();
+        drop(rig);
+        cfg2.kind = "kenwood".into();
+        let mut rig = open_rig(&cfg2).unwrap();
+        assert!(rig.panel_set(knob("nb").unwrap(), 1).is_err());
+        assert!(log.lock().unwrap().is_empty());
+    }
+
+    /// O laço inteiro: lê aos poucos só com o painel na tela, muda, e recusa com o PTT apertado.
+    #[cfg(unix)]
+    #[test]
+    fn painel_no_laco() {
+        let (cfg, log, _) = ft710("ID0800;");
+        let (stop, live, sh) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), Arc::new(Shared::default()));
+        let (tx, rx) = mpsc::channel();
+        let ev: Arc<Mutex<Vec<Value>>> = Default::default();
+        let (e2, s2, l2, h2) = (ev.clone(), stop.clone(), live.clone(), sh.clone());
+        let join = std::thread::spawn(move || run_loop(&move |n: &str, v: Value| if n == "rig-panel" { e2.lock().unwrap().push(v) }, cfg, s2, l2, rx, h2));
+        let r = Running { stop, live, tx, join: Some(join), server: None, shared: sh.clone() };
+        wait_live(&r);
+        std::thread::sleep(Duration::from_millis(700));
+        assert!(ev.lock().unwrap().is_empty(), "sem o painel na tela, nada é lido");
+        sh.panel.store(true, Ordering::Relaxed);
+        let last = || ev.lock().unwrap().last().cloned().unwrap_or_default();
+        for _ in 0..100 {
+            if last()["values"].as_object().is_some_and(|o| o.len() == 10) { break; }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!((last()["supported"].clone(), last()["values"]["power"].clone(), last()["values"]["preamp"].clone()), (json!(true), json!(50), json!(1)));
+        go(&r, Cmd::Panel("power".into(), 25)).unwrap();
+        assert_eq!(last()["values"]["power"], json!(25));
+        assert!(go(&r, Cmd::Panel("nada".into(), 1)).is_err());
+        // a barra saiu e voltou depressa: recebe tudo de novo, sem nada ter mudado
+        ev.lock().unwrap().clear();
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(ev.lock().unwrap().is_empty());
+        sh.panel_again.store(true, Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(700));
+        assert_eq!(last()["values"].as_object().map(|o| o.len()), Some(10));
+        go(&r, by(1, true)).unwrap(); // o WSJT-X transmitindo
+        assert!(go(&r, Cmd::Panel("tuner".into(), 1)).is_err());
+        go(&r, by(1, false)).unwrap();
+        go(&r, Cmd::Panel("tuner".into(), 1)).unwrap();
+        end(r);
+        assert_eq!(*log.lock().unwrap(), ["PC025", "TX1", "TX0", "AC001"]);
     }
 }

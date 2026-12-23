@@ -9,6 +9,7 @@ mod links;
 mod origem;
 mod janelas;
 mod keyer;
+mod panel;
 mod rig;
 mod rigshare;
 mod rotor;
@@ -50,6 +51,8 @@ pub fn run() {
             rig::rig_send_cw,
             rig::rig_stop_cw,
             rig::rig_ptt,
+            rig::rig_panel_set,
+            rig::rig_panel_watch,
             keyer::keyer_connect,
             keyer::keyer_disconnect,
             keyer::keyer_send,

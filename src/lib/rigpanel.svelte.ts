@@ -1,0 +1,143 @@
+/** Estado do painel do rádio: o que ele leu, os botões do usuário e os pedidos ao panel.rs. */
+import { t } from './i18n';
+import { rig } from './rig.svelte';
+import { cleanButtons, KNOB_IDS, MAX_BUTTONS, maxPowerOf, planButton, widthHz, type KnobId, type PanelButton, type PanelValues } from './rigpanel';
+import { isTauri } from './store';
+
+const KEY = 'zululog.painel';
+
+function load(): PanelButton[] {
+  try {
+    return cleanButtons(JSON.parse(localStorage.getItem(KEY) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+class RigPanel {
+  supported = $state<boolean | null>(null);
+  values = $state<PanelValues>({});
+  buttons = $state<PanelButton[]>(load());
+  /** Um pedido por vez: clicar duas vezes não embaralha os ajustes de dois botões. */
+  busy = $state(false);
+  onError: ((text: string) => void) | undefined;
+
+  /** Vale a pena perguntar ao rádio? */
+  get wanted(): boolean {
+    const p = rig.active;
+    return p?.kind === 'yaesu' && p.panel !== false && rig.live.connected && !rig.followsWsjtx;
+  }
+  get show(): boolean {
+    return this.wanted && this.supported === true;
+  }
+  get maxW(): number {
+    return maxPowerOf(rig.active);
+  }
+
+  private ready: Promise<void> = Promise.resolve();
+  init(): Promise<void> {
+    return (this.ready = this.start());
+  }
+  private async start() {
+    if (!isTauri()) return;
+    const { listen } = await import('./native');
+    await listen<{ supported: boolean | null; values: PanelValues }>('rig-panel', (e) => {
+      this.supported = e.payload.supported;
+      this.values = e.payload.values;
+    });
+  }
+
+  private bars = new Set<object>();
+  /**
+   * Uma barra entrou na tela (o rádio passa a ser lido) ou saiu dela. Ao trocar de layout a barra nova pode entrar
+   * antes de a velha sair, por isso cada uma se identifica.
+   */
+  async watch(bar: object, want: boolean) {
+    if (want) this.bars.add(bar);
+    else this.bars.delete(bar);
+    if (!this.bars.size) {
+      this.supported = null;
+      this.values = {};
+    }
+    if (!isTauri()) return;
+    await this.ready;
+    const on = this.bars.size > 0;
+    const { invoke } = await import('./native');
+    await invoke('rig_panel_watch', { on }).catch(() => undefined);
+  }
+
+  hide() {
+    if (!rig.active) return;
+    rig.active.panel = false;
+    rig.saveRigs();
+  }
+
+  private async send(knob: KnobId, value: number) {
+    const { invoke } = await import('./native');
+    await invoke('rig_panel_set', { knob, value });
+    this.values = { ...this.values, [knob]: value };
+  }
+
+  /** Faz os pedidos em ordem e para no primeiro que o rádio recusar. */
+  private async run(steps: [KnobId, number][]): Promise<boolean> {
+    if (this.busy || !steps.length) return !this.busy;
+    this.busy = true;
+    try {
+      for (const [k, v] of steps) await this.send(k, v);
+      return true;
+    } catch (e) {
+      this.onError?.(t('Painel do rádio: {0}', String(e)));
+      return false;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  set(knob: KnobId, value: number): Promise<boolean> {
+    if (knob === 'power' && value > this.maxW) {
+      this.onError?.(t('O limite do painel é {0} W (Configurações → Rádio).', this.maxW));
+      return Promise.resolve(false);
+    }
+    return this.run([[knob, value]]);
+  }
+
+  press(b: PanelButton): Promise<boolean> {
+    const p = planButton(b, this.values, rig.live.mode, this.maxW);
+    if (p.over) {
+      this.onError?.(t('O botão {0} pede {1} W e o limite do painel é {2} W: nada foi mudado.', b.name, b.set.power ?? 0, this.maxW));
+      return Promise.resolve(false);
+    }
+    return this.run(p.steps);
+  }
+
+  /** O rádio está como o botão manda? */
+  isOn(b: PanelButton): boolean {
+    const p = planButton(b, this.values, rig.live.mode, this.maxW);
+    return !p.over && !p.steps.length;
+  }
+
+  /** Guarda como botão os ajustes escolhidos, com os valores de agora. */
+  addButton(name: string, knobs: KnobId[]): boolean {
+    const set: PanelValues = {};
+    for (const k of KNOB_IDS) {
+      const v = this.values[k];
+      if (!knobs.includes(k) || v === undefined) continue;
+      const x = k === 'width' ? widthHz(rig.live.mode, v) : v;
+      if (x !== undefined) set[k] = x;
+    }
+    const [b] = cleanButtons([{ id: Math.random().toString(36).slice(2, 8), name, set }]);
+    if (!b || this.buttons.length >= MAX_BUTTONS) return false;
+    this.buttons = [...this.buttons, b];
+    this.save();
+    return true;
+  }
+  removeButton(id: string) {
+    this.buttons = this.buttons.filter((b) => b.id !== id);
+    this.save();
+  }
+  private save() {
+    localStorage.setItem(KEY, JSON.stringify(this.buttons));
+  }
+}
+
+export const rigPanel = new RigPanel();

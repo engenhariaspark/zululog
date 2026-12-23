@@ -10,6 +10,8 @@
   import LockScreen from './components/LockScreen.svelte';
   import CwBar from './components/CwBar.svelte';
   import VoiceBar from './components/VoiceBar.svelte';
+  import RigPanel from './components/RigPanel.svelte';
+  import { rigPanel } from './lib/rigpanel.svelte';
   import { voice } from './lib/voice.svelte';
   import { app, VERSION } from './lib/app.svelte';
   import { totals } from './lib/worked';
@@ -75,6 +77,8 @@
     void links.init();
     voice.onWarn = (text) => app.notify(text, 'erro', 60_000);
     void voice.init();
+    rigPanel.onError = (text) => app.notify(text, 'erro');
+    void rigPanel.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
     registro.init();
@@ -100,7 +104,7 @@
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
   {#if app.ready && !app.dbOpen}<div class="nodb" role="alert">{t('O log não abriu: nada do que você digitar vai ser gravado. Feche e abra o ZuluLog; se continuar, veja Configurações → Banco de dados.')}</div>{/if}
-  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><CwBar /><VoiceBar /></div>{/if}
+  {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><RigPanel /><CwBar /><VoiceBar /></div>{/if}
 
   {#if app.ready && app.layout === 'classica'}
     <ClassicMain />

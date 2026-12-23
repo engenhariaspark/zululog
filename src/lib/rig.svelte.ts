@@ -35,6 +35,10 @@ export interface RigProfile {
   sharePort?: number;
   /** Minutos que outro programa pode transmitir sem parar (0 = sem limite); vazio = o padrão. */
   shareMaxMin?: number;
+  /** Painel de ajustes na tela (FT-710); vazio = aparece. */
+  panel?: boolean;
+  /** Potência máxima que o painel manda (W), para quem usa linear; vazio = 100. */
+  panelMaxW?: number;
 }
 
 export interface WsjtxSettings {

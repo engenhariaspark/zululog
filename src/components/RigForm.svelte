@@ -125,6 +125,15 @@
         <p class="note">{t('O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.')}</p>
       {/if}
     </div>
+    {#if profile.kind === 'yaesu'}
+      <div class="share">
+        <label class="ck"><input type="checkbox" checked={profile.panel !== false} onchange={(e) => (profile.panel = e.currentTarget.checked)} /> {t('Mostrar o painel do rádio na tela (FT-710)')}</label>
+        {#if profile.panel !== false}
+          <label class="ck">{t('Potência máxima pelo painel (W)')} <input class="mono port" type="number" min="5" max="100" bind:value={profile.panelMaxW} placeholder="100" /></label>
+        {/if}
+        <p class="note">{t('Potência, largura, NB, DNR, DNF, atenuador, IPO, AGC e sintonizador do FT-710, e botões seus. Nenhum põe o rádio em transmissão. Usa linear? Baixe a potência máxima.')}</p>
+      </div>
+    {/if}
   {:else if profile.kind === 'rigctld'}
     <div class="grid g2">
       <label>{t('Endereço do rigctld')} <input class="mono" bind:value={profile.host} /></label>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import CwBar from './CwBar.svelte';
   import VoiceBar from './VoiceBar.svelte';
+  import RigPanel from './RigPanel.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { app, type BottomTab, type TopTab } from '../lib/app.svelte';
@@ -98,6 +99,7 @@
     <div class="frame stats"><ClassicStats /></div>
   </div>
 
+  <RigPanel />
   <CwBar />
   <VoiceBar />
 
