@@ -90,7 +90,8 @@ class NetControl {
     if (!this.info.started) this.start();
     const prev = [...app.log].reverse().find((q) => q.call === call);
     const c: CheckIn = {
-      id: Date.now() + Math.random(),
+      // nunca igual ao de outro: com dois números iguais, um dos dois ficava sem gravar (0.36.2)
+      id: Math.max(Date.now(), ...this.list.map((x) => Math.floor(x.id) + 1)),
       call,
       name: prev?.name ?? '',
       qth: prev?.qth ?? '',

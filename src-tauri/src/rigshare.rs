@@ -6,7 +6,7 @@
 //! PTT) entra na fila do laço e só responde depois de feito. Só atende este computador.
 
 use crate::rig::{hamlib_mode, Cmd, RigState};
-use std::io::{BufRead, BufReader, ErrorKind, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -193,8 +193,14 @@ fn run_cmd(tx: &Sender<Cmd>, cmd: Cmd, wait: Duration) -> i32 {
 /// Número de cada programa ligado (0 é o próprio ZuluLog): o PTT só é solto por quem apertou.
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
+/// Programas ligados ao mesmo tempo; o maior pedido do protocolo cabe com folga em LINE_MAX.
+const MAX_CLIENTS: u32 = 16;
+const LINE_MAX: usize = 512;
+
 fn serve_client(sock: TcpStream, tx: &Sender<Cmd>, sh: &Shared, live: &AtomicBool, stop: &AtomicBool) {
     sock.set_read_timeout(Some(Duration::from_millis(300))).ok();
+    // quem não lê as respostas não pode prender o servidor
+    sock.set_write_timeout(Some(Duration::from_secs(2))).ok();
     sock.set_nodelay(true).ok();
     let mut w = match sock.try_clone() {
         Ok(w) => w,
@@ -206,11 +212,14 @@ fn serve_client(sock: TcpStream, tx: &Sender<Cmd>, sh: &Shared, live: &AtomicBoo
     let mut keyed = false;
     let me = NEXT.fetch_add(1, Ordering::Relaxed);
     while !stop.load(Ordering::Relaxed) {
-        match r.read_line(&mut line) {
+        let room = (LINE_MAX - line.len()) as u64;
+        match r.by_ref().take(room).read_line(&mut line) {
             Ok(0) => break,
+            // enche a memória sem nunca terminar a linha: não é um programa de rádio
+            Ok(_) if line.len() >= LINE_MAX && !line.ends_with('\n') => break,
             Ok(_) => {}
             // a metade da linha que já chegou continua em `line`
-            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => continue,
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) && line.len() < LINE_MAX => continue,
             Err(_) => break,
         }
         let mut run = |mut cmd: Cmd| {
@@ -266,6 +275,8 @@ pub(crate) fn run_server(port: u16, tx: Sender<Cmd>, sh: Arc<Shared>, live: Arc<
     notify(0, None);
     while !stop.load(Ordering::Relaxed) {
         match l.accept() {
+            // cheio: fecha na hora, e quem ligou fica sabendo
+            Ok((s, _)) if sh.clients.load(Ordering::Relaxed) >= MAX_CLIENTS => drop(s),
             Ok((s, _)) => {
                 s.set_nonblocking(false).ok();
                 let (tx, sh, live, stop, notify) = (tx.clone(), sh.clone(), live.clone(), stop.clone(), notify.clone());
@@ -381,6 +392,50 @@ mod tests {
         }
         drop(c);
         assert!(matches!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Cmd::Ptt { on: false, who: 1.., .. }));
+        h.join().unwrap();
+    }
+
+    /// Linha que nunca termina: o programa é desligado, e o PTT que ele apertou é solto.
+    #[test]
+    fn linha_sem_fim_e_desligada() {
+        let (tx, rx) = mpsc::channel::<Cmd>();
+        let (sh, live, stop) = (Arc::new(shared(14_074_000, 0, "USB")), Arc::new(AtomicBool::new(true)), Arc::new(AtomicBool::new(false)));
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut c = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (s, _) = l.accept().unwrap();
+        let h = std::thread::spawn(move || serve_client(s, &tx, &sh, &live, &stop));
+        c.write_all(b"f\n").unwrap();
+        let mut b = [0u8; 9];
+        c.read_exact(&mut b).unwrap();
+        assert_eq!(&b, b"14074000\n");
+        let _ = c.write_all(&vec![b'x'; LINE_MAX * 4]);
+        h.join().unwrap();
+        assert!(rx.try_recv().is_err());
+    }
+
+    /// Mais programas do que cabem: o último é recusado, e os outros continuam.
+    #[test]
+    fn programas_demais_sao_recusados() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (tx, _rx) = mpsc::channel::<Cmd>();
+        let (sh, live, stop) = (Arc::new(shared(14_074_000, 0, "USB")), Arc::new(AtomicBool::new(true)), Arc::new(AtomicBool::new(false)));
+        let (s2, st2) = (sh.clone(), stop.clone());
+        let h = std::thread::spawn(move || run_server(port, tx, s2, live, st2, Arc::new(|_, _| {})));
+        let ask = |c: &mut TcpStream| {
+            c.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let _ = c.write_all(b"f\n");
+            let mut b = [0u8; 9];
+            c.read_exact(&mut b).is_ok()
+        };
+        let mut all = Vec::new();
+        for _ in 0..MAX_CLIENTS {
+            let mut c = (0..50).find_map(|_| TcpStream::connect(("127.0.0.1", port)).ok().or_else(|| { std::thread::sleep(Duration::from_millis(50)); None })).unwrap();
+            assert!(ask(&mut c));
+            all.push(c);
+        }
+        assert!(!ask(&mut TcpStream::connect(("127.0.0.1", port)).unwrap()));
+        assert!(ask(&mut all[0]));
+        stop.store(true, Ordering::Relaxed);
         h.join().unwrap();
     }
 }

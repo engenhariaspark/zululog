@@ -62,8 +62,14 @@ pub fn backup_default_dir(app: AppHandle) -> Result<String, String> {
     Ok(d.display().to_string())
 }
 
-pub fn list_backups(dir: &str) -> Vec<BackupFile> {
-    let mut v: Vec<BackupFile> = std::fs::read_dir(dir)
+/// Pasta que ainda não existe = nenhum backup; que não deixa ler = erro (não é o mesmo que estar vazia).
+pub fn list_backups(dir: &str) -> Result<Vec<BackupFile>, String> {
+    let rd = match std::fs::read_dir(dir) {
+        Ok(r) => Some(r),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(msg!("não li a pasta {0}: {1}", dir, e)),
+    };
+    let mut v: Vec<BackupFile> = rd
         .into_iter()
         .flatten()
         .flatten()
@@ -84,7 +90,7 @@ pub fn list_backups(dir: &str) -> Vec<BackupFile> {
         .collect();
     // o nome tem a data/hora: ordem alfabética dela = ordem cronológica; mais novo primeiro
     v.sort_by(|a, b| stamp(&b.name).cmp(stamp(&a.name)));
-    v
+    Ok(v)
 }
 
 /// Prefixo do backup feito antes de algo arriscado (apagar em lote, importar, atualizar).
@@ -109,13 +115,14 @@ fn stamp(name: &str) -> &str {
 /// Devolve a lista que ficou.
 #[tauri::command]
 pub fn backup_prune(dir: String, keep: usize) -> Result<Vec<BackupFile>, String> {
-    let all = list_backups(&dir);
+    let all = list_backups(&dir)?;
     for k in ["dia", "antes"] {
         for old in all.iter().filter(|b| kind(&b.name) == k).skip(keep.max(1)) {
             let _ = std::fs::remove_file(&old.path);
         }
     }
-    Ok(list_backups(&dir))
+    // o que não deu para apagar continua na lista, e a tela avisa
+    list_backups(&dir)
 }
 
 /// Copia um backup já feito para outra pasta (nuvem, pendrive) e limpa os antigos de lá.
@@ -641,7 +648,18 @@ mod tests {
         let outro = backup_copy(src.display().to_string(), b.display().to_string(), Some("radio-1".into()), 1).unwrap();
         assert_eq!(outro.len(), 1);
         assert!(b.join("radio-1").join("zululog-2026-12-09_1200.db").exists());
-        assert_eq!(list_backups(&b.display().to_string()).len(), 2);
+        assert_eq!(list_backups(&b.display().to_string()).unwrap().len(), 2);
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Pasta que não existe ainda = sem backups; que não dá para ler = erro, e não "nenhum backup".
+    #[test]
+    fn pasta_ilegivel_nao_e_pasta_vazia() {
+        let d = std::env::temp_dir().join(format!("zl-lista-{}", std::process::id()));
+        assert!(list_backups(&d.display().to_string()).unwrap().is_empty());
+        std::fs::write(&d, b"isto e um arquivo").unwrap();
+        let r = list_backups(&d.display().to_string());
+        std::fs::remove_file(&d).unwrap();
+        assert!(r.is_err());
     }
 }

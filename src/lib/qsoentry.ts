@@ -41,11 +41,17 @@ export function endIso(start: string, endDate: string, endTime: string, startTyp
   return end < start ? start : end;
 }
 
+/** Fim da faixa "submm" do ADIF: acima disso não é rádio. */
+const MAX_MHZ = 7_500_000;
+
 /** Frequência digitada, em MHz ("14.074") ou kHz ("14074"); devolve MHz. Vazia = undefined; null = não é uma frequência (letras, zero, negativa). */
 export function typedMhz(v: string, band?: string): number | undefined | null {
   if (!v.trim()) return undefined;
   const n = Number(v.trim().replace(',', '.'));
-  return isFinite(n) && n > 0 ? Math.round(toMhz(n, band) * 1e6) / 1e6 : null;
+  if (!isFinite(n) || n <= 0) return null;
+  // confere de novo depois da conta: "0.00000001" arredonda para zero e "1e308" estoura (0.36.2)
+  const mhz = Math.round(toMhz(n, band) * 1e6) / 1e6;
+  return mhz > 0 && mhz <= MAX_MHZ ? mhz : null;
 }
 
 /** O texto do campo já em MHz: "14074" vira "14.074"; o que já estava em MHz (ou não é número) fica como foi escrito. */
@@ -61,7 +67,8 @@ export function entryExtra(note: string, rxFreq: string, rxBand: string): Record
   const mhz = typedMhz(rxFreq, rxBand);
   if (mhz) {
     x.FREQ_RX = String(mhz);
-    const b = rxBand || bandOf(mhz);
+    // a frequência manda: 145,9 MHz com "70cm" escolhido iria ao LoTW com a banda errada (0.36.2)
+    const b = bandOf(mhz) || rxBand;
     if (b) x.BAND_RX = b;
   } else if (rxBand) {
     x.BAND_RX = rxBand;
@@ -101,6 +108,8 @@ export interface Draft {
 
 /** QSO deixado pela metade para atender outra estação. */
 export interface Parked {
+  /** Número dele na espera: pode haver dois com o mesmo indicativo. */
+  id?: number;
   draft: Draft;
   /** Hora em que o indicativo começou a ser digitado (ISO); vazio = não se sabe. */
   startedAt: string;
@@ -112,9 +121,13 @@ export interface Parked {
 /** Quantos QSOs cabem na espera: o mais antigo NÃO sai sozinho, o novo é que não entra. */
 export const MAX_PARKED = 6;
 
-/** Põe na espera; o mesmo indicativo de novo troca o que estava lá. undefined = cheio. */
+/** O mesmo indicativo, chamado da mesma estação (PR8EP em casa e PR8EP/P são dois QSOs). */
+const sameParked = (a: Parked, b: Parked) =>
+  a.draft.call === b.draft.call && (a.station?.call ?? '') === (b.station?.call ?? '') && (a.station?.grid ?? '') === (b.station?.grid ?? '');
+
+/** Põe na espera; o mesmo indicativo de novo, na mesma estação, troca o que estava lá. undefined = cheio. */
 export function parkIn(list: Parked[], p: Parked): Parked[] | undefined {
-  const rest = list.filter((x) => x.draft.call !== p.draft.call);
+  const rest = list.filter((x) => !sameParked(x, p));
   return rest.length >= MAX_PARKED ? undefined : [...rest, p];
 }
 

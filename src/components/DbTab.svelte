@@ -187,6 +187,7 @@
     <p class="note">{t('Nenhuma pasta do OneDrive, Google Drive ou Dropbox neste PC. Com o programa da nuvem instalado, a pasta aparece aqui para escolher com um clique.')}</p>
   {/if}
   {#if mirrorCloud}<p class="note ok">☁ {t('Cada backup vai também para o {0}, que manda para a nuvem sozinho. Se o PC queimar, o log está lá.', mirrorCloud.name)}</p>{/if}
+  {#if db.pruneError}<p class="note err">{t('Pasta dos backups: {0}', db.pruneError)}</p>{/if}
   {#if db.cfg.mirror}
     {#if db.mirrorError}
       <p class="note err">{t('A última cópia extra falhou: {0}', db.mirrorError)}</p>

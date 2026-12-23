@@ -11,6 +11,7 @@ import { LOTW_ACTIVITY_URL, lotwStatus, parseLotwActivity, type LotwStatus } fro
 const META = 'zululog.lotwatividade';
 const KEY = 'lotw-atividade';
 const REFRESH_DAYS = 7;
+const RECHECK_MS = 6 * 3600_000;
 
 interface Meta {
   count: number;
@@ -33,11 +34,17 @@ class LotwActivity {
   version = $state(0);
   private map: Map<string, string> | undefined;
   private loading = false;
+  /** Última vez que a lista foi conferida (lida do disco ou vista se está velha). */
+  private checkedAt = 0;
 
   /** A lista na memória; lê do disco na 1ª vez e, se estiver velha, baixa de novo em segundo plano. */
   list(): Map<string, string> | undefined {
     void this.version;
-    if (!this.map && this.meta && !this.loading) void this.load();
+    // de tempo em tempo de novo: o programa fica aberto por dias, e a lista do disco pode ter sumido (0.36.2)
+    if (this.meta && !this.loading && Math.abs(Date.now() - this.checkedAt) >= RECHECK_MS) {
+      this.checkedAt = Date.now();
+      void this.load();
+    }
     return this.map;
   }
 
@@ -50,17 +57,21 @@ class LotwActivity {
   private async load() {
     this.loading = true;
     try {
-      const rows = await listGet<[string, string][]>(KEY);
-      if (rows?.length) {
+      // fora do cálculo da tela que chamou: ele não pode mudar estado
+      await Promise.resolve();
+      const rows = this.map ? undefined : await listGet<[string, string][]>(KEY);
+      if (rows?.length && !this.map) {
         this.map = new Map(rows);
         this.version++;
       }
     } catch {
       /* sem IndexedDB */
+    } finally {
+      this.loading = false;
     }
     const age = this.meta ? (Date.now() - Date.parse(this.meta.date)) / 86_400_000 : 0;
     // data no futuro: foi baixada com o relógio do PC adiantado
-    if (isTauri() && (age >= REFRESH_DAYS || age < -1)) void this.download(true);
+    if (isTauri() && this.meta && (!this.map || age >= REFRESH_DAYS || age < -1)) void this.download(true);
   }
 
   async download(quiet = false) {

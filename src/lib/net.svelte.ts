@@ -275,6 +275,10 @@ class DbStore {
   /** erro da última cópia extra (vazio = deu certo ou não há cópia extra) */
   mirrorError = $state('');
   mirrorFiles = $state<BackupFile[]>([]);
+  /** a cópia saiu, mas a pasta não pôde ser lida ou os antigos não puderam ser apagados (vazio = tudo certo) */
+  pruneError = $state('');
+  /** nomes já usados: duas cópias no mesmo segundo não disputam o mesmo arquivo */
+  private made = new Set<string>();
 
   save() {
     localStorage.setItem(BACKUP_KEY, JSON.stringify(this.cfg));
@@ -285,7 +289,19 @@ class DbStore {
     this.info = await invoke('db_info', { path: currentLogFile() || null });
     this.defaultDir = await invoke<string>('backup_default_dir');
     if (currentLogFile()) await invoke('ensure_dir', { path: this.dir() });
-    this.files = await invoke<BackupFile[]>('backup_prune', { dir: this.dir(), keep: 10_000 });
+    await this.prune(this.dir(), 10_000);
+  }
+
+  /** Apaga os antigos e atualiza a lista. Falha aqui não desfaz a cópia que acabou de sair. */
+  private async prune(dir: string, keep: number) {
+    try {
+      this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep });
+      const before = this.files.filter((f) => f.name.startsWith('zululog-antes-')).length;
+      const extra = Math.max(0, before - keep) + Math.max(0, this.files.length - before - keep);
+      this.pruneError = extra ? t('{0} backups antigos não puderam ser apagados', extra) : '';
+    } catch (e) {
+      this.pruneError = String(e);
+    }
   }
 
   /** Pasta do backup; um log que não é o principal vai numa subpasta com o nome dele. */
@@ -305,15 +321,21 @@ class DbStore {
     if (!this.defaultDir) this.defaultDir = await invoke<string>('backup_default_dir');
     this.busy = true;
     try {
-      const d = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
-      const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const stampOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
       const dir = this.dir().replace(/[\\/]+$/, '');
       if (currentLogFile()) await invoke('ensure_dir', { path: dir });
-      const path = `${dir}\\zululog-${antes ? 'antes-' : ''}${stamp}.db`;
+      const at = new Date();
+      let path = '';
+      // o SQLite não copia por cima de um arquivo que existe: no mesmo segundo, o nome é o do segundo seguinte (0.36.2)
+      do {
+        path = `${dir}\\zululog-${antes ? 'antes-' : ''}${stampOf(at)}.db`;
+        at.setSeconds(at.getSeconds() + 1);
+      } while (this.made.has(path));
+      this.made.add(path);
       await backupTo(path);
       const keep = Math.max(1, Number(this.cfg.keep) || 10);
-      this.files = await invoke<BackupFile[]>('backup_prune', { dir, keep });
+      await this.prune(dir, keep);
       this.info = await invoke('db_info', { path: currentLogFile() || null });
       await this.copyMirror(path, keep);
       return path;

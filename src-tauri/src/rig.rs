@@ -59,6 +59,13 @@ pub struct RigConfig {
     pub share: bool,
     #[serde(default = "default_tcp")]
     pub share_port: u16,
+    /// Minutos que outro programa pode transmitir sem parar; 0 = sem limite.
+    #[serde(default = "default_share_max")]
+    pub share_max_min: u32,
+}
+
+fn default_share_max() -> u32 {
+    10
 }
 
 fn default_baud() -> u32 {
@@ -1037,9 +1044,13 @@ pub(crate) enum Cmd {
     /// CW pelo rádio: `line` vazio = texto pelo CAT; "dtr"/"rts" = chaveia a linha da porta do CAT.
     SendCw { text: String, wpm: u32, line: String },
     StopCw,
-    /// PTT: `line` "cat", "dtr" ou "rts". `who` = quem pediu: 0 é o ZuluLog; os outros programas têm um número cada.
+    /// PTT: `line` "cat", "dtr" ou "rts". `who` = quem pediu: 0 é a voz do ZuluLog e KEY a tecla de PTT; os outros
+    /// programas têm um número cada.
     Ptt { on: bool, line: String, who: u64 },
 }
+
+/// A tecla de PTT do ZuluLog. É outra dona, separada da voz: soltar a tecla não corta a mensagem, nem o contrário.
+pub(crate) const KEY: u64 = u64::MAX;
 
 /// Avisos para a tela (evento, dados). Assim o laço roda também nos testes, sem janela.
 type Events<'a> = &'a (dyn Fn(&str, Value) + Send + Sync);
@@ -1089,7 +1100,9 @@ fn drop_stale(rx: &Receiver<Cmd>) -> (Vec<String>, bool) {
 
 /// Toca o CW pelo rádio, no laço do CAT (que tem a porta aberta). Para com StopCw.
 /// O que chega enquanto toca (outra mensagem, frequência, PTT) vai para `later`: antes se perdia.
-fn rig_cw(ev: Events, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &AtomicBool, later: &mut VecDeque<Cmd>, text: &str, wpm: u32, line: &str) {
+/// `key_held`: a tecla de PTT está apertada; soltá-la para o CW na hora, em vez de esperar o fim do texto.
+#[allow(clippy::too_many_arguments)]
+fn rig_cw(ev: Events, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &AtomicBool, later: &mut VecDeque<Cmd>, key_held: bool, text: &str, wpm: u32, line: &str) {
     use crate::keyer::{duration_ms, play, KeyerState};
     let emit = |busy: bool, error: Option<String>| {
         ev("keyer-state", json!(KeyerState { connected: true, busy, wpm, version: 0, error }));
@@ -1103,7 +1116,13 @@ fn rig_cw(ev: Events, rig: &mut Box<dyn Rig>, rx: &Receiver<Cmd>, stop: &AtomicB
                     stopped = true;
                     later.retain(|c| !matches!(c, Cmd::SendCw { .. })); // parar cala também as da fila
                 }
-                Ok(c) => later.push_back(c),
+                Ok(c) => {
+                    if key_held && is_key_off(&c) {
+                        stopped = true;
+                        later.retain(|c| !matches!(c, Cmd::SendCw { .. }));
+                    }
+                    later.push_back(c);
+                }
                 Err(_) => break,
             }
         }
@@ -1207,10 +1226,20 @@ fn set_ptt(rig: &mut Box<dyn Rig>, line: &str, on: bool) -> Result<(), String> {
     }
 }
 
+fn is_key_off(c: &Cmd) -> bool {
+    match c {
+        Cmd::Ptt { on: false, who: KEY, .. } => true,
+        Cmd::Net(n) => is_key_off(&n.cmd),
+        _ => false,
+    }
+}
+
 /// PTT que o rádio ainda não soltou. `left` = tentativas que faltam; `None` = até soltar.
 struct Pending {
     line: String,
     left: Option<u32>,
+    /// O apertar e o soltar falharam os dois: não se sabe se o rádio está transmitindo.
+    doubt: bool,
 }
 
 /// Quem está transmitindo, em que linha, e o que falta soltar. Só um transmite de cada vez, e só quem
@@ -1219,6 +1248,8 @@ struct Pending {
 struct PttDesk {
     keyed: Vec<(String, u64)>,
     pending: Vec<Pending>,
+    /// Desde quando está apertado.
+    since: Option<Instant>,
 }
 
 impl PttDesk {
@@ -1230,7 +1261,7 @@ impl PttDesk {
         match self.pending.iter_mut().find(|p| p.line == line) {
             Some(p) if left.is_none() => p.left = None,
             Some(_) => {}
-            None => self.pending.push(Pending { line, left }),
+            None => self.pending.push(Pending { line, left, doubt: false }),
         }
     }
 
@@ -1245,12 +1276,18 @@ impl PttDesk {
             }
             let r = set_ptt(rig, &line, true);
             if r.is_ok() {
+                if self.keyed.is_empty() {
+                    self.since = Some(Instant::now());
+                }
                 if !self.keyed.iter().any(|k| k.0 == line) {
                     self.keyed.push((line, who));
                 }
             } else if set_ptt(rig, &line, false).is_err() {
                 // a resposta pode ter se perdido com o rádio já transmitindo
-                self.hold(line, Some(20));
+                self.hold(line.clone(), Some(20));
+                if let Some(p) = self.pending.iter_mut().find(|p| p.line == line) {
+                    p.doubt = true;
+                }
             }
             return r;
         }
@@ -1268,11 +1305,31 @@ impl PttDesk {
         r
     }
 
-    /// Tenta de novo soltar o que ficou preso. `true` = soltou tudo agora.
-    fn retry(&mut self, rig: &mut Box<dyn Rig>) -> bool {
-        if self.pending.is_empty() {
+    /// O CW não pode sair agora? A tecla de PTT do próprio operador não impede.
+    fn blocks_cw(&self) -> bool {
+        !self.pending.is_empty() || self.keyed.iter().any(|k| k.1 != KEY)
+    }
+
+    /// Outro programa transmite há mais de `max`: travou, e a conexão aberta não deixa perceber. Solta por ele.
+    /// `true` = cortou.
+    fn expire(&mut self, rig: &mut Box<dyn Rig>, max: Duration) -> bool {
+        let net: Vec<_> = self.keyed.iter().filter(|k| k.1 != 0 && k.1 != KEY).cloned().collect();
+        if max.is_zero() || net.is_empty() || self.since.is_none_or(|t| t.elapsed() < max) {
             return false;
         }
+        for (line, who) in net {
+            let _ = self.set(rig, line, false, who); // se o rádio recusar, fica anotado e é repetido
+        }
+        true
+    }
+
+    /// Tenta de novo soltar o que ficou preso. `Some(true)` = soltou tudo agora; `Some(false)` = desistiu sem saber
+    /// se o rádio está transmitindo.
+    fn retry(&mut self, rig: &mut Box<dyn Rig>) -> Option<bool> {
+        if self.pending.is_empty() {
+            return None;
+        }
+        let mut gave_up = false;
         self.pending.retain_mut(|p| {
             if set_ptt(rig, &p.line, false).is_ok() {
                 return false;
@@ -1280,9 +1337,14 @@ impl PttDesk {
             if let Some(n) = &mut p.left {
                 *n = n.saturating_sub(1);
             }
+            gave_up |= p.left == Some(0) && p.doubt;
             p.left != Some(0)
         });
-        self.pending.is_empty()
+        if gave_up {
+            Some(false)
+        } else {
+            self.pending.is_empty().then_some(true)
+        }
     }
 
     /// O laço vai fechar a porta: solta tudo o que está apertado. O que foi apertado continua anotado, porque
@@ -1432,7 +1494,12 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                             emit(RigState { connected: true, error: Some(e), ..Default::default() }, true);
                         }
                     }
-                    Cmd::SendCw { text, wpm, line } => rig_cw(ev, &mut rig, &rx, &stop, &mut later, &text, wpm, &line),
+                    Cmd::SendCw { .. } if desk.blocks_cw() => {
+                        later.retain(|c| !matches!(c, Cmd::SendCw { .. }));
+                        let error = Some(msg!("o rádio já está transmitindo: o CW não saiu"));
+                        ev("keyer-state", json!(crate::keyer::KeyerState { connected: true, busy: false, wpm: 0, version: 0, error }));
+                    }
+                    Cmd::SendCw { text, wpm, line } => rig_cw(ev, &mut rig, &rx, &stop, &mut later, !desk.keyed.is_empty(), &text, wpm, &line),
                     Cmd::StopCw => {
                         let _ = rig.stop_cw();
                     }
@@ -1442,15 +1509,24 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                         if let Some(d) = done {
                             let _ = d.send(r.clone());
                         }
-                        ev("rig-ptt", json!(PttState { on: desk.on_air(), error: r.err() }));
+                        ev("rig-ptt", json!(PttState { on: desk.on_air(), error: r.err(), warn: false }));
                     }
                 }
             }
             match rig.read() {
                 Ok((hz, mode)) => {
                     fails = 0;
-                    if desk.retry(&mut rig) {
-                        ev("rig-ptt", json!(PttState { on: false, error: None }));
+                    if desk.expire(&mut rig, Duration::from_secs(cfg.share_max_min as u64 * 60)) {
+                        let error = Some(msg!("outro programa transmitiu por mais de {0} minutos sem parar: soltei o PTT. Confira esse programa e o rádio", cfg.share_max_min));
+                        ev("rig-ptt", json!(PttState { on: desk.on_air(), error, warn: true }));
+                    }
+                    match desk.retry(&mut rig) {
+                        Some(true) => ev("rig-ptt", json!(PttState { on: false, error: None, warn: false })),
+                        Some(false) => {
+                            let error = Some(msg!("o rádio não confirmou que parou de transmitir: confira se ele está em RX"));
+                            ev("rig-ptt", json!(PttState { on: desk.on_air(), error, warn: true }));
+                        }
+                        None => {}
                     }
                     sh.ptt.store(desk.on_air(), Ordering::Relaxed);
                     live.store(true, Ordering::Relaxed);
@@ -1500,7 +1576,8 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
         }
         if let Some(r) = desk.close(&mut rig, queued) {
             let error = r.err().map(|e| msg!("não consegui soltar o PTT, confira o rádio: {0}", e));
-            ev("rig-ptt", json!(PttState { on: false, error }));
+            let warn = error.is_some();
+            ev("rig-ptt", json!(PttState { on: false, error, warn }));
         }
         drop(rig);
         sleep_until_stop(&stop, Duration::from_secs(2));
@@ -1687,15 +1764,17 @@ pub struct ShareState {
 pub struct PttState {
     pub on: bool,
     pub error: Option<String>,
+    /// Ninguém está esperando esta resposta: o operador precisa ser avisado.
+    pub warn: bool,
 }
 
 /// Transmitir/receber (mensagens de voz). `line`: "cat", "dtr" ou "rts" da porta do CAT.
 #[tauri::command]
-pub async fn rig_ptt(mgr: State<'_, RigManager>, on: bool, line: String) -> Result<(), String> {
+pub async fn rig_ptt(mgr: State<'_, RigManager>, on: bool, line: String, key: Option<bool>) -> Result<(), String> {
     if mgr.0.lock().unwrap().is_none() {
         return if on { Err(msg!("rádio não conectado: o PTT precisa do rádio ligado pelo CAT")) } else { Ok(()) };
     }
-    let w = ask(&mgr, Cmd::Ptt { on, line, who: 0 }, WAIT_PTT)?;
+    let w = ask(&mgr, Cmd::Ptt { on, line, who: if key == Some(true) { KEY } else { 0 } }, WAIT_PTT)?;
     done(w).await
 }
 
@@ -2080,5 +2159,126 @@ mod tests {
         assert!(r.ask(cat(true), Duration::from_millis(20)).unwrap()().is_err());
         assert!(matches!(rx.try_recv(), Ok(Cmd::Net(n)) if n.gone.load(Ordering::Relaxed)));
         assert!(matches!(rx.try_recv(), Ok(Cmd::Ptt { on: false, .. })));
+    }
+
+    /// Apertar e soltar falharam os dois: depois de insistir, o operador é avisado, em vez de ver "RX" sem mais nada.
+    #[test]
+    fn ptt_incerto_avisa() {
+        let (cfg, log) = fake(|l, _| l.starts_with('T'));
+        let (r, ev) = start(cfg, vec![]);
+        wait_live(&r);
+        assert!(go(&r, cat(true)).is_err());
+        wait_offs(&log, 5);
+        assert!(!ev.lock().unwrap().iter().any(|e| e.contains("\"warn\":true")));
+        for _ in 0..300 {
+            if ev.lock().unwrap().iter().any(|e| e.contains("\"warn\":true")) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        let last = ev.lock().unwrap().last().cloned().unwrap();
+        assert!(last.contains("\"on\":false") && last.contains("\"warn\":true") && last.contains("confirmou"), "{last}");
+        end(r);
+    }
+
+    /// A tecla e a voz são donas diferentes: soltar uma não corta a outra.
+    #[test]
+    fn tecla_e_voz_nao_se_cortam() {
+        let (cfg, log) = fake(|_, _| false);
+        let (r, _) = start(cfg, vec![]);
+        wait_live(&r);
+        go(&r, by(0, true)).unwrap(); // mensagem de voz
+        assert!(go(&r, by(KEY, true)).is_err());
+        go(&r, by(KEY, false)).unwrap();
+        assert_eq!(offs(&log), 0);
+        go(&r, by(0, false)).unwrap();
+        go(&r, by(KEY, true)).unwrap();
+        go(&r, by(KEY, false)).unwrap();
+        end(r);
+        assert_eq!(*log.lock().unwrap(), ["T 1", "T 0", "T 1", "T 0"]);
+    }
+
+    /// Programa travado com o PTT apertado e a conexão aberta: o PTT dele é solto; o do operador não.
+    #[test]
+    fn programa_travado_perde_o_ptt() {
+        let (cfg, log) = fake(|_, _| false);
+        let mut rig = open_rig(&cfg).unwrap();
+        let mut d = PttDesk::default();
+        let max = Duration::from_millis(80);
+        d.set(&mut rig, "cat".into(), true, 1).unwrap();
+        assert!(!d.expire(&mut rig, max));
+        assert!(!d.expire(&mut rig, Duration::ZERO), "0 = sem limite");
+        std::thread::sleep(max);
+        assert!(!d.expire(&mut rig, Duration::ZERO));
+        assert!(d.expire(&mut rig, max));
+        assert!(!d.on_air() && !d.expire(&mut rig, max));
+        assert_eq!(*log.lock().unwrap(), ["T 1", "T 0"]);
+        for who in [0, KEY] {
+            d.set(&mut rig, "cat".into(), true, who).unwrap();
+            std::thread::sleep(max);
+            assert!(!d.expire(&mut rig, max));
+            d.set(&mut rig, "cat".into(), false, who).unwrap();
+        }
+    }
+
+    /// Rádio que só anota o CW e o PTT.
+    struct CwRig(Arc<Mutex<Vec<String>>>);
+    impl Rig for CwRig {
+        fn read(&mut self) -> Result<(u64, String), String> { Ok((14_020_000, "CW".into())) }
+        fn set_freq(&mut self, _: u64) -> Result<(), String> { Ok(()) }
+        fn cw_max(&self) -> usize { 24 }
+        fn send_cw(&mut self, t: &str, _: u32) -> Result<(), String> { self.0.lock().unwrap().push(t.trim().into()); Ok(()) }
+        fn stop_cw(&mut self) -> Result<(), String> { self.0.lock().unwrap().push("STOP".into()); Ok(()) }
+        fn ptt(&mut self, on: bool) -> Result<(), String> { self.0.lock().unwrap().push(format!("T {}", on as u8)); Ok(()) }
+    }
+
+    #[test]
+    fn cw_espera_o_ptt_dos_outros() {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let mut rig: Box<dyn Rig> = Box::new(CwRig(log.clone()));
+        let mut d = PttDesk::default();
+        for (who, blocked) in [(1, true), (0, true), (KEY, false)] {
+            d.set(&mut rig, "cat".into(), true, who).unwrap();
+            assert_eq!(d.blocks_cw(), blocked, "{who}");
+            d.set(&mut rig, "cat".into(), false, who).unwrap();
+            assert!(!d.blocks_cw());
+        }
+        // soltar a tecla de PTT no meio do CW para na hora; o "T 0" de outro programa não
+        let cw = |who: u64, held: bool| {
+            log.lock().unwrap().clear();
+            let (tx, rx) = mpsc::channel();
+            let (done, _keep) = mpsc::channel();
+            let c = Box::new(by(who, false));
+            tx.send(Cmd::Net(Net { cmd: c, done, gone: Default::default(), ui: true })).unwrap();
+            let mut later = VecDeque::new();
+            let mut rig: Box<dyn Rig> = Box::new(CwRig(log.clone()));
+            let t = Instant::now();
+            rig_cw(&|_, _| {}, &mut rig, &rx, &AtomicBool::new(false), &mut later, held, "E E E", 40, "");
+            assert_eq!(later.len(), 1, "o soltar continua na fila");
+            (log.lock().unwrap().contains(&"STOP".to_string()), t.elapsed())
+        };
+        assert!(cw(KEY, true).0);
+        assert!(!cw(KEY, false).0);
+        assert!(!cw(1, true).0);
+    }
+
+    /// O laço recusa o CW enquanto outro programa transmite.
+    #[test]
+    fn cw_recusado_com_outro_no_ar() {
+        let (cfg, _log) = fake(|_, _| false);
+        let (stop, live, sh) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), Arc::new(Shared::default()));
+        let (tx, rx) = mpsc::channel();
+        let ev: Ev = Default::default();
+        let (e2, s2, l2) = (ev.clone(), stop.clone(), live.clone());
+        let join = std::thread::spawn(move || run_loop(&move |n: &str, v: Value| if n == "keyer-state" { e2.lock().unwrap().push(v.to_string()) }, cfg, s2, l2, rx, sh));
+        let r = Running { stop, live, tx, join: Some(join), server: None };
+        wait_live(&r);
+        go(&r, by(1, true)).unwrap();
+        r.send_live(Cmd::SendCw { text: "CQ".into(), wpm: 20, line: String::new() }).unwrap();
+        go(&r, by(1, false)).unwrap();
+        end(r);
+        let e = ev.lock().unwrap();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(e[0].contains("o CW não saiu"), "{e:?}");
     }
 }

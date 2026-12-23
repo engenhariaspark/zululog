@@ -2221,5 +2221,14 @@
  "não consegui soltar o PTT, confira o rádio: {0}": "could not release the PTT, check the radio: {0}",
  "o rádio demorou a responder": "the radio took too long to respond",
  "{0} e {1} existem ao mesmo tempo": "{0} and {1} both exist",
- "não achei o log nem a salvaguarda {0}": "neither the log nor the safety copy {0} was found"
+ "não achei o log nem a salvaguarda {0}": "neither the log nor the safety copy {0} was found",
+ "Pasta dos backups: {0}": "Backup folder: {0}",
+ "{0} backups antigos não puderam ser apagados": "{0} old backups could not be deleted",
+ "O rádio continua em {0} kHz: não foi para {1} kHz.": "The radio is still on {0} kHz: it did not go to {1} kHz.",
+ "Se o outro programa travar transmitindo, o ZuluLog solta o PTT depois deste tempo. 0 = sem limite.": "If the other program hangs while transmitting, ZuluLog releases the PTT after this time. 0 = no limit.",
+ "Transmissão seguida, no máximo (min)": "Longest continuous transmission (min)",
+ "não li a pasta {0}: {1}": "could not read the folder {0}: {1}",
+ "o rádio já está transmitindo: o CW não saiu": "the radio is already transmitting: the CW was not sent",
+ "outro programa transmitiu por mais de {0} minutos sem parar: soltei o PTT. Confira esse programa e o rádio": "another program transmitted for more than {0} minutes without stopping: I released the PTT. Check that program and the radio",
+ "o rádio não confirmou que parou de transmitir: confira se ele está em RX": "the radio did not confirm that it stopped transmitting: check that it is in RX"
 }

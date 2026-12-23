@@ -17,9 +17,13 @@ class PrefsStore {
   tx = $state(false);
   /** Linha apertada pela tecla. */
   private held = '';
+  /** Tecla que apertou o PTT: é ela que solta, mesmo que a configuração mude com ela presa. */
+  private heldKey = '';
   private cut: ReturnType<typeof setTimeout> | undefined;
 
   save(p: Prefs) {
+    // tecla ou modo trocados transmitindo: a tecla nova não conhece a transmissão da antiga (0.36.2)
+    if (p.pttKey !== this.cfg.pttKey || p.pttToggle !== this.cfg.pttToggle) this.release();
     this.cfg = { ...p };
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
   }
@@ -43,11 +47,11 @@ class PrefsStore {
     const line = this.held;
     if (on) this.cut = setTimeout(() => void this.ptt(false), PTT_MAX_MS);
     try {
-      await sendPtt(on, line);
+      await sendPtt(on, line, 'tecla');
     } catch (e) {
       this.tx = false;
       app.notify(t('O rádio não aceitou o PTT: {0}', String(e)), 'erro');
-      if (on) await sendPtt(false, line).catch(() => {});
+      if (on) await sendPtt(false, line, 'tecla').catch(() => {});
     }
   }
 
@@ -57,12 +61,20 @@ class PrefsStore {
     if (!k || keyName(e) !== k || e.ctrlKey || e.altKey || e.metaKey) return false;
     e.preventDefault();
     if (e.repeat) return true;
-    void this.ptt(this.cfg.pttToggle ? !this.tx : true);
+    const on = this.cfg.pttToggle ? !this.tx : true;
+    this.heldKey = on && !this.cfg.pttToggle ? k : '';
+    void this.ptt(on);
     return true;
   }
 
   keyup(e: KeyboardEvent): boolean {
     const k = this.cfg.pttKey;
+    if (this.heldKey && keyName(e) === this.heldKey) {
+      e.preventDefault();
+      this.heldKey = '';
+      void this.ptt(false);
+      return true;
+    }
     if (!k || keyName(e) !== k) return false;
     e.preventDefault();
     if (!this.cfg.pttToggle) void this.ptt(false);

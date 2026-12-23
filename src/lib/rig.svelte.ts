@@ -33,6 +33,8 @@ export interface RigProfile {
   /** Compartilhar com o WSJT-X e outros programas: o ZuluLog atende como um rigctld nesta porta. */
   share?: boolean;
   sharePort?: number;
+  /** Minutos que outro programa pode transmitir sem parar (0 = sem limite); vazio = o padrão. */
+  shareMaxMin?: number;
 }
 
 export interface WsjtxSettings {
@@ -97,6 +99,13 @@ export const SHARE_PORT = 4532;
 export const sharePortOf = (p: Pick<RigProfile, 'sharePort'>): number => {
   const n = Number(p.sharePort);
   return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : SHARE_PORT;
+};
+
+/** Limite padrão de transmissão seguida dos outros programas, em minutos. */
+export const SHARE_MAX_MIN = 10;
+export const shareMaxOf = (p: Pick<RigProfile, 'shareMaxMin'>): number => {
+  const n = p.shareMaxMin;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 120 ? n : SHARE_MAX_MIN;
 };
 
 /** Modelos prontos (lista por fabricante em rigmodels.ts): escolher um preenche protocolo e velocidade. */
@@ -394,7 +403,7 @@ class RigStore {
     // perfil WSJT-X: o núcleo só repete o status quando ele muda; usa o que já chegou em vez de esperar (0.34.2)
     if (p.kind === 'wsjtx') return this.showWsjtx(this.latestWsjtx());
     try {
-      await invoke('rig_connect', { config: { ...$state.snapshot(p), share: this.shared, sharePort: sharePortOf(p) } });
+      await invoke('rig_connect', { config: { ...$state.snapshot(p), share: this.shared, sharePort: sharePortOf(p), shareMaxMin: shareMaxOf(p) } });
     } catch (e) {
       this.live = { ...this.live, error: String(e) };
     }
@@ -426,10 +435,28 @@ class RigStore {
     const r = rigHzFor(hz, this.offsetHz);
     if (r === undefined) return false;
     const { invoke } = await import('./native');
+    const before = this.live.freqHz;
     return invoke('rig_set_freq', { hz: r }).then(
-      () => true,
+      () => {
+        this.watchFreq(hz, before);
+        return true;
+      },
       () => false,
     );
+  }
+
+  /** O rádio não saiu do lugar (aceitou a ordem e não a cumpriu): pedido e onde ele está, em Hz. */
+  onFreqStuck: ((asked: number, now: number) => void) | undefined;
+  private freqTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Yaesu e Kenwood não respondem à troca de frequência: só a leitura seguinte diz se ela aconteceu (0.36.2). */
+  private watchFreq(asked: number, before: number) {
+    clearTimeout(this.freqTimer);
+    if (Math.abs(asked - before) < 1000) return;
+    const wait = 2 * (Number(this.active?.pollMs) || 1000) + 1500;
+    this.freqTimer = setTimeout(() => {
+      if (this.live.connected && this.live.freqHz === before) this.onFreqStuck?.(asked, before);
+    }, wait);
   }
 
   /** Clicar num spot troca também o modo do rádio (SSB → LSB/USB, CW, digitais → DATA-U). */
@@ -469,7 +496,7 @@ class RigStore {
     this.tested = true;
     const { invoke } = await import('./native');
     try {
-      const r = await invoke<RigLive>('rig_test', { config: { ...$state.snapshot(p), share: false, sharePort: sharePortOf(p) } });
+      const r = await invoke<RigLive>('rig_test', { config: { ...$state.snapshot(p), share: false, sharePort: sharePortOf(p), shareMaxMin: shareMaxOf(p) } });
       return { ok: true, freqHz: r.freqHz, mode: r.mode };
     } catch (e) {
       return { ok: false, error: String(e) };

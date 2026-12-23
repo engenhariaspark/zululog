@@ -1,7 +1,7 @@
 <script lang="ts">
   import { LOCALE, t } from '../lib/i18n';
   import { onMount } from 'svelte';
-  import { fmtHz, KIND_LABEL, PRESETS, rig, SHARE_PORT, sharePortOf, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
+  import { fmtHz, KIND_LABEL, PRESETS, rig, SHARE_MAX_MIN, SHARE_PORT, sharePortOf, type PortInfo, type RigProfile, type TestResult } from '../lib/rig.svelte';
 
   /** Formulário completo de um rádio: protocolo CAT, porta COM, velocidade, bits, handshake, DTR/RTS e teste. */
   let { profile }: { profile: RigProfile } = $props();
@@ -115,6 +115,9 @@
       <label class="ck"><input type="checkbox" bind:checked={profile.share} /> {t('Compartilhar o rádio com o WSJT-X e outros programas')}</label>
       {#if profile.share}
         <label class="ck">{t('Porta TCP')} <input class="mono port" type="number" min="1024" max="65535" bind:value={profile.sharePort} placeholder={String(SHARE_PORT)} /></label>
+        <label class="ck" title={t('Se o outro programa travar transmitindo, o ZuluLog solta o PTT depois deste tempo. 0 = sem limite.')}
+          >{t('Transmissão seguida, no máximo (min)')} <input class="mono port" type="number" min="0" max="120" bind:value={profile.shareMaxMin} placeholder={String(SHARE_MAX_MIN)} /></label
+        >
         <p class="note">
           {t('No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o ZuluLog aberto antes do WSJT-X.', `127.0.0.1:${sharePortOf(profile)}`)}
         </p>

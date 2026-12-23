@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
-  import { bandConflict, endIso, entryExtra, mhzText, MAX_PARKED, parseUtc, typedMhz, typedPower } from '../lib/qsoentry';
+  import { bandConflict, endIso, entryExtra, mhzText, MAX_PARKED, parseUtc, typedMhz, typedPower, type Parked } from '../lib/qsoentry';
   import { completeFromLookup } from '../lib/bulkfill';
   import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
@@ -282,8 +282,8 @@
     }
     fresh();
   }
-  function unpark(call: string) {
-    const at = app.unpark(call, startedAt?.toISOString() ?? '');
+  function unpark(p: Parked) {
+    const at = app.unpark(p, startedAt?.toISOString() ?? '');
     if (at === undefined) return;
     startedAt = at ? new Date(at) : null;
     error = '';
@@ -295,7 +295,7 @@
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'g') {
       e.preventDefault();
       if (app.draft.call) park();
-      else if (app.parked.length) unpark(app.parked[app.parked.length - 1].draft.call);
+      else if (app.parked.length) unpark(app.parked[app.parked.length - 1]);
       return;
     }
     // Enter com o foco num botão é o clique dele (Limpar, cadeado…), não "gravar"
@@ -331,11 +331,11 @@
   {#if app.parked.length}
     <div class="parked" role="group" aria-label={t('QSOs na espera')}>
       <span class="k">{t('Na espera')}</span>
-      {#each app.parked as p (p.draft.call)}
+      {#each app.parked as p (p.id)}
         <span class="pk">
-          <button type="button" class="go" onclick={() => unpark(p.draft.call)} title={t('Voltar para este QSO (o que está sendo digitado vai para a espera)')}
+          <button type="button" class="go" onclick={() => unpark(p)} title={t('Voltar para este QSO (o que está sendo digitado vai para a espera)')}
             ><b class="mono">{p.draft.call}</b> {p.draft.band} {p.draft.mode}{p.startedAt ? ` ${p.startedAt.slice(11, 16)}Z` : ''}{app.isElsewhere(p.station) ? ` · ${p.station?.call ?? ''} ${p.station?.grid ?? ''}` : ''}</button
-          ><button type="button" class="rm" onclick={() => app.dropParked(p.draft.call)} title={t('Apagar da espera')} aria-label={t('Apagar {0} da espera', p.draft.call)}>✕</button>
+          ><button type="button" class="rm" onclick={() => app.dropParked(p)} title={t('Apagar da espera')} aria-label={t('Apagar {0} da espera', p.draft.call)}>✕</button>
         </span>
       {/each}
     </div>

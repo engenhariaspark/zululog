@@ -123,14 +123,19 @@ class Voice {
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
   }
 
+  /** O rádio pode ter ficado transmitindo, ou o ZuluLog cortou a transmissão de outro programa. */
+  onWarn: ((text: string) => void) | undefined;
+
   async init() {
     if (this.loaded) return;
     this.loaded = true;
     if (isTauri()) {
       const { listen } = await import('./native');
-      await listen<{ on: boolean; error: string | null }>('rig-ptt', (e) => {
+      await listen<{ on: boolean; error: string | null; warn?: boolean }>('rig-ptt', (e) => {
         this.tx = e.payload.on;
         if (e.payload.error) this.error = e.payload.error;
+        // ninguém está esperando esta resposta: o operador precisa olhar o rádio
+        if (e.payload.error && e.payload.warn) this.onWarn?.(e.payload.error);
       });
     }
     await this.refreshDurs();

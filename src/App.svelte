@@ -73,6 +73,7 @@
     alerts.init();
     autosync.init();
     void links.init();
+    voice.onWarn = (text) => app.notify(text, 'erro', 60_000);
     void voice.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);

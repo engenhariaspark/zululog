@@ -62,7 +62,11 @@ class Updater {
       if (cached) {
         this.latest = cached;
         // para instalar sozinho precisa do objeto do plugin: procura de novo, em silêncio
-        if (compareVersions(this.latest.version, VERSION) > 0) await this.checkPlugin().catch(() => undefined);
+        if (compareVersions(this.latest.version, VERSION) > 0) {
+          await this.checkPlugin().catch(() => undefined);
+          // o plugin não achou o instalador assinado: a versão publicada continua valendo, para baixar pela página (0.36.2)
+          if (!this.pending) this.latest = cached;
+        }
         return;
       }
       // guardado estragado: procura de novo agora
@@ -76,6 +80,8 @@ class Updater {
     try {
       try {
         await this.checkPlugin();
+        // sem instalador assinado para baixar não quer dizer "em dia": a página de versões é quem diz (0.36.2)
+        if (!this.pending) await this.checkGithub().catch(() => undefined);
       } catch {
         this.pending = null;
         await this.checkGithub();
