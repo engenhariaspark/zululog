@@ -8,8 +8,10 @@
 
   /** Barra com os ajustes do FT-710 e os botões do usuário. */
   const bar = {};
+  // $derived: o rádio repete o estado a cada 5 s e a cada giro do VFO; só conta quando a resposta muda (0.38.1)
+  const want = $derived(p.wanted);
   $effect(() => {
-    const on = p.wanted;
+    const on = want;
     untrack(() => void p.watch(bar, on));
     return () => void p.watch(bar, false);
   });

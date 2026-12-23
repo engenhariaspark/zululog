@@ -55,6 +55,8 @@ class RigPanel {
   async watch(bar: object, want: boolean) {
     if (want) this.bars.add(bar);
     else this.bars.delete(bar);
+    // saiu e voltou no mesmo instante: a barra não pisca
+    await Promise.resolve();
     if (!this.bars.size) {
       this.supported = null;
       this.values = {};
