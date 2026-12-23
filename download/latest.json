@@ -1,11 +1,11 @@
 {
-  "version": "0.38.0",
-  "notes": "**Novidades**\n\n- **Painel do rádio para o FT-710:** com o rádio ligado aparece uma barra com potência, largura do filtro, NB, DNR, DNF (tira apitos), atenuador, IPO/AMP, AGC e o sintonizador. Mudou no rádio, muda na tela, e o contrário também.\n- **Botões seus:** deixe o rádio como quer, clique em **＋**, dê um nome e escolha o que o botão guarda.\n- **Nada no painel põe o rádio em transmissão:** o sintonizador só liga e desliga, e a sintonia continua sendo feita no rádio. Durante a transmissão o painel não muda nada.\n- **Para quem usa linear:** em Configurações → Rádio dá para limitar a potência máxima que o painel manda. Lá também se mostra ou esconde a barra.\n\nO painel só aparece com o FT-710. Nos outros rádios nada muda.\n\n**In English:** radio panel for the FT-710 (power, filter width, NB, DNR, DNF, attenuator, IPO/AMP, AGC, tuner on/off) plus your own buttons. Nothing on the panel makes the radio transmit, and you can cap the power it sends in Settings → Radio.\n\n**En español:** panel de la radio para la FT-710 (potencia, ancho del filtro, NB, DNR, DNF, atenuador, IPO/AMP, AGC, sintonizador) y botones propios. Nada en el panel pone la radio en transmisión, y se puede limitar la potencia en Configuración → Radio.\n",
-  "pub_date": "2026-12-23T22:21:01Z",
+  "version": "0.38.1",
+  "notes": "**Correção**\n\n- **Painel do rádio (FT-710):** a barra sumia e voltava a cada 5 segundos, e também ao girar o VFO. Agora ela fica parada na tela.\n\n**In English:** the FT-710 radio panel no longer disappears and comes back every 5 seconds or when turning the VFO.\n\n**En español:** el panel de la radio FT-710 ya no desaparece y vuelve cada 5 segundos ni al girar el VFO.\n",
+  "pub_date": "2026-12-23T22:44:29Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V2NOaVZrU2hBYUJRcEJ1cWNtMENHeS9LTHhxTTVHTDEvUHZGanFFSXpJVWoxTEw0TGlTeHdJUTlrWUhJWWlzSzhRRGtrL0xEdlppVU1BSW9JaHFwYmdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDY0NDYxCWZpbGU6WnVsdUxvZ18wLjM4LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzguMAoxMWJpcVFlQktjNG5OSkJtZE8yWDg4TUplK0F2VFdMalBZWGs3MXQwSGtYalVwVmNwdkJCUm5ENmlZd0h5bElCdlVaMmhoMDFzMXVQVnNmL2RIeXZBUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.38.0/ZuluLog_0.38.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1pMZm4xTUlFcmxvUGRFdUR0WE52UVJ0cDZTRnBKSEpBaDBkdWJLa3Fic2p4ZC9lNExScWtyRCtrVjg2bnlrUi9wMmRsWHNqU0pHUkN6UUd0cTRYd1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDY1ODY5CWZpbGU6WnVsdUxvZ18wLjM4LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzguMQp4cVpDZmNXbXVVUkhPY1RZQzFmMi9ZbzFmcnhPZkdLbDYvekVCSGdZRTUrVWtueXhsK0dTaGQwakEvL3ppUllFb3orOUF1ekpkaWxqU1Fjcy85aVNCUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.38.1/ZuluLog_0.38.1_x64-setup.exe"
     }
   }
 }
