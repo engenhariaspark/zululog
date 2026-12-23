@@ -93,6 +93,7 @@
   const addr = $derived(clusterAddress(cluster.cfg));
 
   interface Row extends SpotItem {
+    refs: { key: string; need?: 'new' | 'unconf'; tip: string }[];
     country: string;
     alert?: Alert;
   }
@@ -104,7 +105,13 @@
       const info = app.lookup(s.call);
       const alert = info ? alertFor(index(info), s.band, s.mode) : undefined;
       if (onlyNeeded && (!alert || alert === 'WORKED' || alert === 'CONFIRMED')) continue;
-      out.push({ ...s, country: info?.name ?? '', alert });
+      const found = alerts.refsOf(s);
+      const needs = found.length ? alerts.needsOf(s) : [];
+      const refs = found.map((r) => {
+        const n = needs.find((x) => x.prog === r.prog && x.key === r.key);
+        return { key: r.key, need: n?.need, tip: `${r.prog} ${alerts.refLabel(r)}: ${n ? (n.need === 'new' ? t('falta no seu log') : t('trabalhada, falta confirmar')) : t('já está no seu log')}` };
+      });
+      out.push({ ...s, refs, country: info?.name ?? '', alert });
       if (out.length >= 150) break;
     }
     return out;
@@ -242,7 +249,7 @@
           <span class="mono f">{s.freqKhz.toFixed(1)}</span>
           <span class="mono c">{s.call} <LotwMark call={s.call} /></span>
           <span class="m">{s.mode}</span>
-          <span class="co">{#if srcLabel(s.source)}<i class="src">{srcLabel(s.source)}</i>{/if}{s.country || s.comment}</span>
+          <span class="co">{#if srcLabel(s.source)}<i class="src">{srcLabel(s.source)}</i>{/if}{#each s.refs as r (r.key)}<i class="ref mono {r.need ?? ''}" title={r.tip}>{r.key}</i>{/each}{s.country || s.comment}</span>
           <span class="mono a">{age(s.at) < 1 ? t('agora') : `${age(s.at)}m`}</span>
         </button>
       {:else}
@@ -353,6 +360,25 @@
     gap: 6px;
     padding: 4px 8px;
     font-size: 12px;
+  }
+  .ref {
+    font-style: normal;
+    font-size: 10px;
+    border: 1px solid var(--line-2);
+    border-radius: 3px;
+    padding: 0 3px;
+    margin-right: 4px;
+    color: var(--dim);
+  }
+  .ref.unconf {
+    color: #4ade80;
+    border-color: #4ade80;
+  }
+  .ref.new {
+    color: #000;
+    background: #4ade80;
+    border-color: #4ade80;
+    font-weight: 700;
   }
   .src {
     font-style: normal;

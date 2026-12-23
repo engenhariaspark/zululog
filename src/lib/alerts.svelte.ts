@@ -6,7 +6,10 @@ import { httpGo } from './nethttp';
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
-import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, isQuiet, localRules, NO_QUIET, ruleMatches, type AlertRule, type Quiet } from './clusteralert';
+import { AlertDedupe, DEFAULT_RULES, alertText, combineRules, isQuiet, localRules, NO_QUIET, ruleMatches, ruleRefs, withRefRule, type AlertRule, type Quiet } from './clusteralert';
+import { refLists } from './reflists.svelte';
+import { refIndex, refsNeeded, spotRefs, type Ref, type RefNeed } from './spotrefs';
+import type { RefListId } from './reflists';
 import { alertFor, matrixIndex, type Alert } from './worked';
 import { beep, flash } from './decodes.svelte';
 import type { SpotItem } from './spots';
@@ -18,6 +21,8 @@ export interface AlertSettings {
   telegramToken: string;
   telegramChat: string;
   quiet: Quiet;
+  /** A regra de referência já foi oferecida (0.37.0). */
+  refRule?: boolean;
 }
 
 export interface AlertHit {
@@ -31,10 +36,10 @@ export interface AlertHit {
 const KEY = 'zululog.alertas';
 
 function load(): AlertSettings {
-  const def: AlertSettings = { enabled: true, rules: DEFAULT_RULES, telegramToken: '', telegramChat: '', quiet: NO_QUIET };
+  const def: AlertSettings = { enabled: true, rules: DEFAULT_RULES, telegramToken: '', telegramChat: '', quiet: NO_QUIET, refRule: true };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return v ? { ...def, ...v, rules: Array.isArray(v.rules) ? localRules(v.rules) : def.rules, quiet: { ...NO_QUIET, ...v.quiet } } : def;
+    return v ? { ...def, ...v, rules: Array.isArray(v.rules) ? localRules(v.refRule ? v.rules : withRefRule(v.rules)) : def.rules, refRule: true, quiet: { ...NO_QUIET, ...v.quiet } } : def;
   } catch {
     return def;
   }
@@ -48,6 +53,27 @@ class AlertStore {
   private dedupe = new AlertDedupe();
   /** Refeito sempre que o log muda: QSO novo, editado, confirmado ou outro arquivo de log. */
   private index = $derived(matrixIndex(app.log));
+  private refs = $derived(refIndex(app.log));
+
+  /** Está na lista oficial? Sem a lista baixada não se sabe. */
+  private known = (r: Ref): boolean | undefined => refLists.get(r.prog.toLowerCase() as RefListId)?.has(r.key);
+
+  /** Referências do comentário do spot. */
+  refsOf(s: Pick<SpotItem, 'comment'>): Ref[] {
+    return spotRefs(s.comment, this.known);
+  }
+
+  /** As que ainda faltam no log. */
+  needsOf(s: Pick<SpotItem, 'comment'>): RefNeed[] {
+    const refs = this.refsOf(s);
+    return refs.length ? refsNeeded(refs, this.refs) : [];
+  }
+
+  /** "SA-016 · Maranhão State group", com o nome se a lista foi baixada. */
+  refLabel(r: Ref): string {
+    const name = refLists.get(r.prog.toLowerCase() as RefListId)?.get(r.key);
+    return name ? `${r.key} · ${name}` : r.key;
+  }
 
   save() {
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
@@ -61,10 +87,12 @@ class AlertStore {
 
   /** Liga os ganchos no cluster. */
   init() {
+    app.spotRefs = (s) => this.refsOf(s).map((r) => r.key).join(', ');
     cluster.wanted = (s) => {
       const { alert } = this.worth(s);
       if (alert && alert !== 'WORKED' && alert !== 'CONFIRMED') return true;
-      return this.cfg.rules.some((r) => r.enabled && (r.calls.trim() || r.words?.trim()) && ruleMatches(r, s, alert));
+      const x = { ...s, needs: this.needsOf(s) };
+      return this.cfg.rules.some((r) => r.enabled && (r.calls.trim() || r.words?.trim() || r.refs?.length) && ruleMatches(r, x, alert));
     };
     cluster.onSpot = (s, again) => this.check(s, again);
   }
@@ -75,8 +103,14 @@ class AlertStore {
     if (s.call === app.station.call) return;
     const { alert, country } = this.worth(s);
     const now0 = Date.now();
-    const rule = combineRules(this.cfg.rules.filter((r) => ruleMatches(r, s, alert) && this.dedupe.fresh(s, now0, r.id, again)), s, alert);
+    const x = { ...s, needs: this.needsOf(s) };
+    // a mesma estação em outra ilha ou outro parque é outro alerta
+    const id = (r: AlertRule) => [r.id, ...ruleRefs(r, x).map((n) => n.key)].join(' ');
+    const hit = this.cfg.rules.filter((r) => ruleMatches(r, x, alert) && this.dedupe.fresh(s, now0, id(r), again));
+    const rule = combineRules(hit, x, alert);
     if (!rule) return;
+    const labels = [...new Set(hit.flatMap((r) => ruleRefs(r, x)).map((n) => this.refLabel(n)))];
+    if (labels.length) rule.name += ` (${labels.join(', ')})`;
     this.hits = [{ at: Date.now(), rule: rule.name, spot: s, country, alert }, ...this.hits].slice(0, 100);
     this.unseen++;
     const now = new Date();

@@ -3,6 +3,7 @@
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
   import { DEFAULT_RULES, LEVEL_LABEL, type AlertRule, type Group, type Level } from '../lib/clusteralert';
   import { BANDS } from '../lib/bands';
+  import { REF_PROGS } from '../lib/spotrefs';
   import { isTauri } from '../lib/store';
 
   /** Regras de alerta do cluster e o Telegram. */
@@ -58,6 +59,11 @@
     <label class="in">{t('Indicativos (vazio = qualquer; * e ? valem)')} <input class="mono" bind:value={r.calls} placeholder="PY0F*, 3Y0J, VP8*" /></label>
     <label class="in">{t('Palavras no comentário do spot, separadas por vírgula (vazio = qualquer)')} <input class="mono" bind:value={r.words} placeholder="IOTA, POTA, SA-*, QRP" /></label>
     <div class="chips">
+      <span class="k" title={t('O spot precisa trazer no comentário uma referência que falta no seu log')}>{t('Referência que falta')}</span>
+      {#each REF_PROGS as p (p)}<button class="chip" class:sel={r.refs?.includes(p)} aria-pressed={!!r.refs?.includes(p)} onclick={() => (r.refs = toggle(r.refs ?? [], p))}>{p}</button>{/each}
+      {#if r.refs?.includes('IOTA')}<label class="ck"><input type="checkbox" bind:checked={r.refUnconf} /> {t('também IOTA trabalhado e sem confirmação')}</label>{/if}
+    </div>
+    <div class="chips">
       <span class="k">{t('Vale')}</span>
       {#each LEVELS as l (l)}<button class="chip" class:sel={r.levels.includes(l)} onclick={() => (r.levels = toggle(r.levels, l))}>{t(LEVEL_LABEL[l])}</button>{/each}
     </div>
@@ -73,7 +79,7 @@
   <button class="small" onclick={add}>+ {t('Regra')}</button>
   <button class="ghost small" onclick={() => (a.rules = DEFAULT_RULES.map((r) => ({ ...r })))}>{t('Voltar às regras padrão')}</button>
 </div>
-<p class="note">{t('Nada marcado em Vale, Modo ou Bandas = qualquer um.')}</p>
+<p class="note">{t('Nada marcado em Referência, Vale, Modo ou Bandas = qualquer um.')}</p>
 
 <h4>Telegram</h4>
 <div class="grid">

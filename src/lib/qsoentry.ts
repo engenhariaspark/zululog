@@ -88,6 +88,8 @@ export interface Draft {
   qth: string;
   grid: string;
   comment: string;
+  /** Referências da estação: "SA-045, US-0001" (IOTA, POTA_REF, SOTA_REF, WWFF_REF). */
+  refs: string;
   /** Data e hora UTC do início; vazio = segue o relógio. */
   date: string;
   time: string;
@@ -157,6 +159,7 @@ export function emptyDraft(prev?: Pick<Draft, 'band' | 'mode' | 'freq' | 'txPwr'
     qth: '',
     grid: '',
     comment: '',
+    refs: '',
     date: '',
     time: '',
     endDate: '',

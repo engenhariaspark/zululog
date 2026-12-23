@@ -90,6 +90,23 @@ export function worthOf(x: WorthInput): Worth | undefined {
   return x.matrix.entity === 'confirmed' ? 'CONFIRMED' : 'WORKED';
 }
 
+/** Lugares escondidos nos Alertas FT8. */
+export interface HidePlaces {
+  /** O meu próprio país. */
+  hideMine: boolean;
+  /** Continentes (AF, AS, EU, NA, OC, SA). */
+  hideConts: string[];
+}
+
+/**
+ * A linha é de um lugar escondido? Quem está chamando você e país novo aparecem sempre: esconder a América do Sul
+ * não pode esconder o país que falta nela. País desconhecido também aparece.
+ */
+export function hiddenPlace(worth: Worth | undefined, place: { dxcc?: number; cont?: string }, h: HidePlaces, myDxcc: number | undefined): boolean {
+  if (worth === 'ME' || worth === 'NEW_ONE') return false;
+  return (h.hideMine && !!myDxcc && place.dxcc === myDxcc) || (!!place.cont && h.hideConts.includes(place.cont));
+}
+
 /** Índice "indicativo|banda|modo" e "indicativo" do log (montado uma vez). */
 export function callIndex(log: Qso[]): { b4: Set<string>; ever: Set<string>; grids: Set<string> } {
   const b4 = new Set<string>();

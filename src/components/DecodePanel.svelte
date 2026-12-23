@@ -5,6 +5,7 @@
   import { rig } from '../lib/rig.svelte';
   import { decodes, WORTH_LABEL, type DecodeRow } from '../lib/decodes.svelte';
   import { isNeeded, WORTH_ORDER, type Worth } from '../lib/ft8';
+  import { CONTINENTS } from '../lib/awards';
   import LotwMark from './LotwMark.svelte';
 
   /** Linhas do WSJT-X/JTDX coloridas pelo que valem (alertas tipo JTAlert). */
@@ -17,7 +18,7 @@
 
   const c = decodes.cfg;
   $effect(() => {
-    void [c.sound, c.highlight, c.onlyCq, c.onlyNeeded, c.hideB4, c.soundOn.length];
+    void [c.sound, c.highlight, c.onlyCq, c.onlyNeeded, c.hideB4, c.soundOn.length, c.hideMine, c.hideConts.length];
     decodes.save();
   });
 
@@ -27,6 +28,7 @@
       if (c.onlyCq && !r.msg.cq && r.worth !== 'ME') return false;
       if (c.onlyNeeded && !isNeeded(r.worth)) return false;
       if (c.hideB4 && r.worth === 'B4') return false;
+      if (decodes.hidden(r)) return false;
       return true;
     }),
   );
@@ -43,6 +45,10 @@
     if (r.msg.grid) app.fillAuto(r.msg.call, { grid: r.msg.grid });
   }
 
+  const flipCont = (k: string) => (c.hideConts = c.hideConts.includes(k) ? c.hideConts.filter((x) => x !== k) : [...c.hideConts, k]);
+  /** O que está escondido, para não esquecer o filtro ligado. */
+  const hiding = $derived([...(c.hideMine ? [app.lookup(app.station.call)?.name ?? t('meu país')] : []), ...CONTINENTS.filter(([k]) => c.hideConts.includes(k)).map(([, n]) => n)]);
+
   function toggleSound(w: Worth) {
     c.soundOn = c.soundOn.includes(w) ? c.soundOn.filter((x) => x !== w) : [...c.soundOn, w];
   }
@@ -57,6 +63,7 @@
     <label class="ck" title={t('Só CQ e quem chama você')}><input type="checkbox" bind:checked={c.onlyCq} />CQ</label>
     <label class="ck" title={t('Só o que vale (país, banda, modo, grid ou indicativo novo)')}><input type="checkbox" bind:checked={c.onlyNeeded} />{t('Preciso')}</label>
     {#if !compact}<label class="ck"><input type="checkbox" bind:checked={c.hideB4} />{t('Sem B4')}</label>{/if}
+    {#if hiding.length}<button class="ghost hid" onclick={() => (showCfg = !showCfg)} title={t('Escondidos: {0}', hiding.join(', '))}>{t('sem {0}', compact || hiding.length > 2 ? hiding.length : hiding.join(', '))}</button>{/if}
     <button class="ghost ic" class:off={!c.sound} onclick={() => (c.sound = !c.sound)} title={c.sound ? t('Som ligado') : t('Som desligado')} aria-label={t('Som')}>
       <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" />{#if c.sound}<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />{:else}<path d="m17 9 5 6m0-6-5 6" />{/if}</svg>
     </button>
@@ -75,6 +82,11 @@
         {#each WORTH_ORDER.filter((w) => isNeeded(w)) as w (w)}
           <label class="ck"><input type="checkbox" checked={c.soundOn.includes(w)} onchange={() => toggleSound(w)} /><span class="sw {w}"></span>{WORTH_LABEL[w]}</label>
         {/each}
+      </div>
+      <div class="h">{t('Esconder estações de (país novo e quem chama você aparecem sempre):')}</div>
+      <div class="opts">
+        <label class="ck"><input type="checkbox" bind:checked={c.hideMine} />{t('Meu país')}</label>
+        {#each CONTINENTS as [k, label] (k)}<label class="ck"><input type="checkbox" checked={c.hideConts.includes(k)} onchange={() => flipCont(k)} />{label}</label>{/each}
       </div>
       <label class="ck"><input type="checkbox" bind:checked={c.highlight} />{t('Pintar os indicativos na janela Band Activity do WSJT-X')}</label>
       <p class="tip">{t('Um clique põe o indicativo no QSO; dois cliques fazem o WSJT-X chamar a estação. Para usar junto com o JTAlert ou GridTracker, ligue o multicast em Configurações → WSJT-X.')}</p>
@@ -170,6 +182,11 @@
   }
   .ck input {
     width: auto;
+  }
+  .hid {
+    padding: 0 6px;
+    font-size: 11px;
+    color: #f59e0b;
   }
   .ic {
     padding: 2px;

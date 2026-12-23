@@ -32,6 +32,7 @@ import { clearAuto, fillEmpty, type AutoValues } from './autofill';
 export const VERSION: string = __APP_VERSION__;
 
 export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
+import { refsExtra } from './spotrefs';
 import { emptyDraft, nextDraft, parkIn, type Draft, type LockField, type Parked } from './qsoentry';
 import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
@@ -95,6 +96,7 @@ class AppState {
     clearAuto(this.draft, this.autoVals);
     this.autoVals = {};
     this.draft.call = call;
+    this.draft.refs = '';
     this.wsjtxDraft = '';
     if (!call) this.draftStation = null;
   }
@@ -415,9 +417,15 @@ class AppState {
   }
 
   /** Clique num spot: indicativo, banda, modo e o rádio vai para a frequência. */
+  /** Lê as referências do comentário do spot (ligado pelos alertas, que têm as listas oficiais). */
+  spotRefs: (s: SpotItem) => string = () => '';
+
   takeSpot(s: SpotItem) {
     if (s.call !== this.draft.call) this.draftStation = null;
     this.setCall(s.call);
+    // a referência do spot vai para o QSO: sem ela no log, o diploma e o alerta não sabem que foi trabalhada (0.37.0)
+    const refs = this.spotRefs(s);
+    if (refs) this.draft.refs = refs;
     this.draft.band = s.band;
     this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
     this.setMode(s.mode);
@@ -464,7 +472,7 @@ class AppState {
     const d = this.draft;
     const mine = !d.call || d.call === this.wsjtxDraft;
     if (!mine || !call || call === d.call) return;
-    Object.assign(d, { call, name: '', qth: '', grid: grid.length >= 4 ? grid : '', comment: this.locks.comment ? d.comment : '' });
+    Object.assign(d, { call, name: '', qth: '', refs: '', grid: grid.length >= 4 ? grid : '', comment: this.locks.comment ? d.comment : '' });
     this.autoVals = { grid: d.grid };
     this.wsjtxDraft = call;
   }
@@ -615,7 +623,7 @@ class AppState {
         const d = lookup.data?.call.toUpperCase() === q.call ? lookup.data : await lookup.lookup(q.call).catch(() => undefined);
         q = fillQsoFromLookup(q, d);
       }
-      q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...q.extra };
+      q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...(source === 'WSJT-X' && this.draft.call === q.call ? refsExtra(this.draft.refs) : {}), ...q.extra };
       const auto: (keyof Qso)[] = [];
       if (!q.myGrid && st?.grid) auto.push('myGrid');
       if (q.txPwr === undefined && st?.txPwr) auto.push('txPwr');

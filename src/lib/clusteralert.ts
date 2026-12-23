@@ -3,6 +3,7 @@ import { factoryName, t } from './i18n';
 import type { Alert } from './worked';
 import type { SpotItem } from './spots';
 import { modeGroup } from './bands';
+import type { RefNeed, RefProg } from './spotrefs';
 
 export type Level = 'NEW_ONE' | 'NEW_BAND' | 'NEW_MODE' | 'NEW_SLOT' | 'ANY';
 export type Group = 'PHONE' | 'CW' | 'DIGI';
@@ -17,6 +18,10 @@ export interface AlertRule {
   calls: string;
   /** Palavras no comentário do spot, separadas por vírgula, com * (ex.: "IOTA, POTA, SA-*"). Vazio = qualquer. */
   words?: string;
+  /** Só com referência destes programas no comentário, e que falte no log. Vazio = não olha. */
+  refs?: RefProg[];
+  /** Vale também a referência já trabalhada que ainda não foi confirmada. */
+  refUnconf?: boolean;
   /** O que o spot vale para o log. Vazio = qualquer. */
   levels: Level[];
   /** Bandas ("20m"…). Vazio = todas. */
@@ -36,7 +41,7 @@ export const LEVEL_LABEL: Record<Level, string> = {
 };
 
 /** Regras de fábrica: id → nome original (a chave da tradução). */
-const RULE_NAMES: Record<string, string> = { 'novo-pais': 'País novo', 'banda-modo': 'Banda ou modo novo', vigiados: 'Indicativos vigiados' };
+const RULE_NAMES: Record<string, string> = { 'novo-pais': 'País novo', 'banda-modo': 'Banda ou modo novo', vigiados: 'Indicativos vigiados', referencia: 'Referência nova' };
 
 /** Regras guardadas: a de fábrica que ninguém renomeou acompanha o idioma da tela. */
 export const localRules = (rules: AlertRule[]): AlertRule[] =>
@@ -46,7 +51,12 @@ export const DEFAULT_RULES: AlertRule[] = [
   { id: 'novo-pais', name: t('País novo'), std: true, enabled: true, calls: '', levels: ['NEW_ONE'], bands: [], groups: [], sound: true, telegram: true },
   { id: 'banda-modo', name: t('Banda ou modo novo'), std: true, enabled: true, calls: '', levels: ['NEW_BAND', 'NEW_MODE'], bands: [], groups: [], sound: true, telegram: false },
   { id: 'vigiados', name: t('Indicativos vigiados'), std: true, enabled: false, calls: 'PY0F*, 3Y0J', levels: ['ANY'], bands: [], groups: [], sound: true, telegram: true },
+  { id: 'referencia', name: t('Referência nova'), std: true, enabled: false, calls: '', refs: ['IOTA'], levels: ['ANY'], bands: [], groups: [], sound: true, telegram: false },
 ];
+
+/** Quem já tinha regras guardadas recebe a de referência uma vez, desligada; se apagar, ela não volta. */
+export const withRefRule = (rules: AlertRule[]): AlertRule[] =>
+  rules.some((r) => r.id === 'referencia') ? rules : [...rules, { ...DEFAULT_RULES.find((r) => r.id === 'referencia')! }];
 
 /** Horário de silêncio (hora do PC): o alerta só entra na lista. */
 export interface Quiet {
@@ -97,13 +107,18 @@ export function commentMatches(list: string | undefined, comment: string | undef
   });
 }
 
-type RuleSpot = Pick<SpotItem, 'call' | 'band' | 'mode'> & { comment?: string };
+type RuleSpot = Pick<SpotItem, 'call' | 'band' | 'mode'> & { comment?: string; needs?: RefNeed[] };
+
+/** As referências do spot que interessam à regra. */
+export const ruleRefs = (r: AlertRule, s: RuleSpot): RefNeed[] =>
+  r.refs?.length ? (s.needs ?? []).filter((n) => r.refs!.includes(n.prog) && (n.need === 'new' || !!r.refUnconf)) : [];
 
 /** O spot dispara a regra? `alert` = o que ele vale (undefined = país desconhecido). */
 export function ruleMatches(r: AlertRule, s: RuleSpot, alert: Alert | undefined): boolean {
   if (!r.enabled) return false;
   if (!callMatches(r.calls, s.call)) return false;
   if (!commentMatches(r.words, s.comment)) return false;
+  if (r.refs?.length && !ruleRefs(r, s).length) return false;
   if (r.bands.length && !r.bands.includes(s.band)) return false;
   if (r.groups.length && !r.groups.includes(modeGroup(s.mode))) return false;
   if (!r.levels.length || r.levels.includes('ANY')) return true;

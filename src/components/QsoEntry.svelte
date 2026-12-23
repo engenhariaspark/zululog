@@ -14,6 +14,7 @@
   import { stationExtra } from '../lib/station';
   import { prefs } from '../lib/prefs.svelte';
   import { qsyTooFar, shown } from '../lib/prefs';
+  import { refsExtra, typedRefs } from '../lib/spotrefs';
 
   /** Campos do QRZ.com/HamQTH que vão para o ADIF (estado, condado dos EUA, IOTA, e-mail, QSL via). */
   function qrzExtra(call: string): Record<string, string> {
@@ -40,6 +41,8 @@
   /** Hora em que o indicativo começou a ser digitado (início do QSO). */
   let startedAt: Date | null = null;
   let error = $state('');
+
+  const REF_TIP = t('IOTA, POTA, SOTA ou WWFF da estação, separadas por vírgula. Vem sozinha do comentário do spot clicado: confira com o operador.');
 
   onMount(() => callEl?.focus());
 
@@ -228,6 +231,11 @@
       error = t('Falta o nome do satélite (o LoTW recusa QSO por satélite sem ele).');
       return;
     }
+    const badRef = typedRefs(dr.refs).bad;
+    if (badRef.length) {
+      error = t('Não reconheci a referência {0}. Exemplos: SA-045, US-0001, PY1/RJ-001, PYFF-0001.', badRef[0]);
+      return;
+    }
     const q: Qso = {
       call: dr.call,
       start,
@@ -244,7 +252,7 @@
       stationCall: st.call || undefined,
       myGrid: st.grid || undefined,
       txPwr: pwr ?? (st.txPwr || undefined), // 0 digitado é 0, não a potência padrão (0.34.3)
-      extra: { ...stationExtra(st), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...sat, ...clubs.extraFor(dr.call) },
+      extra: { ...stationExtra(st), ...qrzExtra(dr.call), ...entryExtra(dr.note, dr.rxFreq, dr.rxBand), ...sat, ...clubs.extraFor(dr.call), ...refsExtra(dr.refs) },
     };
     saving++;
     const at = startedAt;
@@ -371,7 +379,8 @@
   {@render waiting()}
   <div class="cl-grid">
     <span class="k">{t('Nome')}</span><input bind:value={app.draft.name} placeholder={t('Nome do operador')} />
-    <span class="k full">{t('Grid')}</span><input class="mono grid full" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" />
+    <span class="k" class:full={!app.draft.refs}>{t('Grid / Ref.')}</span>
+    <span class="pair" class:full={!app.draft.refs}><input class="mono up" bind:value={app.draft.grid} placeholder="GI85" maxlength="8" aria-label={t('Grid')} /><input class="mono up" bind:value={app.draft.refs} placeholder="SA-045" title={REF_TIP} aria-label={t('Referência')} /></span>
 
     <span class="k full">QTH</span><input class="full" bind:value={app.draft.qth} />
     <span class="k full">{t('Início')}</span>
@@ -502,6 +511,10 @@
         <input bind:value={app.draft.note} />
       </label>
     </div>
+    <label>
+      {t('Referência')}
+      <input class="mono" bind:value={app.draft.refs} placeholder="SA-045, US-0001" title={REF_TIP} />
+    </label>
 
     {#if error}<div class="error">{error}</div>{/if}
 
@@ -595,7 +608,7 @@
     text-align: right;
     white-space: nowrap;
   }
-  .grid {
+  .up {
     text-transform: uppercase;
   }
   .ro {

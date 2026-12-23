@@ -8,7 +8,7 @@ import { app } from './app.svelte';
 import { rig } from './rig.svelte';
 import { bandOf } from './bands';
 import { matrixIndex } from './worked';
-import { callIndex, isNeeded, parseFt8, worthOf, WORTH_ORDER, type Ft8Msg, type Worth } from './ft8';
+import { callIndex, hiddenPlace, isNeeded, parseFt8, worthOf, WORTH_ORDER, type Ft8Msg, type HidePlaces, type Worth } from './ft8';
 import { t } from './i18n';
 
 /** Como o Rust manda (mensagem 2 do WSJT-X). */
@@ -32,11 +32,13 @@ export interface DecodeRow {
   band: string;
   mode: string;
   country: string;
+  dxcc?: number;
+  cont?: string;
   worth?: Worth;
   at: number;
 }
 
-export interface Ft8Settings {
+export interface Ft8Settings extends HidePlaces {
   sound: boolean;
   /** Em que casos tocar. */
   soundOn: Worth[];
@@ -55,6 +57,8 @@ const DEFAULTS: Ft8Settings = {
   onlyCq: false,
   onlyNeeded: false,
   hideB4: false,
+  hideMine: false,
+  hideConts: [],
 };
 
 /** Símbolo do modo na linha do WSJT-X → nome do modo. */
@@ -86,9 +90,10 @@ export const WORTH_LABEL: Record<Worth, string> = {
 
 function load(): Ft8Settings {
   try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Ft8Settings>) };
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Ft8Settings>;
+    return { ...DEFAULTS, ...v, hideConts: Array.isArray(v.hideConts) ? v.hideConts : [] };
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, hideConts: [] };
   }
 }
 
@@ -143,9 +148,11 @@ class DecodeStore {
     const mode = SYMBOL[raw.mode] ?? (win?.mode || raw.mode || 'FT8').toUpperCase();
     let worth: Worth | undefined;
     let country = '';
+    let place: { dxcc?: number; cont?: string } = {};
     if (msg) {
       const info = app.lookup(msg.call);
       country = info?.name ?? '';
+      place = { dxcc: info?.dxcc, cont: info?.cont };
       worth = worthOf({
         msg,
         myCall: app.station.call,
@@ -157,14 +164,20 @@ class DecodeStore {
         gridNew: !!msg.grid && !this.calls.grids.has(`${msg.grid}|${band}`),
       });
     }
-    return { key: ++this.seq, raw, msg, band, mode, country, worth, at: Date.now() };
+    return { key: ++this.seq, raw, msg, band, mode, country, ...place, worth, at: Date.now() };
   }
+
+  /** De um país ou continente que o operador escondeu: fora da lista, sem som e sem cor no WSJT-X. */
+  hidden(r: DecodeRow): boolean {
+    return !!r.msg && hiddenPlace(r.worth, r, this.cfg, this.myDxcc);
+  }
+  private myDxcc = $derived(app.lookup(app.station.call)?.dxcc);
 
   add(raw: RawDecode) {
     const row = this.classify(raw);
     this.lastAt = row.at;
     this.rows = [row, ...this.rows].slice(0, 400);
-    if (!raw.isNew || !row.msg) return;
+    if (!raw.isNew || !row.msg || this.hidden(row)) return;
     this.alert(row);
     this.paint(row);
   }
