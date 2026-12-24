@@ -1,12 +1,15 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
+  import { app } from '../lib/app.svelte';
   import { dx } from '../lib/dxpath.svelte';
+  import { suggestedDirs } from '../lib/rotordirs';
   import { cardinal, fmtAz, longPath, rotor } from '../lib/rotor.svelte';
 
   /** Rosa dos ventos do rotor: onde a antena está, para onde vai e o rumo do indicativo. Clique para virar. */
   const R = 100;
   const C = 120;
   let manual = $state('');
+  const dirs = $derived(rotor.cfg.dirs ?? suggestedDirs(app.station.grid));
 
   const pt = (az: number, r: number) => {
     const a = ((az - 90) * Math.PI) / 180;
@@ -85,6 +88,16 @@
     {/if}
     <button class="stop" onclick={() => rotor.stop()}>{t('Parar')}</button>
   </div>
+  {#if dirs.length || rotor.cfg.park !== null}
+    <div class="dirs">
+      {#each dirs as d, i (i)}
+        <button class="dir" disabled={!rotor.live.connected} onclick={() => rotor.goto(d.az)} title="{d.label} {fmtAz(d.az)}°">{d.label} <span class="mono">{fmtAz(d.az)}°</span></button>
+      {/each}
+      {#if rotor.cfg.park !== null}
+        <button class="dir park" disabled={!rotor.live.connected} onclick={() => rotor.goto(rotor.cfg.park!)}>{t('Descanso')} <span class="mono">{fmtAz(rotor.cfg.park)}°</span></button>
+      {/if}
+    </div>
+  {/if}
   <form class="manual" onsubmit={(e) => (e.preventDefault(), go())}>
     <input class="mono" bind:value={manual} placeholder={t('graus')} inputmode="numeric" />
     <button type="submit">{t('Ir')}</button>
@@ -98,7 +111,7 @@
     top: 58px;
     right: 260px;
     z-index: 45;
-    width: 272px;
+    width: 300px;
     padding: 10px 14px 12px;
     background: var(--panel);
     border: 1px solid var(--line-2);
@@ -200,6 +213,29 @@
   .stop {
     background: #7f1d1d;
     border-color: #b91c1c;
+  }
+  .dirs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .dir {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .dir span {
+    color: var(--muted);
+  }
+  .dir:disabled {
+    opacity: 0.5;
+  }
+  .park {
+    grid-column: 1 / -1;
   }
   .manual {
     display: flex;

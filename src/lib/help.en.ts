@@ -44,7 +44,7 @@ export const HELP_EN: Record<string, HelpText> = {
     body: `<p>Type the callsign: ZuluLog shows the country, the zones, the bearing and whether it is a <b>new country</b>, <b>new band</b> or <b>new mode</b>. With QRZ.com/HamQTH enabled, name, QTH and grid fill in by themselves.</p>
 <p>Date and time left blank = <b>now (UTC)</b>. To enter an old QSO, fill in the date (YYYY-MM-DD) and time (HHMM).</p>
 <p>With the radio connected through CAT, band, frequency and mode follow the radio. Without a radio, choose them by hand.</p>
-<p>To correct a QSO, double-click it in the list.</p>
+<p>To correct a QSO, double-click it in the list. With <b>Columns</b>, at the top of the list, you choose what the log shows and in which order.</p>
 <p><b>Padlock</b> 🔒 next to a field: the value stays for the next QSO (e.g. the comment "POTA"), and locked Band/Mode/Freq do not follow the radio. Empty <b>End</b> = the time you log it. <b>RX Freq</b> = receive frequency (split and satellite; in split it fills in by itself). The <b>Compact</b> button leaves only the essentials.</p>
 <p><b>Hold</b>: did another station call in the middle of a QSO? <b>Hold</b> (${k('Alt')}+${k('G')}) keeps what you have typed, with the start time, and clears the entry. Click the stored callsign to go back; whatever is being typed takes its place. It holds up to 6, and they are gone when you close the program.</p>`,
   },
@@ -105,7 +105,8 @@ export const HELP_EN: Record<string, HelpText> = {
     title: 'Antenna rotator',
     body: `<p>In <b>Settings → Rotator</b>: GS-232 (Yaesu), SPID Rot2Prog/MD, rotctld (Hamlib) or PstRotator. The azimuth appears at the top; click it to open the compass.</p>
 <p>${k('Ctrl')}+${k('R')} turns to the short path of the typed callsign; ${k('Ctrl')}+${k('Shift')}+${k('R')} to the long path. On the azimuthal map, click a point to turn the antenna.</p>
-<p><b>Satellite</b>: check <i>The rotor also has elevation</i> for an az/el rotator (the elevation appears on the compass). With <i>Let Gpredict point the antenna</i> checked, ZuluLog opens a rotctld server (port 4535): in Gpredict, add a rotator at localhost and that port, type AZ/EL. ZuluLog passes it on to the real rotator; Gpredict still handles the radio's Doppler.</p>`,
+<p><b>Satellite</b>: check <i>The rotor also has elevation</i> for an az/el rotator (the elevation appears on the compass). With <i>Let Gpredict point the antenna</i> checked, ZuluLog opens a rotctld server (port 4535): in Gpredict, add a rotator at localhost and that port, type AZ/EL. ZuluLog passes it on to the real rotator; Gpredict still handles the radio's Doppler.</p>
+<p><b>Ready-made directions</b>: the compass has buttons such as Europe and Japan, worked out from your grid. In <b>Settings → Rotor</b> you can change the list, set a <b>park position</b> and enter the <b>indicator correction</b>, in degrees, when it does not match the true heading.</p>`,
   },
   programas: {
     title: 'N1MM, FLDigi, JS8Call and other programs',
@@ -151,6 +152,12 @@ export const HELP_EN: Record<string, HelpText> = {
 <p><b>Filters:</b> the <b>Filters</b> button hides CW, phone or digital, removes FT8/FT4, hides stations already in your log on that band and in that type of mode, searches for part of a callsign (or with * and ?) and shows only spots from one <b>direction</b>, 30° to each side. With the rotator connected, choose <i>Where the antenna points</i>. The direction is that of the spot's country and needs the station grid. The filters apply to the list and to the band map; alerts still see everything.</p>
 <p><b>Super Cluster:</b> on the same screen, check other sources (for example the <b>RBN</b>) to connect as well. The same spot from two sources becomes one, and the source appears on a tag. Since the RBN sends many spots, leave the option to <i>keep only spots that matter</i> checked.</p>
 <p><b>Alerts:</b> the rules are in <b>Settings → Alerts</b> (new country, new band/mode, watched callsigns with * and ?, words in the spot comment, bands and modes). To be told about all IOTA or POTA activity, create a rule with the words <code>IOTA, POTA</code> and, under Worth, <b>Any</b>: whole words count, commas separate and * completes (<code>SA-*</code>). To hear only about what you <b>need</b>, use the <b>New reference</b> rule (it comes switched off): it reads the IOTA, POTA, SOTA or WWFF reference in the comment and alerts if it is not in your log. In the cluster, a new reference has a green background, and one worked but not confirmed has only the outline. Clicking the spot puts the reference in the QSO's <b>Ref.</b> field, next to the grid, and that is how ZuluLog knows it was worked. When a spot matches, it beeps, ZuluLog flashes on the taskbar and the spot goes into the 🔔 list in the cluster panel. Each rule can also send to Telegram (bot token and chat id; there is a test button). During <b>quiet hours</b> alerts do not sound, do not flash and do not go to Telegram: they only go into the list.</p>`,
+  },
+  farois: {
+    title: 'NCDXF beacons',
+    body: `<p><b>Utilities → NCDXF beacons</b> shows which of the 18 beacons is transmitting right now on 20, 17, 15, 12 and 10 m, with bearing and distance. Click a band to send the radio there in CW and listen: if you hear the beacon, the band is open to that place.</p>
+<p>Each beacon spends 10 seconds on each band and comes back every 3 minutes. It sends its callsign and four dashes, at 100 W, 10 W, 1 W and 0.1 W: how many dashes you hear tells how good the path is. The table counts down to when each one reaches each band.</p>
+<p>The <b>PC clock</b> must be right, otherwise the name shown is the wrong beacon. Some of them are off the air for a while.</p>`,
   },
   memorias: {
     title: 'Frequency memories',

@@ -79,7 +79,7 @@
   let presetIdx = $state(0);
   let c = $state<ClusterSettings>({ ...cluster.cfg });
   let l = $state<LookupSettings>({ ...lookup.cfg });
-  let ro = $state<RotorSettings>({ ...rotor.cfg });
+  let ro = $state<RotorSettings>($state.snapshot(rotor.cfg) as RotorSettings);
   let al = $state<AlertSettings>($state.snapshot(alerts.cfg) as AlertSettings);
   let kc = $state<KeyerSettings>($state.snapshot(keyer.cfg) as KeyerSettings);
   let lk = $state<LinkSettings>($state.snapshot(links.cfg) as LinkSettings);
@@ -177,10 +177,12 @@
     await rig.afterTest();
     if (rigChanged) await rig.applyRig();
 
-    const roChanged = JSON.stringify(rotor.cfg) !== JSON.stringify(ro);
-    rotor.save({ ...ro, baud: Number(ro.baud) || 9600, tcpPort: Number(ro.tcpPort) || 4533 });
+    // direções e descanso são só da tela: mudar uma não derruba o rotor
+    const link = () => JSON.stringify({ ...rotor.cfg, dirs: null, park: null });
+    const roBefore = link();
+    rotor.save({ ...($state.snapshot(ro) as RotorSettings), baud: Number(ro.baud) || 9600, tcpPort: Number(ro.tcpPort) || 4533 });
     await rotor.afterTest();
-    if (roChanged) await rotor.apply();
+    if (link() !== roBefore) await rotor.apply();
 
     const kChanged = JSON.stringify({ ...keyer.cfg, wpm: 0, memories: [] }) !== JSON.stringify({ ...kc, wpm: 0, memories: [] });
     keyer.cfg = { ...(kc as KeyerSettings), wpm: Math.max(5, Math.min(60, Number(kc.wpm) || 22)) };
@@ -349,7 +351,7 @@
       <p class="error">{rig.active.name}: {rig.live.error}</p>
     {/if}
   {:else if tab === 'rotor'}
-    <RotorForm r={ro} />
+    <RotorForm r={ro} grid={s.grid} />
     {#if rotor.live.error && rotor.cfg.enabled}<p class="error">{t('Rotor: {0}', rotor.live.error)}</p>{/if}
   {:else if tab === 'cw'}
     <KeyerForm k={kc} />

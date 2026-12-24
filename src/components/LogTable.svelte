@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { LOCALE, showDate, t } from '../lib/i18n';
+  import { LOCALE, t } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import type { Qso } from '../lib/types';
   import { fold } from '../lib/text';
-  import { fmtMhz } from '../lib/bands';
   import { qrzlogConfirmed } from '../lib/online';
+  import { LOG_COLS } from '../lib/logcols';
+  import { logCols } from '../lib/logcols.svelte';
 
   /** Só os QSOs deste indicativo (aba "Já trabalhado" da tela clássica). */
   let { only = '' }: { only?: string } = $props();
@@ -32,8 +33,24 @@
   });
   const shown = $derived(filtered.slice(0, limit));
 
-  const fmt = (iso: string) => showDate(iso, true);
   const confirmed = (q: Qso) => q.lotwRcvd === 'Y' || q.qslRcvd === 'Y';
+
+  /** O menu das colunas: as escolhidas na ordem delas, depois as outras. */
+  let picking = $state(false);
+  let picker = $state<HTMLElement>();
+  /** Preso à janela, não ao painel: na tela clássica o painel é baixo e cortaria o menu. */
+  let at = $state('');
+  function openCols(e: MouseEvent) {
+    picking = !picking;
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const [up, down] = [b.top - 8, innerHeight - b.bottom - 8];
+    at = `right:${innerWidth - b.right}px;` + (down >= 300 || down >= up ? `top:${b.bottom + 4}px;max-height:${Math.min(down, 460)}px` : `bottom:${innerHeight - b.top + 4}px;max-height:${Math.min(up, 460)}px`);
+  }
+  const rest = $derived(LOG_COLS.filter((c) => !logCols.ids.includes(c.id)));
+  function outside(e: MouseEvent) {
+    // o clique pode ter trocado o próprio botão de lugar: vale o caminho de quando ele aconteceu
+    if (picking && picker && !e.composedPath().includes(picker)) picking = false;
+  }
 
   function onScroll(e: Event) {
     const el = e.currentTarget as HTMLElement;
@@ -41,52 +58,60 @@
   }
 </script>
 
+<svelte:window onclick={outside} onkeydown={(e) => e.key === 'Escape' && (picking = false)} />
+
 <section class="panel logtable">
   <div class="panel-title">
     Log
     <span class="count">{t('{0} de {1}', filtered.length.toLocaleString(LOCALE), app.log.length.toLocaleString(LOCALE))}</span>
     <input class="search" placeholder={t('Buscar indicativo, país, nome, banda ou modo…')} bind:value={search} oninput={() => (limit = 300)} />
+    <div class="cols" bind:this={picker}>
+      <button class="ghost colbtn" class:sel={picking} onclick={openCols} aria-haspopup="true" aria-expanded={picking} title={t('Escolher as colunas do log')}>{t('Colunas')} ▾</button>
+      {#if picking}
+        <div class="drop" style={at}>
+          {#each logCols.list as c, i (c.id)}
+            <div class="opt">
+              <label><input type="checkbox" checked disabled={c.id === 'call'} onchange={() => logCols.toggle(c.id)} /> {c.label}</label>
+              <button class="ghost mv" disabled={i === 0} onclick={() => logCols.move(c.id, -1)} title={t('Subir')} aria-label={t('Subir')}>↑</button>
+              <button class="ghost mv" disabled={i === logCols.ids.length - 1} onclick={() => logCols.move(c.id, 1)} title={t('Descer')} aria-label={t('Descer')}>↓</button>
+            </div>
+          {/each}
+          <hr />
+          {#each rest as c (c.id)}
+            <div class="opt"><label><input type="checkbox" checked={false} onchange={() => logCols.toggle(c.id)} /> {c.label}</label></div>
+          {/each}
+          <button class="small" onclick={() => logCols.reset()}>{t('Voltar ao padrão')}</button>
+        </div>
+      {/if}
+    </div>
   </div>
   <div class="scroll" onscroll={onScroll}>
     <table>
       <thead>
         <tr>
-          <th>{t('Data')}</th>
-          <th>UTC</th>
-          <th>{t('Indicativo')}</th>
-          <th>{t('Banda')}</th>
-          <th>{t('Modo')}</th>
-          <th>{t('Freq')}</th>
-          <th>{t('Env')}</th>
-          <th>{t('Rec')}</th>
-          <th>{t('Nome')}</th>
-          <th>{t('País')}</th>
-          <th>{t('Grid')}</th>
-          <th title={t('LoTW / QSL / eQSL')}>{t('Confirmação')}</th>
+          {#each logCols.list as c (c.id)}<th title={c.id === 'conf' ? t('LoTW / QSL / eQSL') : undefined}>{c.label}</th>{/each}
           <th></th>
         </tr>
       </thead>
       <tbody>
         {#each shown as q (q.id)}
           <tr ondblclick={() => (app.editing = { ...q })}>
-            <td class="mono dim">{fmt(q.start)}</td>
-            <td class="mono dim">{q.start.slice(11, 16)}</td>
-            <td class="mono call">{q.call}</td>
-            <td class="mono">{q.band}</td>
-            <td>{q.mode}</td>
-            <td class="mono dim">{fmtMhz(q.freq)}</td>
-            <td class="mono">{q.rstSent ?? ''}</td>
-            <td class="mono">{q.rstRcvd ?? ''}</td>
-            <td>{q.name ?? ''}</td>
-            <td>{q.country ?? ''}</td>
-            <td class="mono dim">{q.grid ?? ''}</td>
-            <td class="conf">
-              {#if q.lotwRcvd === 'Y'}<span class="tag lotw">{t('LoTW')}</span>{/if}
-              {#if q.qslRcvd === 'Y'}<span class="tag qsl">QSL</span>{/if}
-              {#if q.eqslRcvd === 'Y'}<span class="tag eqsl">{t('eQSL')}</span>{/if}
-              {#if qrzlogConfirmed(q)}<span class="tag eqsl" title={t('Confirmado no QRZ.com Logbook')}>QRZ</span>{/if}
-              {#if !confirmed(q) && q.eqslRcvd !== 'Y' && !qrzlogConfirmed(q)}<span class="dim">—</span>{/if}
-            </td>
+            {#each logCols.list as c (c.id)}
+              {#if c.id === 'conf'}
+                <td>
+                  <span class="conf">
+                    {#if q.lotwRcvd === 'Y'}<span class="tag lotw">{t('LoTW')}</span>{/if}
+                    {#if q.qslRcvd === 'Y'}<span class="tag qsl">QSL</span>{/if}
+                    {#if q.eqslRcvd === 'Y'}<span class="tag eqsl">{t('eQSL')}</span>{/if}
+                    {#if qrzlogConfirmed(q)}<span class="tag eqsl" title={t('Confirmado no QRZ.com Logbook')}>QRZ</span>{/if}
+                    {#if !confirmed(q) && q.eqslRcvd !== 'Y' && !qrzlogConfirmed(q)}<span class="dim">—</span>{/if}
+                  </span>
+                </td>
+              {:else}
+                {@const v = c.text(q)}
+                <td class={c.cls} title={c.cls === 'wide' ? v : undefined}>{v}</td>
+              {/if}
+            {/each}
             <td><button class="ghost edit" onclick={() => (app.editing = { ...q })} title={t('Editar')}>{t('Editar')}</button></td>
           </tr>
         {/each}
@@ -116,6 +141,75 @@
     text-transform: none;
     letter-spacing: 0;
     padding: 4px 10px;
+  }
+  .cols {
+    position: relative;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+  .colbtn {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .colbtn.sel {
+    color: var(--text);
+    border-color: var(--line-2);
+  }
+  .drop {
+    position: fixed;
+    z-index: 45;
+    width: 230px;
+    overflow-y: auto;
+    padding: 6px;
+    background: #0f1d33;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    box-shadow: 0 10px 30px #000a;
+  }
+  .opt {
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+  }
+  .opt:hover {
+    background: #1d3a63;
+  }
+  .opt label {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .opt input {
+    width: auto;
+  }
+  .mv {
+    padding: 0 7px;
+  }
+  .mv:disabled {
+    opacity: 0.25;
+  }
+  .drop hr {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 4px;
+  }
+  .drop .small {
+    width: 100%;
+    margin-top: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .wide {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .scroll {
     overflow: auto;

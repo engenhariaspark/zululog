@@ -13,6 +13,7 @@
   import WebGen from './tools/WebGen.svelte';
   import CwTrainer from './tools/CwTrainer.svelte';
   import Memories from './tools/Memories.svelte';
+  import Beacons from './tools/Beacons.svelte';
   import UtcClock from './UtcClock.svelte';
   import Help from './tools/Help.svelte';
   import About from './tools/About.svelte';
@@ -32,6 +33,7 @@
     web: t('Gerar página web'),
     cw: t('Treino de CW'),
     mem: t('Memórias de frequência'),
+    farois: t('Faróis NCDXF/IARU'),
     clock: t('Relógio UTC'),
     manut: t('Manutenção e listas'),
     help: t('Ajuda do ZuluLog'),
@@ -47,7 +49,7 @@
 
 {#if tools.open}
   <div class="backdrop" role="presentation">
-    <div class="dlg panel" class:small={tools.open === 'clock'} class:medium={tools.open === 'about' || tools.open === 'mem'} role="dialog" aria-modal="true" aria-label={TITLES[tools.open]}>
+    <div class="dlg panel" class:small={tools.open === 'clock'} class:medium={tools.open === 'about' || tools.open === 'mem' || tools.open === 'farois'} role="dialog" aria-modal="true" aria-label={TITLES[tools.open]}>
       <div class="panel-title">
         {TITLES[tools.open]}
         <button class="ghost x" onclick={close} aria-label={t('Fechar')}>✕</button>
@@ -65,6 +67,7 @@
         {:else if tools.open === 'web'}<WebGen />
         {:else if tools.open === 'cw'}<CwTrainer />
         {:else if tools.open === 'mem'}<Memories />
+        {:else if tools.open === 'farois'}<Beacons />
         {:else if tools.open === 'clock'}<UtcClock />
         {:else if tools.open === 'help'}<Help />
         {:else if tools.open === 'about'}<About />

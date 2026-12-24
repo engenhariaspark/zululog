@@ -2,10 +2,18 @@
   import { t } from '../lib/i18n';
   import { onMount } from 'svelte';
   import { rig, type PortInfo } from '../lib/rig.svelte';
+  import { MAX_DIRS, suggestedDirs, type RotorDir } from '../lib/rotordirs';
   import { ROTOR_KIND_LABEL, ROTOR_PRESETS, isSerialRotor, rotor, type RotorSettings } from '../lib/rotor.svelte';
 
   /** Configuração do rotor: modelo, porta COM ou rede, e teste. */
-  let { r }: { r: RotorSettings } = $props();
+  let { r, grid }: { r: RotorSettings; grid: string } = $props();
+
+  /** As direções na tela: as do operador ou, sem lista própria, as sugeridas. Mexeu numa, a lista passa a ser dele. */
+  const dirs = $derived(r.dirs ?? suggestedDirs(grid));
+  function setDir(i: number, d: Partial<RotorDir>) {
+    r.dirs = dirs.map((x, j) => (j === i ? { ...x, ...d } : { ...x }));
+  }
+  const num = (e: Event) => (e.currentTarget as HTMLInputElement).value as unknown as number;
 
   let ports = $state<PortInfo[]>([]);
   let testing = $state(false);
@@ -101,6 +109,27 @@
 
   {#if hint}<p class="note">💡 {hint}</p>{/if}
 
+  <h4>{t('Direções prontas')}</h4>
+  <p class="note">{t('Viram botões na rosa dos ventos.')} {r.dirs ? '' : t('Estas são sugeridas pelo grid da estação; mude à vontade.')}</p>
+  <div class="dirs">
+    {#each dirs as d, i (i)}
+      <div class="dir">
+        <input value={d.label} maxlength="20" aria-label={t('Nome')} onchange={(e) => setDir(i, { label: e.currentTarget.value })} />
+        <input class="mono az" type="number" min="0" max="359" value={d.az} aria-label={t('graus')} onchange={(e) => setDir(i, { az: num(e) })} />°
+        <button class="ghost small" onclick={() => (r.dirs = dirs.filter((_, j) => j !== i))} aria-label={t('Apagar {0}', d.label)}>✕</button>
+      </div>
+    {/each}
+  </div>
+  <div class="inline">
+    <button class="small" disabled={dirs.length >= MAX_DIRS} onclick={() => (r.dirs = [...dirs, { label: '', az: 0 }])}>＋ {t('Nova direção')}</button>
+    {#if r.dirs}<button class="ghost small" onclick={() => (r.dirs = null)}>{t('Voltar às sugeridas')}</button>{/if}
+  </div>
+  <div class="grid g2">
+    <label>{t('Posição de descanso (graus; vazio = nenhuma)')} <input class="mono" type="number" min="0" max="359" bind:value={r.park} /></label>
+    <label>{t('Correção do indicador (graus)')} <input class="mono" type="number" min="-180" max="180" step="0.5" bind:value={r.offset} /></label>
+  </div>
+  <p class="note">{t('Correção: aponte a antena para um rumo conhecido. Se o indicador diz 80° e ela está em 90°, ponha 10; se diz 100°, ponha -10. Vale para a leitura e para virar.')}</p>
+
   <h4>{t('Satélite')}</h4>
   <label class="ck"><input type="checkbox" bind:checked={r.elevation} /> {t('O rotor também tem elevação (az/el)')}</label>
   <div class="srv">
@@ -163,6 +192,23 @@
   .inline {
     display: flex;
     gap: 4px;
+  }
+  .dirs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+  }
+  .dir {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .dir input {
+    min-width: 0;
+  }
+  .dir .az {
+    width: 72px;
+    flex: none;
   }
   .small {
     padding: 3px 8px;

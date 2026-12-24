@@ -1,6 +1,7 @@
 /** Rotor de antena do lado da tela: configuração, posição ao vivo e comandos. */
 import { isTauri } from './store';
 import { lang, t } from './i18n';
+import { cleanDirs, cleanOffset, cleanPark, type RotorDir } from './rotordirs';
 
 export type RotorKind = 'gs232' | 'spid' | 'rotctld' | 'pst';
 
@@ -19,6 +20,12 @@ export interface RotorSettings {
   /** Servidor rotctld para o Gpredict e outros programas de satélite. */
   server: boolean;
   serverPort: number;
+  /** Graus somados ao que o indicador diz, para bater com o rumo de verdade. */
+  offset: number;
+  /** Direções prontas; null = as sugeridas pelo grid. */
+  dirs: RotorDir[] | null;
+  /** Posição de descanso; null = nenhuma. */
+  park: number | null;
 }
 
 export interface RotorLive {
@@ -71,11 +78,17 @@ export const emptyRotor: RotorSettings = {
   elevation: false,
   server: false,
   serverPort: 4535,
+  offset: 0,
+  dirs: null,
+  park: null,
 };
+
+/** Os campos digitados à mão, no formato certo. */
+const tidy = (c: RotorSettings): RotorSettings => ({ ...c, offset: cleanOffset(c.offset), dirs: cleanDirs(c.dirs), park: cleanPark(c.park) });
 
 function load(): RotorSettings {
   try {
-    return { ...emptyRotor, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    return tidy({ ...emptyRotor, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') });
   } catch {
     return { ...emptyRotor };
   }
@@ -118,7 +131,7 @@ class RotorStore {
   }
 
   save(c: RotorSettings) {
-    this.cfg = { ...c };
+    this.cfg = tidy(c);
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
   }
 
@@ -161,7 +174,7 @@ class RotorStore {
     this.tested = true;
     const { invoke } = await import('./native');
     try {
-      return { ok: true, az: await invoke<number>('rotor_test', { config: { ...c } }) };
+      return { ok: true, az: await invoke<number>('rotor_test', { config: tidy(c) }) };
     } catch (e) {
       return { ok: false, error: String(e) };
     }

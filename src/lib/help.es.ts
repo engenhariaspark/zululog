@@ -44,7 +44,7 @@ export const HELP_ES: Record<string, HelpText> = {
     body: `<p>Escriba el indicativo: ZuluLog muestra el país, las zonas, el rumbo y si es <b>país nuevo</b>, <b>banda nueva</b> o <b>modo nuevo</b>. Con QRZ.com/HamQTH activado, el nombre, el QTH y el grid llegan solos.</p>
 <p>Fecha y hora en blanco = <b>ahora (UTC)</b>. Para cargar un QSO antiguo, complete la fecha (AAAA-MM-DD) y la hora (HHMM).</p>
 <p>Con la radio conectada por CAT, la banda, la frecuencia y el modo siguen a la radio. Sin radio, elíjalos a mano.</p>
-<p>Para corregir un QSO, haga doble clic en él en la lista.</p>
+<p>Para corregir un QSO, haga doble clic en él en la lista. En <b>Columnas</b>, arriba de la lista, elija qué muestra el log y en qué orden.</p>
 <p><b>Candado</b> 🔒 al lado del campo: el valor queda para el próximo QSO (ej.: comentario "POTA"), y Banda/Modo/Frec. bloqueados no siguen a la radio. <b>Fin</b> vacío = hora de guardar. <b>RX Freq</b> = frecuencia de recepción (split y satélite; en split llega sola). El botón <b>Compacta</b> deja solo lo esencial.</p>
 <p><b>Espera</b>: ¿otra estación llamó en medio del QSO? <b>Espera</b> (${k('Alt')}+${k('G')}) guarda lo ya escrito, con la hora de inicio, y limpia la entrada. Haga clic en el indicativo guardado para volver; lo que se esté escribiendo pasa a su lugar. Caben 6, y desaparecen al cerrar el programa.</p>`,
   },
@@ -105,7 +105,8 @@ export const HELP_ES: Record<string, HelpText> = {
     title: 'Rotor de antena',
     body: `<p>En <b>Configuración → Rotor</b>: GS-232 (Yaesu), SPID Rot2Prog/MD, rotctld (Hamlib) o PstRotator. El azimut aparece arriba; haga clic en él para ver la rosa de los vientos.</p>
 <p>${k('Ctrl')}+${k('R')} gira hacia el rumbo corto del indicativo escrito; ${k('Ctrl')}+${k('Shift')}+${k('R')} hacia el largo. En el mapa azimutal, haga clic en el punto para girar la antena.</p>
-<p><b>Satélite</b>: marque <i>El rotor también tiene elevación</i> para un rotor az/el (la elevación aparece en la rosa de los vientos). Con <i>Dejar que Gpredict apunte la antena</i>, ZuluLog abre un servidor rotctld (puerto 4535): en Gpredict registre un rotor en localhost y ese puerto, tipo AZ/EL. ZuluLog lo pasa al rotor real; el Doppler de la radio sigue a cargo de Gpredict.</p>`,
+<p><b>Satélite</b>: marque <i>El rotor también tiene elevación</i> para un rotor az/el (la elevación aparece en la rosa de los vientos). Con <i>Dejar que Gpredict apunte la antena</i>, ZuluLog abre un servidor rotctld (puerto 4535): en Gpredict registre un rotor en localhost y ese puerto, tipo AZ/EL. ZuluLog lo pasa al rotor real; el Doppler de la radio sigue a cargo de Gpredict.</p>
+<p><b>Direcciones listas</b>: la rosa de los vientos tiene botones como Europa y Japón, calculados con su grid. En <b>Configuración → Rotor</b> puede cambiar la lista, marcar una <b>posición de descanso</b> y poner la <b>corrección del indicador</b>, en grados, cuando no coincide con el rumbo real.</p>`,
   },
   programas: {
     title: 'N1MM, FLDigi, JS8Call y otros programas',
@@ -151,6 +152,12 @@ export const HELP_ES: Record<string, HelpText> = {
 <p><b>Filtros:</b> el botón <b>Filtros</b> oculta CW, fonía o digital, quita el FT8/FT4, oculta a quien ya está en su log en esa banda y en ese tipo de modo, busca por parte del indicativo (o con * y ?) y muestra solo los spots de una <b>dirección</b>, 30° a cada lado. Con el rotor conectado, elija <i>Hacia donde apunta la antena</i>. La dirección es la del país del spot y necesita el grid de la estación. Los filtros valen para la lista y para la regla de la banda; las alertas siguen viendo todo.</p>
 <p><b>Super Cluster:</b> en la misma pantalla marque otras fuentes (por ejemplo la <b>RBN</b>) para conectarlas a la vez. El mismo spot de dos fuentes queda en uno solo, y la fuente aparece en una etiqueta. Como la RBN envía muchos spots, deje marcado <i>guardar solo los spots que interesan</i>.</p>
 <p><b>Alertas:</b> en <b>Configuración → Alertas</b> están las reglas (país nuevo, banda/modo nuevo, indicativos vigilados con * y ?, palabras en el comentario del spot, bandas y modos). Para recibir aviso de toda actividad IOTA o POTA, cree una regla con las palabras <code>IOTA, POTA</code> y, en Vale, <b>Cualquiera</b>: cuenta la palabra entera, la coma separa y el * completa (<code>SA-*</code>). Para saber solo de lo que <b>falta</b>, use la regla <b>Referencia nueva</b> (viene apagada): lee la referencia IOTA, POTA, SOTA o WWFF del comentario y avisa si no está en su log. En el cluster, la referencia nueva aparece con fondo verde, y la trabajada sin confirmar, solo con el contorno. Al hacer clic en el spot, la referencia va al campo <b>Ref.</b> del QSO, al lado del grid, y así ZuluLog sabe que fue trabajada. Cuando un spot coincide, suena un pitido, ZuluLog parpadea en la barra de tareas y el spot entra en la lista 🔔 del panel del cluster. Cada regla puede enviar también a Telegram (token del bot e id del chat; hay un botón de prueba). En el <b>horario de silencio</b> las alertas no suenan, no parpadean y no van a Telegram: quedan solo en la lista.</p>`,
+  },
+  farois: {
+    title: 'Balizas NCDXF',
+    body: `<p><b>Utilidades → Balizas NCDXF</b> muestra cuál de las 18 balizas está transmitiendo ahora en 20, 17, 15, 12 y 10 m, con rumbo y distancia. Haga clic en la banda para llevar la radio hasta ella en CW y escuche: si oye la baliza, la banda está abierta hacia allí.</p>
+<p>Cada baliza queda 10 segundos en cada banda y vuelve cada 3 minutos. Envía el indicativo y cuatro rayas, con 100 W, 10 W, 1 W y 0,1 W: cuántas rayas oye dice cómo está el camino. La tabla cuenta cuánto falta para que cada una entre en cada banda.</p>
+<p>El <b>reloj de la PC</b> tiene que estar bien, si no el nombre mostrado es el de otra baliza. Algunas pasan un tiempo fuera del aire.</p>`,
   },
   memorias: {
     title: 'Memorias de frecuencia',

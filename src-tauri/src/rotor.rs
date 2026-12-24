@@ -48,6 +48,9 @@ pub struct RotorConfig {
     pub server: bool,
     #[serde(default = "default_server_port")]
     pub server_port: u16,
+    /// Graus somados ao que o indicador diz (indicador analógico gasto, mastro torto).
+    #[serde(default)]
+    pub offset: f64,
 }
 
 fn default_server_port() -> u16 {
@@ -456,7 +459,36 @@ fn open_serial(cfg: &RotorConfig, stop_bits: serialport::StopBits) -> Result<Box
     Ok(p)
 }
 
+/// Rotor com o indicador fora do rumo: daqui para fora (tela, mapa, Gpredict) só existe o rumo de verdade.
+struct Corrigido {
+    rot: Box<dyn Rotor>,
+    off: f64,
+}
+
+impl Rotor for Corrigido {
+    fn read(&mut self) -> Result<f64, String> {
+        self.rot.read().map(|a| (a + self.off).rem_euclid(360.0))
+    }
+    fn goto(&mut self, az: f64) -> Result<(), String> {
+        self.rot.goto((az - self.off).rem_euclid(360.0))
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.rot.stop()
+    }
+    fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+        self.rot.read_azel().map(|(a, e)| ((a + self.off).rem_euclid(360.0), e))
+    }
+    fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
+        self.rot.goto_azel((az - self.off).rem_euclid(360.0), el)
+    }
+}
+
 fn open_rotor(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
+    let rot = open_raw(cfg)?;
+    Ok(if cfg.offset == 0.0 || !cfg.offset.is_finite() { rot } else { Box::new(Corrigido { rot, off: cfg.offset }) })
+}
+
+fn open_raw(cfg: &RotorConfig) -> Result<Box<dyn Rotor>, String> {
     match cfg.kind.as_str() {
         "gs232" => Ok(Box::new(Gs232 { port: open_serial(cfg, serialport::StopBits::One)?, el: cfg.elevation })),
         "spid" => Ok(Box::new(Spid { port: open_serial(cfg, serialport::StopBits::One)?, el: cfg.elevation })),
@@ -848,12 +880,54 @@ mod tests {
             elevation: true,
             server: false,
             server_port: 4535,
+            offset: 0.0,
         };
         let mut r = open_rotor(&cfg).unwrap();
         assert_eq!(r.read().unwrap(), 10.0);
         r.goto(233.0).unwrap();
         assert_eq!(r.read().unwrap(), 233.0);
         r.stop().unwrap();
+    }
+
+    #[test]
+    fn correcao_vale_na_leitura_e_no_comando() {
+        struct Falso(f64, f64, bool);
+        impl Rotor for Falso {
+            fn read(&mut self) -> Result<f64, String> {
+                Ok(self.0)
+            }
+            fn goto(&mut self, az: f64) -> Result<(), String> {
+                assert!((0.0..360.0).contains(&az), "{az}");
+                self.0 = az;
+                Ok(())
+            }
+            fn stop(&mut self) -> Result<(), String> {
+                self.2 = true;
+                Ok(())
+            }
+            fn read_azel(&mut self) -> Result<(f64, Option<f64>), String> {
+                Ok((self.0, Some(self.1)))
+            }
+            fn goto_azel(&mut self, az: f64, el: f64) -> Result<(), String> {
+                self.1 = el;
+                self.goto(az)
+            }
+        }
+        // o indicador diz 80 e a antena está em 90
+        let mut r = Corrigido { rot: Box::new(Falso(80.0, 0.0, false)), off: 10.0 };
+        assert_eq!(r.read().unwrap(), 90.0);
+        for off in [10.0, -10.0, 180.0, -0.5] {
+            r.off = off;
+            for az in [0.0, 5.0, 90.0, 180.0, 355.0] {
+                r.goto(az).unwrap();
+                assert_eq!(r.read().unwrap(), az, "off {off}");
+                r.goto_azel(az, 30.0).unwrap();
+                assert_eq!(r.read_azel().unwrap(), (az, Some(30.0)));
+            }
+        }
+        // configuração de antes, sem o campo
+        let c: RotorConfig = serde_json::from_str(r#"{"kind":"gs232"}"#).unwrap();
+        assert_eq!(c.offset, 0.0);
     }
 
     #[test]
