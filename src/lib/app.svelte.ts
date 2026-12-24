@@ -21,7 +21,7 @@ import { rig } from './rig.svelte';
 import { rotor } from './rotor.svelte';
 import { bandOf, defaultRst, knownBand, modeGroup, rigModeFor } from './bands';
 import { cluster, db, lookup } from './net.svelte';
-import { fillQsoFromLookup } from './qrz';
+import { fillQsoFromLookup, type CallData } from './qrz';
 import type { SpotItem } from './spots';
 import { LOCALE, t } from './i18n';
 import { parsePower } from './numbers';
@@ -38,6 +38,9 @@ import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, u
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
 
 const RECENT_KEY = 'zululog.arquivos.recentes';
+
+/** Quanto um QSO de outro programa espera a ficha do QRZ/HamQTH antes de ser gravado. */
+const LOOKUP_WAIT_MS = 4000;
 
 const RESTORED_KEY = 'zululog.backup.voltou';
 /** Uma volta de backup parou no meio: o log está neste nome ({ file, old }). Enquanto existir, o log não é aberto. */
@@ -646,9 +649,14 @@ class AppState {
         q.qth ||= this.draft.qth || undefined;
         q.grid ||= this.draft.grid || undefined;
       }
+      /** a ficha não veio a tempo: o QSO é gravado já, e completado quando ela chegar (0.42.2) */
+      let late: Promise<CallData | undefined> | undefined;
       if ((!q.name || !q.qth || !q.grid) && lookup.active && lookup.cfg.fill) {
-        const d = lookup.data?.call.toUpperCase() === q.call ? lookup.data : await lookup.lookup(q.call).catch(() => undefined);
-        q = fillQsoFromLookup(q, d);
+        // `quiet`: a consulta do indicativo que o operador está digitando não é cancelada (0.42.2)
+        const ask = lookup.data?.call.toUpperCase() === q.call ? Promise.resolve(lookup.data) : lookup.quiet(q.call).catch(() => undefined);
+        const d = await Promise.race([ask, new Promise<'demora'>((r) => setTimeout(() => r('demora'), LOOKUP_WAIT_MS))]);
+        if (d === 'demora') late = ask;
+        else q = fillQsoFromLookup(q, d);
       }
       q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...(source === 'WSJT-X' && this.draft.call === q.call ? refsExtra(this.draft.refs) : {}), ...q.extra };
       const auto: (keyof Qso)[] = [];
@@ -667,6 +675,15 @@ class AppState {
       if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
       this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
       this.runAddedHooks(saved);
+      void late
+        ?.then((d) =>
+          d &&
+          this.changeMany([saved], (cur) => {
+            const f = fillQsoFromLookup(cur, d);
+            return f.name === cur.name && f.qth === cur.qth && f.grid === cur.grid ? cur : f;
+          }, false),
+        )
+        .catch((e) => console.error(e));
       // só o WSJT-X limpa o que o WSJT-X pôs: o mesmo indicativo vindo do N1MM é outro QSO (0.36.2)
       if (source === 'WSJT-X' && this.draft.call === q.call && this.wsjtxDraft === q.call) {
         this.clearDraft();

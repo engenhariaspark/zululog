@@ -140,7 +140,7 @@ const base = (c: string) => {
  * Se a confirmação diz qual era o seu indicativo, QSO feito com outro não serve (PR8EP não é PR8EP/P).
  */
 export function matchConfirmation(log: Qso[], c: Confirmation, byCall?: Map<string, Qso[]>, modeOk: ModeOk = modeFits, entityOf?: EntityOf): Qso | 'ambiguous' | undefined {
-  const same = byCall?.get(base(c.call)) ?? log.filter((q) => base(q.call) === base(c.call));
+  const same = byCall ? (byCall.get(base(c.call)) ?? []) : log.filter((q) => base(q.call) === base(c.call));
   const me = identOf(c);
   // outro satélite nunca serve; e, havendo QSO do mesmo tipo (satélite ou não), o do outro tipo não disputa.
   // Confirmação que não fala de satélite ainda pode ser de um QSO por satélite (o eQSL às vezes omite)

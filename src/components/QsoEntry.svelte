@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import { app, type LockField } from '../lib/app.svelte';
-  import { bandConflict, endIso, entryExtra, mhzText, MAX_PARKED, parseUtc, typedMhz, typedPower, type Parked } from '../lib/qsoentry';
+  import { bandConflict, endIso, entryExtra, mhzText, MAX_PARKED, otherCall, parseUtc, typedMhz, typedPower, type Parked } from '../lib/qsoentry';
   import { completeFromLookup } from '../lib/bulkfill';
   import { clubs } from '../lib/clubs.svelte';
   import { PROP_MODES, SATS, SAT_MODES, satExtra } from '../lib/sat';
@@ -41,6 +41,8 @@
   let callEl = $state<HTMLInputElement>();
   /** Hora em que o indicativo começou a ser digitado (início do QSO). */
   let startedAt: Date | null = null;
+  /** Indicativo que a hora de início acompanha: trocado por fora (spot, FLDigi, WSJT-X), a hora era de outra estação (0.42.2). */
+  let timed = '';
   let error = $state('');
 
   const REF_TIP = t('IOTA, POTA, SOTA ou WWFF da estação, separadas por vírgula. Vem sozinha do comentário do spot clicado: confira com o operador.');
@@ -107,6 +109,8 @@
     callSeen = c;
     callAt = Date.now();
     callHz = untrack(() => rigTxHz());
+    if (c !== timed) startedAt = null;
+    timed = c;
   });
   function rigTxHz(): number {
     const { connected, freqHz, txHz } = rig.live;
@@ -141,8 +145,10 @@
     typing = true;
     const el = e.currentTarget as HTMLInputElement;
     const v = el.value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+    const before = app.draft.call;
     app.setCall(v);
-    if (v && !startedAt) startedAt = new Date();
+    timed = v;
+    if (v && (!startedAt || otherCall(before, v))) startedAt = new Date();
     if (!v) startedAt = null;
     error = '';
   }
@@ -178,6 +184,7 @@
   }
   function pickAlike(c: string) {
     app.setCall(c);
+    timed = c;
     startedAt ??= new Date();
     fillFromLog();
     typing = false;
@@ -288,6 +295,7 @@
     const why = r.error instanceof Error ? r.error.message : String(r.error);
     if (r.back === 'entrada') {
       // o que foi digitado volta para a tela
+      timed = q.call;
       startedAt = at;
       error = t('Não consegui gravar: {0}', why);
     } else error = t('Não gravei o QSO com {0}, e ele foi para a espera: {1}', q.call, why);
@@ -319,6 +327,7 @@
   function unpark(p: Parked) {
     const at = app.unpark(p, startedAt?.toISOString() ?? '');
     if (at === undefined) return;
+    timed = app.draft.call;
     startedAt = at ? new Date(at) : null;
     error = '';
     callEl?.focus();

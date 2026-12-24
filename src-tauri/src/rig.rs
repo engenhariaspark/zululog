@@ -257,6 +257,11 @@ pub(crate) fn yaesu_mode(code: &str) -> String {
     .into()
 }
 
+/// O "ID;" do FT-991 e do FT-991A.
+pub(crate) fn is_ft991(id: &str) -> bool {
+    matches!(id, "ID0570;" | "ID0670;")
+}
+
 /// Comando de modo da Kenwood/Elecraft. DATA = USB/LSB com "DA1" (TS-590/890; quem não tem ignora).
 pub(crate) fn kenwood_mode_cmd(mode: &str) -> Option<String> {
     let (md, da) = match mode {
@@ -374,6 +379,8 @@ struct AsciiRig {
     rx_b: bool,
     /// É um FT-710? `None` = ainda não perguntamos.
     ft710: Option<bool>,
+    /// É um FT-991/991A, em que o modo E é C4FM? `None` = ainda não perguntamos.
+    ft991: Option<bool>,
 }
 
 /// Quantos dígitos vieram no "FA...;" (0 se não for uma resposta de frequência).
@@ -449,7 +456,12 @@ impl Rig for AsciiRig {
             }
             Ascii::Yaesu => {
                 let md = self.ask("MD0;", "MD0")?;
-                yaesu_mode(md.trim_start_matches("MD0").trim_end_matches(';'))
+                let code = md.trim_start_matches("MD0").trim_end_matches(';');
+                if code == "E" && self.ft991.is_none() {
+                    self.ft991 = self.ask("ID;", "ID").ok().map(|r| is_ft991(&r));
+                }
+                // no FT-991 o E é C4FM (voz digital); nos outros, PSK (0.42.2)
+                if code == "E" && self.ft991 == Some(true) { "DV".into() } else { yaesu_mode(code) }
             }
         };
         Ok((hz, mode))
@@ -695,7 +707,7 @@ impl Rig for YaesuOld {
 
 const CIV_PC: u8 = 0xE0;
 
-/// 5 bytes BCD, do menos para o mais significativo.
+/// BCD (5 bytes; 6 a partir de 10 GHz, no IC-905), do menos para o mais significativo.
 pub(crate) fn bcd_to_hz(b: &[u8]) -> u64 {
     let mut hz = 0u64;
     for (i, byte) in b.iter().enumerate() {
@@ -706,8 +718,8 @@ pub(crate) fn bcd_to_hz(b: &[u8]) -> u64 {
     hz
 }
 
-pub(crate) fn hz_to_bcd(mut hz: u64) -> [u8; 5] {
-    let mut out = [0u8; 5];
+pub(crate) fn hz_to_bcd(mut hz: u64) -> Vec<u8> {
+    let mut out = vec![0u8; if hz >= 10_000_000_000 { 6 } else { 5 }];
     for b in out.iter_mut() {
         let lo = (hz % 10) as u8;
         hz /= 10;
@@ -806,7 +818,7 @@ impl Rig for IcomRig {
         if f.len() < 5 {
             return Err(msg!("resposta de frequência curta"));
         }
-        let hz = bcd_to_hz(&f[..5]);
+        let hz = bcd_to_hz(&f[..f.len().min(6)]);
         let m = self.ask(0x04, &[])?;
         let mode = m.first().map(|&c| icom_mode(c)).unwrap_or_default();
         let mut data = false;
@@ -848,7 +860,7 @@ impl Rig for IcomRig {
             return Ok(None);
         }
         match self.ask(0x25, &[0x01]) {
-            Ok(f) if f.len() >= 6 => Ok(Some(bcd_to_hz(&f[1..6])).filter(|&hz| hz > 0)),
+            Ok(f) if f.len() >= 6 => Ok(Some(bcd_to_hz(&f[1..f.len().min(7)])).filter(|&hz| hz > 0)),
             _ => Ok(None),
         }
     }
@@ -860,7 +872,7 @@ impl Rig for IcomRig {
         if f.len() < 6 {
             return Err(msg!("resposta do VFO B curta"));
         }
-        let b = bcd_to_hz(&f[1..6]);
+        let b = bcd_to_hz(&f[1..f.len().min(7)]);
         let split = self.ask(0x0F, &[]).map(|s| s.first().copied() == Some(0x01)).unwrap_or(false);
         Ok(Vfos { a: cur, b, rx_b: false, tx_b: split })
     }
@@ -1093,8 +1105,8 @@ pub(crate) fn cat_text(text: &str, join: bool) -> String {
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false, ft710: None })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false, ft710: None })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false, ft710: None, ft991: None })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false, ft710: None, ft991: None })),
         "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
         "rigctld" => Ok(Box::new(Rigctld::open(format!("{}:{}", cfg.host, cfg.tcp_port))?)),
@@ -2069,6 +2081,11 @@ mod tests {
         assert_eq!(bcd_to_hz(&[0x00, 0x40, 0x07, 0x14, 0x00]), 14_074_000);
         assert_eq!(hz_to_bcd(14_074_000), [0x00, 0x40, 0x07, 0x14, 0x00]);
         assert_eq!(bcd_to_hz(&hz_to_bcd(432_174_500)), 432_174_500);
+        // IC-905: a partir de 10 GHz são 6 bytes
+        assert_eq!(hz_to_bcd(5_760_100_000).len(), 5);
+        assert_eq!(hz_to_bcd(10_368_100_000), [0x00, 0x00, 0x10, 0x68, 0x03, 0x01]);
+        assert_eq!(bcd_to_hz(&hz_to_bcd(10_368_100_000)), 10_368_100_000);
+        assert!(is_ft991("ID0570;") && is_ft991("ID0670;") && !is_ft991("ID0800;"));
     }
 
     #[test]

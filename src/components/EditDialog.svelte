@@ -133,7 +133,7 @@
       start,
       end,
       freq,
-      txPwr: pwr || undefined,
+      txPwr: pwr ?? undefined, // 0 W é 0 W, não vazio (0.42.2)
       submode: withMode({ ...from }, q.mode).submode,
     };
     if (callChanged ? wipe : askMarks && marks === 'wipe') out = clearStatus(out);

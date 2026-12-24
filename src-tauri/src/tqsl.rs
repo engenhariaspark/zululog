@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 const CANDIDATES: &[&str] = &[
     r"C:\Program Files (x86)\TrustedQSL\tqsl.exe",
@@ -269,6 +270,39 @@ fn explain(code: i32) -> String {
     }
 }
 
+/// Quanto esperar o TQSL. Preso (uma pergunta aberta, a rede muda), ele parava todos os envios até reabrir o programa (0.42.2).
+const LIMIT: Duration = Duration::from_secs(30 * 60);
+
+fn run_limited(mut cmd: std::process::Command, limit: Duration) -> Result<std::process::Output, String> {
+    use std::process::Stdio;
+    let abrir = |e: std::io::Error| msg!("não consegui abrir o TQSL: {0}", e);
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(abrir)?;
+    // lidos à parte: com a saída cheia, ele ficaria esperando alguém ler
+    fn drain<R: std::io::Read + Send + 'static>(r: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut v = Vec::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_end(&mut v);
+            }
+            v
+        })
+    }
+    let (o, e) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let end = Instant::now() + limit;
+    let status = loop {
+        if let Some(s) = child.try_wait().map_err(abrir)? {
+            break s;
+        }
+        if Instant::now() >= end {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(msg!("o TQSL não terminou em {0} minutos e foi fechado; os QSOs continuam pendentes", limit.as_secs() / 60));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    Ok(std::process::Output { status, stdout: o.join().unwrap_or_default(), stderr: e.join().unwrap_or_default() })
+}
+
 /// Assina e envia o ADIF pelo TQSL em modo automático.
 #[tauri::command]
 pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result<TqslResult, String> {
@@ -294,7 +328,7 @@ pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000); // sem janela de console
         }
-        let out = cmd.output().map_err(|e| msg!("não consegui abrir o TQSL: {0}", e))?;
+        let out = run_limited(cmd, LIMIT)?;
         let code = out.status.code().unwrap_or(-1);
         let output = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         Ok(TqslResult { code, ok: matches!(code, 0 | 8 | 9), message: explain(code), output })
@@ -306,6 +340,22 @@ pub async fn tqsl_upload(tqsl: String, location: String, adif: String) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tqsl_preso_e_fechado() {
+        let demora = || {
+            let mut c = std::process::Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+            c.args(if cfg!(windows) { vec!["-n", "30", "127.0.0.1"] } else { vec!["30"] });
+            c
+        };
+        let t = Instant::now();
+        assert!(run_limited(demora(), Duration::from_millis(500)).unwrap_err().contains("não terminou"));
+        assert!(t.elapsed() < Duration::from_secs(10));
+        let mut c = std::process::Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+        c.args([if cfg!(windows) { "/C" } else { "-c" }, "echo oi"]);
+        let out = run_limited(c, Duration::from_secs(20)).unwrap();
+        assert!(out.status.success() && String::from_utf8_lossy(&out.stdout).starts_with("oi"));
+    }
 
     #[test]
     fn datas_do_certificado() {

@@ -37,7 +37,8 @@
     <label class="ck"><input type="checkbox" bind:checked={o.search} /> {t('Busca "fizemos QSO?" com o log inteiro')}</label>
     <label class="ck"><input type="checkbox" bind:checked={o.hideTime} /> {t('Esconder a hora')}</label>
   </div>
-  <iframe class="scroll" title={t('Prévia')} srcdoc={preview}></iframe>
+  {#if o.search}<span class="hint">{t('Na prévia a busca fica parada; no arquivo salvo ela funciona.')}</span>{/if}
+  <iframe class="scroll" title={t('Prévia')} sandbox="" srcdoc={preview}></iframe>
   <div class="row">
     <span class="hint grow">{t('Um arquivo só (index.html, {0} KB), sem nada externo. A busca procura só indicativo, data, banda e modo.', sizeKb)}</span>
     <button class="primary" onclick={save} disabled={!count}>{t('Salvar index.html')}</button>

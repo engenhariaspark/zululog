@@ -1,5 +1,6 @@
 /** Contas da entrada do QSO: horas de início/fim e campos extras do ADIF. */
 import { bandOf, toMhz } from './bands';
+import { oneOff } from './similar';
 import { parsePower } from './numbers';
 import type { Station } from './types';
 
@@ -39,6 +40,15 @@ export function endIso(start: string, endDate: string, endTime: string, startTyp
     end = startTyped ? start : now.toISOString().slice(0, 19) + 'Z';
   }
   return end < start ? start : end;
+}
+
+/**
+ * O que foi digitado é outra estação, e não uma correção da mesma? O texto todo trocado de uma vez, ou apagado até sobrar uma letra:
+ * o início do QSO é agora, e não quando a primeira começou a ser digitada (0.42.2).
+ */
+export function otherCall(before: string, now: string): boolean {
+  if (before.length < 2 || !now) return false;
+  return now.length === 1 || (now.slice(0, 2) !== before.slice(0, 2) && !oneOff(before, now));
 }
 
 /** Fim da faixa "submm" do ADIF: acima disso não é rádio. */

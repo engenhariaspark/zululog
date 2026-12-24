@@ -2374,5 +2374,7 @@
  "SWR medido pelo rádio": "SWR medido por la radio",
  "ALC em porcentagem do fundo de escala": "ALC en porcentaje del fondo de escala",
  "Alarme de SWR": "Alarma de SWR",
- "Avisa com som e na tela quando o SWR chega neste valor": "Avisa con sonido y en la pantalla cuando el SWR llega a este valor"
+ "Avisa com som e na tela quando o SWR chega neste valor": "Avisa con sonido y en la pantalla cuando el SWR llega a este valor",
+ "Na prévia a busca fica parada; no arquivo salvo ela funciona.": "En la vista previa la búsqueda no funciona; en el archivo guardado sí.",
+ "o TQSL não terminou em {0} minutos e foi fechado; os QSOs continuam pendentes": "TQSL no terminó en {0} minutos y fue cerrado; los QSOs siguen pendientes"
 }

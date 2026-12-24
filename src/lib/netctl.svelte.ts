@@ -104,7 +104,8 @@ class NetControl {
     this.list.push(c);
     this.save();
     if ((!c.name || !c.qth) && lookup.active) {
-      void lookup.lookup(call).then((d) => {
+      // sem mexer na ficha da tela: a consulta do indicativo digitado continua (0.42.2)
+      void lookup.quiet(call).catch(() => undefined).then((d) => {
         const it = this.list.find((x) => x.id === c.id);
         if (!it || !d) return;
         const f = fillQsoFromLookup({ call, name: it.name, qth: it.qth, grid: it.grid }, d);

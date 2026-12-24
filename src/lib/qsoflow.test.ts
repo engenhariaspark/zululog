@@ -83,7 +83,7 @@ describe('rodada', () => {
 
 describe('trocar campo em lote', () => {
   it('recusa o que não serve', () => {
-    expect(['abc', '-20', '0', '100', '1,5', ''].map((v) => fieldOk('txPwr', v))).toEqual([false, false, false, true, true, true]);
+    expect(['abc', '-20', '0', '100', '1,5', ''].map((v) => fieldOk('txPwr', v))).toEqual([false, false, true, true, true, true]);
     expect([fieldOk('lotwSent', 'S'), fieldOk('lotwSent', 'y'), fieldOk('myGrid', 'XX'), fieldOk('mode', ''), fieldOk('stationCall', 'PR8EP/P')]).toEqual([false, true, false, false, true]);
   });
   it('modo novo tira o submodo; banda nova tira a frequência da outra', () => {

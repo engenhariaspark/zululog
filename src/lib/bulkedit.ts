@@ -1,6 +1,7 @@
 /** Trocar um campo em muitos QSOs (Gerenciador de QSOs): confere o valor antes e aplica. */
 import { bandOf } from './bands';
 import { isGrid } from './geo';
+import { typedPower } from './qsoentry';
 import type { Qso } from './types';
 
 export type FieldId = 'band' | 'mode' | 'rstSent' | 'rstRcvd' | 'comment' | 'stationCall' | 'myGrid' | 'txPwr' | 'qslSent' | 'qslRcvd' | 'lotwSent' | 'eqslSent' | 'QSL_VIA' | 'OPERATOR' | 'CONTEST_ID' | 'MY_RIG' | 'MY_ANTENNA' | 'QRZCOM_QSO_UPLOAD_STATUS' | 'CLUBLOG_QSO_UPLOAD_STATUS';
@@ -15,7 +16,7 @@ export function fieldOk(f: FieldId, v: string): boolean {
   const val = v.trim();
   if (f === 'band' || f === 'mode') return !!val;
   if (!val) return true;
-  if (f === 'txPwr') return Number(val.replace(',', '.')) > 0 && isFinite(Number(val.replace(',', '.')));
+  if (f === 'txPwr') return typedPower(val) !== null;
   if (f === 'myGrid') return isGrid(val);
   if (f === 'stationCall' || f === 'OPERATOR') return /^[A-Z0-9/]{3,}$/i.test(val) && /\d/.test(val);
   return STATUS[f]?.test(val.toUpperCase()) ?? true;
@@ -36,7 +37,7 @@ export function setField(q: Qso, f: FieldId, v: string): Qso {
     if (f in STATUS && val.toUpperCase() !== 'Y') delete extra[f.replace('_STATUS', '_DATE')];
     return { ...q, extra };
   }
-  if (f === 'txPwr') return { ...q, txPwr: val ? Number(val.replace(',', '.')) : undefined };
+  if (f === 'txPwr') return { ...q, txPwr: typedPower(val) ?? undefined };
   if (f === 'stationCall' || f in STATUS) return { ...q, [f]: val.toUpperCase() || undefined };
   if (f === 'mode') return val ? withMode(q, val) : q;
   // frequência de outra banda não fica: o QSO sairia do lugar no próximo programa
