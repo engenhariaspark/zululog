@@ -1,11 +1,11 @@
 {
-  "version": "0.41.0",
-  "notes": "## Novidades da 0.41.0\n\n- **Agenda de expedições**: o botão **Avisar todas as que faltam** liga de uma vez o sino de todas as que valem país novo ou falta confirmar, e **+ Incluir à mão** põe na agenda uma expedição que não está na lista.\n- **Bloco de notas** (Alt+N, ou Utilitários → Bloco de notas): uma janelinha por cima da tela, que se guarda sozinha. Escreve a hora e a frequência com um clique, e os indicativos anotados viram botões para levar ao QSO.\n\n### English\nDXpedition calendar: one button to be warned about all the ones you need, and you can add a DXpedition by hand. New notepad (Alt+N): saves itself, stamps time and frequency, and the callsigns you write become buttons.\n\n### Español\nAgenda de expediciones: un botón para avisar todas las que faltan, y se puede incluir una expedición a mano. Nuevo bloc de notas (Alt+N): se guarda solo, escribe la hora y la frecuencia, y los indicativos anotados se vuelven botones.\n",
-  "pub_date": "2026-12-24T14:05:58Z",
+  "version": "0.42.0",
+  "notes": "## Novidades da 0.42.0\n\n- **Medidores do FT-710** na barra do rádio: S-meter em recepção; potência, SWR e ALC em transmissão, pelo microfone, manipulador ou WSJT-X. O botão **Medidores** mostra e esconde.\n- **Alarme de SWR**: toca e avisa na tela quando o SWR chega no valor escolhido (1,5 a 3,0). Ele só avisa, não corta a transmissão.\n- Os números são aproximados, como os do medidor do rádio.\n\n### English\nFT-710 meters on the radio bar: S-meter on receive; power, SWR and ALC on transmit, with an SWR alarm (it warns, it does not stop the transmission). The Meters button shows and hides them. Readings are approximate.\n\n### Español\nMedidores del FT-710 en la barra de la radio: S-meter en recepción; potencia, SWR y ALC en transmisión, con alarma de SWR (solo avisa, no corta la transmisión). El botón Medidores los muestra y oculta. Los números son aproximados.\n",
+  "pub_date": "2026-12-24T14:23:57Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1h6K05Ec24raHNBMzlhUmVZa0lrU0M1MEhGR2NPSkFvcXdBOHNCdnc1S2FsdHFFS3N0NzhRcHUxSTd0ODZWZk9ZWGMxMHp6RXFuYWhNMjk4SVc3aEFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTIxMTU3CWZpbGU6WnVsdUxvZ18wLjQxLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNDEuMAoyT1pWNTUvc0dpZ1VycUpINWFKdUN4NEdGRFEwTWVMOUhRZ0JvV2YxV0tvaUE5Nkt0elNmU0phWU94RS9PTkIyUm1FNHk4ZGk0dk04aExHRkl3YnVDUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.41.0/ZuluLog_0.41.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1p0WVI3YjVLRmozREZXVjJxQjB1LzFZS2Y1ejlYUWZTcmMwMmFFb0t2eFkvTEx1OXVEaThVZFlGQ2ltcUhHS3krb2MzQ0Q4SFJuZVBrbzJtRFZwcmdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTIyMjM2CWZpbGU6WnVsdUxvZ18wLjQyLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNDIuMAphNWlnQjEzYXR0U2Q1UWdvQlBBRjB6alA2VlFvS3ZkSXQvYit4ME90ZVd0SWx2cHc0REEza1JzWGdBRHI0MEo3OFpQamI1dFJ6cTl4V3kzTWJlekZBdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.42.0/ZuluLog_0.42.0_x64-setup.exe"
     }
   }
 }
