@@ -2376,5 +2376,10 @@
  "Alarme de SWR": "SWR alarm",
  "Avisa com som e na tela quando o SWR chega neste valor": "Warns with sound and on screen when the SWR reaches this value",
  "Na prévia a busca fica parada; no arquivo salvo ela funciona.": "The search does not work in the preview; in the saved file it does.",
- "o TQSL não terminou em {0} minutos e foi fechado; os QSOs continuam pendentes": "TQSL did not finish in {0} minutes and was closed; the QSOs are still pending"
+ "o TQSL não terminou em {0} minutos e foi fechado; os QSOs continuam pendentes": "TQSL did not finish in {0} minutes and was closed; the QSOs are still pending",
+ "Mapas de banda": "Band maps",
+ "Cluster desconectado": "Cluster disconnected",
+ "{0} que faltam": "{0} needed",
+ "O QSO com {0} ainda não foi gravado. Fechar o ZuluLog mesmo assim?": "The QSO with {0} has not been logged yet. Close ZuluLog anyway?",
+ "{0} QSOs ainda não foram gravados: {1}. Fechar o ZuluLog mesmo assim?": "{0} QSOs have not been logged yet: {1}. Close ZuluLog anyway?"
 }

@@ -33,7 +33,7 @@ export const VERSION: string = __APP_VERSION__;
 
 export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
 import { refsExtra } from './spotrefs';
-import { emptyDraft, nextDraft, parkIn, type Draft, type LockField, type Parked } from './qsoentry';
+import { emptyDraft, nextDraft, parkIn, unsavedCalls, type Draft, type LockField, type Parked } from './qsoentry';
 import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
 
@@ -56,11 +56,11 @@ function loadLocks(): Partial<Record<LockField, boolean>> {
   }
 }
 
-export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel' | 'ft8';
+export type View = 'log' | 'mapa' | 'lado' | 'diplomas' | 'qsl' | 'papel' | 'ft8' | 'bandas';
 export type Layout = 'classica' | 'moderna';
 /** Abas de cima da tela clássica (F1–F5) e de baixo (F6–F11 e as do programa). */
 export type TopTab = 'stats' | 'info' | 'awards' | 'my' | 'ext';
-export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'falta' | 'diplomas' | 'qsl' | 'papel';
+export type BottomTab = 'main' | 'recent' | 'cluster' | 'prop' | 'before' | 'tempo' | 'ft8' | 'falta' | 'diplomas' | 'qsl' | 'papel' | 'bandas';
 
 export type SettingsTab = 'estacao' | 'preferencias' | 'radio' | 'rotor' | 'cw' | 'voz' | 'wsjtx' | 'cluster' | 'alertas' | 'programas' | 'clubes' | 'qrz' | 'banco' | 'sobre';
 
@@ -86,10 +86,18 @@ class AppState {
   /** Limpa o QSO digitado, mantendo os campos travados. */
   clearDraft() {
     this.draftStation = null;
+    this.byHand = '';
     // o que for digitado agora é do operador, mesmo que seja o indicativo que o WSJT-X tinha posto (0.36.2)
     this.wsjtxDraft = '';
     Object.assign(this.draft, nextDraft(this.draft, this.locks));
   }
+  /** Indicativo que o operador digitou (ou trouxe da espera); o que veio de spot ou de outro programa não entra (0.43.0). */
+  byHand = $state('');
+  /** QSOs que se perderiam ao fechar agora: o digitado e os da espera. */
+  get unsaved(): string[] {
+    return unsavedCalls(this.draft, this.byHand, this.locks, this.parked);
+  }
+
   /** O que foi preenchido sozinho no QSO sendo digitado (sai ao trocar o indicativo). */
   private autoVals: AutoValues = {};
 
@@ -134,6 +142,7 @@ class AppState {
   }
   private loadDraft(p: Parked) {
     Object.assign(this.draft, $state.snapshot(p.draft));
+    this.byHand = p.draft.call;
     this.autoVals = { ...p.auto };
     this.rstMode = this.draft.mode;
     this.wsjtxDraft = '';

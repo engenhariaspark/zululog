@@ -47,6 +47,8 @@
   import { registro } from './lib/registro.svelte';
   import RegistroDialog from './components/RegistroDialog.svelte';
   import type { View } from './lib/app.svelte';
+  import BandMaps from './components/BandMaps.svelte';
+  import { guardClose } from './lib/closeguard';
 
   const VIEWS: [View, string][] = [
     ['lado', t('Log + Mapa')],
@@ -54,6 +56,7 @@
     ['mapa', t('Mapa')],
     ['diplomas', t('Diplomas')],
     ['qsl', 'QSL Manager'],
+    ['bandas', t('Mapas de banda')],
     ['ft8', t('Alertas FT8')],
   ];
 
@@ -99,6 +102,12 @@
     setTimeout(() => updater.check(), 8000);
     registro.init();
   }
+  // fechar com QSO pela metade pergunta antes (0.43.0)
+  const hasUnsaved = $derived(app.unsaved.length > 0);
+  $effect(() => {
+    if (hasUnsaved) return guardClose(() => app.unsaved);
+  });
+
   const tot = $derived(totals(app.log, app.cty.entities));
 
   /** Ctrl+R vira o rotor para o rumo curto do indicativo; Ctrl+Shift+R para o longo. */
@@ -145,6 +154,7 @@
           {#if app.view === 'mapa' || app.view === 'lado'}<div class="cell"><WorldMap /></div>{/if}
           {#if app.view === 'diplomas'}<div class="cell"><Awards /></div>{/if}
           {#if app.view === 'qsl' || app.view === 'papel'}<div class="cell"><QslManager /></div>{/if}
+          {#if app.view === 'bandas'}<div class="cell"><BandMaps /></div>{/if}
           {#if app.view === 'ft8'}<div class="cell"><DecodePanel /></div>{/if}
         </div>
       </div>

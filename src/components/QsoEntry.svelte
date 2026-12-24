@@ -147,6 +147,7 @@
     const v = el.value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
     const before = app.draft.call;
     app.setCall(v);
+    app.byHand = v;
     timed = v;
     if (v && (!startedAt || otherCall(before, v))) startedAt = new Date();
     if (!v) startedAt = null;
@@ -184,6 +185,7 @@
   }
   function pickAlike(c: string) {
     app.setCall(c);
+    app.byHand = c;
     timed = c;
     startedAt ??= new Date();
     fillFromLog();

@@ -19,6 +19,7 @@
   import WorldMap from './WorldMap.svelte';
   import AzimuthMap from './AzimuthMap.svelte';
   import BandMap from './BandMap.svelte';
+  import BandMaps from './BandMaps.svelte';
   import PropForecast from './PropForecast.svelte';
   import MissingPanel from './MissingPanel.svelte';
   import LogTable from './LogTable.svelte';
@@ -39,6 +40,7 @@
     ['before', t('Já trabalhado (F10)')],
     ['tempo', t('Tempo (F11)')],
     ['ft8', t('Alertas FT8 (F12)')],
+    ['bandas', t('Mapas de banda')],
     ['falta', t('O que falta')],
     ['diplomas', t('Diplomas')],
     ['qsl', 'QSL Manager'],
@@ -207,6 +209,8 @@
           <div class="note">{t('Buscando o tempo…')}</div>
         {/if}
       </div>
+    {:else if app.bottomTab === 'bandas'}
+      <div class="cell"><BandMaps /></div>
     {:else if app.bottomTab === 'ft8'}
       <div class="cell"><DecodePanel /></div>
     {:else if app.bottomTab === 'diplomas'}

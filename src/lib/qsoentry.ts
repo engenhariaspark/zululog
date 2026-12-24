@@ -200,3 +200,13 @@ export function bandConflict(mhz: number | undefined, band: string): string | un
   const b = bandOf(mhz);
   return b && band && b !== band ? b : undefined;
 }
+
+/**
+ * QSOs que se perdem ao fechar o programa: os da espera e o que está na entrada, se foi o operador que digitou.
+ * Spot clicado e indicativo vindo do WSJT-X não contam, a não ser que já tenham comentário ou nota (0.43.0).
+ */
+export function unsavedCalls(d: Pick<Draft, 'call' | 'comment' | 'note'>, byHand: string, locks: Partial<Record<LockField, boolean>>, parked: Parked[]): string[] {
+  const wrote = (!locks.comment && !!d.comment.trim()) || (!locks.note && !!d.note.trim());
+  const typed = d.call.length >= 3 && (d.call === byHand || wrote);
+  return [...new Set([...(typed ? [d.call] : []), ...parked.map((p) => p.draft.call)])];
+}

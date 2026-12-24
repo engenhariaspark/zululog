@@ -7,10 +7,10 @@
   import type { Alert } from '../lib/worked';
   import LotwMark from './LotwMark.svelte';
 
-  /** Régua da banda atual com os spots na frequência e a marca do rádio. */
-  let { spots, alertOf }: { spots: SpotItem[]; alertOf: (s: SpotItem) => Alert | undefined } = $props();
+  /** Régua de uma banda com os spots na frequência e a marca do rádio. Sem `only`, segue a banda do QSO. */
+  let { spots, alertOf, only = '' }: { spots: SpotItem[]; alertOf: (s: SpotItem) => Alert | undefined; only?: string } = $props();
 
-  const band = $derived(BANDS.find((b) => b.band === app.draft.band) ?? BANDS[7]);
+  const band = $derived(BANDS.find((b) => b.band === (only || app.draft.band)) ?? BANDS[7]);
   const loK = $derived(band.lo * 1000);
   const hiK = $derived(band.hi * 1000);
   /** altura total da régua: ~1100 px em qualquer banda */
@@ -48,11 +48,11 @@
   let box = $state<HTMLDivElement>();
   let lastScrolled = '';
   $effect(() => {
-    // centraliza no rádio quando muda de banda ou na primeira vez
+    // centraliza no rádio quando muda de banda ou na primeira vez; lado a lado, as outras começam do início (CW)
     const key = band.band;
     if (!box || key === lastScrolled) return;
     lastScrolled = key;
-    const target = rigK >= loK && rigK <= hiK ? y(rigK) : y(band.dial * 1000);
+    const target = rigK >= loK && rigK <= hiK ? y(rigK) : only ? 0 : y(band.dial * 1000);
     box.scrollTop = Math.max(0, target - box.clientHeight / 2);
   });
 </script>
