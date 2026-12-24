@@ -421,8 +421,13 @@ export interface EqslReply {
   text: string;
 }
 
+/** A caixa de entrada não tem cartão novo desde a data pedida: "You have no log entries". Não é erro. */
+export const eqslEmpty = (html: string): boolean => /\bno\s+(log\s+entries|records|QSLs|eQSLs)\b/i.test(eqslReply(html).text);
+
 export function eqslReply(html: string): EqslReply {
   const text = html
+    // o programa e o título da página não são resposta: apareciam no lugar dela (0.39.1)
+    .replace(/<(script|style|title)\b[\s\S]*?(<\/\1\s*>|$)/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
@@ -497,6 +502,7 @@ export function eqslErrorPt(error: string): string {
   else if ((m = /No match on eQSL_User\/eQSL_Pswd for date (\d{4})(\d\d)(\d\d)\s+(\S+)/i.exec(error)))
     pt = t('o eQSL não achou conta com esse usuário e senha para {0} UTC. Confira usuário e senha; se estiverem certos, o QTH cadastrado no eQSL (My Profile) não cobre essa data.', `${m[3]}/${m[2]}/${m[1]} ${m[4]}`);
   else if (/No match on eQSL_User\/eQSL_Pswd/i.test(error)) pt = t('usuário ou senha do eQSL não conferem.');
+  else if (/No such (Callsign|User ?name)/i.test(error)) pt = t('usuário ou senha do eQSL não conferem.');
   else if (/Multiple accounts match/i.test(error))
     pt = t('você tem mais de um QTH no eQSL para essa data: preencha o Apelido do QTH com o QTH Nickname certo.');
   else if (/Missing eQSL_(User|Pswd)/i.test(error)) pt = t('faltou o usuário ou a senha do eQSL.');

@@ -16,7 +16,7 @@ import {
   eqslDownloadLink,
   eqslErrorPt,
   eqslReply,
-  eqslResult,
+  eqslEmpty,
   eqslSettle,
   eqslWhen,
   type Confirmation,
@@ -1020,12 +1020,13 @@ class QslSync {
       const page = await http(`https://www.eqsl.cc/qslcard/DownloadInBox.cfm?${q}`);
       const link = eqslDownloadLink(page);
       if (!link) {
-        const r = eqslResult(page);
-        if (/no records|no QSLs/i.test(page)) {
+        if (eqslEmpty(page)) {
           this.say(t('eQSL: nenhuma confirmação nova.'), 'ok');
           return;
         }
-        throw new Error(r.error ? eqslErrorPt(r.error) : t('o eQSL não mandou o arquivo'));
+        const r = eqslReply(page);
+        const why = r.error ?? r.text.slice(0, 300);
+        throw new Error(why ? eqslErrorPt(why) : t('o eQSL não mandou o arquivo'));
       }
       const text = await http(link);
       // uma página de erro também vem com "200 OK"; e cada cartão termina em <EOR>
