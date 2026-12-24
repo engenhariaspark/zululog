@@ -37,6 +37,7 @@ export const HELP_ES: Record<string, HelpText> = {
 <tr><td>${k('Ctrl')}+${k('R')}</td><td>gira el rotor hacia el rumbo corto del indicativo</td></tr>
 <tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>rumbo largo</td></tr>
 <tr><td>${k('Ctrl')}+${k('F1')}…${k('F8')}</td><td>memorias de CW (Esc detiene; Ctrl+PgUp/PgDn cambia la velocidad)</td></tr>
+<tr><td>${k('Alt')}+${k('N')}</td><td>abre o cierra el bloc de notas</td></tr>
 <tr><td>${k('Alt')}+${k('H')}</td><td>esta ayuda</td></tr></table>`,
   },
   qso: {
@@ -153,10 +154,16 @@ export const HELP_ES: Record<string, HelpText> = {
 <p><b>Super Cluster:</b> en la misma pantalla marque otras fuentes (por ejemplo la <b>RBN</b>) para conectarlas a la vez. El mismo spot de dos fuentes queda en uno solo, y la fuente aparece en una etiqueta. Como la RBN envía muchos spots, deje marcado <i>guardar solo los spots que interesan</i>.</p>
 <p><b>Alertas:</b> en <b>Configuración → Alertas</b> están las reglas (país nuevo, banda/modo nuevo, indicativos vigilados con * y ?, palabras en el comentario del spot, bandas y modos). Para recibir aviso de toda actividad IOTA o POTA, cree una regla con las palabras <code>IOTA, POTA</code> y, en Vale, <b>Cualquiera</b>: cuenta la palabra entera, la coma separa y el * completa (<code>SA-*</code>). Para saber solo de lo que <b>falta</b>, use la regla <b>Referencia nueva</b> (viene apagada): lee la referencia IOTA, POTA, SOTA o WWFF del comentario y avisa si no está en su log. En el cluster, la referencia nueva aparece con fondo verde, y la trabajada sin confirmar, solo con el contorno. Al hacer clic en el spot, la referencia va al campo <b>Ref.</b> del QSO, al lado del grid, y así ZuluLog sabe que fue trabajada. Cuando un spot coincide, suena un pitido, ZuluLog parpadea en la barra de tareas y el spot entra en la lista 🔔 del panel del cluster. Cada regla puede enviar también a Telegram (token del bot e id del chat; hay un botón de prueba). En el <b>horario de silencio</b> las alertas no suenan, no parpadean y no van a Telegram: quedan solo en la lista.</p>`,
   },
+  notas: {
+    title: 'Bloc de notas',
+    body: `<p><b>Utilidades → Bloc de notas</b> (${k('Alt')}+${k('N')}) abre una ventanita sobre la pantalla, sin bloquear el resto: anote pedazos de indicativos, frecuencias y citas. El texto se guarda solo. Arrástrela por el título; ${k('Esc')} la cierra.</p>
+<p><b>+ Hora y frecuencia</b> escribe la hora UTC, la frecuencia y el modo de ahora. Los indicativos que anote se vuelven botones debajo del texto: haga clic para llevarlos al QSO.</p>`,
+  },
   agenda: {
     title: 'Agenda de expediciones',
     body: `<p><b>Utilidades → Agenda de expediciones</b> muestra quién está de expedición ahora y quién va a llegar, con las fechas, el indicativo, la vía de QSL y lo que cada una <b>vale para su log</b>: país nuevo o país que falta confirmar.</p>
-<p>Haga clic en la <b>campana</b> para que ZuluLog avise, con sonido, cuando aparezca en el cluster. Si Telegram está configurado en las alertas, el aviso va también allí. Después de trabajar la estación en una banda y un tipo de modo, no avisa más ahí. El cluster tiene que estar conectado.</p>
+<p>Haga clic en la <b>campana</b> para que ZuluLog avise, con sonido, cuando aparezca en el cluster. Si Telegram está configurado en las alertas, el aviso va también allí. Después de trabajar la estación en una banda y un tipo de modo, no avisa más ahí. El cluster tiene que estar conectado. <b>Avisar todas las que faltan</b> enciende la campana de todas las que valen país nuevo o falta confirmar, de una vez. Las que entren después en la lista no se encienden solas.</p>
+<p><b>+ Incluir a mano</b> pone en la agenda una expedición que no está en la lista, ya con la campana encendida.</p>
 <p>Si ya está en el cluster, la frecuencia aparece al lado del indicativo: haga clic para sintonizar. Cuando la lista solo trae el prefijo (VK9, por ejemplo), la campana queda apagada hasta que se anuncie el indicativo.</p>
 <p>La lista es <b>Announced DX Operations</b>, de Bill Feidt, NG3K (ng3k.com). ZuluLog la baja cuando usted abre la ventana, como máximo cada 12 horas.</p>`,
   },

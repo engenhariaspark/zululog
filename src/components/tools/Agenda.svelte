@@ -43,6 +43,25 @@
   const news = $derived(all.filter((r) => r.need === 'new'));
   const newCount = $derived(new Set(news.map((r) => r.name)).size);
 
+  /** As que valem para o DXCC e ainda estão sem aviso. */
+  const quiet = $derived(all.filter((r) => r.need && agenda.canWatch(r.e) && !agenda.watched(r.e)).map((r) => r.e));
+  let form = $state(false);
+  let nw = $state({ call: '', from: '', to: '' });
+  let bad = $state('');
+  const where = $derived(nw.call.trim().length > 1 ? app.lookup(nw.call.trim().toUpperCase())?.name : '');
+  function toggleForm() {
+    form = !form;
+    bad = '';
+    if (form && !nw.from) nw.from = today;
+  }
+  function include(e: SubmitEvent) {
+    e.preventDefault();
+    bad = agenda.add(nw.call, nw.from, nw.to);
+    if (bad) return;
+    nw = { call: '', from: today, to: '' };
+    form = false;
+  }
+
   const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(LOCALE, { day: '2-digit', month: 'short', timeZone: 'UTC' }).replace('.', '').replace(' de ', ' ');
   const status = (r: (typeof rows)[number]) =>
     r.when === 'now' ? t('No ar até {0}', day(r.e.to)) : ((n) => (n === 1 ? t('Começa amanhã') : t('Em {0} dias', n)))(daysTo(r.e.from, today));
@@ -59,9 +78,20 @@
   <div class="top">
     <div class="tot"><b>{newCount}</b><span>{t('países novos para você na agenda')}</span></div>
     <label class="chk"><input type="checkbox" bind:checked={only} /> {t('Só o que falta no meu DXCC')}</label>
+    <button class="small" onclick={() => agenda.watchAll(quiet)} disabled={!quiet.length} title={t('Liga o sino de todas as que valem país novo ou falta confirmar')}>🔔 {t('Avisar todas as que faltam')}{quiet.length ? ` (${quiet.length})` : ''}</button>
+    <button class="small" onclick={toggleForm} aria-expanded={form}>{t('+ Incluir à mão')}</button>
     <button class="small" onclick={() => agenda.refresh(true)} disabled={agenda.busy}>{agenda.busy ? t('Baixando…') : t('Atualizar')}</button>
     {#if agenda.at}<span class="dim">{t('Baixada em {0}', new Date(agenda.at).toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</span>{/if}
   </div>
+  {#if form}
+    <form class="add" onsubmit={include}>
+      <label>{t('Indicativo')}<!-- svelte-ignore a11y_autofocus --><input class="mono up" bind:value={nw.call} placeholder="A33AA" maxlength="15" autofocus /></label>
+      <label>{t('Começa em')}<input type="date" bind:value={nw.from} /></label>
+      <label>{t('Termina em')}<input type="date" bind:value={nw.to} min={nw.from} /></label>
+      <button class="primary small" type="submit">{t('Incluir')}</button>
+      {#if bad}<span class="err">{bad}</span>{:else if where}<span class="dim">{where}</span>{/if}
+    </form>
+  {/if}
   {#if agenda.error}<p class="err">{agenda.error}</p>{/if}
   <div class="scroll">
     <table>
@@ -91,7 +121,7 @@
               {#if r.spot}{@const s = r.spot}<button class="air mono" onclick={() => app.takeSpot(s)} title={t('No cluster agora: clique para sintonizar')}>● {(s.freqKhz / 1000).toFixed(3)} {s.mode}</button>{/if}
             </td>
             <td class="q">{r.e.qsl}</td>
-            <td class="info" title={r.e.info}>{r.e.info}</td>
+            <td class="info" title={r.e.info}>{#if r.e.mine}{t('Incluída por você')} <button class="ghost link" onclick={() => agenda.remove(r.e)}>{t('Remover')}</button>{:else}{r.e.info}{/if}</td>
           </tr>
         {:else}
           <tr><td colspan="8" class="empty">{agenda.busy ? t('Baixando…') : only && all.length ? t('Nenhuma expedição da agenda falta no seu DXCC.') : t('Nada na agenda. Clique em Atualizar.')}</td></tr>
@@ -142,6 +172,22 @@
   }
   .chk input {
     width: auto;
+  }
+  .add {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .add input {
+    width: 150px;
+  }
+  .add .err,
+  .add .dim {
+    align-self: center;
+  }
+  .up {
+    text-transform: uppercase;
   }
   .small {
     padding: 4px 12px;

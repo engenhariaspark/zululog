@@ -1,9 +1,10 @@
 /** Menu Utilitários: qual ferramenta está aberta e atalhos para as que já são abas. */
 import { app } from './app.svelte';
+import { notes } from './notes.svelte';
 import { isTauri } from './store';
 
 export type ToolId = 'qsomgr' | 'check' | 'stats' | 'falta' | 'lazylog' | 'logprint' | 'awardrep' | 'net' | 'psk' | 'web' | 'cw' | 'mem' | 'agenda' | 'farois' | 'clock' | 'manut' | 'help' | 'about';
-export type MenuId = ToolId | 'qsl' | 'awards' | 'labels' | 'card' | 'qslprint' | 'kml';
+export type MenuId = ToolId | 'qsl' | 'awards' | 'labels' | 'card' | 'qslprint' | 'kml' | 'notas';
 
 class Tools {
   open = $state<ToolId | null>(null);
@@ -14,6 +15,8 @@ class Tools {
     switch (id) {
       case 'kml':
         return void import('./app.svelte').then(({ app }) => app.exportKml());
+      case 'notas':
+        return void (notes.open = true);
       case 'qsl':
         return this.showQsl('resumo');
       case 'labels':

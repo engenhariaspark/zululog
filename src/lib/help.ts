@@ -50,6 +50,7 @@ export const HELP_PT: HelpTopic[] = [
 <tr><td>${k('Ctrl')}+${k('R')}</td><td>vira o rotor para o rumo curto do indicativo</td></tr>
 <tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>rumo longo</td></tr>
 <tr><td>${k('Ctrl')}+${k('F1')}…${k('F8')}</td><td>memórias do CW (Esc para; Ctrl+PgUp/PgDn velocidade)</td></tr>
+<tr><td>${k('Alt')}+${k('N')}</td><td>abre ou fecha o bloco de notas</td></tr>
 <tr><td>${k('Alt')}+${k('H')}</td><td>esta ajuda</td></tr></table>`,
   },
   // ---------- QSO
@@ -197,11 +198,19 @@ export const HELP_PT: HelpTopic[] = [
 <p><b>Alertas:</b> em <b>Configurações → Alertas</b> ficam as regras (país novo, banda/modo novo, indicativos vigiados com * e ?, palavras no comentário do spot, bandas e modos). Para ser avisado de toda atividade IOTA ou POTA, crie uma regra com as palavras <code>IOTA, POTA</code> e, em Vale, <b>Qualquer</b>: vale a palavra inteira, a vírgula separa e o * completa (<code>SA-*</code>). Para saber só do que <b>falta</b>, use a regra <b>Referência nova</b> (vem desligada): ela lê a referência IOTA, POTA, SOTA ou WWFF do comentário e avisa se ela não está no seu log. No cluster, a referência nova aparece em fundo verde, e a trabalhada sem confirmação, só com o contorno. Clicar no spot põe a referência no campo <b>Ref.</b> do QSO, ao lado do grid, e é por ele que o ZuluLog sabe que ela foi trabalhada. Quando um spot bate, toca um bipe, o ZuluLog pisca na barra de tarefas e o spot entra na lista 🔔 do painel do cluster. Cada regra pode mandar também para o Telegram (token do bot e id do chat; há um botão de teste). No <b>horário de silêncio</b> os alertas não tocam, não piscam e não vão ao Telegram: ficam só na lista.</p>`,
   },
   {
+    id: 'notas',
+    group: 'Rádio e programas',
+    title: 'Bloco de notas',
+    body: `<p><b>Utilitários → Bloco de notas</b> (${k('Alt')}+${k('N')}) abre uma janelinha por cima da tela, sem travar o resto: anote pedaços de indicativo, frequências e combinados. O texto se guarda sozinho. Arraste pelo título para mudar de lugar; ${k('Esc')} fecha.</p>
+<p><b>+ Hora e frequência</b> escreve a hora UTC, a frequência e o modo de agora. Os indicativos que você anotar viram botões embaixo do texto: clique para levar ao QSO.</p>`,
+  },
+  {
     id: 'agenda',
     group: 'Rádio e programas',
     title: 'Agenda de expedições',
     body: `<p><b>Utilitários → Agenda de expedições</b> mostra quem está em expedição agora e quem vai chegar, com as datas, o indicativo, a via de QSL e o que cada uma <b>vale para o seu log</b>: país novo ou país que falta confirmar.</p>
-<p>Clique no <b>sino</b> para o ZuluLog avisar, com som, quando ela aparecer no cluster. Se o Telegram estiver configurado nos alertas, o aviso vai para lá também. Depois de trabalhar a estação numa banda e num tipo de modo, ela não avisa mais ali. O cluster precisa estar ligado.</p>
+<p>Clique no <b>sino</b> para o ZuluLog avisar, com som, quando ela aparecer no cluster. Se o Telegram estiver configurado nos alertas, o aviso vai para lá também. Depois de trabalhar a estação numa banda e num tipo de modo, ela não avisa mais ali. O cluster precisa estar ligado. <b>Avisar todas as que faltam</b> liga o sino de todas as que valem país novo ou falta confirmar, de uma vez. As que entrarem na lista depois não são ligadas sozinhas.</p>
+<p><b>+ Incluir à mão</b> põe na agenda uma expedição que não está na lista, já com o sino ligado.</p>
 <p>Se ela já estiver no cluster, a frequência aparece ao lado do indicativo: clique para sintonizar. Quando a lista só traz o prefixo (VK9, por exemplo), o sino fica apagado até o indicativo ser anunciado.</p>
 <p>A lista é a <b>Announced DX Operations</b>, de Bill Feidt, NG3K (ng3k.com). O ZuluLog a baixa quando você abre a janela, no máximo a cada 12 horas.</p>`,
   },

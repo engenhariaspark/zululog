@@ -23,6 +23,8 @@
   import LogTable from './components/LogTable.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import EditDialog from './components/EditDialog.svelte';
+  import Notepad from './components/Notepad.svelte';
+  import { notes } from './lib/notes.svelte';
   import ToolHost from './components/ToolHost.svelte';
   import { tools } from './lib/tools.svelte';
   import AskDialog from './components/AskDialog.svelte';
@@ -101,6 +103,11 @@
     if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'h') {
       e.preventDefault();
       tools.run('help');
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      notes.open = !notes.open;
       return;
     }
     if (!e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'r' || !rotor.cfg.enabled) return;
@@ -192,6 +199,7 @@
 {#if app.wizardOpen}<SetupWizard />{/if}
 {#if registro.asking && !app.wizardOpen}<RegistroDialog />{/if}
 <ToolHost />
+<Notepad />
 <ConfReport />
 {#if app.editing}<EditDialog qso={app.editing} />{/if}
 <AskDialog />

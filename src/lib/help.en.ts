@@ -37,6 +37,7 @@ export const HELP_EN: Record<string, HelpText> = {
 <tr><td>${k('Ctrl')}+${k('R')}</td><td>turns the rotator to the callsign's short path</td></tr>
 <tr><td>${k('Ctrl')}+${k('Shift')}+${k('R')}</td><td>long path</td></tr>
 <tr><td>${k('Ctrl')}+${k('F1')}…${k('F8')}</td><td>CW memories (Esc stops; Ctrl+PgUp/PgDn changes the speed)</td></tr>
+<tr><td>${k('Alt')}+${k('N')}</td><td>opens or closes the notepad</td></tr>
 <tr><td>${k('Alt')}+${k('H')}</td><td>this help</td></tr></table>`,
   },
   qso: {
@@ -153,10 +154,16 @@ export const HELP_EN: Record<string, HelpText> = {
 <p><b>Super Cluster:</b> on the same screen, check other sources (for example the <b>RBN</b>) to connect as well. The same spot from two sources becomes one, and the source appears on a tag. Since the RBN sends many spots, leave the option to <i>keep only spots that matter</i> checked.</p>
 <p><b>Alerts:</b> the rules are in <b>Settings → Alerts</b> (new country, new band/mode, watched callsigns with * and ?, words in the spot comment, bands and modes). To be told about all IOTA or POTA activity, create a rule with the words <code>IOTA, POTA</code> and, under Worth, <b>Any</b>: whole words count, commas separate and * completes (<code>SA-*</code>). To hear only about what you <b>need</b>, use the <b>New reference</b> rule (it comes switched off): it reads the IOTA, POTA, SOTA or WWFF reference in the comment and alerts if it is not in your log. In the cluster, a new reference has a green background, and one worked but not confirmed has only the outline. Clicking the spot puts the reference in the QSO's <b>Ref.</b> field, next to the grid, and that is how ZuluLog knows it was worked. When a spot matches, it beeps, ZuluLog flashes on the taskbar and the spot goes into the 🔔 list in the cluster panel. Each rule can also send to Telegram (bot token and chat id; there is a test button). During <b>quiet hours</b> alerts do not sound, do not flash and do not go to Telegram: they only go into the list.</p>`,
   },
+  notas: {
+    title: 'Notepad',
+    body: `<p><b>Utilities → Notepad</b> (${k('Alt')}+${k('N')}) opens a small window over the screen without blocking the rest: write down bits of callsigns, frequencies and skeds. The text saves itself. Drag it by the title; ${k('Esc')} closes it.</p>
+<p><b>+ Time and frequency</b> writes the current UTC time, frequency and mode. The callsigns you write become buttons below the text: click to take one to the QSO.</p>`,
+  },
   agenda: {
     title: 'DXpedition calendar',
     body: `<p><b>Utilities → DXpedition calendar</b> shows who is on a DXpedition now and who is coming, with dates, callsign, QSL route and what each one <b>is worth to your log</b>: a new country or a country still to be confirmed.</p>
-<p>Click the <b>bell</b> and ZuluLog warns you, with sound, when it shows up on the cluster. If Telegram is set up in the alerts, the warning goes there too. Once you have worked the station on a band and type of mode, it stops warning there. The cluster must be connected.</p>
+<p>Click the <b>bell</b> and ZuluLog warns you, with sound, when it shows up on the cluster. If Telegram is set up in the alerts, the warning goes there too. Once you have worked the station on a band and type of mode, it stops warning there. The cluster must be connected. <b>Warn me about all I need</b> turns on the bell of all those worth a new country or a confirmation, at once. The ones added to the list later are not turned on by themselves.</p>
+<p><b>+ Add by hand</b> puts a DXpedition that is not in the list on the calendar, with the bell already on.</p>
 <p>If it is already on the cluster, the frequency shows next to the callsign: click to tune. When the list only gives the prefix (VK9, for example), the bell stays off until the callsign is announced.</p>
 <p>The list is <b>Announced DX Operations</b>, by Bill Feidt, NG3K (ng3k.com). ZuluLog downloads it when you open the window, at most every 12 hours.</p>`,
   },

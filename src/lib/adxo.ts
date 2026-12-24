@@ -19,6 +19,8 @@ export interface Expedition {
   qsl: string;
   info: string;
   link: string;
+  /** incluída pelo operador, fora da lista baixada */
+  mine?: boolean;
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -82,7 +84,7 @@ export function parseAdxo(xml: string): Expedition[] {
 }
 
 /** Indicativo inteiro (termina em letra depois do número: C5H), e não só um prefixo (VK9, 3A) nem "100W". */
-const isCall = (s: string) => s.split('/').some((p) => /^(?!\d+[A-Z]+$)[A-Z0-9]*\d[A-Z]{1,5}$/.test(p));
+export const isCall = (s: string) => s.split('/').some((p) => /^(?!\d+[A-Z]+$)[A-Z0-9]*\d[A-Z]{1,5}$/.test(p));
 const CALL = '(?:[A-Z0-9]{1,8}/)?[A-Z0-9]{3,8}(?:/[A-Z0-9]{1,8})?(?![A-Za-z0-9/])';
 const LIST = new RegExp(`\\b(?:as|using)\\s+(${CALL}(?:(?:,\\s*|\\s+and\\s+|\\s+)${CALL})*)(?=(\\s+as\\b)?)`, 'g');
 
