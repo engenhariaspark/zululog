@@ -34,6 +34,9 @@ pub(crate) struct Shared {
     pub panel: AtomicBool,
     /// Uma barra nova entrou na tela e está vazia: manda tudo de novo, mesmo sem mudança.
     pub panel_again: AtomicBool,
+    /// Os medidores estão na tela.
+    pub meters: AtomicBool,
+    pub meters_again: AtomicBool,
 }
 
 impl Shared {

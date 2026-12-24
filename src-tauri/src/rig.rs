@@ -12,7 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use crate::panel::{knob, Knob, Panel, FT710};
+use crate::panel::{knob, Knob, Meters, Panel, FT710};
 use crate::rigshare::{run_server, Net, Shared};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -183,6 +183,10 @@ trait Rig: Send {
         Some(false)
     }
     fn panel_get(&mut self, _k: &Knob) -> Result<i32, String> {
+        Err(msg!("o painel do rádio só funciona com o FT-710"))
+    }
+    /// Pergunta de um medidor (ver METERS em panel.rs).
+    fn meter_get(&mut self, _cmd: &str) -> Result<String, String> {
         Err(msg!("o painel do rádio só funciona com o FT-710"))
     }
     /// Muda um ajuste e devolve o que o rádio confirmou.
@@ -537,6 +541,14 @@ impl Rig for AsciiRig {
     fn panel_get(&mut self, k: &Knob) -> Result<i32, String> {
         let r = self.ask(&format!("{};", k.read), k.read)?;
         k.parse(&r)
+    }
+
+    fn meter_get(&mut self, cmd: &str) -> Result<String, String> {
+        // só no FT-710: na Kenwood o "TX;" não é uma pergunta, é transmitir
+        if self.panel_ok() != Some(true) || !crate::panel::METERS.iter().any(|m| m.1 == cmd) {
+            return Err(msg!("o painel do rádio só funciona com o FT-710"));
+        }
+        self.ask(&format!("{cmd};"), cmd)
     }
 
     fn panel_set(&mut self, k: &Knob, v: i32) -> Result<i32, String> {
@@ -1505,6 +1517,7 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
         let mut vfo_fails = 0;
         let mut later: VecDeque<Cmd> = VecDeque::new();
         let mut panel = Panel::default();
+        let mut meters = Meters::default();
         // com PTT por soltar, não espera o intervalo inteiro
         let pause = |d: &PttDesk| Duration::from_millis(if d.pending.is_empty() { cfg.poll_ms.clamp(200, 5000) } else { 200 });
         while !stop.load(Ordering::Relaxed) {
@@ -1606,7 +1619,7 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                                 vfo_fails = 0;
                                 emit(v.into_state(mode), false);
                                 panel_turn(ev, &mut rig, &desk, &sh, &mut panel);
-                                wait_cmd(&rx, &mut later, &stop, pause(&desk));
+                                wait_metering(ev, &mut rig, &desk, &sh, &mut meters, (&rx, &mut later, &stop), pause(&desk));
                                 continue;
                             }
                             Err(_) => {
@@ -1626,6 +1639,8 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                     // Sem leitura do VFO B: o B só aparece quando o split diz onde transmite.
                     emit(Vfos { a: hz, b: tx_hz, rx_b: false, tx_b: tx_hz > 0 }.into_state(mode), false);
                     panel_turn(ev, &mut rig, &desk, &sh, &mut panel);
+                    wait_metering(ev, &mut rig, &desk, &sh, &mut meters, (&rx, &mut later, &stop), pause(&desk));
+                    continue;
                 }
                 Err(e) => {
                     fails += 1;
@@ -1670,6 +1685,39 @@ fn panel_turn(ev: Events, rig: &mut Box<dyn Rig>, desk: &PttDesk, sh: &Shared, p
     if let Some(v) = panel.step(on, &mut |k| rig.panel_get(k), &mut || ok) {
         ev("rig-panel", json!(v));
     }
+}
+
+/// De quanto em quanto tempo os medidores são lidos.
+const METER_EVERY: Duration = Duration::from_millis(250);
+
+/// A espera entre duas leituras do rádio, lendo os medidores se eles estiverem na tela, também em transmissão.
+/// Um comando que chega (o PTT do WSJT-X) espera no máximo uma pergunta, uns 20 ms.
+fn wait_metering(ev: Events, rig: &mut Box<dyn Rig>, desk: &PttDesk, sh: &Shared, meters: &mut Meters, (rx, later, stop): (&Receiver<Cmd>, &mut VecDeque<Cmd>, &AtomicBool), d: Duration) {
+    let end = Instant::now() + d;
+    let have = |later: &mut VecDeque<Cmd>| {
+        if later.is_empty() {
+            later.extend(rx.try_recv().ok());
+        }
+        !later.is_empty() || stop.load(Ordering::Relaxed)
+    };
+    // com PTT por soltar, a vez é dele
+    while sh.meters.load(Ordering::Relaxed) && desk.pending.is_empty() && !have(later) {
+        if sh.meters_again.swap(false, Ordering::Relaxed) {
+            meters.resend();
+        }
+        if rig.panel_ok() != Some(true) {
+            break;
+        }
+        if let Some(v) = meters.step(Instant::now(), &mut |c| rig.meter_get(c), &mut || have(later)) {
+            ev("rig-meter", json!(v));
+        }
+        let left = end.saturating_duration_since(Instant::now());
+        wait_cmd(rx, later, stop, left.min(METER_EVERY));
+        if left <= METER_EVERY {
+            return;
+        }
+    }
+    wait_cmd(rx, later, stop, end.saturating_duration_since(Instant::now()));
 }
 
 /// Espera a hora da próxima leitura, mas acorda assim que chega um comando: o PTT do WSJT-X e o clique
@@ -1836,10 +1884,12 @@ pub async fn rig_panel_set(mgr: State<'_, RigManager>, knob: String, value: i32)
 
 /// O painel entrou na tela ou saiu dela.
 #[tauri::command]
-pub fn rig_panel_watch(mgr: State<'_, RigManager>, on: bool) {
+pub fn rig_panel_watch(mgr: State<'_, RigManager>, on: bool, meters: bool) {
     if let Some(r) = mgr.0.lock().unwrap().as_ref() {
         r.shared.panel_again.store(on, Ordering::Relaxed);
         r.shared.panel.store(on, Ordering::Relaxed);
+        r.shared.meters_again.store(on && meters, Ordering::Relaxed);
+        r.shared.meters.store(on && meters, Ordering::Relaxed);
     }
 }
 
@@ -2396,7 +2446,7 @@ mod tests {
         let port = s.name().unwrap();
         m.set_timeout(Duration::from_millis(50)).unwrap();
         let log = Arc::new(Mutex::new(Vec::new()));
-        let st: std::collections::HashMap<String, String> = [("FA", "014200000"), ("FB", "007100000"), ("FT", "0"), ("MD0", "2"), ("TX", "0"), ("PC", "050"), ("SH0", "013"), ("NB0", "0"), ("NR0", "0"), ("RL0", "05"), ("BC0", "0"), ("RA0", "0"), ("PA0", "1"), ("GT0", "6"), ("AC", "000")]
+        let st: std::collections::HashMap<String, String> = [("FA", "014200000"), ("FB", "007100000"), ("FT", "0"), ("MD0", "2"), ("TX", "0"), ("PC", "050"), ("SH0", "013"), ("NB0", "0"), ("NR0", "0"), ("RL0", "05"), ("BC0", "0"), ("RA0", "0"), ("PA0", "1"), ("GT0", "6"), ("AC", "000"), ("SM0", "130"), ("RM5", "147000"), ("RM6", "052000"), ("RM4", "030000")]
             .map(|(k, v)| (k.to_string(), v.to_string())).into();
         let st = Arc::new(Mutex::new(st));
         let (l2, s2) = (log.clone(), st.clone());
@@ -2513,5 +2563,52 @@ mod tests {
         go(&r, Cmd::Panel("tuner".into(), 1)).unwrap();
         end(r);
         assert_eq!(*log.lock().unwrap(), ["PC025", "TX1", "TX0", "AC001"]);
+    }
+
+    /// Medidores no laço: S em RX, potência/SWR/ALC em TX, e o PTT não espera por eles.
+    #[cfg(unix)]
+    #[test]
+    fn medidores_no_laco() {
+        for id in ["ID0800;", "ID0761;"] {
+            let (mut cfg, log, st) = ft710(id);
+            cfg.poll_ms = 1000;
+            let (stop, live, sh) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), Arc::new(Shared::default()));
+            let (tx, rx) = mpsc::channel();
+            let ev: Arc<Mutex<Vec<Value>>> = Default::default();
+            let (e2, s2, l2, h2) = (ev.clone(), stop.clone(), live.clone(), sh.clone());
+            let join = std::thread::spawn(move || run_loop(&move |n: &str, v: Value| if n == "rig-meter" { e2.lock().unwrap().push(v) }, cfg, s2, l2, rx, h2));
+            let r = Running { stop, live, tx, join: Some(join), server: None, shared: sh.clone() };
+            wait_live(&r);
+            std::thread::sleep(Duration::from_millis(600));
+            assert!(ev.lock().unwrap().is_empty(), "desligados, nada é lido");
+            sh.meters.store(true, Ordering::Relaxed);
+            std::thread::sleep(Duration::from_millis(1600));
+            let last = || ev.lock().unwrap().last().cloned();
+            if id != "ID0800;" {
+                assert_eq!(last(), None, "outro rádio");
+                end(r);
+                assert!(log.lock().unwrap().is_empty());
+                continue;
+            }
+            assert_eq!(last().unwrap(), json!({ "tx": false, "s": 130, "po": null, "swr": null, "alc": null }));
+            // o ponteiro anda várias vezes entre duas leituras da frequência
+            for v in ["050", "060", "070"] {
+                st.lock().unwrap().insert("SM0".into(), v.into());
+                std::thread::sleep(Duration::from_millis(400));
+                assert_eq!(last().unwrap()["s"], json!(v.parse::<i32>().unwrap()));
+            }
+            let t = Instant::now();
+            go(&r, by(1, true)).unwrap();
+            assert!(t.elapsed() < Duration::from_millis(300), "{:?}", t.elapsed());
+            std::thread::sleep(Duration::from_millis(700));
+            assert_eq!(last().unwrap(), json!({ "tx": true, "s": null, "po": 147, "swr": 52, "alc": 30 }));
+            let t = Instant::now();
+            go(&r, by(1, false)).unwrap();
+            assert!(t.elapsed() < Duration::from_millis(300), "{:?}", t.elapsed());
+            std::thread::sleep(Duration::from_millis(700));
+            assert_eq!(last().unwrap()["tx"], json!(false));
+            end(r);
+            assert_eq!(*log.lock().unwrap(), ["TX1", "TX0"], "os medidores não mandaram nada");
+        }
     }
 }

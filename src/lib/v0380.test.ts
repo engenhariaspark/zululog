@@ -110,13 +110,13 @@ describe('a barra', () => {
     const [a, b] = [{}, {}];
     await p.watch(a, true);
     await Promise.all([p.watch(b, true), p.watch(a, false)]);
-    expect([h.calls.at(-1), p.values.power]).toEqual([['rig_panel_watch', { on: true }], 50]);
+    expect([h.calls.at(-1), p.values.power]).toEqual([['rig_panel_watch', { on: true, meters: true }], 50]);
     // sai e volta no mesmo instante: não apaga os valores (0.38.1: a barra piscava a cada 5 s)
     const both = [p.watch(b, false), p.watch(b, true)];
     expect(p.show).toBe(true);
     await Promise.all(both);
-    expect([p.show, p.values.power, h.calls.at(-1)]).toEqual([true, 50, ['rig_panel_watch', { on: true }]]);
+    expect([p.show, p.values.power, h.calls.at(-1)]).toEqual([true, 50, ['rig_panel_watch', { on: true, meters: true }]]);
     await p.watch(b, false);
-    expect([h.calls.at(-1), p.show]).toEqual([['rig_panel_watch', { on: false }], false]);
+    expect([h.calls.at(-1), p.show]).toEqual([['rig_panel_watch', { on: false, meters: true }], false]);
   });
 });

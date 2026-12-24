@@ -2364,5 +2364,15 @@
  "Começa em": "Empieza el",
  "Termina em": "Termina el",
  "Incluir": "Incluir",
- "Incluída por você": "Incluida por usted"
+ "Incluída por você": "Incluida por usted",
+ "SWR alto: {0} com {1} W. Pare de transmitir e confira a antena.": "SWR alto: {0} con {1} W. Deje de transmitir y revise la antena.",
+ "Medidores do rádio": "Medidores de la radio",
+ "Medidores": "Medidores",
+ "Mostrar ou esconder os medidores (S, potência, SWR e ALC)": "Mostrar u ocultar los medidores (S, potencia, SWR y ALC)",
+ "S-meter (em recepção)": "S-meter (en recepción)",
+ "Potência que sai do rádio: o pico do último segundo": "Potencia que sale de la radio: el pico del último segundo",
+ "SWR medido pelo rádio": "SWR medido por la radio",
+ "ALC em porcentagem do fundo de escala": "ALC en porcentaje del fondo de escala",
+ "Alarme de SWR": "Alarma de SWR",
+ "Avisa com som e na tela quando o SWR chega neste valor": "Avisa con sonido y en la pantalla cuando el SWR llega a este valor"
 }

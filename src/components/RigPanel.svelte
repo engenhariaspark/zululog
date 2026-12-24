@@ -2,6 +2,7 @@
   import { t } from '../lib/i18n';
   import { untrack } from 'svelte';
   import { app } from '../lib/app.svelte';
+  import RigMeters from './RigMeters.svelte';
   import { rig } from '../lib/rig.svelte';
   import { rigPanel as p } from '../lib/rigpanel.svelte';
   import { KNOB_IDS, MAX_BUTTONS, POWERS, widthHz, widthsFor, type KnobId } from '../lib/rigpanel';
@@ -80,8 +81,10 @@
     {/each}
     <button class="cfg" class:on={editing} onclick={openEdit} aria-expanded={editing} title={t('Criar ou apagar botões')}>＋</button>
     <span class="sp"></span>
+    <button class="cfg" class:on={p.metersOn} aria-pressed={p.metersOn} onclick={() => p.toggleMeters()} title={t('Mostrar ou esconder os medidores (S, potência, SWR e ALC)')}>{t('Medidores')}</button>
     <button class="cfg" onclick={() => app.openSettings('radio')} title={t('Configurar o rádio')}>⚙</button>
     <button class="cfg" onclick={() => p.hide()} title={t('Esconder o painel (volta em Configurações → Rádio)')} aria-label={t('Esconder o painel (volta em Configurações → Rádio)')}>✕</button>
+    {#if p.metersOn}<RigMeters />{/if}
     {#if editing}
       <form class="edit" onsubmit={add}>
         <span class="hint">{t('Deixe o rádio como quer, dê um nome e escolha o que o botão guarda:')}</span>

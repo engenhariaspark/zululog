@@ -2364,5 +2364,15 @@
  "Começa em": "Starts on",
  "Termina em": "Ends on",
  "Incluir": "Add",
- "Incluída por você": "Added by you"
+ "Incluída por você": "Added by you",
+ "SWR alto: {0} com {1} W. Pare de transmitir e confira a antena.": "High SWR: {0} at {1} W. Stop transmitting and check the antenna.",
+ "Medidores do rádio": "Radio meters",
+ "Medidores": "Meters",
+ "Mostrar ou esconder os medidores (S, potência, SWR e ALC)": "Show or hide the meters (S, power, SWR and ALC)",
+ "S-meter (em recepção)": "S-meter (on receive)",
+ "Potência que sai do rádio: o pico do último segundo": "Power out of the radio: peak of the last second",
+ "SWR medido pelo rádio": "SWR measured by the radio",
+ "ALC em porcentagem do fundo de escala": "ALC as a percentage of full scale",
+ "Alarme de SWR": "SWR alarm",
+ "Avisa com som e na tela quando o SWR chega neste valor": "Warns with sound and on screen when the SWR reaches this value"
 }

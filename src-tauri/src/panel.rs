@@ -161,9 +161,141 @@ impl Panel {
     }
 }
 
+/// Os medidores: (nome, pergunta). São só perguntas, que não mudam nada no rádio. `TX;` diz se ele transmite, por
+/// qualquer caminho (CAT, microfone, manipulador).
+pub(crate) const METERS: [(&str, &str); 5] = [("tx", "TX"), ("s", "SM0"), ("po", "RM5"), ("swr", "RM6"), ("alc", "RM4")];
+
+/// Leitura crua do rádio, de 0 a 255. Quem põe em S, watts e SWR é a tela (meters.ts).
+#[derive(Serialize, Clone, Copy, Default, Debug, PartialEq)]
+pub struct MeterView {
+    pub tx: bool,
+    pub s: Option<i32>,
+    pub po: Option<i32>,
+    pub swr: Option<i32>,
+    pub alc: Option<i32>,
+}
+
+#[derive(Default)]
+pub(crate) struct Meters {
+    sent: Option<MeterView>,
+    fails: [u8; METERS.len()],
+    again: [Option<Instant>; METERS.len()],
+}
+
+/// "SM0123;" ou "RM5123000;": os 3 primeiros algarismos. "TX0;", "TX1;", "TX2;": um só.
+pub(crate) fn meter_value(cmd: &str, resp: &str) -> Option<i32> {
+    let body = resp.strip_prefix(cmd)?.strip_suffix(';')?;
+    let n = if cmd == "TX" { 1 } else { 3 };
+    if body.len() < n || !body.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    body[..n].parse().ok().filter(|v| *v <= 255)
+}
+
+impl Meters {
+    /// Uma leitura: em RX o S-meter; em TX potência, SWR e ALC. `busy()` = chegou um comando (o PTT não espera).
+    /// Na primeira pergunta sem resposta para, para não somar esperas. Em RX devolve só o que mudou.
+    pub fn step(&mut self, now: Instant, ask: &mut dyn FnMut(&str) -> Result<String, String>, busy: &mut dyn FnMut() -> bool) -> Option<MeterView> {
+        let mut read = |i: usize| -> Result<Option<i32>, ()> {
+            if self.again[i].is_some_and(|t| now < t) {
+                return Ok(None);
+            }
+            let cmd = METERS[i].1;
+            match ask(cmd).ok().and_then(|r| meter_value(cmd, &r)) {
+                Some(v) => {
+                    self.fails[i] = 0;
+                    self.again[i] = None;
+                    Ok(Some(v))
+                }
+                None => {
+                    self.fails[i] = self.fails[i].saturating_add(1);
+                    if self.fails[i] >= TRIES {
+                        self.again[i] = Some(now + wait_after(self.fails[i]));
+                    }
+                    Err(())
+                }
+            }
+        };
+        let tx = read(0).ok()?? != 0;
+        let mut v = MeterView { tx, ..Default::default() };
+        for i in if tx { 2..5 } else { 1..2 } {
+            if busy() {
+                return None;
+            }
+            let Ok(x) = read(i) else { break };
+            match METERS[i].0 {
+                "s" => v.s = x,
+                "po" => v.po = x,
+                "swr" => v.swr = x,
+                _ => v.alc = x,
+            }
+        }
+        // em TX vai sempre: o alarme de SWR conta leituras, e uma portadora parada repete o mesmo número
+        if !tx && self.sent == Some(v) {
+            return None;
+        }
+        self.sent = Some(v);
+        self.sent
+    }
+
+    pub fn resend(&mut self) {
+        self.sent = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn medidores_so_perguntam() {
+        // nenhuma pergunta tem valor junto: "TX1" transmitiria
+        assert_eq!(METERS.map(|m| m.1), ["TX", "SM0", "RM5", "RM6", "RM4"]);
+        assert_eq!([meter_value("SM0", "SM0130;"), meter_value("RM5", "RM5147000;"), meter_value("RM6", "RM6052;"), meter_value("TX", "TX2;")], [Some(130), Some(147), Some(52), Some(2)]);
+        for (c, r) in [("SM0", "SM01;"), ("SM0", "SM0abc;"), ("RM5", "RM6147000;"), ("RM5", "RM5147000"), ("RM5", "RM5999000;"), ("TX", "TX;")] {
+            assert_eq!(meter_value(c, r), None, "{r}");
+        }
+    }
+
+    #[test]
+    fn medidores_em_rx_e_em_tx() {
+        let (mut m, t0, mut tx) = (Meters::default(), Instant::now(), 0);
+        let turn = |m: &mut Meters, tx: i32, asked: &mut Vec<String>| {
+            m.step(t0, &mut |c| { asked.push(c.into()); Ok(match c { "TX" => format!("TX{tx};"), "SM0" => "SM0080;".into(), "RM5" => "RM5147000;".into(), "RM6" => "RM6052000;".into(), c => format!("{c}030000;") }) }, &mut || false)
+        };
+        let mut a = vec![];
+        assert_eq!(turn(&mut m, tx, &mut a), Some(MeterView { tx: false, s: Some(80), ..Default::default() }));
+        assert_eq!(turn(&mut m, tx, &mut a), None, "nada mudou");
+        assert_eq!(a, ["TX", "SM0", "TX", "SM0"]);
+        tx = 2;
+        a.clear();
+        assert_eq!(turn(&mut m, tx, &mut a), Some(MeterView { tx: true, s: None, po: Some(147), swr: Some(52), alc: Some(30) }));
+        assert_eq!(a, ["TX", "RM5", "RM6", "RM4"]);
+        assert!(turn(&mut m, tx, &mut a).is_some(), "em TX vai sempre");
+        // chegou o PTT: para na hora
+        let mut n = 0;
+        assert_eq!(m.step(t0, &mut |_| { n += 1; Ok("TX1;".into()) }, &mut || true), None);
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn medidor_mudo_nao_trava_o_resto() {
+        let (mut m, t0) = (Meters::default(), Instant::now());
+        let mut n = 0;
+        // rádio que não responde: uma pergunta por volta, três vezes, e descansa 30 s
+        for _ in 0..50 {
+            m.step(t0, &mut |_| { n += 1; Err("mudo".into()) }, &mut || false);
+        }
+        assert_eq!(n, 3);
+        assert!(m.step(t0 + Duration::from_secs(31), &mut |c| Ok(if c == "TX" { "TX0;".into() } else { "SM0010;".into() }), &mut || false).is_some());
+        // só o SWR não existe: os outros continuam
+        let mut m = Meters::default();
+        let mut last = None;
+        for _ in 0..4 {
+            last = m.step(t0, &mut |c| if c == "RM6" { Err("?".into()) } else { Ok(if c == "TX" { "TX1;".into() } else { format!("{c}100000;") }) }, &mut || false).or(last);
+        }
+        assert_eq!(last, Some(MeterView { tx: true, s: None, po: Some(100), swr: None, alc: Some(100) }));
+    }
 
     /// O mais importante: nenhum pedido possível vira um comando que transmite ou começa a sintonia.
     #[test]

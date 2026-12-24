@@ -39,6 +39,10 @@ export interface RigProfile {
   panel?: boolean;
   /** Potência máxima que o painel manda (W), para quem usa linear; vazio = 100. */
   panelMaxW?: number;
+  /** Medidores no painel; vazio = aparecem. */
+  meters?: boolean;
+  /** Alarme de SWR: 0 = desligado; vazio = 3,0. */
+  swrAlarm?: number;
 }
 
 export interface WsjtxSettings {

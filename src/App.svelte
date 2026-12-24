@@ -38,7 +38,7 @@
   import ClassicTop from './components/ClassicTop.svelte';
   import ClassicMain from './components/ClassicMain.svelte';
   import DecodePanel from './components/DecodePanel.svelte';
-  import { decodes } from './lib/decodes.svelte';
+  import { beep, decodes } from './lib/decodes.svelte';
   import { rig } from './lib/rig.svelte';
   import { cluster } from './lib/net.svelte';
   import { rotor } from './lib/rotor.svelte';
@@ -90,6 +90,10 @@
     voice.onWarn = (text) => app.notify(text, 'erro', 60_000);
     void voice.init();
     rigPanel.onError = (text) => app.notify(text, 'erro');
+    rigPanel.onSwr = (ratio, w) => {
+      beep('ME');
+      app.notify(t('SWR alto: {0} com {1} W. Pare de transmitir e confira a antena.', ratio >= 5 ? '> 5' : ratio.toFixed(1), w), 'erro', 15_000);
+    };
     void rigPanel.init();
     void decodes.init();
     setTimeout(() => updater.check(), 8000);

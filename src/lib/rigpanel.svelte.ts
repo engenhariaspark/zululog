@@ -1,8 +1,11 @@
 /** Estado do painel do rádio: o que ele leu, os botões do usuário e os pedidos ao panel.rs. */
 import { t } from './i18n';
+import { SwrAlarm, swr, swrLimitOf, SWR_MIN_PO, watts, type MeterView } from './meters';
 import { rig } from './rig.svelte';
 import { cleanButtons, KNOB_IDS, MAX_BUTTONS, maxPowerOf, planButton, buttonApplies, widthHz, type KnobId, type PanelButton, type PanelValues } from './rigpanel';
 import { isTauri } from './store';
+
+const NO_METER: MeterView = { tx: false, s: null, po: null, swr: null, alc: null };
 
 const KEY = 'zululog.painel';
 
@@ -21,6 +24,11 @@ class RigPanel {
   /** Um pedido por vez: clicar duas vezes não embaralha os ajustes de dois botões. */
   busy = $state(false);
   onError: ((text: string) => void) | undefined;
+  /** O que os medidores mostram: a potência é o pico do último segundo, e os de TX guardam a última marcação. */
+  meter = $state<MeterView>({ ...NO_METER });
+  onSwr: ((ratio: number, w: number) => void) | undefined;
+  private alarm = new SwrAlarm();
+  private peakAt = 0;
 
   /** Vale a pena perguntar ao rádio? */
   get wanted(): boolean {
@@ -34,6 +42,41 @@ class RigPanel {
     return maxPowerOf(rig.active);
   }
 
+  get metersOn(): boolean {
+    return rig.active?.meters !== false;
+  }
+  get swrLimit(): number {
+    return swrLimitOf(rig.active?.swrAlarm);
+  }
+  toggleMeters() {
+    if (!rig.active) return;
+    rig.active.meters = !this.metersOn;
+    rig.saveRigs();
+    this.meter = { ...NO_METER };
+    void this.tell();
+  }
+  setSwrLimit(v: number) {
+    if (!rig.active) return;
+    rig.active.swrAlarm = swrLimitOf(v);
+    rig.saveRigs();
+  }
+  feed(v: MeterView, now = Date.now()) {
+    if (!this.metersOn || !this.bars.size) return;
+    const m = { ...this.meter, tx: v.tx };
+    if (!v.tx) {
+      if (v.s !== null) m.s = v.s;
+    } else {
+      if (v.po !== null && (m.po === null || v.po >= m.po || now - this.peakAt > 1000)) {
+        m.po = v.po;
+        this.peakAt = now;
+      }
+      if (v.swr !== null && v.po !== null && v.po >= SWR_MIN_PO) m.swr = v.swr;
+      if (v.alc !== null) m.alc = v.alc;
+    }
+    this.meter = m;
+    if (this.alarm.feed(v, this.swrLimit, now)) this.onSwr?.(swr(v.swr!), watts(v.po!));
+  }
+
   private ready: Promise<void> = Promise.resolve();
   init(): Promise<void> {
     return (this.ready = this.start());
@@ -45,6 +88,7 @@ class RigPanel {
       this.supported = e.payload.supported;
       this.values = e.payload.values;
     });
+    await listen<MeterView>('rig-meter', (e) => this.feed(e.payload));
   }
 
   private bars = new Set<object>();
@@ -60,12 +104,16 @@ class RigPanel {
     if (!this.bars.size) {
       this.supported = null;
       this.values = {};
+      this.meter = { ...NO_METER };
     }
+    await this.tell();
+  }
+  private async tell() {
     if (!isTauri()) return;
     await this.ready;
     const on = this.bars.size > 0;
     const { invoke } = await import('./native');
-    await invoke('rig_panel_watch', { on }).catch(() => undefined);
+    await invoke('rig_panel_watch', { on, meters: this.metersOn }).catch(() => undefined);
   }
 
   hide() {
