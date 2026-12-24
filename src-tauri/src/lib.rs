@@ -4,6 +4,7 @@
 mod msg;
 mod backup;
 mod cluster;
+mod cofre;
 mod weblog;
 mod links;
 mod origem;
@@ -67,6 +68,8 @@ pub fn run() {
             wsjtx::wsjtx_stop,
             wsjtx::wsjtx_reply,
             wsjtx::wsjtx_highlight,
+            cofre::cofre_ler,
+            cofre::cofre_gravar,
             cluster::cluster_connect,
             cluster::cluster_disconnect,
             cluster::cluster_send,

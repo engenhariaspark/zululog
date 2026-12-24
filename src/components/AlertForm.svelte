@@ -83,7 +83,7 @@
 
 <h4>Telegram</h4>
 <div class="grid">
-  <label>{t('Token do bot')} <input class="mono" bind:value={a.telegramToken} placeholder="123456:ABC-DEF…" /></label>
+  <label>{t('Token do bot')} <input class="mono" type="password" autocomplete="off" bind:value={a.telegramToken} placeholder="123456:ABC-DEF…" /></label>
   <label>{t('Id do chat')} <input class="mono" bind:value={a.telegramChat} placeholder="123456789" /></label>
 </div>
 <div class="acts">

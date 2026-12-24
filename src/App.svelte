@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { vault } from './lib/vault';
   import { prefs } from './lib/prefs.svelte';
   import { LOCALE, t } from './lib/i18n';
   import { onMount } from 'svelte';
@@ -71,6 +72,15 @@
     // até a 0.31.16 a última impressão ficava aqui e, sendo grande, não deixava salvar as configurações
     localStorage.removeItem(PRINT_KEY);
     app.init();
+    vault.onProblem = (kind) =>
+      app.notify(
+        kind === 'ler'
+          ? t('Não consegui ler as suas senhas no Gerenciador de Credenciais do Windows. Feche e abra o ZuluLog; se continuar, digite-as de novo.')
+          : t('O Windows não aceitou guardar uma senha no Gerenciador de Credenciais: ela continua nas configurações do ZuluLog, sem cifra.'),
+        'erro',
+        60_000,
+      );
+    if (vault.problem) vault.onProblem(vault.problem);
     void keyer.init();
     alerts.init();
     autosync.init();

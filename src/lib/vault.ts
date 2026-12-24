@@ -1,0 +1,132 @@
+/**
+ * Senhas e chaves dos serviços. No programa instalado elas ficam no Gerenciador de Credenciais do Windows (cofre.rs), e
+ * as configurações guardam só o campo vazio. Até a 0.38.2 iam em texto comum no localStorage: a primeira abertura as leva
+ * para o cofre, confere, e só então apaga de lá.
+ *
+ * O main.ts espera o `openVault` antes de carregar o programa: assim cada configuração já nasce com a sua senha.
+ * Se o cofre falhar, a senha continua (ou volta) nas configurações, e a tela avisa: ninguém fica sem enviar QSO.
+ */
+import { invoke } from './native';
+import { isTauri } from './store';
+
+/** Os campos secretos de cada configuração do localStorage. Um novo precisa entrar também na lista do cofre.rs. */
+const SECRETS: Record<string, readonly string[]> = {
+  'zululog.qsl': ['lotwPassword', 'eqslPassword', 'clublogToken', 'qrzlogKey', 'wavelogKey', 'hrdlogCode'],
+  'zululog.lookup': ['password'],
+  'zululog.alertas': ['telegramToken'],
+};
+const nameOf = (key: string, field: string) => `${key.replace('zululog.', '')}.${field}`;
+export const SECRET_NAMES = Object.entries(SECRETS).flatMap(([k, fs]) => fs.map((f) => nameOf(k, f)));
+
+type Cfg = Record<string, unknown>;
+
+class Vault {
+  /** o que está no cofre */
+  private kept = new Map<string, string>();
+  /** o cofre não aceitou: ficam nas configurações, como antes */
+  private plain = new Set<string>();
+  private opened = false;
+  private chain: Promise<void> = Promise.resolve();
+  /** O que não deu certo, para a tela avisar ('' = nada). */
+  problem: '' | 'ler' | 'gravar' = '';
+  onProblem: (kind: 'ler' | 'gravar') => void = () => undefined;
+
+  private fail(kind: 'ler' | 'gravar') {
+    this.problem = kind;
+    this.onProblem(kind);
+  }
+
+  async open() {
+    if (this.opened || !isTauri()) return;
+    try {
+      const all = await invoke<Record<string, string>>('cofre_ler');
+      this.kept = new Map(Object.entries(all ?? {}));
+    } catch {
+      this.fail('ler');
+    }
+    this.opened = true;
+    for (const key of Object.keys(SECRETS)) await this.migrate(key);
+  }
+
+  /** Leva para o cofre o que ainda estiver em texto comum. O das configurações é o mais novo: manda. */
+  private async migrate(key: string) {
+    const cfg = this.raw(key);
+    if (!cfg) return;
+    for (const f of SECRETS[key]) {
+      const v = cfg[f];
+      if (typeof v !== 'string' || !v) continue;
+      if (await this.put(nameOf(key, f), v)) cfg[f] = '';
+    }
+    localStorage.setItem(key, JSON.stringify(cfg));
+  }
+
+  private raw(key: string): Cfg | undefined {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) ?? 'null');
+      return v && typeof v === 'object' ? (v as Cfg) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async put(name: string, value: string): Promise<boolean> {
+    try {
+      await invoke('cofre_gravar', { nome: name, valor: value });
+      this.kept.set(name, value);
+      this.plain.delete(name);
+      return true;
+    } catch {
+      this.plain.add(name);
+      this.fail('gravar');
+      return false;
+    }
+  }
+
+  /** A configuração lida do localStorage, com as senhas do cofre nos campos vazios. */
+  fill<T extends object>(key: string, cfg: T): T {
+    const out = { ...cfg } as Cfg;
+    for (const f of SECRETS[key]) if (!out[f] && this.kept.has(nameOf(key, f))) out[f] = this.kept.get(nameOf(key, f));
+    return out as T;
+  }
+
+  /** Grava a configuração sem as senhas, e no cofre as que mudaram. */
+  save(key: string, cfg: object) {
+    const out = { ...cfg } as Cfg;
+    if (this.opened)
+      for (const f of SECRETS[key]) {
+        const name = nameOf(key, f);
+        const v = typeof out[f] === 'string' ? (out[f] as string) : '';
+        const before = this.kept.get(name) ?? '';
+        // sem mudança não toca no cofre: se ele não pôde ser lido, o campo vazio não pode apagar a senha que está lá
+        if (v === before && !this.plain.has(name)) out[f] = '';
+        else if (this.plain.has(name) && v) this.later(key, f, v);
+        else {
+          out[f] = '';
+          this.kept.set(name, v);
+          this.later(key, f, v);
+        }
+      }
+    localStorage.setItem(key, JSON.stringify(out));
+  }
+
+  /** Um de cada vez, na ordem em que foram digitados. */
+  private later(key: string, field: string, value: string) {
+    this.chain = this.chain.then(async () => {
+      const ok = await this.put(nameOf(key, field), value);
+      const cfg = this.raw(key);
+      if (!cfg) return;
+      cfg[field] = ok ? '' : value;
+      localStorage.setItem(key, JSON.stringify(cfg));
+    });
+  }
+
+  /** Espera as gravações pendentes. */
+  settled(): Promise<void> {
+    return this.chain;
+  }
+}
+
+export const vault = new Vault();
+
+/** Tira dos erros de rede o endereço do pedido: o LoTW, o eQSL, o QRZ e o Telegram levam a senha nele. */
+export const hideUrl = (s: string): string => s.replace(/(https?:\/\/[^\s/?#()"']+)[^\s()"']*/gi, '$1/…');

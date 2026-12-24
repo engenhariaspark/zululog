@@ -154,7 +154,7 @@ export const HELP_PT: HelpTopic[] = [
     title: 'Clubes, tempo do QTH e senha',
     body: `<p><b>Clubes</b> (Configurações → Clubes): adicione SKCC, CWops, FOC, FISTS, 10-10, LABRE ou um clube seu e carregue a lista de sócios (arquivo de texto/CSV ou colando os indicativos). Quando você digitar o indicativo de um sócio, aparece o selo do clube com o número. SKCC, FISTS e 10-10 têm campo no ADIF: o número vai junto no QSO (também nos QSOs do WSJT-X, N1MM etc.).</p>
 <p><b>Tempo do seu QTH</b>: na aba <b>Tempo (F11)</b>, abaixo do tempo do DX, e em <b>Minha estação (F4)</b>. Vem do open-meteo.com pelo grid da estação.</p>
-<p><b>Senha para abrir</b> (Configurações → Banco de dados): o ZuluLog pede a senha antes de abrir o log, ligar o rádio ou mandar QSOs. Ao criar a senha, anote o <b>código de recuperação</b> (XXXX-XXXX-XXXX): ele abre o ZuluLog se a senha for esquecida. A senha não cifra o arquivo do log.</p>`,
+<p><b>Senha para abrir</b> (Configurações → Banco de dados): o ZuluLog pede a senha antes de abrir o log, ligar o rádio ou mandar QSOs. Ao criar a senha, anote o <b>código de recuperação</b> (XXXX-XXXX-XXXX): ele abre o ZuluLog se a senha for esquecida. A senha não cifra o arquivo do log. As senhas dos serviços (LoTW, eQSL, QRZ, Club Log…) ficam cifradas no Gerenciador de Credenciais do Windows, só na sua conta deste PC.</p>`,
   },
   {
     id: 'voz',

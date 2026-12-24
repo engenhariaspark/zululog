@@ -40,7 +40,7 @@
       {t('O QRZ.com só entrega endereço, grid e foto completos para quem tem a assinatura')} <b>{t('XML Logbook Data')}</b>{t('; sem ela vem só o nome. O')} <b>{t('HamQTH')}</b> {t('é grátis: crie a conta em hamqth.com e use aqui.')}
     </p>
   {/if}
-  <p class="note">{t('A senha fica guardada só neste computador, junto das configurações do ZuluLog.')}</p>
+  <p class="note">{t('A senha fica só neste computador, cifrada no Gerenciador de Credenciais do Windows.')}</p>
 {/if}
 
 <style>

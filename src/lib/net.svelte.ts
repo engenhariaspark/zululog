@@ -3,6 +3,7 @@ import { httpGo } from './nethttp';
 import { isTauri } from './store';
 import { addSpot, CLUSTERS, toSpotItem, type SpotItem } from './spots';
 import { backupSubdir, currentLogFile } from './logfile';
+import { vault } from './vault';
 import { CallLookup, type CallData, type LookupSettings } from './qrz';
 
 function load<T>(key: string, def: T): T {
@@ -167,7 +168,7 @@ async function httpGet(url: string): Promise<string> {
 }
 
 class LookupStore {
-  cfg = $state<LookupSettings>(load(LOOKUP_KEY, { service: 'off', user: '', password: '', fill: true }));
+  cfg = $state<LookupSettings>(vault.fill(LOOKUP_KEY, load(LOOKUP_KEY, { service: 'off', user: '', password: '', fill: true })));
   data = $state<CallData | undefined>(undefined);
   loading = $state(false);
   error = $state('');
@@ -180,7 +181,7 @@ class LookupStore {
 
   save(cfg: LookupSettings) {
     this.cfg = { ...cfg, user: cfg.user.trim() };
-    localStorage.setItem(LOOKUP_KEY, JSON.stringify(this.cfg));
+    vault.save(LOOKUP_KEY, this.cfg);
     this.client = new CallLookup($state.snapshot(this.cfg) as LookupSettings, httpGet);
     // consulta em andamento com a conta antiga não vale mais
     this.seq++;

@@ -119,7 +119,7 @@ export const HELP_ES: Record<string, HelpText> = {
     title: 'Clubes, tiempo en su QTH y contraseña',
     body: `<p><b>Clubes</b> (Configuración → Clubes): agregue SKCC, CWops, FOC, FISTS, 10-10, LABRE o un club suyo y cargue la lista de socios (archivo de texto/CSV o pegando los indicativos). Cuando escriba el indicativo de un socio, aparece el sello del club con el número. SKCC, FISTS y 10-10 tienen campo en el ADIF: el número va con el QSO (también en los QSOs de WSJT-X, N1MM, etc.).</p>
 <p><b>Tiempo en su QTH</b>: en la pestaña <b>Tiempo (F11)</b>, debajo del tiempo del DX, y en <b>Mi estación (F4)</b>. Viene de open-meteo.com por el grid de la estación.</p>
-<p><b>Contraseña para abrir</b> (Configuración → Base de datos): ZuluLog pide la contraseña antes de abrir el log, conectar la radio o enviar QSOs. Al crear la contraseña, anote el <b>código de recuperación</b> (XXXX-XXXX-XXXX): abre ZuluLog si olvida la contraseña. La contraseña no cifra el archivo del log.</p>`,
+<p><b>Contraseña para abrir</b> (Configuración → Base de datos): ZuluLog pide la contraseña antes de abrir el log, conectar la radio o enviar QSOs. Al crear la contraseña, anote el <b>código de recuperación</b> (XXXX-XXXX-XXXX): abre ZuluLog si olvida la contraseña. La contraseña no cifra el archivo del log. Las contraseñas de los servicios (LoTW, eQSL, QRZ, Club Log…) quedan cifradas en el Administrador de credenciales de Windows, solo en su cuenta de esta PC.</p>`,
   },
   voz: {
     title: 'Mensajes de voz, spots y PSK Reporter',

@@ -1,6 +1,7 @@
 /** Pedido à internet com limite de tempo: um site que aceita a conexão e fica mudo não prende o programa. */
 import { isTauri } from './store';
 import { t } from './i18n';
+import { hideUrl } from './vault';
 
 export interface HttpInit {
   method?: string;
@@ -32,6 +33,9 @@ export async function httpGo(url: string, init: HttpInit = {}, ms = 60_000, plug
   job.catch(() => undefined); // se o tempo acabar antes, a falha dele não interessa mais
   try {
     return await Promise.race([job, late]);
+  } catch (e) {
+    if (e instanceof HttpTimeout) throw e;
+    throw new Error(hideUrl(e instanceof Error ? e.message : String(e)));
   } finally {
     clearTimeout(timer);
     ac.abort();

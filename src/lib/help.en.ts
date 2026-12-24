@@ -119,7 +119,7 @@ export const HELP_EN: Record<string, HelpText> = {
     title: 'Clubs, weather at your QTH and password',
     body: `<p><b>Clubs</b> (Settings → Clubs): add SKCC, CWops, FOC, FISTS, 10-10, LABRE or a club of your own and load the member list (a text/CSV file, or paste the callsigns). When you type a member's callsign, the club badge appears with the number. SKCC, FISTS and 10-10 have an ADIF field: the number goes along with the QSO (also for QSOs from WSJT-X, N1MM etc.).</p>
 <p><b>Weather at your QTH</b>: on the <b>Weather (F11)</b> tab, below the DX weather, and in <b>My station (F4)</b>. It comes from open-meteo.com, using the station grid.</p>
-<p><b>Password to open</b> (Settings → Database): ZuluLog asks for the password before opening the log, connecting the radio or uploading QSOs. When you create the password, write down the <b>recovery code</b> (XXXX-XXXX-XXXX): it opens ZuluLog if you forget the password. The password does not encrypt the log file.</p>`,
+<p><b>Password to open</b> (Settings → Database): ZuluLog asks for the password before opening the log, connecting the radio or uploading QSOs. When you create the password, write down the <b>recovery code</b> (XXXX-XXXX-XXXX): it opens ZuluLog if you forget the password. The password does not encrypt the log file. The passwords of the services (LoTW, eQSL, QRZ, Club Log…) are kept encrypted in the Windows Credential Manager, only in your account on this PC.</p>`,
   },
   voz: {
     title: 'Voice messages, spots and PSK Reporter',

@@ -58,6 +58,7 @@ import type { UpSvc } from './autosync';
 import { currentLogFile } from './logfile';
 import { textHash } from './text';
 import { LOCALE, showDate, t } from './i18n';
+import { hideUrl, vault } from './vault';
 
 const KEY = 'zululog.qsl';
 
@@ -67,14 +68,14 @@ function load(): QslSettings {
     // e-mail, senha de aplicativo e chave de API eram da API antiga do Club Log (até a 0.23): não guardar mais
     // a data da última busca não dizia de qual conta nem de qual log: a próxima busca é completa
     for (const k of ['clublogEmail', 'clublogPassword', 'clublogApiKey', 'lotwSince', 'eqslSince', 'qrzlogSince']) delete saved[k];
-    const c = { ...emptyQsl, since: {}, ...(saved as Partial<QslSettings>) };
+    const c = vault.fill(KEY, { ...emptyQsl, since: {}, ...(saved as Partial<QslSettings>) });
     c.wavelogFirst ??= weblogTarget(c.wavelogUrl, c.wavelogStation);
     if (!c.wavelogOld) {
       // uma vez só: as marcas antigas valem para o endereço configurado na hora da atualização
       const [target, mark] = [weblogTarget(c.wavelogUrl, c.wavelogStation), weblogOldTarget(c.wavelogUrl, c.wavelogStation)];
       if (c.wavelogFirst === mark) c.wavelogFirst = target;
       c.wavelogOld = target === mark ? { target: '', mark: '' } : { target, mark };
-      localStorage.setItem(KEY, JSON.stringify(c));
+      vault.save(KEY, c);
     }
     return c;
   } catch {
@@ -137,7 +138,7 @@ class QslSync {
   log = $state<{ t: string; text: string; kind: 'ok' | 'erro' | 'info' }[]>([]);
 
   save() {
-    localStorage.setItem(KEY, JSON.stringify(this.cfg));
+    vault.save(KEY, this.cfg);
   }
 
   /** Janela com os QSOs confirmados no último download (null = fechada). */
@@ -842,6 +843,8 @@ class QslSync {
     job.catch(() => undefined);
     try {
       return await Promise.race([job, stopped]);
+    } catch (e) {
+      throw new Error(hideUrl(e instanceof Error ? e.message : String(e)));
     } finally {
       clearInterval(tick);
       ac.abort();

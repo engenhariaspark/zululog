@@ -2,6 +2,7 @@
  * Alertas do cluster (Cluster Alert): cada spot novo passa pelas regras; quem bate
  * toca som, pisca a barra de tarefas, entra na lista de alertas e (se quiser) vai ao Telegram.
  */
+import { vault } from './vault';
 import { httpGo } from './nethttp';
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
@@ -46,7 +47,7 @@ function load(): AlertSettings {
 }
 
 class AlertStore {
-  cfg = $state<AlertSettings>(load());
+  cfg = $state<AlertSettings>(vault.fill(KEY, load()));
   hits = $state<AlertHit[]>([]);
   /** Alertas que ainda não foram vistos (para o número no botão). */
   unseen = $state(0);
@@ -76,7 +77,7 @@ class AlertStore {
   }
 
   save() {
-    localStorage.setItem(KEY, JSON.stringify(this.cfg));
+    vault.save(KEY, this.cfg);
   }
 
   private worth(s: SpotItem): { alert?: Alert; country: string } {

@@ -1,9 +1,7 @@
 import { mount } from 'svelte';
 import './app.css';
-import App from './App.svelte';
-import { showPrintPage } from './lib/qslprint';
 import { LOCALE } from './lib/i18n';
-import UtcClock from './components/UtcClock.svelte';
+import { vault } from './lib/vault';
 
 // a janela de impressão (QSL Manager) e a do relógio UTC usam o mesmo programa, só com a sua página
 // Qual janela é esta: pelo nome (label) que o Tauri dá a ela. O "#imprimir" do endereço às
@@ -27,10 +25,7 @@ document.documentElement.lang = LOCALE;
 
 const which = windowLabel();
 const target = document.getElementById('app')!;
-const app =
-  which === 'imprimir'
-    ? (void showPrintPage(), undefined)
-    : which === 'relogio'
-      ? mount(UtcClock, { target, props: { window: true } })
-      : mount(App, { target });
-export default app;
+// cada janela carrega só o seu programa; o principal espera as senhas, porque as configurações as leem ao nascer (0.38.3)
+if (which === 'imprimir') void import('./lib/qslprint').then((m) => m.showPrintPage());
+else if (which === 'relogio') void import('./components/UtcClock.svelte').then((m) => mount(m.default, { target, props: { window: true } }));
+else void vault.open().then(() => import('./App.svelte')).then((m) => mount(m.default, { target }));

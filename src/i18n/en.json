@@ -57,7 +57,6 @@
  "; sem ela vem só o nome. O": "; without it you only get the name.",
  "A imagem é grande demais para guardar. Use uma menor.": "The image is too large to save. Use a smaller one.",
  "A porta do rotor tem que ser outra, não a do rádio. 8 bits, sem paridade, 1 de parada.": "The rotator needs its own port, not the radio's. 8 bits, no parity, 1 stop bit.",
- "A senha fica guardada só neste computador, junto das configurações do ZuluLog.": "The password is stored only on this computer, with the ZuluLog settings.",
  "A4, 3 cartões por folha (com linha de corte)": "A4, 3 cards per sheet (with cut lines)",
  "ARRL: 100 entidades confirmadas (LoTW ou QSL de papel)": "ARRL: 100 confirmed entities (LoTW or paper QSL)",
  "ARRL: os 50 estados dos EUA": "ARRL: the 50 US states",
@@ -2293,5 +2292,10 @@
  "{0} no mesmo minuto de outro igual, mas com segundos diferentes: não importei; se for outro contato, registre à mão: {1}": "{0} in the same minute as an identical one but with different seconds: not imported; if it was another contact, log it by hand: {1}",
  "o arquivo termina no meio de um QSO: pode estar incompleto, exporte de novo no outro programa": "the file ends in the middle of a QSO: it may be incomplete, export it again from the other program",
  "{0} ficaram de fora porque não entendi a hora: {1}": "{0} were left out because I could not understand the time: {1}",
- "nenhum dos {0} QSOs do backup pode ser lido": "none of the {0} QSOs in the backup can be read"
+ "nenhum dos {0} QSOs do backup pode ser lido": "none of the {0} QSOs in the backup can be read",
+ "A senha fica só neste computador, cifrada no Gerenciador de Credenciais do Windows.": "The password stays only on this computer, encrypted in the Windows Credential Manager.",
+ "Não consegui ler as suas senhas no Gerenciador de Credenciais do Windows. Feche e abra o ZuluLog; se continuar, digite-as de novo.": "Could not read your passwords from the Windows Credential Manager. Close and open ZuluLog; if it happens again, enter them again.",
+ "O Windows não aceitou guardar uma senha no Gerenciador de Credenciais: ela continua nas configurações do ZuluLog, sem cifra.": "Windows refused to store a password in the Credential Manager: it stays in the ZuluLog settings, unencrypted.",
+ "o Windows não guardou a senha": "Windows did not store the password",
+ "o cofre de senhas só existe no Windows": "the password vault only exists on Windows"
 }

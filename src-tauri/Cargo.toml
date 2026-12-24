@@ -1,6 +1,6 @@
 [package]
 name = "zululog"
-version = "0.38.2"
+version = "0.38.3"
 description = "ZuluLog â€” lightweight ham radio logger"
 authors = ["Edimilson Pereira de Lucena PR8EP"]
 license = "GPL-3.0-or-later"
@@ -41,4 +41,4 @@ strip = true
 
 [target."cfg(windows)".dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
