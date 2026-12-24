@@ -1,11 +1,11 @@
 {
-  "version": "0.39.0",
-  "notes": "**Novidades**\n\n- **Colunas do log à escolha:** o botão **Colunas**, no alto da lista, mostra, esconde e muda a ordem. São 27, com potência, QTH, estado, zonas, distância, referência (IOTA, POTA, SOTA, WWFF), satélite e comentário entre as novas. Sem mexer, o log fica como sempre foi.\n- **Rotor com direções prontas:** a rosa dos ventos ganhou botões como Europa, Japão e EUA, calculados pelo grid da estação. Em Configurações → Rotor dá para mudar a lista, marcar uma posição de descanso e corrigir o indicador que não bate com o rumo de verdade.\n- **Faróis NCDXF:** em Utilitários, veja qual dos 18 faróis está no ar agora em 20, 17, 15, 12 e 10 m, com rumo e distância. Clique na banda, o rádio vai para lá em CW, e você descobre se ela abriu. O relógio do PC precisa estar certo.\n\n**In English:** choose and reorder the log columns; ready-made rotator directions worked out from your grid, plus park position and indicator correction; NCDXF beacons showing who is transmitting right now on five bands.\n\n**En español:** elija y ordene las columnas del log; direcciones listas para el rotor calculadas con su grid, posición de descanso y corrección del indicador; balizas NCDXF que muestran quién transmite ahora en cinco bandas.\n",
-  "pub_date": "2026-12-24T11:16:56Z",
+  "version": "0.39.1",
+  "notes": "**Correção**\n\n- **eQSL:** buscar confirmações quando não há cartão novo aparecia como erro, com um texto estranho em inglês (\"This function pops up a window…\"). Agora diz \"nenhuma confirmação nova\". Quando for erro de verdade, a mensagem mostra o que o eQSL respondeu.\n\n**In English:** checking eQSL with no new cards no longer shows up as an error, and real eQSL errors now show the actual reply.\n\n**En español:** buscar en eQSL sin tarjetas nuevas ya no aparece como error, y los errores reales muestran la respuesta de eQSL.\n",
+  "pub_date": "2026-12-24T11:40:30Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1F1QjVua05pMFdjSGFvR0dmT0ExclRoOUhDWXM2VzZnalNZb3F1bVhpb2dvNjJoVXhwWTV0dkQwQmE2Zkk4QXJmaU1yS3lFYnpRMStTYTdES0E1U1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTExMDE2CWZpbGU6WnVsdUxvZ18wLjM5LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzkuMAptQnl2cU1jVjdMYTVGMng4UkJZbEN5RXA2SDlZcEpRTzV3ZWc4T25mcnQyZ0pkWHQ0UlErUFFwbVYzUTdkaXErY0llTFNsR04vb2hIZnh1LzlwbExCUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.39.0/ZuluLog_0.39.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1RtTHlGTnUvdGNGTndkb1BXY0h6cCtBM200ZFRubDkrSVVPdzRnR1ZTWUNHSnNQdnJ0U01QZUFONW0xT0lXcGMyaGJ3WEdUcWxEdmNlYjFwZTRPbFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTEyNDMwCWZpbGU6WnVsdUxvZ18wLjM5LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMzkuMQo4ZWVLcWhtdm5IaEp4MHgwWHJlKzNPUWVOM0RoSHBCZ0JDN0s2WkpRWTdQRjg0QTBVWWdDOU1tUGk3U09UeEZCVFJRQU9GdForbVdYbVRUVDJiS1lBQT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.39.1/ZuluLog_0.39.1_x64-setup.exe"
     }
   }
 }
