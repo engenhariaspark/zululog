@@ -13,6 +13,7 @@
   import WebGen from './tools/WebGen.svelte';
   import CwTrainer from './tools/CwTrainer.svelte';
   import Memories from './tools/Memories.svelte';
+  import Agenda from './tools/Agenda.svelte';
   import Beacons from './tools/Beacons.svelte';
   import UtcClock from './UtcClock.svelte';
   import Help from './tools/Help.svelte';
@@ -33,6 +34,7 @@
     web: t('Gerar página web'),
     cw: t('Treino de CW'),
     mem: t('Memórias de frequência'),
+    agenda: t('Agenda de expedições'),
     farois: t('Faróis NCDXF/IARU'),
     clock: t('Relógio UTC'),
     manut: t('Manutenção e listas'),
@@ -67,6 +69,7 @@
         {:else if tools.open === 'web'}<WebGen />
         {:else if tools.open === 'cw'}<CwTrainer />
         {:else if tools.open === 'mem'}<Memories />
+        {:else if tools.open === 'agenda'}<Agenda />
         {:else if tools.open === 'farois'}<Beacons />
         {:else if tools.open === 'clock'}<UtcClock />
         {:else if tools.open === 'help'}<Help />

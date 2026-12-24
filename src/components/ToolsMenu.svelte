@@ -22,6 +22,7 @@
     null,
     ['net', '📻', t('NET Control (rodada)')],
     ['mem', '★', t('Memórias de frequência')],
+    ['agenda', '🏝', t('Agenda de expedições')],
     ['farois', '🗼', t('Faróis NCDXF (a banda abriu?)')],
     ['psk', '📡', t('Quem me ouve (PSK Reporter)')],
     null,

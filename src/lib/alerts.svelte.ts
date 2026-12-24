@@ -4,6 +4,7 @@
  */
 import { vault } from './vault';
 import { httpGo } from './nethttp';
+import { agenda } from './agenda.svelte';
 import { app } from './app.svelte';
 import { cluster } from './net.svelte';
 import { isTauri } from './store';
@@ -92,6 +93,7 @@ class AlertStore {
     cluster.wanted = (s) => {
       const { alert } = this.worth(s);
       if (alert && alert !== 'WORKED' && alert !== 'CONFIRMED') return true;
+      if (agenda.ruleFor(s)) return true;
       const x = { ...s, needs: this.needsOf(s) };
       return this.cfg.rules.some((r) => r.enabled && (r.calls.trim() || r.words?.trim() || r.refs?.length) && ruleMatches(r, x, alert));
     };
@@ -107,7 +109,8 @@ class AlertStore {
     const x = { ...s, needs: this.needsOf(s) };
     // a mesma estação em outra ilha ou outro parque é outro alerta
     const id = (r: AlertRule) => [r.id, ...ruleRefs(r, x).map((n) => n.key)].join(' ');
-    const hit = this.cfg.rules.filter((r) => ruleMatches(r, x, alert) && this.dedupe.fresh(s, now0, id(r), again));
+    const trip = agenda.ruleFor(s);
+    const hit = (trip ? [...this.cfg.rules, trip] : this.cfg.rules).filter((r) => ruleMatches(r, x, alert) && this.dedupe.fresh(s, now0, id(r), again));
     const rule = combineRules(hit, x, alert);
     if (!rule) return;
     const labels = [...new Set(hit.flatMap((r) => ruleRefs(r, x)).map((n) => this.refLabel(n)))];

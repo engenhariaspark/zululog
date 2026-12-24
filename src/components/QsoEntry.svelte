@@ -10,7 +10,8 @@
   import { isGrid } from '../lib/geo';
   import type { Qso } from '../lib/types';
   import { logModeFromRig, rig } from '../lib/rig.svelte';
-  import { lookup } from '../lib/net.svelte';
+  import { cluster, lookup } from '../lib/net.svelte';
+  import { similarCalls } from '../lib/similar';
   import { stationExtra } from '../lib/station';
   import { prefs } from '../lib/prefs.svelte';
   import { qsyTooFar, shown } from '../lib/prefs';
@@ -137,6 +138,7 @@
   });
 
   function onCall(e: Event) {
+    typing = true;
     const el = e.currentTarget as HTMLInputElement;
     const v = el.value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
     app.setCall(v);
@@ -155,6 +157,30 @@
       app.fillAuto(call, { name: q.name, qth: q.qth, grid: q.grid });
       break;
     }
+  }
+
+  /** Cópia ruim: os do log e os do cluster parecidos com o digitado, enquanto o cursor está no indicativo (0.40.0). */
+  let typing = $state(false);
+  const worked = $derived.by(() => {
+    const m = new Map<string, number>();
+    for (const q of app.log) m.set(q.call, (m.get(q.call) ?? 0) + 1);
+    return m;
+  });
+  const alike = $derived.by(() => {
+    if (!typing || app.draft.call.length < 3) return [];
+    const m = new Map(worked);
+    for (const s of cluster.spots) if (!m.has(s.call)) m.set(s.call, 0);
+    return similarCalls(app.draft.call, m);
+  });
+  function leaveCall() {
+    typing = false;
+    fillFromLog();
+  }
+  function pickAlike(c: string) {
+    app.setCall(c);
+    startedAt ??= new Date();
+    fillFromLog();
+    typing = false;
   }
 
   function onFreq() {
@@ -350,6 +376,17 @@
   {/if}
 {/snippet}
 
+{#snippet similar()}
+  {#if alike.length}
+    <div class="alike" role="group" aria-label={t('Indicativos parecidos')}>
+      {#each alike as c (c)}
+        <!-- mousedown sem tirar o foco: o clique chega antes de a lista sumir -->
+        <button type="button" class="mono" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => pickAlike(c)} title={worked.has(c) ? t('{0} QSOs no log', worked.get(c)!) : t('No cluster')}>{c}{#if worked.has(c)}<i>✓</i>{/if}</button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 {#if variant === 'classica'}
 <section class="cl-entry" class:compact={app.compact} onkeydown={onKey} role="form" aria-label={t('Novo QSO')}>
@@ -359,7 +396,7 @@
       class="mono cl-call"
       value={app.draft.call}
       oninput={onCall}
-      onblur={fillFromLog}
+      onblur={leaveCall}
       spellcheck="false"
       autocomplete="off"
       placeholder={t('INDICATIVO')}
@@ -375,6 +412,7 @@
       <button class="ghost" onclick={clear} title="Esc">{t('Limpar')}</button>
       <button class="primary" onclick={save} title="Enter">{t('Gravar')}</button>
     </span>
+    {@render similar()}
   </div>
   {@render waiting()}
   <div class="cl-grid">
@@ -438,11 +476,12 @@
         class="mono"
         value={app.draft.call}
         oninput={onCall}
-        onblur={fillFromLog}
+        onblur={leaveCall}
         spellcheck="false"
         autocomplete="off"
         placeholder={t('PY…')}
       />
+      {@render similar()}
     </label>
 
     <div class="row r3">
@@ -529,6 +568,37 @@
 {/if}
 
 <style>
+  /* por cima do que vem abaixo: a tela não pula enquanto se digita */
+  .alike {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    gap: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 4px;
+    background: #0f1d33;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px #000a;
+  }
+  .alike button {
+    flex: none;
+    padding: 2px 8px;
+    font-size: 13px;
+  }
+  .alike i {
+    margin-left: 4px;
+    font-style: normal;
+    font-size: 11px;
+    color: var(--ok);
+  }
+  .cl-row.top,
+  label.call {
+    position: relative;
+  }
   .cl-entry {
     display: flex;
     flex-direction: column;
