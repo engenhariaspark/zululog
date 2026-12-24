@@ -423,9 +423,9 @@ class QslSync {
     try {
       if (qs.length <= CLUBLOG_FILE_FROM) {
         this.say(t('ClubLog: enviando {0} QSOs para o log {1}…', qs.length, call));
-        const { ok, fail, test, bad } = await this.clublogBatches(call, token, qs);
+        const { ok, fail, test, lost, bad } = await this.clublogBatches(call, token, qs);
         if (test) return this.say(t('ClubLog: token de teste — o Club Log conferiu {0} QSOs e não gravou nada.', test), 'ok');
-        this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, fail ? t(', {0} recusados', fail) : ''), fail && !ok ? 'erro' : 'ok');
+        this.say(t('ClubLog: {0} QSOs enviados{1}.', ok, (fail ? t(', {0} recusados', fail) : '') + (lost ? t(', {0} sem resposta clara do Club Log (continuam pendentes)', lost) : '')), lost || (fail && !ok) ? 'erro' : 'ok');
         this.refused('ClubLog', bad);
       } else await this.clublogFiles(call, token, qs);
     } catch (e) {
@@ -441,6 +441,8 @@ class QslSync {
     let ok = 0;
     let fail = 0;
     let test = 0;
+    /** a resposta não diz o que houve com eles: não são marcados, e vão de novo no próximo envio */
+    let lost = 0;
     const bad: { q: Qso; why: string }[] = [];
     for (let i = 0; i < qs.length; i += CLUBLOG_BATCH) {
       if (i) await sleep(2000);
@@ -450,11 +452,17 @@ class QslSync {
         throw new Error(this.clublogFailed(r).message);
       }
       const items = clublogBatchItems(r.text);
+      // os itens vêm na ordem do envio, sem dizer de qual QSO são: faltando algum, não dá para saber qual (0.38.2).
+      // Mandar de novo não duplica: o Club Log responde "duplicate"
+      if (items.length !== part.length) {
+        lost += part.length;
+        this.progress = `${Math.min(i + CLUBLOG_BATCH, qs.length)}/${qs.length}`;
+        continue;
+      }
       const done: Qso[] = [];
       const ids: string[] = [];
       part.forEach((q, k) => {
         const it = items[k];
-        if (!it) return;
         if (it.test) test++;
         else if (it.ok) {
           done.push(q);
@@ -468,7 +476,7 @@ class QslSync {
       if (done.length) await this.markSent(done, 'clublog', ids);
       this.progress = `${Math.min(i + CLUBLOG_BATCH, qs.length)}/${qs.length}`;
     }
-    return { ok, fail, test, bad };
+    return { ok, fail, test, lost, bad };
   }
 
   private async clublogFiles(call: string, token: string, qs: Qso[]) {

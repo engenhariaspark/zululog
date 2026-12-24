@@ -137,18 +137,21 @@ export function normDate(v: string, us = false): string {
   return '';
 }
 
-/** "13:45", "1345", "945", "13:45:07", "1:45 PM" → "134500"/"094500"/"134507". */
+/**
+ * "13:45", "1345", "945", "13:45:07", "12h34", "1:45 PM" → "134500"/"094500"/"134507". O texto inteiro precisa ser uma
+ * hora: "12:3x" virava 01:23, e "abc1234", 12:34 (0.38.2). O que não for devolve "".
+ */
 export function normTime(v: string): string {
-  const s = v.trim();
+  const s = v.trim().replace(/^'/, '').replace(/\s*(Z|UTC)$/i, '');
   const ap = s.match(/^(\d{1,2})(?::?(\d{2}))?(?::?(\d{2}))?\s*([ap])\.?\s*m\.?$/i);
   if (ap) {
     const h = Number(ap[1]);
     if (h < 1 || h > 12) return '';
     return String((h % 12) + (ap[4].toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0') + (ap[2] ?? '00') + (ap[3] ?? '00');
   }
-  const m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  const m = s.match(/^(\d{1,2})[:h. ](\d{2})(?:[:m. ](\d{2}))?(?:[.,]\d+|s)?$/i);
   if (m) return m[1].padStart(2, '0') + m[2] + (m[3] ?? '00');
-  const d = s.replace(/\D/g, '');
+  const d = s.match(/^\d+$/)?.[0] ?? '';
   if (d.length === 3 || d.length === 4) return d.padStart(4, '0') + '00';
   if (d.length === 5 || d.length === 6) return d.padStart(6, '0');
   return '';
@@ -250,6 +253,8 @@ export interface CsvResult {
   badQuotes: number[];
   /** QSOs com fuso que não deu para entender (ficam de fora). */
   badZones: string[];
+  /** linhas de fora porque o texto da hora não é uma hora: "K1ABC 12:3x" */
+  badTimes: string[];
   /** frequências sem unidade que servem em MHz e em kHz, ou que não combinam com a banda de recepção: conferir */
   unsureFreqs: string[];
 }
@@ -278,13 +283,14 @@ export function parseCsv(text: string): CsvResult {
   const badQuotes: number[] = [];
   const rows = splitCsv(text, sepLine?.[1] ?? guessSep(firstLine), badQuotes);
   if (sepLine) badQuotes.forEach((n, i) => (badQuotes[i] = n + 1));
-  if (rows.length < 2) return { records: [], ignored: [], badQuotes, badZones: [], unsureFreqs: [] };
+  if (rows.length < 2) return { records: [], ignored: [], badQuotes, badZones: [], badTimes: [], unsureFreqs: [] };
   const fields = rows[0].map(headerField);
   const ignored = rows[0].filter((_, i) => !fields[i]).map((h) => h.trim()).filter(Boolean);
   const dateCols = fields.flatMap((f, i) => (f === '_DT' || f === 'QSO_DATE' || f === 'QSO_DATE_OFF' ? [i] : []));
   const us = isUsDates(rows.slice(1).flatMap((r) => dateCols.map((i) => r[i] ?? '')));
   const records: AdifRecord[] = [];
   const badZones: string[] = [];
+  const badTimes: string[] = [];
   const unsureFreqs: string[] = [];
   const units = new Map(['FREQ', 'FREQ_RX'].map((f) => [f, columnUnit(rows.slice(1).map((r) => r[fields.indexOf(f)] ?? ''))]));
   const column = (f: 'FREQ' | 'FREQ_RX') => units.get(f);
@@ -354,6 +360,10 @@ export function parseCsv(text: string): CsvResult {
       badZones.push(`${r.CALL ?? '?'} ${typed[bad]}`);
       continue;
     }
+    if (typed.TIME_ON && !r.TIME_ON) {
+      badTimes.push(`${r.CALL ?? '?'} ${typed.TIME_ON}`);
+      continue;
+    }
     // só depois da linha inteira: a coluna da data pode vir depois da hora
     for (const [k, day] of [['TIME_ON', 'QSO_DATE'], ['TIME_OFF', 'QSO_DATE_OFF']] as const) {
       if (!offset[k] || !r[k]) continue;
@@ -368,7 +378,7 @@ export function parseCsv(text: string): CsvResult {
     }
     if (Object.keys(r).length) records.push(r);
   }
-  return { records, ignored, badQuotes, badZones, unsureFreqs };
+  return { records, ignored, badQuotes, badZones, badTimes, unsureFreqs };
 }
 
 // ---------------------------------------------------------------- Cabrillo

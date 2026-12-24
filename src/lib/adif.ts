@@ -341,6 +341,9 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
 
 const canonMode = (q: Qso) => fromAdifMode(q.mode ?? '', q.submode).mode;
 
+/** Os dois horários têm segundos (12:00:00 pode ser só "12:00") e são diferentes: podem ser dois contatos do mesmo minuto. */
+export const otherSecond = (a: string, b: string): boolean => a !== b && ![a, b].some((s) => /T\d\d:\d\d(:00(\.0+)?)?Z?$/.test(s));
+
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
 export class DupIndex {
   private map = new Map<string, Qso[]>();
@@ -402,8 +405,10 @@ function withSat(cur: Qso, q: Qso): Qso | undefined {
  * O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que
  * já estavam. `ambiguous`: trazem um satélite que serve igualmente a dois QSOs do log, ou são FT8 e FT4 do mesmo minuto
  * em que o log só tem um "DATA": o log fica como está, e o operador decide.
+ * `near`: o arquivo traz dois do mesmo minuto com segundos diferentes. Entra um; o outro pode ser o mesmo contato gravado
+ * por dois programas ou um segundo contato, e só o operador sabe (0.38.2).
  */
-export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number; ambiguous: Qso[] } {
+export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number; ambiguous: Qso[]; near: Qso[] } {
   const idx = new DupIndex(log);
   const fresh: Qso[] = [];
   const named: Qso[] = [];
@@ -416,9 +421,14 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
   for (const q of incoming) if (q.mode !== 'DATA' && modeGroup(q.mode) === 'DIGI') exact.set(minute(q), [...(exact.get(minute(q)) ?? []), q]);
   const rival = (q: Qso, v: Qso) => (exact.get(minute(q)) ?? []).some((x) => sameQso(x, v) && twoContacts(x, q) && !before.match(x));
   let dups = 0;
+  /** quais do arquivo caíram em cada QSO */
+  const claims = new Map<Qso, Qso[]>();
+  const claim = (to: Qso, q: Qso) => void claims.set(to, [...(claims.get(to) ?? []), q]);
   /** Troca o QSO onde ele estiver; se ainda era o do log, entra em `list`. */
   const swap = (old: Qso, out: Qso, list: Qso[]) => {
     idx.replace(old, out);
+    claims.set(out, claims.get(old) ?? []);
+    claims.delete(old);
     for (const l of [fresh, named, sat]) {
       const at = l.indexOf(old);
       if (at >= 0) return void (l[at] = out);
@@ -432,6 +442,7 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
       const out = withSat(had.qso, q);
       if (out && !had.sure) ambiguous.push(q);
       else if (out) swap(had.qso, out, sat);
+      claim(out && had.sure ? out : had.qso, q);
       dups++;
       continue;
     }
@@ -445,11 +456,24 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     } else if (v) {
       const out: Qso = { ...v, mode: q.mode, submode: q.submode };
       if (fresh.includes(v)) dups++;
-      swap(v, withSat(out, q) ?? out, named);
+      const full = withSat(out, q) ?? out;
+      swap(v, full, named);
+      claim(full, q);
       continue;
     }
     idx.add(q);
+    claim(q, q);
     fresh.push(q);
   }
-  return { fresh, named, sat, dups, ambiguous };
+  const near: Qso[] = [];
+  for (const [to, list] of claims) {
+    const keep = list.find((x) => x.start === to.start) ?? list[0];
+    const seen = new Set<string>();
+    for (const x of list)
+      if (keep && otherSecond(keep.start, x.start) && !seen.has(x.start) && !ambiguous.includes(x)) {
+        seen.add(x.start);
+        near.push(x);
+      }
+  }
+  return { fresh, named, sat, dups: dups - near.length, ambiguous, near };
 }

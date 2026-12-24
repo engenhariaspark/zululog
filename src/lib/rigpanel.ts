@@ -60,6 +60,10 @@ export const maxPowerOf = (p: { panelMaxW?: number } | undefined): number => {
   return typeof n === 'number' && Number.isInteger(n) && n >= 5 && n <= 100 ? n : 100;
 };
 
+/** O botão tem algum ajuste que exista neste modo? Só a largura, em FM, não tem nada a fazer (0.38.2). */
+export const buttonApplies = (b: PanelButton, rigMode: string): boolean =>
+  KNOB_IDS.some((k) => b.set[k] !== undefined && (k !== 'width' || widthCode(rigMode, b.set[k]!) !== undefined));
+
 /**
  * O que mandar ao rádio para um botão, na ordem. Só o que muda: cada ajuste igual ao de agora fica de fora.
  * `over` = a potência do botão passa do limite, então o botão inteiro é recusado.

@@ -78,14 +78,17 @@ class Updater {
     this.checking = true;
     this.error = '';
     try {
-      try {
-        await this.checkPlugin();
-        // sem instalador assinado para baixar não quer dizer "em dia": a página de versões é quem diz (0.36.2)
-        if (!this.pending) await this.checkGithub().catch(() => undefined);
-      } catch {
-        this.pending = null;
-        await this.checkGithub();
-      }
+      const known = readLatest(localStorage.getItem(KEY + '.latest'));
+      await this.checkPlugin().catch(() => (this.pending = null));
+      // sem instalador assinado para baixar não quer dizer "em dia": a página de versões é quem diz (0.36.2)
+      if (!this.pending)
+        try {
+          await this.checkGithub();
+        } catch (e) {
+          // sem a página não dá para dizer "em dia": mostra o erro, não guarda, e a versão nova já vista não some (0.38.2)
+          this.latest = known && compareVersions(known.version, VERSION) > 0 ? known : null;
+          throw e;
+        }
       localStorage.setItem(KEY + '.latest', JSON.stringify(this.latest));
       localStorage.setItem(KEY + '.last', String(Date.now()));
     } catch (e) {

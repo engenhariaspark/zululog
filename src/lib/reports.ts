@@ -142,9 +142,11 @@ export function awardReport(
     .sort((a, b) => (byLabel ? a.label.localeCompare(b.label) : a.key.localeCompare(b.key)));
 }
 
+/** Texto que a planilha leria como fórmula (=, +, -, @) ganha um apóstrofo na frente e continua texto (0.38.2). */
 const csvCell = (v: unknown) => {
-  const s = String(v ?? '');
-  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const raw = String(v ?? '');
+  const s = /^\s*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 /**

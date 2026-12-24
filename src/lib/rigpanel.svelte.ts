@@ -1,7 +1,7 @@
 /** Estado do painel do rádio: o que ele leu, os botões do usuário e os pedidos ao panel.rs. */
 import { t } from './i18n';
 import { rig } from './rig.svelte';
-import { cleanButtons, KNOB_IDS, MAX_BUTTONS, maxPowerOf, planButton, widthHz, type KnobId, type PanelButton, type PanelValues } from './rigpanel';
+import { cleanButtons, KNOB_IDS, MAX_BUTTONS, maxPowerOf, planButton, buttonApplies, widthHz, type KnobId, type PanelButton, type PanelValues } from './rigpanel';
 import { isTauri } from './store';
 
 const KEY = 'zululog.painel';
@@ -109,13 +109,17 @@ class RigPanel {
       this.onError?.(t('O botão {0} pede {1} W e o limite do painel é {2} W: nada foi mudado.', b.name, b.set.power ?? 0, this.maxW));
       return Promise.resolve(false);
     }
+    if (!buttonApplies(b, rig.live.mode)) {
+      this.onError?.(t('O botão {0} não tem nada para mudar no modo {1}.', b.name, rig.live.mode));
+      return Promise.resolve(false);
+    }
     return this.run(p.steps);
   }
 
   /** O rádio está como o botão manda? */
   isOn(b: PanelButton): boolean {
     const p = planButton(b, this.values, rig.live.mode, this.maxW);
-    return !p.over && !p.steps.length;
+    return !p.over && !p.steps.length && buttonApplies(b, rig.live.mode);
   }
 
   /** Guarda como botão os ajustes escolhidos, com os valores de agora. */

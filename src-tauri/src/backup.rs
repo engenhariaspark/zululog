@@ -211,6 +211,17 @@ async fn confere(p: &std::path::Path) -> Result<(), String> {
         if !["id", "call", "start", "band", "mode", "data"].iter().all(|n| tem.iter().any(|t| t == n)) {
             return Err(msg!("não é um log do ZuluLog (é de outro programa)"));
         }
+        // inteiro por fora, mas nenhum QSO dá para ler (a regra completa é a do readRows, na tela): voltar isto daria um log vazio (0.38.2)
+        let n = sqlx::query(
+            "SELECT count(*), coalesce(sum(CASE WHEN json_valid(data) THEN json_type(data, '$.call') = 'text' AND trim(json_extract(data, '$.call')) <> '' AND json_type(data, '$.start') = 'text' ELSE 0 END), 0) FROM qso",
+        )
+        .fetch_one(&mut c)
+        .await
+        .map_err(ruim)?;
+        let (linhas, boas): (i64, i64) = (n.try_get(0).map_err(ruim)?, n.try_get(1).map_err(ruim)?);
+        if linhas > 0 && boas == 0 {
+            return Err(msg!("nenhum dos {0} QSOs do backup pode ser lido", linhas));
+        }
         sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").fetch_all(&mut c).await.map_err(ruim)?;
         Ok(())
     }
@@ -260,6 +271,64 @@ fn put_back(db: &std::path::Path, old: &std::path::Path, mv: Rename) -> Result<(
     Ok(())
 }
 
+/// Anotação em disco da troca em andamento: o nome da salvaguarda. Se o PC desligar no meio, ninguém recebe o erro
+/// `PRESO`, e o programa abriria um log vazio no lugar do que saiu (0.38.2).
+fn nota(db: &std::path::Path) -> PathBuf {
+    with_suffix(db, ".voltando")
+}
+
+fn anota(db: &std::path::Path, old: &std::path::Path) -> std::io::Result<()> {
+    let mut f = std::fs::File::create(nota(db))?;
+    std::io::Write::write_all(&mut f, old.file_name().unwrap_or_default().to_string_lossy().as_bytes())?;
+    f.sync_all()
+}
+
+/// A troca que ficou pela metade: `done` = o backup já estava no lugar; senão, o log de antes voltou.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Resumed {
+    pub done: bool,
+    pub old: String,
+}
+
+/// Termina uma troca interrompida. Precisa rodar antes de abrir o log.
+fn resume(db: &std::path::Path, mv: Rename) -> Result<Option<Resumed>, String> {
+    let nota = nota(db);
+    if !nota.exists() {
+        return Ok(None);
+    }
+    let lido = std::fs::read_to_string(&nota).map_err(|e| msg!("não li {0}: {1}", nota.display(), e))?;
+    let nome = lido.trim().to_string();
+    // vazia ou cortada: a queda foi antes de ela chegar ao disco, e nada tinha saído do lugar
+    let valida = nome.contains("-antes-de-voltar-") && nome.ends_with(".db") && !nome.contains(['/', '\\', ':']);
+    if !valida && !db.exists() {
+        return Err(msg!("não achei o log nem a salvaguarda {0}", nota.display()));
+    }
+    let old = db.with_file_name(&nome);
+    // o log é o último a sair, e o backup só entra depois: os dois existindo, a troca acabou
+    let done = valida && db.exists() && old.exists();
+    if valida && !done {
+        if !db.exists() && !old.exists() {
+            return Err(msg!("não achei o log nem a salvaguarda {0}", old.display()));
+        }
+        put_back(db, &old, mv)?;
+    }
+    for s in ["", "-wal", "-shm", "-journal"] {
+        let _ = std::fs::remove_file(with_suffix(&with_suffix(db, ".parcial"), s));
+    }
+    std::fs::remove_file(&nota).map_err(|e| format!("{}: {e}", nota.display()))?;
+    Ok(valida.then_some(Resumed { done, old: nome }))
+}
+
+/// Chamado ao abrir cada log, antes do SQLite.
+#[tauri::command]
+pub fn backup_resume(app: AppHandle, path: Option<String>) -> Result<Option<Resumed>, String> {
+    let db = match path.filter(|p| !p.trim().is_empty()) {
+        Some(p) => PathBuf::from(p),
+        None => db_path(&app)?,
+    };
+    resume(&db, &mut |a, b| std::fs::rename(a, b))
+}
+
 fn swap_with(src: &std::path::Path, db: &std::path::Path, stamp: &str, mv: Rename) -> Result<String, String> {
     if src == db {
         return Err(msg!("esse arquivo já é o log aberto"));
@@ -286,10 +355,20 @@ fn swap_with(src: &std::path::Path, db: &std::path::Path, stamp: &str, mv: Renam
     let undo = |mv: Rename, e: String| {
         let _ = std::fs::remove_file(&tmp);
         match put_back(db, &old, mv) {
-            Ok(()) => e,
+            Ok(()) => {
+                let _ = std::fs::remove_file(nota(db));
+                e
+            }
             Err(e2) => format!("{PRESO}{}|{e}; {e2}", old.file_name().unwrap_or_default().to_string_lossy()),
         }
     };
+    // o backup e a anotação precisam estar no disco antes de o log sair do lugar
+    let firme = std::fs::OpenOptions::new().write(true).open(&tmp).and_then(|f| f.sync_all()).and_then(|()| anota(db, &old));
+    if let Err(e) = firme {
+        limpa();
+        let _ = std::fs::remove_file(nota(db));
+        return Err(msg!("não pus o backup no lugar do log: {0}", e));
+    }
     for s in AUX.iter().copied().chain([""]) {
         let (from, to) = (with_suffix(db, s), with_suffix(&old, s));
         if !from.exists() {
@@ -302,6 +381,7 @@ fn swap_with(src: &std::path::Path, db: &std::path::Path, stamp: &str, mv: Renam
     if let Err(e) = mv(&tmp, db) {
         return Err(undo(mv, msg!("não pus o backup no lugar do log: {0}", e)));
     }
+    let _ = std::fs::remove_file(nota(db));
     Ok(old.file_name().unwrap_or_default().to_string_lossy().to_string())
 }
 
@@ -439,7 +519,7 @@ mod tests {
             let mut c = SqliteConnectOptions::new().filename(p).create_if_missing(true).connect().await.unwrap();
             for q in [
                 format!("CREATE TABLE {tabela} (id INTEGER PRIMARY KEY, call TEXT, start TEXT, band TEXT, mode TEXT, data TEXT)"),
-                format!("WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < {n}) INSERT INTO {tabela} SELECT i, '{call}', '2026-12-01', '20m', 'CW', '{{}}' FROM k"),
+                format!("WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < {n}) INSERT INTO {tabela} SELECT i, '{call}', '2026-12-01', '20m', 'CW', '{{\"call\":\"{call}\",\"start\":\"2026-12-01T12:00:00Z\"}}' FROM k"),
             ] {
                 sqlx::raw_sql(sqlx::AssertSqlSafe(q)).execute(&mut c).await.unwrap();
             }
@@ -507,6 +587,50 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// O PC desliga antes de cada um dos passos da troca: ao abrir de novo há sempre um log inteiro no lugar, nunca um vazio.
+    #[test]
+    fn queda_no_meio_da_volta_nao_perde_o_log() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-queda-{}", std::process::id()));
+        let mut mv = |a: &std::path::Path, b: &std::path::Path| std::fs::rename(a, b);
+        for passo in 0..4 {
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            let (db, src) = (d.join("zululog.db"), d.join("src.db"));
+            banco(&db, "qso", "PR8EP", 7);
+            std::fs::write(d.join("zululog.db-wal"), b"").unwrap();
+            banco(&src, "qso", "PY2NOVO", 3);
+            // a queda: o programa some sem desfazer nada
+            let mut n = 0;
+            let caiu = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                swap_with(&src, &db, "x", &mut |a, b| {
+                    if n == passo {
+                        std::panic::resume_unwind(Box::new("queda"));
+                    }
+                    n += 1;
+                    std::fs::rename(a, b)
+                })
+            }))
+            .is_err();
+            // são 3 mudanças de nome: auxiliar, log e backup
+            assert_eq!(caiu, passo < 3, "passo {passo}");
+            let r = resume(&db, &mut mv).unwrap();
+            assert_eq!(r.as_ref().map(|r| r.done), (passo < 3).then_some(false), "passo {passo}");
+            assert_eq!(conta(&db), if passo < 3 { (7, "PR8EP".into()) } else { (3, "PY2NOVO".into()) });
+            assert!(!nota(&db).exists() && !d.join("zululog.db.parcial").exists());
+            assert_eq!(resume(&db, &mut mv).unwrap(), None);
+        }
+        // caiu depois de pôr o backup e antes de apagar a anotação: a troca valeu
+        let db = d.join("zululog.db");
+        anota(&db, &d.join("zululog-antes-de-voltar-x.db")).unwrap();
+        assert_eq!(resume(&db, &mut mv).unwrap(), Some(Resumed { done: true, old: "zululog-antes-de-voltar-x.db".into() }));
+        assert_eq!(conta(&db).0, 3);
+        // sem log e sem salvaguarda: dá erro, para a tela não abrir um vazio
+        std::fs::remove_file(&db).unwrap();
+        anota(&db, &d.join("zululog-antes-de-voltar-sumiu.db")).unwrap();
+        assert!(resume(&db, &mut mv).is_err());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn backup_ruim_nao_toca_no_log() {
         let d = std::env::temp_dir().join(format!("zululog-teste-ruim-{}", std::process::id()));
@@ -523,12 +647,16 @@ mod tests {
         }
         let outro = d.join("outro.db");
         banco(&outro, "contatos", "X", 3);
+        // SQLite inteiro, mas o conteúdo de todos os QSOs é lixo (0.38.2)
+        let lixo = d.join("lixo.db");
+        banco(&lixo, "qso", "\\", 5);
         for (nome, conteudo) in [
             ("sem cabecalho", b"lixo que nao e um banco".to_vec()),
             ("so o cabecalho", b"SQLite format 3\0backup".to_vec()),
             ("cortado", inteiro[..inteiro.len() / 2].to_vec()),
             ("estragado no meio", meio),
             ("de outro programa", std::fs::read(&outro).unwrap()),
+            ("QSOs ilegiveis", std::fs::read(&lixo).unwrap()),
         ] {
             std::fs::write(&src, conteudo).unwrap();
             let e = swap_backup(&src, &db, "x").expect_err(nome);

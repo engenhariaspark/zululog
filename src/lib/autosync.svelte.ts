@@ -55,7 +55,7 @@ class AutoSync {
     // o que foi desligado nestes 20 s não vai
     const list = [...this.queue].filter((s) => this.cfg.onSave.includes(s));
     this.queue.clear();
-    await this.runUploads(list);
+    await this.runUploads(list, (s) => this.cfg.onSave.includes(s));
   }
 
   private async tick() {
@@ -65,12 +65,12 @@ class AutoSync {
     if (up.length) {
       this.cfg.lastUp = now;
       this.save();
-      await this.runUploads(up);
+      await this.runUploads(up, (s) => this.cfg.every.includes(s));
     }
     if (down.length) {
       this.cfg.lastDown = now;
       this.save();
-      await this.runDownloads(down);
+      await this.runDownloads(down, (s) => this.cfg.down.includes(s));
     }
   }
 
@@ -80,11 +80,13 @@ class AutoSync {
     this.running = true;
   }
 
-  async runUploads(list: UpSvc[]) {
+  /** `still`: o serviço continua ligado? Perguntado na vez dele: a espera pode ser longa, e o que foi desligado nela não vai (0.38.2). */
+  async runUploads(list: UpSvc[], still: (s: UpSvc) => boolean = () => true) {
     await this.take();
     try {
       const only = (q: Qso) => inAutoScope(this.cfg, q.start);
       for (const s of list) {
+        if (!still(s)) continue;
         // sem dados de acesso ou sem nada para mandar: fica quieto
         if (!qsl.ready(s) || !qsl.pending(s).some(only)) continue;
         await qsl.upload(s, only);
@@ -94,10 +96,11 @@ class AutoSync {
     }
   }
 
-  async runDownloads(list: DownSvc[]) {
+  async runDownloads(list: DownSvc[], still: (s: DownSvc) => boolean = () => true) {
     await this.take();
     try {
       for (const s of list) {
+        if (!still(s)) continue;
         if (s === 'lotw' && qsl.ready('lotw-down')) await qsl.downloadLotw();
         if (s === 'eqsl' && qsl.ready('eqsl')) await qsl.downloadEqsl();
         if (s === 'qrz' && qsl.ready('qrz')) await qsl.downloadQrz();

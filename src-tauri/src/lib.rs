@@ -85,6 +85,7 @@ pub fn run() {
             backup::backup_copy,
             backup::backup_restore,
             backup::backup_put_back,
+            backup::backup_resume,
             backup::cloud_folders,
             backup::open_folder,
             backup::open_url,

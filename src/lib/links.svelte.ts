@@ -34,6 +34,8 @@ class Links {
   private lastCall = '';
   private started = false;
   private polling = false;
+  /** muda a cada apply(): a resposta de uma consulta feita antes não vale mais (0.38.2) */
+  private gen = 0;
 
   save() {
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
@@ -56,6 +58,9 @@ class Links {
   /** Liga/desliga as escutas e a consulta ao FLDigi conforme a configuração. */
   async apply() {
     if (!isTauri()) return;
+    this.gen++;
+    clearInterval(this.timer);
+    if (!this.cfg.fldigi) this.lastCall = '';
     this.errors = await invoke<string[]>('links_start', {
       config: { n1mm: this.cfg.n1mm, n1mmPort: Number(this.cfg.n1mmPort) || 12060, js8: this.cfg.js8, js8Port: Number(this.cfg.js8Port) || 2242, lan: !!this.cfg.lan },
     }).catch((e) => [String(e)]);
@@ -67,11 +72,14 @@ class Links {
   private async pollFldigi() {
     if (this.polling) return;
     this.polling = true;
+    const gen = this.gen;
     try {
       const s = await invoke<{ call: string; freq_hz: number; modem: string; name: string }>('fldigi_poll', {
         host: this.cfg.fldigiHost || '127.0.0.1',
         port: Number(this.cfg.fldigiPort) || 7362,
       });
+      // desligado, ou outro endereço, enquanto a resposta vinha
+      if (gen !== this.gen) return;
       this.fldigi = { ok: true, call: s.call, freqHz: s.freq_hz, modem: s.modem, error: '' };
       const call = s.call.trim().toUpperCase();
       // indicativo novo na tela do FLDigi: vai para o QSO (sem atropelar o que o operador digitou)
@@ -91,7 +99,7 @@ class Links {
         if (m && MODES.some((x) => x.mode === m) && !app.locks.mode && m !== app.draft.mode) app.setMode(m);
       }
     } catch (e) {
-      this.fldigi = { ...this.fldigi, ok: false, error: String(e) };
+      if (gen === this.gen) this.fldigi = { ...this.fldigi, ok: false, error: String(e) };
     } finally {
       this.polling = false;
     }

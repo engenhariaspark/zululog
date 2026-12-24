@@ -66,7 +66,7 @@ it('P01: versão publicada sem instalador assinado continua aparecendo', async (
   h.reply = undefined;
   await updater.check();
   expect([updater.available, updater.latest?.version]).toEqual([true, '99.0.0']);
-  // GitHub fora do ar: vale a resposta do atualizador
+  // GitHub fora do ar: não diz "em dia"; mostra o erro, e a versão já vista continua (até a 0.38.1, sumia)
   await updater.check(true);
-  expect([updater.available, updater.error]).toEqual([false, '']);
+  expect([updater.available, updater.latest?.version, !!updater.error]).toEqual([true, '99.0.0', true]);
 });

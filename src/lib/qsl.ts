@@ -2,7 +2,7 @@
 import { CtyDb } from './dxcc';
 import { satKey } from './satname';
 import { t } from './i18n';
-import { parseAdif, recordToQso, qsoToRecord, type AdifRecord } from './adif';
+import { otherSecond, parseAdif, recordToQso, qsoToRecord, type AdifRecord } from './adif';
 import { modeGroup, modesAgree } from './bands';
 export { modesAgree };
 import { compare, compareMode, differ, ident, type Ident } from './contact';
@@ -216,8 +216,8 @@ function nearest(list: Qso[], c: Confirmation, modeOk: ModeOk): Qso | 'ambiguous
   // confirmação sem os segundos (12:00) serve para todos os do minuto
   const near = c.start.endsWith(':00Z') ? top.filter((x) => x.q.start.slice(0, 16) === best[0].q.start.slice(0, 16)) : best;
   // dois contatos diferentes que ela não distingue (JT65A e JT65B, dois países): escolher confirmaria o errado.
-  // O mesmo QSO gravado duas vezes não é dúvida
-  return near.some((x, i) => near.slice(i + 1).some((y) => differ(ident(x.q), ident(y.q)))) ? 'ambiguous' : best[0].q;
+  // O mesmo QSO gravado duas vezes não é dúvida; dois do mesmo minuto com segundos diferentes são (0.38.2)
+  return near.some((x, i) => near.slice(i + 1).some((y) => differ(ident(x.q), ident(y.q)) || otherSecond(x.q.start, y.q.start))) ? 'ambiguous' : best[0].q;
 }
 
 export function indexByCall(log: Qso[]): Map<string, Qso[]> {

@@ -12,7 +12,7 @@ const PLURAL: Record<'pt' | 'en' | 'es', { words: Words; skip: RegExp }> = {
   pt: {
     skip: /\b(os|as|dos|das|aos|nos|nas|outros|outras)\s$/i,
     words: list(`QSOs>QSO confirmações>confirmação cartões>cartão etiquetas>etiqueta entidades>entidade países>país bandas>banda modos>modo
-      novos>novo novas>nova indicativos>indicativo referências>referência backups>backup anos>ano dias>dia spots>spot sócios>sócio
+      novos>novo novas>nova indicativos>indicativo referências>referência backups>backup anos>ano dias>dia minutos>minuto segundos>segundo spots>spot sócios>sócio
       participantes>participante linhas>linha páginas>página frequências>frequência fichas>ficha estações>estação alterações>alteração
       avisos>aviso itens>item registros>registro bons>bom importados>importado exportados>exportado enviados>enviado recebidos>recebido
       recebidas>recebida atualizados>atualizado lidos>lido confirmados>confirmado trabalhados>trabalhado recusados>recusado aceitos>aceito
@@ -24,7 +24,7 @@ const PLURAL: Record<'pt' | 'en' | 'es', { words: Words; skip: RegExp }> = {
   en: {
     skip: /\bother\s$/i,
     words: list(`QSOs>QSO confirmations>confirmation cards>card labels>label entities>entity countries>country bands>band modes>mode
-      callsigns>callsign references>reference backups>backup years>year days>day spots>spot members>member participants>participant
+      callsigns>callsign references>reference backups>backup years>year days>day minutes>minute seconds>second spots>spot members>member participants>participant
       lines>line pages>page frequencies>frequency lookups>lookup stations>station changes>change warnings>warning items>item records>record
       copies>copy are>is were>was have>has remain>remains stay>stays go>goes more new good net trash of them already not with still which
       left out been could`),
@@ -32,7 +32,7 @@ const PLURAL: Record<'pt' | 'en' | 'es', { words: Words; skip: RegExp }> = {
   es: {
     skip: /\b(los|las|otros|otras|primeros)\s$/i,
     words: list(`QSOs>QSO confirmaciones>confirmación tarjetas>tarjeta etiquetas>etiqueta entidades>entidad países>país bandas>banda modos>modo
-      nuevos>nuevo nuevas>nueva indicativos>indicativo referencias>referencia copias>copia años>año días>día spots>spot socios>socio
+      nuevos>nuevo nuevas>nueva indicativos>indicativo referencias>referencia copias>copia años>año días>día minutos>minuto segundos>segundo spots>spot socios>socio
       participantes>participante líneas>línea páginas>página frecuencias>frecuencia fichas>ficha estaciones>estación cambios>cambio
       avisos>aviso ítems>ítem elementos>elemento registros>registro buenos>bueno importados>importado exportados>exportado enviados>enviado
       recibidas>recibida actualizados>actualizado leídos>leído leídas>leída confirmados>confirmado trabajados>trabajado rechazados>rechazado

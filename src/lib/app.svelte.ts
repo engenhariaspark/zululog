@@ -267,6 +267,27 @@ class AppState {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   async init() {
+    // QSO de outro programa que chega antes de o log abrir espera na fila, em vez de se perder (0.38.2)
+    let opened = () => {};
+    this.wsjtxChain = new Promise<void>((r) => (opened = r));
+    try {
+      await this.openLog();
+    } finally {
+      opened();
+    }
+    rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
+    rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
+    rig.onFreqStuck = (asked, now) => this.notify(t('O rádio continua em {0} kHz: não foi para {1} kHz.', now / 1000, asked / 1000), 'erro');
+    await rig.init();
+    await rotor.init();
+    await cluster.init(() => this.station.call);
+    await this.dailyBackup();
+    // programa aberto por dias: o backup de cada dia sai também na virada, não só ao abrir (0.36.2)
+    clearInterval(this.backupTimer);
+    this.backupTimer = setInterval(() => void this.dailyBackup(), 10 * 60_000);
+  }
+
+  private async openLog() {
     // a base atualizada pelo usuário vale se for mais nova que a do programa
     const saved = loadCtyText();
     const useSaved = saved && saved.date >= BUNDLED_CTY_DATE && CtyDb.parse(saved.text).size > 0;
@@ -274,6 +295,7 @@ class AppState {
     this.ctyDate = useSaved ? saved.date : BUNDLED_CTY_DATE;
     const open = async () => {
       await this.unstick();
+      await this.resumeRestore();
       const s = await openStore();
       this.log = await s.all();
       this.store = s;
@@ -304,16 +326,6 @@ class AppState {
       if (this.store) this.notify(t('Backup de volta: {0} QSOs. O log de antes ficou guardado como {1}.', this.log.length, old));
     }
     if (!this.station.call) this.openWizard(0);
-    rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
-    rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
-    rig.onFreqStuck = (asked, now) => this.notify(t('O rádio continua em {0} kHz: não foi para {1} kHz.', now / 1000, asked / 1000), 'erro');
-    await rig.init();
-    await rotor.init();
-    await cluster.init(() => this.station.call);
-    await this.dailyBackup();
-    // programa aberto por dias: o backup de cada dia sai também na virada, não só ao abrir (0.36.2)
-    clearInterval(this.backupTimer);
-    this.backupTimer = setInterval(() => void this.dailyBackup(), 10 * 60_000);
   }
 
   private backupTimer: ReturnType<typeof setInterval> | undefined;
@@ -361,6 +373,21 @@ class AppState {
     const left = this.stuckList().filter((x) => x.file !== s.file);
     if (left.length) localStorage.setItem(STUCK_KEY, JSON.stringify(left));
     else localStorage.removeItem(STUCK_KEY);
+  }
+
+  /**
+   * O PC desligou no meio de uma volta de backup? O Rust deixa isso anotado no disco e termina aqui, antes de abrir: sem
+   * o arquivo no lugar, o SQLite criaria um log vazio (0.38.2). Se não der, dá erro e o log não abre.
+   */
+  private async resumeRestore() {
+    if (!isTauri()) return;
+    const { invoke } = await import('./native');
+    const r = await invoke<{ done: boolean; old: string } | null>('backup_resume', { path: this.logFile || null });
+    if (!r?.old) return;
+    if (r.done) {
+      localStorage.setItem(RESTORED_KEY, r.old);
+      this.onLogBehind();
+    } else this.notify(t('A volta do backup foi interrompida (o PC desligou?). O seu log de antes está de volta no lugar; se quiser, volte o backup de novo.'), 'erro', 60_000);
   }
 
   /** Backup antes de algo arriscado (atualizar, apagar em lote). Dá erro se a cópia falhar. */
@@ -1087,13 +1114,15 @@ class AppState {
     let ignored: string[] = [];
     let badQuotes: number[] = [];
     let badZones: string[] = [];
+    let badTimes: string[] = [];
     let unsureFreqs: string[] = [];
     let refused: { what: string }[] = [];
     let trimmed = 0;
-    if (fmt === 'csv') ({ records, ignored, badQuotes, badZones, unsureFreqs } = parseCsv(f.text));
+    let cut = false;
+    if (fmt === 'csv') ({ records, ignored, badQuotes, badZones, badTimes, unsureFreqs } = parseCsv(f.text));
     else if (fmt === 'cabrillo') records = parseCabrillo(f.text).records;
-    else ({ records, refused, trimmed } = parseAdif(f.text));
-    if (!records.length && !badZones.length && !refused.length) {
+    else ({ records, refused, trimmed, cut } = parseAdif(f.text));
+    if (!records.length && !badZones.length && !badTimes.length && !refused.length) {
       this.notify(t('Não achei nenhum QSO em {0}. Aceito ADIF, CSV com os nomes das colunas na primeira linha, ou Cabrillo.', f.name), 'erro');
       return;
     }
@@ -1141,7 +1170,7 @@ class AppState {
         return;
       }
     }
-    const { fresh, named, sat, dups, ambiguous } = plan;
+    const { fresh, named, sat, dups, ambiguous, near } = plan;
     this.behind([...fresh, ...named, ...sat].map((q) => [undefined, q]));
     const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
@@ -1151,6 +1180,9 @@ class AppState {
     const few = (l: string[]) => l.slice(0, 5).join(', ') + (l.length > 5 ? '…' : '');
     if (ambiguous.length)
       parts.push(t('{0} podem ser de mais de um QSO do log, e deixei o log como estava; confira à mão: {1}', ambiguous.length, few(ambiguous.map((q) => `${q.call} ${q.start.slice(0, 16).replace('T', ' ')} ${q.submode || q.mode} ${q.extra.SAT_NAME ?? ''}`.trim()))));
+    if (near.length)
+      parts.push(t('{0} no mesmo minuto de outro igual, mas com segundos diferentes: não importei; se for outro contato, registre à mão: {1}', near.length, few(near.map((q) => `${q.call} ${q.start.slice(0, 19).replace('T', ' ')} ${q.submode || q.mode}`))));
+    if (cut) parts.push(t('o arquivo termina no meio de um QSO: pode estar incompleto, exporte de novo no outro programa'));
     if (unsureFreqs.length) parts.push(t('{0} frequências para conferir, porque a unidade (MHz ou kHz) não está clara ou não combina com a banda: {1}', unsureFreqs.length, few(unsureFreqs)));
     if (refused.length) parts.push(t('{0} ficaram de fora porque um campo essencial veio cortado (tamanho errado no arquivo): {1}', refused.length, few(refused.map((x) => x.what))));
     if (trimmed) parts.push(t('{0} entraram sem um campo secundário, que veio cortado (frequência, país, zona…)', trimmed));
@@ -1161,9 +1193,10 @@ class AppState {
     if (generic) parts.push(t('{0} entraram com o modo DATA: o arquivo só diz "digital" (troque no Gerenciador de QSOs)', generic));
     if (ignored.length) parts.push(t('colunas ignoradas: {0}', ignored.join(', ')));
     if (badZones.length) parts.push(t('{0} ficaram de fora porque não entendi o fuso (use -03:00 ou UTC): {1}', badZones.length, badZones.slice(0, 5).join(', ') + (badZones.length > 5 ? '…' : '')));
+    if (badTimes.length) parts.push(t('{0} ficaram de fora porque não entendi a hora: {1}', badTimes.length, few(badTimes)));
     if (badQuotes.length) parts.push(t('aspas sem fechar, confira as linhas: {0}', badQuotes.slice(0, 10).join(', ')));
     if (fmt !== 'adif') parts.unshift(fmt === 'csv' ? 'CSV' : 'Cabrillo');
-    this.notify(parts.join(' · '), fresh.length || named.length || sat.length || !(bad || badZones.length || refused.length) ? 'ok' : 'erro');
+    this.notify(parts.join(' · '), fresh.length || named.length || sat.length || !(bad || badZones.length || badTimes.length || refused.length) && !cut ? 'ok' : 'erro');
   }
 
   async exportAdif() {

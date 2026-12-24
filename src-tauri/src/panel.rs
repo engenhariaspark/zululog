@@ -7,6 +7,7 @@
 
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 /// O "ID;" do FT-710.
 pub(crate) const FT710: &str = "ID0800;";
@@ -85,15 +86,26 @@ pub(crate) struct Panel {
     sent: Option<PanelView>,
     next: usize,
     fails: [u8; KNOBS.len()],
+    /// quando perguntar de novo o ajuste que parou de responder
+    again: [Option<Instant>; KNOBS.len()],
 }
 
-/// Ajustes lidos por volta, e depois de quantas falhas seguidas ele deixa de ser perguntado.
+/// Ajustes lidos por volta, e depois de quantas falhas seguidas ele sai da tela e só é perguntado de vez em quando.
 const PER_TURN: usize = 2;
 const TRIES: u8 = 3;
+
+/// Espera antes de perguntar de novo um ajuste que falhou: 30 s, dobrando até 4 min. Antes era para sempre, até religar o CAT (0.38.2).
+fn wait_after(fails: u8) -> Duration {
+    Duration::from_secs(30 << u32::from(fails.saturating_sub(TRIES)).min(3))
+}
 
 impl Panel {
     /// `ask(comando)` fala com o rádio. Devolve o painel se mudou desde a última vez.
     pub fn step(&mut self, on: bool, ask: &mut dyn FnMut(&Knob) -> Result<i32, String>, supported: &mut dyn FnMut() -> Option<bool>) -> Option<PanelView> {
+        self.step_at(Instant::now(), on, ask, supported)
+    }
+
+    fn step_at(&mut self, now: Instant, on: bool, ask: &mut dyn FnMut(&Knob) -> Result<i32, String>, supported: &mut dyn FnMut() -> Option<bool>) -> Option<PanelView> {
         if !on {
             self.sent = None; // a tela que voltar a olhar recebe tudo de novo
             return None;
@@ -105,17 +117,19 @@ impl Panel {
             for _ in 0..PER_TURN {
                 let i = self.next;
                 self.next = (i + 1) % KNOBS.len();
-                if self.fails[i] >= TRIES {
+                if self.again[i].is_some_and(|t| now < t) {
                     continue;
                 }
                 match ask(&KNOBS[i]) {
                     Ok(v) => {
                         self.fails[i] = 0;
+                        self.again[i] = None;
                         self.view.values.insert(KNOBS[i].name, v);
                     }
                     Err(_) => {
-                        self.fails[i] += 1;
+                        self.fails[i] = self.fails[i].saturating_add(1);
                         if self.fails[i] >= TRIES {
+                            self.again[i] = Some(now + wait_after(self.fails[i]));
                             self.view.values.remove(KNOBS[i].name);
                         }
                     }
@@ -140,6 +154,7 @@ impl Panel {
         self.view.values.insert(name, v);
         if let Some(i) = KNOBS.iter().position(|k| k.name == name) {
             self.fails[i] = 0;
+            self.again[i] = None;
         }
         self.sent = Some(self.view.clone());
         self.view.clone()
@@ -183,6 +198,29 @@ mod tests {
         for (n, r) in [("tuner", "AC020;"), ("power", "PC;"), ("power", "PCabc;"), ("nb", "NR01;"), ("nb", "NB01")] {
             assert!(p(n, r).is_err(), "{r}");
         }
+    }
+
+    #[test]
+    fn ajuste_que_falhou_volta_a_ser_lido() {
+        let (mut p, t0) = (Panel::default(), Instant::now());
+        let mut asked = 0;
+        let mut turns = |p: &mut Panel, at: u64, n: usize, ok: bool| {
+            asked = 0;
+            for _ in 0..n {
+                p.step_at(t0 + Duration::from_secs(at), true, &mut |_| { asked += 1; if ok { Ok(1) } else { Err("sem resposta".into()) } }, &mut || Some(true));
+            }
+            asked
+        };
+        assert_eq!(turns(&mut p, 0, 100, false), KNOBS.len() * TRIES as usize);
+        assert!(p.view.values.is_empty());
+        assert_eq!(turns(&mut p, 29, 100, true), 0, "ainda esperando");
+        // continua mudo: pergunta uma vez cada e espera o dobro
+        assert_eq!(turns(&mut p, 31, 100, false), KNOBS.len());
+        assert_eq!(turns(&mut p, 80, 100, true), 0);
+        // voltou a responder, com o mesmo CAT
+        assert!(turns(&mut p, 92, 100, true) > 0);
+        assert_eq!(p.view.values.len(), KNOBS.len());
+        assert_eq!([wait_after(3), wait_after(6), wait_after(255)].map(|d| d.as_secs()), [30, 240, 240]);
     }
 
     #[test]

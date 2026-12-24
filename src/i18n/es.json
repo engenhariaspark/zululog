@@ -2286,5 +2286,12 @@
  "o sintonizador do rádio está no modo ATAS": "el sintonizador de la radio está en modo ATAS",
  "o painel do rádio só funciona com o FT-710": "el panel de la radio solo funciona con la FT-710",
  "o rádio está transmitindo: mude o ajuste em RX": "la radio está transmitiendo: cambie el ajuste en RX",
- "o rádio não aceitou o ajuste e ficou como estava": "la radio no aceptó el ajuste y quedó como estaba"
+ "o rádio não aceitou o ajuste e ficou como estava": "la radio no aceptó el ajuste y quedó como estaba",
+ ", {0} sem resposta clara do Club Log (continuam pendentes)": ", {0} sin respuesta clara de Club Log (siguen pendientes)",
+ "O botão {0} não tem nada para mudar no modo {1}.": "El botón {0} no tiene nada que cambiar en el modo {1}.",
+ "A volta do backup foi interrompida (o PC desligou?). O seu log de antes está de volta no lugar; se quiser, volte o backup de novo.": "La restauración de la copia se interrumpió (¿se apagó la PC?). Su log anterior está de nuevo en su lugar; si quiere, restaure la copia otra vez.",
+ "{0} no mesmo minuto de outro igual, mas com segundos diferentes: não importei; se for outro contato, registre à mão: {1}": "{0} en el mismo minuto que otro igual, pero con segundos distintos: no importado; si fue otro contacto, regístrelo a mano: {1}",
+ "o arquivo termina no meio de um QSO: pode estar incompleto, exporte de novo no outro programa": "el archivo termina en medio de un QSO: puede estar incompleto, expórtelo de nuevo en el otro programa",
+ "{0} ficaram de fora porque não entendi a hora: {1}": "{0} quedaron fuera porque no entendí la hora: {1}",
+ "nenhum dos {0} QSOs do backup pode ser lido": "ninguno de los {0} QSOs de la copia se puede leer"
 }
