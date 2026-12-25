@@ -2392,5 +2392,10 @@
  "Trocar a aparência": "Change the appearance",
  "Clássica": "Classic",
  "Espectro": "Spectrum",
- "Noite DX": "DX Night"
+ "Noite DX": "DX Night",
+ "Régua": "Ruler",
+ "Mostrar ou esconder a régua da banda, com os spots na frequência": "Show or hide the band ruler, with the spots on their frequency",
+ "Régua da banda {0}": "{0} band ruler",
+ "Nenhum spot nesta banda agora.": "No spots on this band right now.",
+ "Mais {0} spots sem espaço para o indicativo: passe o mouse no traço": "{0} more spots with no room for the callsign: hover over the line"
 }

@@ -2392,5 +2392,10 @@
  "Trocar a aparência": "Cambiar la apariencia",
  "Clássica": "Clásica",
  "Espectro": "Espectro",
- "Noite DX": "Noche DX"
+ "Noite DX": "Noche DX",
+ "Régua": "Regla",
+ "Mostrar ou esconder a régua da banda, com os spots na frequência": "Mostrar u ocultar la regla de la banda, con los spots en su frecuencia",
+ "Régua da banda {0}": "Regla de la banda {0}",
+ "Nenhum spot nesta banda agora.": "Ningún spot en esta banda ahora.",
+ "Mais {0} spots sem espaço para o indicativo: passe o mouse no traço": "{0} spots más sin espacio para el indicativo: pase el ratón por la línea"
 }
