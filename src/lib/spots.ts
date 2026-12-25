@@ -50,7 +50,7 @@ export interface SpotItem {
  * Faixas digitais mais comuns (kHz): FT8, FT4 e similares. Em 80 m as duas se encostam: 3575 é o
  * mostrador do FT4, então o FT8 vai até ali.
  */
-export const DIGI: [number, number, string][] = [
+const DIGI: [number, number, string][] = [
   [1840, 1843, 'FT8'], [3573, 3575, 'FT8'], [3575, 3578, 'FT4'], [5357, 5358, 'FT8'], [7074, 7077, 'FT8'],
   [7047, 7050, 'FT4'], [10136, 10139, 'FT8'], [10140, 10143, 'FT4'], [14074, 14077, 'FT8'], [14080, 14083, 'FT4'],
   [18100, 18103, 'FT8'], [18104, 18107, 'FT4'], [21074, 21077, 'FT8'], [21140, 21143, 'FT4'], [24915, 24918, 'FT8'],
@@ -58,7 +58,7 @@ export const DIGI: [number, number, string][] = [
 ];
 
 /** Fim do segmento de CW por banda (kHz), plano da IARU Região 2 simplificado. */
-export const CW_TOP: Record<string, number> = {
+const CW_TOP: Record<string, number> = {
   '160m': 1840, '80m': 3570, '60m': 5355, '40m': 7040, '30m': 10150, '20m': 14070, '17m': 18095,
   '15m': 21070, '12m': 24915, '10m': 28070, '6m': 50100, '2m': 144150,
 };

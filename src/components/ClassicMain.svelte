@@ -20,8 +20,6 @@
   import AzimuthMap from './AzimuthMap.svelte';
   import BandMap from './BandMap.svelte';
   import BandMaps from './BandMaps.svelte';
-  import BandRuler from './BandRuler.svelte';
-  import { parseRuler, RULER_KEY } from '../lib/ruler';
   import PropForecast from './PropForecast.svelte';
   import MissingPanel from './MissingPanel.svelte';
   import LogTable from './LogTable.svelte';
@@ -51,10 +49,6 @@
     F1: 'stats', F2: 'info', F3: 'awards', F4: 'my', F5: 'ext',
     F6: 'main', F7: 'recent', F8: 'cluster', F9: 'prop', F10: 'before', F11: 'tempo', F12: 'ft8',
   };
-
-  /** A régua da banda em cima das abas (0.45.0). */
-  let ruler = $state(parseRuler(localStorage.getItem(RULER_KEY)));
-  $effect(() => localStorage.setItem(RULER_KEY, JSON.stringify(ruler)));
 
   /** F1–F5 trocam as abas de cima, F6–F11 as de baixo (e o F5 não recarrega a tela). */
   function keys(e: KeyboardEvent) {
@@ -111,13 +105,10 @@
   <CwBar />
   <VoiceBar />
 
-  {#if ruler.on}<BandRuler bind:cfg={ruler} spots={cluster.spots} {alertOf} now={nowMs} />{/if}
-
   <nav class="btabs">
     {#each TABS as [id, label] (id)}
       <button class:sel={app.bottomTab === id} onclick={() => app.setBottom(id)}>{label}</button>
     {/each}
-    <button class="rul" class:sel={ruler.on} aria-pressed={ruler.on} onclick={() => (ruler.on = !ruler.on)} title={t('Mostrar ou esconder a régua da banda, com os spots na frequência')}>{t('Régua')}</button>
   </nav>
 
   <div class="area">
@@ -269,9 +260,6 @@
     background: var(--s-in, #0d1b30);
     border-color: var(--line);
     color: var(--muted);
-  }
-  .btabs .rul {
-    margin-left: auto;
   }
   .btabs button.sel {
     background: var(--s-head, #13294a);
