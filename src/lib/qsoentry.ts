@@ -133,11 +133,11 @@ export interface Parked {
 /** Quantos QSOs cabem na espera: o mais antigo NÃO sai sozinho, o novo é que não entra. */
 export const MAX_PARKED = 6;
 
-/** O mesmo indicativo, chamado da mesma estação (PR8EP em casa e PR8EP/P são dois QSOs). */
+/** O mesmo QSO: indicativo, estação (PR8EP em casa e PR8EP/P são dois), banda e modo (20 m e 40 m são dois contatos, 0.43.1). */
 const sameParked = (a: Parked, b: Parked) =>
-  a.draft.call === b.draft.call && (a.station?.call ?? '') === (b.station?.call ?? '') && (a.station?.grid ?? '') === (b.station?.grid ?? '');
+  a.draft.call === b.draft.call && a.draft.band === b.draft.band && a.draft.mode === b.draft.mode && (a.station?.call ?? '') === (b.station?.call ?? '') && (a.station?.grid ?? '') === (b.station?.grid ?? '');
 
-/** Põe na espera; o mesmo indicativo de novo, na mesma estação, troca o que estava lá. undefined = cheio. */
+/** Põe na espera; o mesmo indicativo de novo, na mesma estação, banda e modo, troca o que estava lá. undefined = cheio. */
 export function parkIn(list: Parked[], p: Parked): Parked[] | undefined {
   const rest = list.filter((x) => !sameParked(x, p));
   return rest.length >= MAX_PARKED ? undefined : [...rest, p];
@@ -203,10 +203,10 @@ export function bandConflict(mhz: number | undefined, band: string): string | un
 
 /**
  * QSOs que se perdem ao fechar o programa: os da espera e o que está na entrada, se foi o operador que digitou.
- * Spot clicado e indicativo vindo do WSJT-X não contam, a não ser que já tenham comentário ou nota (0.43.0).
+ * Spot clicado e indicativo vindo do WSJT-X não contam, a não ser que já tenham comentário ou nota (0.43.0). Dois com o mesmo indicativo contam dois (0.43.1).
  */
 export function unsavedCalls(d: Pick<Draft, 'call' | 'comment' | 'note'>, byHand: string, locks: Partial<Record<LockField, boolean>>, parked: Parked[]): string[] {
   const wrote = (!locks.comment && !!d.comment.trim()) || (!locks.note && !!d.note.trim());
   const typed = d.call.length >= 3 && (d.call === byHand || wrote);
-  return [...new Set([...(typed ? [d.call] : []), ...parked.map((p) => p.draft.call)])];
+  return [...(typed ? [d.call] : []), ...parked.map((p) => p.draft.call)];
 }

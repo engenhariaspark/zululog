@@ -45,7 +45,7 @@ describe('fechar com QSO não gravado', () => {
     expect(unsavedCalls(d({ call: 'K1ABC', comment: 'bom sinal' }), '', {}, [])).toEqual(['K1ABC']);
     expect(unsavedCalls(d({ call: 'K1ABC', comment: 'POTA' }), '', { comment: true }, [])).toEqual([]);
     expect(unsavedCalls(d({ call: 'K1' }), 'K1', {}, [])).toEqual([]);
-    expect(unsavedCalls(d({ call: 'K1ABC' }), 'K1ABC', {}, [held('G3XYZ'), held('K1ABC')])).toEqual(['K1ABC', 'G3XYZ']);
+    expect(unsavedCalls(d({ call: 'K1ABC' }), 'K1ABC', {}, [held('G3XYZ'), held('K1ABC')])).toEqual(['K1ABC', 'G3XYZ', 'K1ABC']);
   });
   it('o programa acompanha digitar, pôr na espera, voltar e limpar', () => {
     app.setCall('K1ABC');

@@ -2381,5 +2381,10 @@
  "Cluster desconectado": "Cluster desconectado",
  "{0} que faltam": "{0} que faltan",
  "O QSO com {0} ainda não foi gravado. Fechar o ZuluLog mesmo assim?": "El QSO con {0} aún no se ha guardado. ¿Cerrar ZuluLog de todos modos?",
- "{0} QSOs ainda não foram gravados: {1}. Fechar o ZuluLog mesmo assim?": "{0} QSOs aún no se han guardado: {1}. ¿Cerrar ZuluLog de todos modos?"
+ "{0} QSOs ainda não foram gravados: {1}. Fechar o ZuluLog mesmo assim?": "{0} QSOs aún no se han guardado: {1}. ¿Cerrar ZuluLog de todos modos?",
+ "O QSO com {0} ainda não foi gravado e vai se perder. Continuar mesmo assim?": "El QSO con {0} aún no se ha guardado y se perderá. ¿Continuar de todos modos?",
+ "{0} QSOs ainda não foram gravados e vão se perder: {1}. Continuar mesmo assim?": "{0} QSO aún no se han guardado y se perderán: {1}. ¿Continuar de todos modos?",
+ " — tem versão nova; você pediu para não avisar dela.": " — hay una versión nueva; pidió que no se le avisara de ella.",
+ "A versão {0} já saiu; você pediu para não avisar dela.": "La versión {0} ya salió; pidió que no se le avisara de ella.",
+ "Usar o perfil ativo": "Usar el perfil activo"
 }

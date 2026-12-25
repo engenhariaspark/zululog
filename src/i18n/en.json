@@ -2381,5 +2381,10 @@
  "Cluster desconectado": "Cluster disconnected",
  "{0} que faltam": "{0} needed",
  "O QSO com {0} ainda não foi gravado. Fechar o ZuluLog mesmo assim?": "The QSO with {0} has not been logged yet. Close ZuluLog anyway?",
- "{0} QSOs ainda não foram gravados: {1}. Fechar o ZuluLog mesmo assim?": "{0} QSOs have not been logged yet: {1}. Close ZuluLog anyway?"
+ "{0} QSOs ainda não foram gravados: {1}. Fechar o ZuluLog mesmo assim?": "{0} QSOs have not been logged yet: {1}. Close ZuluLog anyway?",
+ "O QSO com {0} ainda não foi gravado e vai se perder. Continuar mesmo assim?": "The QSO with {0} has not been logged yet and will be lost. Continue anyway?",
+ "{0} QSOs ainda não foram gravados e vão se perder: {1}. Continuar mesmo assim?": "{0} QSOs have not been logged yet and will be lost: {1}. Continue anyway?",
+ " — tem versão nova; você pediu para não avisar dela.": " — there is a new version; you asked not to be told about it.",
+ "A versão {0} já saiu; você pediu para não avisar dela.": "Version {0} is out; you asked not to be told about it.",
+ "Usar o perfil ativo": "Use the active profile"
 }

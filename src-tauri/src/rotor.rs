@@ -203,7 +203,9 @@ impl Rotor for Gs232 {
         self.send(&format!("M{:03}", az.round() as i64))
     }
     fn stop(&mut self) -> Result<(), String> {
-        self.send("S")
+        self.send("S")?;
+        // ao desligar, a porta fecha logo depois: o "S" tem de sair antes
+        self.port.flush().map_err(|e| e.to_string())
     }
 }
 
@@ -523,6 +525,14 @@ fn drop_stale(rx: &Receiver<Cmd>, mut stop: bool) -> bool {
     stop
 }
 
+/// Desligando (fechar o programa, trocar a configuração): manda parar se a antena ainda está indo para onde mandamos, ou se
+/// um "parar" ficou na fila. Parada, não manda nada: outro programa pode estar usando o rotor. (0.43.1)
+fn park_on_exit(rot: &mut dyn Rotor, moving: bool, rx: &Receiver<Cmd>, must_stop: bool) {
+    if drop_stale(rx, must_stop) || moving {
+        let _ = rot.stop();
+    }
+}
+
 struct Running {
     stop: Arc<AtomicBool>,
     tx: Sender<Cmd>,
@@ -628,6 +638,9 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             }
             sleep_until_stop(&stop, Duration::from_millis(if target.is_some() { 400 } else { 1000 }));
         }
+        if stop.load(Ordering::Relaxed) {
+            park_on_exit(&mut *rot, target.is_some(), &rx, must_stop);
+        }
         drop(rot);
         sleep_until_stop(&stop, Duration::from_secs(2));
     }
@@ -638,6 +651,17 @@ fn sleep_until_stop(stop: &AtomicBool, d: Duration) {
     let end = Instant::now() + d;
     while Instant::now() < end && !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Ao fechar o programa: a antena que mandamos virar não segue sozinha. Espera no máximo 3 s: um rotor que não responde não
+/// pode prender o ZuluLog aberto. (0.43.1)
+pub fn stop_on_exit(mgr: &RotorManager) {
+    let Some(r) = mgr.0.lock().unwrap().take() else { return };
+    r.stop.store(true, Ordering::Relaxed);
+    let end = Instant::now() + Duration::from_secs(3);
+    while r.join.as_ref().is_some_and(|j| !j.is_finished()) && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -928,6 +952,36 @@ mod tests {
         // configuração de antes, sem o campo
         let c: RotorConfig = serde_json::from_str(r#"{"kind":"gs232"}"#).unwrap();
         assert_eq!(c.offset, 0.0);
+    }
+
+    #[test]
+    fn desligar_para_a_antena_que_esta_virando() {
+        struct Conta(u32);
+        impl Rotor for Conta {
+            fn read(&mut self) -> Result<f64, String> {
+                Ok(0.0)
+            }
+            fn goto(&mut self, _: f64) -> Result<(), String> {
+                Ok(())
+            }
+            fn stop(&mut self) -> Result<(), String> {
+                self.0 += 1;
+                Ok(())
+            }
+        }
+        let run = |moving: bool, cmds: Vec<Cmd>, must: bool| {
+            let (tx, rx) = mpsc::channel();
+            cmds.into_iter().for_each(|c| tx.send(c).unwrap());
+            let mut r = Conta(0);
+            park_on_exit(&mut r, moving, &rx, must);
+            r.0
+        };
+        assert_eq!(run(true, vec![], false), 1);
+        assert_eq!(run(false, vec![Cmd::Stop], false), 1);
+        assert_eq!(run(false, vec![], true), 1);
+        // parada: não atrapalha outro programa; ordem de virar que nem saiu não vira nada
+        assert_eq!(run(false, vec![], false), 0);
+        assert_eq!(run(false, vec![Cmd::Goto(90.0)], false), 0);
     }
 
     #[test]

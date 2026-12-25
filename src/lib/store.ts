@@ -276,7 +276,8 @@ export class SqliteStore implements LogStore {
 
   async all(): Promise<Qso[]> {
     const rows = await this.db.select<{ id: number; data: string }[]>('SELECT id, data FROM qso ORDER BY start');
-    return readRows(rows, this.skipped);
+    // a ordem do SQL é a do texto gravado: "2026-12-24 12:00", de outro programa, vinha antes de "2026-12-24T11:00:00Z" (0.43.1)
+    return readRows(rows, this.skipped).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
   }
 
   async add(q: Qso): Promise<Qso> {

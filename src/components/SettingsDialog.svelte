@@ -6,7 +6,7 @@
   import type { Prefs } from '../lib/prefs';
   import { emailOk } from '../lib/registro';
   import { ask } from '../lib/ask.svelte';
-  import { t, lang, LANGS, setLang } from '../lib/i18n';
+  import { t, lang, LANGS } from '../lib/i18n';
   import { fillFromCall } from '../lib/station';
   import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
   import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
@@ -218,6 +218,12 @@
 
     app.settingsOpen = false;
   }
+
+  /** Recarrega no idioma novo; se o operador desistir (QSO não gravado), a lista volta ao de agora. */
+  async function langPicked(e: Event & { currentTarget: HTMLSelectElement }) {
+    const el = e.currentTarget;
+    if (!(await app.changeLang(el.value as typeof lang))) el.value = lang;
+  }
 </script>
 
 <Modal title={t('Configurações')} onclose={close}>
@@ -253,7 +259,7 @@
       <label>E-mail <input bind:value={s.email} /></label>
       <label
         >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
-        <select value={lang} onchange={(e) => setLang(e.currentTarget.value as typeof lang)}>
+        <select value={lang} onchange={langPicked}>
           {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
         </select>
       </label>
@@ -410,10 +416,10 @@
     </p>
     <div class="cty">
       <span>
-        {#if updater.checking}{t('Procurando…')}{:else if updater.error}{t('Não consegui ver: {0}', updater.error)}{:else if updater.latest}{t('Última versão publicada:')} <b>{updater.latest.version}</b>{updater.available ? t(' — tem versão nova!') : t(' — você está em dia.')}{:else}{t('Atualizações vêm do GitHub (github.com/engenhariaspark/zululog).')}{/if}
+        {#if updater.checking}{t('Procurando…')}{:else if updater.error}{t('Não consegui ver: {0}', updater.error)}{:else if updater.latest}{t('Última versão publicada:')} <b>{updater.latest.version}</b>{updater.available ? t(' — tem versão nova!') : updater.muted ? t(' — tem versão nova; você pediu para não avisar dela.') : t(' — você está em dia.')}{:else}{t('Atualizações vêm do GitHub (github.com/engenhariaspark/zululog).')}{/if}
       </span>
       <div class="btns">
-        <button onclick={() => updater.check(true)} disabled={updater.checking}>{t('Procurar atualização')}</button>
+        <button onclick={() => updater.check(true)} disabled={updater.checking || updater.progress !== null}>{t('Procurar atualização')}</button>
         {#if updater.available}<button class="primary" onclick={() => updater.install()} disabled={updater.progress !== null}>{updater.progress !== null ? (updater.progress < 0 ? t('Instalando…') : t('Baixando {0}%', updater.progress)) : updater.automatic ? t('Atualizar agora') : t('Baixar')}</button>{/if}
       </div>
     </div>

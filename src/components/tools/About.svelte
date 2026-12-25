@@ -71,10 +71,10 @@
       <div class="btns">
         <button onclick={() => open(REPO)}>{t('Código no GitHub')}</button>
         <button onclick={() => open(REPO + '/issues')}>{t('Relatar um problema')}</button>
-        <button onclick={() => updater.check(true)} disabled={updater.checking}>{updater.checking ? t('Procurando…') : t('Procurar atualização')}</button>
+        <button onclick={() => updater.check(true)} disabled={updater.checking || updater.progress !== null}>{updater.checking ? t('Procurando…') : t('Procurar atualização')}</button>
         {#if updater.available}<button class="primary" onclick={() => updater.install()} disabled={updater.progress !== null}>{t('Atualizar para {0}', updater.latest?.version ?? '')}</button>{/if}
       </div>
-      {#if !updater.checking && updater.latest && !updater.available}<p class="ok">{t('Você está na versão mais nova.')}</p>{/if}
+      {#if !updater.checking && updater.latest && !updater.available}<p class="ok">{updater.muted ? t('A versão {0} já saiu; você pediu para não avisar dela.', updater.latest.version) : t('Você está na versão mais nova.')}</p>{/if}
       {#if updater.error}<p class="err">{t('Não consegui ver: {0}', updater.error)}</p>{/if}
     </section>
 

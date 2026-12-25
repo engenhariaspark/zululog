@@ -166,7 +166,8 @@ class RotorStore {
     this.live = { ...this.live, target: null };
     if (!isTauri()) return;
     const { invoke } = await import('./native');
-    await invoke('rotor_stop').catch(() => undefined);
+    // a antena pode continuar virando: o erro aparece (0.43.1)
+    await invoke('rotor_stop').catch((e) => (this.live = { ...this.live, error: String(e) }));
   }
 
   async test(c: RotorSettings): Promise<{ ok: boolean; az?: number; error?: string }> {

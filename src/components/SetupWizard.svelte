@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t, lang, LANGS, setLang } from '../lib/i18n';
+  import { t, lang, LANGS } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { isGrid } from '../lib/geo';
   import { newProfile, PRESETS, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
@@ -83,6 +83,12 @@
     app.wizardOpen = false;
     await rig.afterTest();
   }
+
+  /** Recarrega no idioma novo; se o operador desistir (QSO não gravado), a lista volta ao de agora. */
+  async function langPicked(e: Event & { currentTarget: HTMLSelectElement }) {
+    const el = e.currentTarget;
+    if (!(await app.changeLang(el.value as typeof lang))) el.value = lang;
+  }
 </script>
 
 <Modal title={t('Assistente de configuração')} onclose={close}>
@@ -99,7 +105,7 @@
     <div class="langrow">
       <label
         >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
-        <select value={lang} onchange={(e) => setLang(e.currentTarget.value as typeof lang)}>
+        <select value={lang} onchange={langPicked}>
           {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
         </select>
       </label>

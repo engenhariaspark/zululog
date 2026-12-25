@@ -371,7 +371,8 @@
 
 {#snippet waiting()}
   {#if app.draftElsewhere}
-    <div class="error">{t('Este QSO é da estação {0} ({1}) e será gravado com ela, não com a do perfil ativo.', app.draftStation?.call || '—', app.draftStation?.grid || '—')}</div>
+    <div class="error">{t('Este QSO é da estação {0} ({1}) e será gravado com ela, não com a do perfil ativo.', app.draftStation?.call || '—', app.draftStation?.grid || '—')}
+      <button type="button" class="ghost small" onclick={() => (app.draftStation = null)}>{t('Usar o perfil ativo')}</button></div>
   {/if}
   {#if app.parked.length}
     <div class="parked" role="group" aria-label={t('QSOs na espera')}>

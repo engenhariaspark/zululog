@@ -12,7 +12,8 @@ import { httpGo } from './nethttp';
 import { writeKml } from './kml';
 import { gridToLatLon, isGrid } from './geo';
 import { isConfirmed } from './worked';
-import { DupIndex, importPlan, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { mayLeave } from './closeguard';
+import { DupIndex, importPlan, otherSecond, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
@@ -23,7 +24,7 @@ import { bandOf, defaultRst, knownBand, modeGroup, rigModeFor } from './bands';
 import { cluster, db, lookup } from './net.svelte';
 import { fillQsoFromLookup, type CallData } from './qrz';
 import type { SpotItem } from './spots';
-import { LOCALE, t } from './i18n';
+import { LOCALE, t, setLang, type Lang } from './i18n';
 import { parsePower } from './numbers';
 import { stationExtra } from './station';
 import { clearAuto, fillEmpty, type AutoValues } from './autofill';
@@ -33,7 +34,7 @@ export const VERSION: string = __APP_VERSION__;
 
 export { emptyDraft, nextDraft, type Draft, type LockField } from './qsoentry';
 import { refsExtra } from './spotrefs';
-import { emptyDraft, nextDraft, parkIn, unsavedCalls, type Draft, type LockField, type Parked } from './qsoentry';
+import { emptyDraft, nextDraft, otherCall, parkIn, unsavedCalls, type Draft, type LockField, type Parked } from './qsoentry';
 import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
 
@@ -93,9 +94,26 @@ class AppState {
   }
   /** Indicativo que o operador digitou (ou trouxe da espera); o que veio de spot ou de outro programa não entra (0.43.0). */
   byHand = $state('');
-  /** QSOs que se perderiam ao fechar agora: o digitado e os da espera. */
+  /** Mandados gravar e ainda sem a resposta do banco: já saíram da entrada, mas não estão no log (0.43.1). */
+  private saving = $state<Parked[]>([]);
+  /** QSOs que se perderiam ao fechar agora: os que estão sendo gravados, o digitado e os da espera. */
   get unsaved(): string[] {
-    return unsavedCalls(this.draft, this.byHand, this.locks, this.parked);
+    return [...this.saving.map((p) => p.draft.call), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
+  }
+  /** Espera o que está na fila para gravar (o do operador e os de outros programas), sem prender a saída se o banco travar. */
+  settled(ms = 5000): Promise<void> {
+    const all = this.wsjtxChain.then(() => this.writeChain).then(() => undefined);
+    return Promise.race([all, new Promise<void>((r) => setTimeout(r, ms))]);
+  }
+  /** Antes de recarregar ou atualizar: termina de gravar e, com QSO pela metade, pergunta. false = o operador ficou (0.43.1). */
+  mayLeave(): Promise<boolean> {
+    return mayLeave(() => this.unsaved, () => this.settled());
+  }
+  /** Troca o idioma, que recarrega o programa. false = o operador desistiu. */
+  async changeLang(l: Lang): Promise<boolean> {
+    if (!(await this.mayLeave())) return false;
+    setLang(l);
+    return true;
   }
 
   /** O que foi preenchido sozinho no QSO sendo digitado (sai ao trocar o indicativo). */
@@ -104,6 +122,8 @@ class AppState {
   /** Troca o indicativo do QSO; nome/QTH/grid do indicativo anterior que vieram sozinhos saem. */
   setCall(call: string) {
     if (call === this.draft.call) return;
+    // outro indicativo é outro QSO: a estação que tinha ficado com o anterior não vale para ele (0.43.1)
+    if (otherCall(this.draft.call, call)) this.draftStation = null;
     clearAuto(this.draft, this.autoVals);
     this.autoVals = {};
     this.draft.call = call;
@@ -128,6 +148,12 @@ class AppState {
   }
   isElsewhere(s: Station | null | undefined): boolean {
     return !!s && JSON.stringify(s) !== JSON.stringify(this.stationNow());
+  }
+
+  /** O perfil vai mudar: o QSO que o operador já começou fica com a estação de quando começou; a tela avisa e deixa trocar (0.43.1). */
+  private keepStation() {
+    if (this.draftStation || !unsavedCalls(this.draft, this.byHand, this.locks, []).length) return;
+    this.draftStation = this.stationNow();
   }
 
   private parkSeq = 0;
@@ -155,6 +181,7 @@ class AppState {
    */
   async saveDraft(q: Qso, startedAt: string, cleared: () => void): Promise<{ error: unknown; back: 'entrada' | 'espera' } | undefined> {
     const p = this.snapDraft(startedAt);
+    this.saving = [...this.saving, p];
     this.clearDraft();
     cleared();
     try {
@@ -168,6 +195,8 @@ class AppState {
       // nunca no lugar de outro: o que já estava na espera também não foi gravado (0.36.2)
       this.parked = [...this.parked, p];
       return { error, back: 'espera' };
+    } finally {
+      this.saving = this.saving.filter((x) => x.id !== p.id);
     }
   }
 
@@ -575,6 +604,24 @@ class AppState {
     });
   }
 
+  /**
+   * O log tem este contato só como "DATA", e agora chegou o modo certo: ele entra no mesmo QSO, como na importação. Só quando
+   * não há dúvida de qual é; senão devolve false, e o que chegou é gravado à parte (0.43.1).
+   */
+  private nameMode(q: Qso): Promise<boolean> {
+    return this.locked(async () => {
+      const cur = new DupIndex(this.log).vague(q);
+      if (!cur || otherSecond(cur.start, q.start)) return false;
+      const out: Qso = { ...cur, mode: q.mode, submode: q.submode };
+      await this.need().update(out, false);
+      this.log = this.log.map((x) => (x.id === out.id ? out : x));
+      const it = this.fromOther.get(cur.id ?? -1);
+      if (it) it.q = { ...it.q, mode: q.mode, submode: q.submode };
+      this.behind([[cur, out]]);
+      return true;
+    });
+  }
+
   /** Muda quando o QSO digitado é limpo por fora (WSJT-X): a entrada acerta a RX Freq e a hora de início. */
   draftCleared = $state(0);
 
@@ -648,7 +695,7 @@ class AppState {
       }
       q.stationCall ||= active.call || undefined;
       const st = this.stationOf(q.stationCall, active);
-      if (seen.find(q)) {
+      if (seen.find(q) || (seen.vague(q) && (await this.nameMode(q)))) {
         await this.completeFromOther(q);
         continue;
       }
@@ -1011,6 +1058,7 @@ class AppState {
   /** Troca o perfil ativo: estação e Station Location do LoTW. */
   switchProfile(id: string) {
     if (id === this.profiles.active || !this.profiles.list.some((p) => p.id === id)) return;
+    this.keepStation();
     // o Station Location em uso fica guardado no perfil que sai
     this.profiles = updateProfile(this.profiles, this.profiles.active, { lotwLocation: this.lotwLocation.get() });
     this.profiles = { ...this.profiles, active: id };
@@ -1029,6 +1077,7 @@ class AppState {
 
   /** Novo perfil copiando a estação dada; fica ativo. O Station Location do LoTW não é copiado: ele é de outra estação. */
   newProfile(name: string, from: Station) {
+    this.keepStation();
     this.profiles = updateProfile(this.profiles, this.profiles.active, { lotwLocation: this.lotwLocation.get() });
     this.profiles = addProfile(this.profiles, name, from);
     this.lotwLocation.set('');
@@ -1046,6 +1095,7 @@ class AppState {
     const wasActive = id === this.profiles.active;
     this.profiles = removeProfile(this.profiles, id);
     if (wasActive) {
+      this.keepStation();
       const p = activeProfile(this.profiles);
       this.station = { ...p.station };
       saveStation(this.station);
@@ -1060,9 +1110,10 @@ class AppState {
   }
 
   /** Abre outro arquivo de log (recarrega o programa com ele). */
-  switchLog(path: string) {
+  async switchLog(path: string) {
     const p = path.trim();
     if (p === this.logFile) return;
+    if (!(await this.mayLeave())) return;
     if (this.logFile) this.recentLogs = pushRecent(this.recentLogs, this.logFile);
     if (p) this.recentLogs = pushRecent(this.recentLogs, p);
     localStorage.setItem(RECENT_KEY, JSON.stringify(this.recentLogs));
@@ -1073,6 +1124,7 @@ class AppState {
 
   /** Troca o log por um backup. O log de agora fica guardado na mesma pasta, e o programa recarrega. */
   async restoreBackup(path: string) {
+    if (!(await this.mayLeave())) return;
     await this.locked(async () => {
       await closeLogFile();
       this.store = undefined;
@@ -1121,13 +1173,13 @@ class AppState {
   async openLogFile() {
     const { open } = await import('@tauri-apps/plugin-dialog');
     const f = await open({ title: t('Abrir outro arquivo de log'), multiple: false, filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db', 'sqlite'] }] });
-    if (typeof f === 'string') this.switchLog(f);
+    if (typeof f === 'string') await this.switchLog(f);
   }
 
   async newLogFile() {
     const { save } = await import('@tauri-apps/plugin-dialog');
     const f = await save({ title: t('Novo arquivo de log'), defaultPath: 'novo-log.db', filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db'] }] });
-    if (f) this.switchLog(/\.db$/i.test(f) ? f : f + '.db');
+    if (f) await this.switchLog(/\.db$/i.test(f) ? f : f + '.db');
   }
 
   /** Importa ADIF, CSV (planilha) ou Cabrillo (concurso); o formato sai do conteúdo. */

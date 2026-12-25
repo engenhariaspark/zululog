@@ -46,6 +46,11 @@ class Updater {
     return !!this.latest && compareVersions(this.latest.version, VERSION) > 0 && this.latest.version !== this.skipped;
   }
 
+  /** Há versão nova, mas o operador pediu para não avisar dela. */
+  get muted(): boolean {
+    return !!this.latest && compareVersions(this.latest.version, VERSION) > 0 && this.latest.version === this.skipped;
+  }
+
   /** Dá para instalar sem sair do programa. */
   get automatic(): boolean {
     return !!this.pending;
@@ -53,7 +58,8 @@ class Updater {
 
   /** `force`: o botão "Procurar atualização" ignora o intervalo e a versão pulada. */
   async check(force = false) {
-    if (!isTauri()) return;
+    // instalando: procurar de novo trocaria a versão no meio do backup (0.43.1)
+    if (!isTauri() || this.progress !== null) return;
     const last = Number(localStorage.getItem(KEY + '.last') ?? 0);
     const age = Date.now() - last;
     // negativa: foi gravada com o relógio do PC adiantado
@@ -63,7 +69,7 @@ class Updater {
         this.latest = cached;
         // para instalar sozinho precisa do objeto do plugin: procura de novo, em silêncio
         if (compareVersions(this.latest.version, VERSION) > 0) {
-          await this.checkPlugin().catch(() => undefined);
+          await this.checkPlugin().catch(() => (this.pending = null));
           // o plugin não achou o instalador assinado: a versão publicada continua valendo, para baixar pela página (0.36.2)
           if (!this.pending) this.latest = cached;
         }
@@ -124,6 +130,8 @@ class Updater {
       return;
     }
     if (this.progress !== null) return;
+    // a que o operador viu na tela é a que entra, mesmo que uma busca termine no meio (0.43.1)
+    const up = this.pending;
     // trava já aqui: dois cliques não fazem dois backups nem dois downloads
     this.progress = 0;
     this.error = '';
@@ -133,6 +141,11 @@ class Updater {
       this.error = t('O log não abriu, então não dá para fazer o backup antes de atualizar. Abri a página da versão: baixe e instale por ela.');
       app.notify(this.error, 'erro');
       await this.openPage();
+      return;
+    }
+    // o instalador fecha o programa sem perguntar: QSO pela metade se perderia (0.43.1)
+    if (!(await app.mayLeave())) {
+      this.progress = null;
       return;
     }
     // o log vem primeiro: sem backup, não instala
@@ -147,7 +160,7 @@ class Updater {
     let total = 0;
     let got = 0;
     try {
-      await this.pending.downloadAndInstall((ev) => {
+      await up.downloadAndInstall((ev) => {
         if (ev.event === 'Started') total = ev.data?.contentLength ?? 0;
         else if (ev.event === 'Progress') {
           got += ev.data?.chunkLength ?? 0;

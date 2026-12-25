@@ -138,6 +138,8 @@ pub fn run() {
             if let tauri::RunEvent::Exit = ev {
                 rig::stop_running(&tauri::Manager::state::<rig::RigManager>(app));
                 keyer::stop_running(&tauri::Manager::state::<keyer::KeyerManager>(app));
+                // nem a antena virando sozinha (0.43.1)
+                rotor::stop_on_exit(&tauri::Manager::state::<rotor::RotorManager>(app));
             }
         });
 }

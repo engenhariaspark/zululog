@@ -21,10 +21,12 @@ export const SECRET_NAMES = Object.entries(SECRETS).flatMap(([k, fs]) => fs.map(
 type Cfg = Record<string, unknown>;
 
 class Vault {
-  /** o que está no cofre */
+  /** o que está no cofre, ou a caminho dele: sempre o último valor pedido */
   private kept = new Map<string, string>();
   /** o cofre não aceitou: ficam nas configurações, como antes */
   private plain = new Set<string>();
+  /** número do último pedido de cada campo: a resposta de um pedido antigo não mexe no mais novo (0.43.1) */
+  private asked = new Map<string, number>();
   private opened = false;
   private chain: Promise<void> = Promise.resolve();
   /** O que não deu certo, para a tela avisar ('' = nada). */
@@ -55,7 +57,9 @@ class Vault {
     for (const f of SECRETS[key]) {
       const v = cfg[f];
       if (typeof v !== 'string' || !v) continue;
-      if (await this.put(nameOf(key, f), v)) cfg[f] = '';
+      if (!(await this.put(nameOf(key, f), v))) continue;
+      this.kept.set(nameOf(key, f), v);
+      cfg[f] = '';
     }
     localStorage.setItem(key, JSON.stringify(cfg));
   }
@@ -72,7 +76,6 @@ class Vault {
   private async put(name: string, value: string): Promise<boolean> {
     try {
       await invoke('cofre_gravar', { nome: name, valor: value });
-      this.kept.set(name, value);
       this.plain.delete(name);
       return true;
     } catch {
@@ -111,8 +114,13 @@ class Vault {
 
   /** Um de cada vez, na ordem em que foram digitados. */
   private later(key: string, field: string, value: string) {
+    const name = nameOf(key, field);
+    const n = (this.asked.get(name) ?? 0) + 1;
+    this.asked.set(name, n);
     this.chain = this.chain.then(async () => {
-      const ok = await this.put(nameOf(key, field), value);
+      const ok = await this.put(name, value);
+      if (this.asked.get(name) !== n) return;
+      if (ok) this.kept.set(name, value);
       const cfg = this.raw(key);
       if (!cfg) return;
       cfg[field] = ok ? '' : value;

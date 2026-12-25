@@ -105,7 +105,7 @@
   // fechar com QSO pela metade pergunta antes (0.43.0)
   const hasUnsaved = $derived(app.unsaved.length > 0);
   $effect(() => {
-    if (hasUnsaved) return guardClose(() => app.unsaved);
+    if (hasUnsaved) return guardClose(() => app.unsaved, () => app.settled());
   });
 
   const tot = $derived(totals(app.log, app.cty.entities));
