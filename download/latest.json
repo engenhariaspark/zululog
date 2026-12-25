@@ -1,11 +1,11 @@
 {
-  "version": "0.45.0",
-  "notes": "## Novidades da 0.45.0\n\n- **Régua da banda na tela clássica**: uma faixa acima das abas mostra a banda inteira, com os spots em pé na frequência e a linha rosa onde o rádio está. Quanto mais alto, mais novo o spot, e a cor diz o que falta no seu log. Clicou no spot, o rádio vai para lá e o QSO já fica preenchido. Tem **Só os que preciso** e **Sem FT8/FT4** (já vem marcado), e o botão **Régua**, no fim das abas, esconde.\n\n### English\nBand ruler on the classic screen: a strip above the tabs shows the whole band, with spots standing on their frequency and a pink line where the radio is. Click a spot to tune and fill in the QSO. The **Ruler** button hides it.\n\n### Español\nRegla de la banda en la pantalla clásica: una franja sobre las pestañas muestra la banda entera, con los spots de pie en su frecuencia y una línea rosa donde está el radio. Haga clic en un spot para sintonizar y rellenar el QSO. El botón **Regla** la oculta.\n",
-  "pub_date": "2026-12-25T12:04:41Z",
+  "version": "0.45.1",
+  "notes": "## Novidades da 0.45.1\n\n- **Sem a régua da banda**: a faixa de spots que entrou na 0.45.0 tirava muito espaço dos mapas, e saiu. A tela clássica volta a ser como era na 0.44.0.\n\n### English\nThe band ruler added in 0.45.0 took too much room from the maps and was removed. The classic screen is back to how it was in 0.44.0.\n\n### Español\nLa regla de la banda que llegó en la 0.45.0 quitaba mucho espacio a los mapas y se retiró. La pantalla clásica vuelve a ser como en la 0.44.0.\n",
+  "pub_date": "2026-12-25T12:22:12Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1lJSnRsdTBDTDR0RDg0Mm14N2I5ajluZm0vNlpxOXREazN0MWpOVXJraWlGTmxXWUxtZ2hoek5UKzlBQlVpNXJPajZxVnZBZVl3Zk9wZ3I1UGozL1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjAwMjgwCWZpbGU6WnVsdUxvZ18wLjQ1LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNDUuMApQeThiQVJJWG1mSEMrV0FqemxlYkozZFN0L0RNYmdiV3RvUXZ3RUt5Vm51QnBrZ2VyUFJzK21iaGlaUVZ1ZWk2b2NZNTlCZ1dYYXVCbUdoQSs1OXJDZz09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.45.0/ZuluLog_0.45.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hPdEJUYlo3MlhGUFJhdjFJK29rQm5jVVpDQWZJSWs4S1QrKzMwMHhYYjJHWEpQdVUxcUs5MFh6WDVhdnZrTHpUNklPakw5MW9BSlVZSHNCNTdScUFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjAxMzMxCWZpbGU6WnVsdUxvZ18wLjQ1LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNDUuMQp4NW5jWkxXYXVHcnJibEtMaEVzUGZsUlk5bzd2V25iWjYxWWZWczNPMU1iWnczR0JhblVON3lJVVE2cE02ZlkzOTRmb28rSm16d2dITGtGZGZuSE1EUT09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.45.1/ZuluLog_0.45.1_x64-setup.exe"
     }
   }
 }
