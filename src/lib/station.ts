@@ -1,5 +1,5 @@
 /** Dados da própria estação: o que vai em cada QSO (campos MY_ do ADIF) e o preenchimento pelo indicativo. */
-import type { CallInfo, Station } from './types';
+import type { CallInfo, Entity, Station } from './types';
 
 /** Campos MY_ do ADIF para gravar junto com o QSO (só os preenchidos). */
 export function stationExtra(s: Station): Record<string, string> {
@@ -10,6 +10,7 @@ export function stationExtra(s: Station): Record<string, string> {
   };
   put('MY_NAME', s.name);
   put('OPERATOR', s.operator, true);
+  put('OWNER_CALLSIGN', s.owner, true);
   put('MY_STREET', s.street);
   put('MY_CITY', s.city || s.qth);
   put('MY_STATE', s.state, true);
@@ -24,6 +25,8 @@ export function stationExtra(s: Station): Record<string, string> {
   put('MY_SOTA_REF', s.sota, true);
   put('MY_POTA_REF', s.pota, true);
   put('MY_WWFF_REF', s.wwff, true);
+  put('MY_SIG', s.sig);
+  put('MY_SIG_INFO', s.sigInfo);
   put('MY_RIG', s.rig);
   put('MY_ANTENNA', s.antenna);
   return x;
@@ -41,6 +44,38 @@ export function fillFromCall(s: Station, info: CallInfo | undefined, force = fal
     ituz: pick(s.ituz, info.ituz),
     cont: pick(s.cont, info.cont),
   };
+}
+
+/** País escolhido na lista: nome, DXCC, continente e zonas vêm juntos, para nenhum ficar do país anterior. */
+export function withCountry(s: Station, e: Entity): Station {
+  return { ...s, country: e.name, dxcc: e.dxcc ? String(e.dxcc) : '', cont: e.cont, cqz: String(e.cqz), ituz: String(e.ituz) };
+}
+
+/** Ásia que é da Região 1: ex-URSS, Mongólia, Turquia, Chipre e o Oriente Médio até a Península Arábica (o Irã é da 3). */
+const ASIA_R1 = new Set([14, 15, 18, 75, 130, 135, 215, 262, 280, 283, 292, 304, 333, 336, 342, 348, 354, 363, 370, 376, 378, 384, 390, 391, 492, 510]);
+/** Pacífico que é da Região 2: Havaí, Johnston, Kure e Midway. */
+const OCEANIA_R2 = new Set([110, 123, 138, 174]);
+
+/** Região da IARU (a mesma da UIT) da entidade. A Antártida passa pelas três: fica sem. */
+export function iaruRegion(e: Pick<Entity, 'dxcc' | 'cont' | 'lon'> | undefined): 1 | 2 | 3 | undefined {
+  if (!e || e.dxcc === 13) return undefined;
+  const n = e.dxcc ?? 0;
+  switch (e.cont) {
+    case 'EU':
+      return 1;
+    case 'AF':
+      // a divisa no Índico é o meridiano 60° E
+      return e.lon > 60 ? 3 : 1;
+    case 'AS':
+      return ASIA_R1.has(n) ? 1 : 3;
+    case 'OC':
+      return OCEANIA_R2.has(n) ? 2 : 3;
+    case 'NA':
+    case 'SA':
+      return 2;
+    default:
+      return undefined;
+  }
 }
 
 /** Linhas de endereço para o cartão QSL e as etiquetas. */

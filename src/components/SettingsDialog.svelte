@@ -8,7 +8,7 @@
   import { skin, SKINS } from '../lib/skin.svelte';
   import { ask } from '../lib/ask.svelte';
   import { t, lang, LANGS } from '../lib/i18n';
-  import { fillFromCall } from '../lib/station';
+  import { fillFromCall, iaruRegion, withCountry } from '../lib/station';
   import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
   import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
   import type { LookupSettings } from '../lib/qrz';
@@ -34,6 +34,7 @@
   import { portClash, type LinkSettings } from '../lib/linkcfg';
   import { alerts, type AlertSettings } from '../lib/alerts.svelte';
 
+  const noCells = new Map<string, never>();
   type Tab = SettingsTab;
   const TABS: [Tab, string][] = [
     ['estacao', t('Estação')],
@@ -54,10 +55,17 @@
 
   let regEmail = $state(registro.cfg.email);
   let pf = $state<Prefs>({ ...prefs.cfg, bands: [...prefs.cfg.bands], modes: [...prefs.cfg.modes] });
-  let pickMap = $state(false);
   let tab = $state<Tab>(app.settingsTab);
   let s = $state({ ...app.station });
   let profName = $state(app.profile.name);
+  /** Países da base, em ordem; os que só valem no WAE não são países do DXCC. */
+  const countries = $derived(app.cty.entities.filter((e) => !e.waeOnly).sort((a, b) => a.name.localeCompare(b.name)));
+  const ent = $derived(countries.find((e) => (s.dxcc.trim() ? String(e.dxcc) === s.dxcc.trim() : e.name === s.country)));
+  const region = $derived(iaruRegion(ent));
+  function pickCountry(name: string) {
+    const e = countries.find((x) => x.name === name);
+    if (e) s = withCountry(s, e);
+  }
   function pickProfile(id: string) {
     app.switchProfile(id);
     s = { ...app.station };
@@ -227,7 +235,7 @@
   }
 </script>
 
-<Modal title={t('Configurações')} onclose={close}>
+<Modal title={t('Configurações')} onclose={close} width={tab === 'estacao' ? 'min(980px, 94vw)' : undefined}>
   <div class="tabs" role="tablist">
     {#each TABS as [id, label] (id)}
       <button class="tab" class:sel={tab === id} role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
@@ -247,82 +255,96 @@
       <button class="small ghost" onclick={delProf} disabled={app.profiles.list.length < 2}>{t('Apagar')}</button>
     </div>
     <p class="muted hint">{t('Cada perfil tem a sua estação (indicativo, local, grid, equipamento, POTA/SOTA) e lembra o Station Location do LoTW. Trocar de perfil descarta o que não foi salvo nesta aba.')}</p>
-    <div class="grid">
-      <label>{t('Indicativo')} <input class="mono" bind:value={s.call} placeholder={t('PR8EP')} /></label>
-      <label
-        >{t('Grid locator')}
-        <span class="gridpick"><input class="mono" bind:value={s.grid} placeholder={t('GI85ma')} /><button class="small ghost" onclick={() => (pickMap = !pickMap)} title={t('Escolher o grid clicando no mapa')}>{pickMap ? t('Fechar mapa') : t('Mapa…')}</button></span>
-      </label>
-      <label>{t('Nome')} <input bind:value={s.name} /></label>
-      <label>QTH <input bind:value={s.qth} /></label>
-      <label>{t('Operador')} <input class="mono" bind:value={s.operator} placeholder={t('se não for o dono do indicativo')} /></label>
-      <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
-      <label>E-mail <input bind:value={s.email} /></label>
-      <label
-        >{t('Aparência')}
-        <select value={skin.id} onchange={(e) => skin.set(e.currentTarget.value)}>
-          {#each SKINS as [id, name] (id)}<option value={id}>{t(name)}</option>{/each}
-        </select></label
-      >
-      <label
-        >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
-        <select value={lang} onchange={langPicked}>
-          {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
-        </select>
-      </label>
-    </div>
+    <div class="st2">
+      <div class="col">
+        <div class="grid">
+          <label>{t('Indicativo')} <input class="mono" bind:value={s.call} /></label>
+          <label>{t('Operador')} <input class="mono" bind:value={s.operator} placeholder={t('se não for o dono do indicativo')} /></label>
+          <label title={t('Só quando a estação é de outra pessoa ou clube (OWNER_CALLSIGN do ADIF)')}>{t('Dono da estação')} <input class="mono" bind:value={s.owner} placeholder={t('se for outro indicativo')} /></label>
+          <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
+        </div>
 
-    {#if pickMap}
-      <div class="pickmap">
-        <GridMap cells={new Map()} home={s.grid} onpick={(g) => (s.grid = g)} />
-      </div>
-      <p class="muted hint">{t('Roda do mouse aproxima, arrastar move. Clique no seu local: o grid de 6 letras vai para o campo. Quanto mais perto, mais exato.')}</p>
-    {/if}
+        <h4>{t('Grid locator')}</h4>
+        <input class="mono" aria-label={t('Grid locator')} bind:value={s.grid} placeholder="AA00aa" />
+        <div class="pickmap">
+          <GridMap cells={noCells} home={s.grid.trim()} near={ent} onpick={(g) => (s.grid = g)} />
+        </div>
+        <p class="muted hint">{t('Roda do mouse aproxima, arrastar move. Clique no seu local: o grid de 6 letras vai para o campo. Quanto mais perto, mais exato.')}</p>
 
-    <div class="reg">
-      <label class="ck"
-        ><input type="checkbox" checked={registro.cfg.choice === 'yes'} onchange={(e) => registro.set(e.currentTarget.checked, regEmail)} />
-        {t('Avisar o autor (PR8EP) que uso o ZuluLog: indicativo, grid de 4 letras, versão e idioma, uma vez por versão')}</label
-      >
-      {#if registro.cfg.choice === 'yes'}
+        <h4>
+          {t('País e zonas')}
+          <button class="small" onclick={() => (s = fillFromCall(s, app.lookup(s.call.trim().toUpperCase()), true))} disabled={!s.call.trim()} title={t('Pega país, DXCC, zonas CQ e ITU e continente da base de países')}>{t('Preencher pelo indicativo')}</button>
+        </h4>
         <label
-          >{t('E-mail para aviso de versão nova (opcional)')}
-          <input type="email" bind:value={regEmail} onchange={() => emailOk(regEmail) && registro.set(true, regEmail)} />
+          >{t('País')}
+          <select value={s.country} onchange={(e) => pickCountry(e.currentTarget.value)}>
+            {#if !countries.some((e) => e.name === s.country)}<option value={s.country}>{s.country || '—'}</option>{/if}
+            {#each countries as e (e.name)}<option value={e.name}>{e.name} ({e.prefix})</option>{/each}
+          </select>
         </label>
-      {/if}
-    </div>
+        <div class="grid g5">
+          <label>{t('Nº DXCC')} <input class="mono" bind:value={s.dxcc} inputmode="numeric" /></label>
+          <label>{t('Zona CQ')} <input class="mono" bind:value={s.cqz} inputmode="numeric" /></label>
+          <label>{t('Zona ITU')} <input class="mono" bind:value={s.ituz} inputmode="numeric" /></label>
+          <label>{t('Continente')} <input class="mono" bind:value={s.cont} maxlength="2" /></label>
+          <label title={t('Calculada pelo país')}>{t('Região IARU')} <input class="mono" value={region ?? '—'} readonly tabindex="-1" /></label>
+        </div>
+      </div>
 
-    <h4>{t('Endereço')}</h4>
-    <div class="grid">
-      <label class="wide">{t('Rua e número')} <input bind:value={s.street} /></label>
-      <label>{t('Cidade')} <input bind:value={s.city} placeholder={s.qth} /></label>
-      <label>{t('Estado / UF')} <input bind:value={s.state} placeholder="MA" /></label>
-      <label>{t('CEP')} <input class="mono" bind:value={s.zip} /></label>
-      <label>{t('Município / condado')} <input bind:value={s.county} /></label>
-    </div>
+      <div class="col">
+        <div class="grid">
+          <label>{t('Nome')} <input bind:value={s.name} /></label>
+          <label>QTH <input bind:value={s.qth} /></label>
+          <label class="wide">{t('Rua e número')} <input bind:value={s.street} /></label>
+          <label>{t('Cidade')} <input bind:value={s.city} placeholder={s.qth} /></label>
+          <label>{t('CEP')} <input class="mono" bind:value={s.zip} /></label>
+          <label>{t('Estado / UF')} <input bind:value={s.state} /></label>
+          <label>{t('Município / condado')} <input bind:value={s.county} /></label>
+          <label class="wide">E-mail <input bind:value={s.email} /></label>
+        </div>
 
-    <h4>
-      {t('País e zonas')}
-      <button class="small" onclick={() => (s = fillFromCall(s, app.lookup(s.call.trim().toUpperCase()), true))} disabled={!s.call.trim()} title={t('Pega país, DXCC, zonas CQ e ITU e continente da base de países')}>{t('Preencher pelo indicativo')}</button>
-    </h4>
-    <div class="grid g3">
-      <label>{t('País')} <input bind:value={s.country} /></label>
-      <label>{t('Nº DXCC')} <input class="mono" bind:value={s.dxcc} inputmode="numeric" /></label>
-      <label>{t('Continente')} <input class="mono" bind:value={s.cont} maxlength="2" /></label>
-      <label>{t('Zona CQ')} <input class="mono" bind:value={s.cqz} inputmode="numeric" /></label>
-      <label>{t('Zona ITU')} <input class="mono" bind:value={s.ituz} inputmode="numeric" /></label>
-      <label>IOTA <input class="mono" bind:value={s.iota} placeholder="SA-xxx" /></label>
-    </div>
+        <h4>{t('Equipamento e referências')}</h4>
+        <div class="grid">
+          <label>{t('Rádio')} <input bind:value={s.rig} /></label>
+          <label>{t('Antena')} <input bind:value={s.antenna} /></label>
+          <label>IOTA <input class="mono" bind:value={s.iota} placeholder="EU-005" /></label>
+          <label>SOTA <input class="mono" bind:value={s.sota} placeholder="G/LD-001" /></label>
+          <label>POTA <input class="mono" bind:value={s.pota} placeholder="US-0001" /></label>
+          <label>WWFF <input class="mono" bind:value={s.wwff} placeholder="DLFF-0001" /></label>
+          <label title={t('Outra atividade ou grupo que não tem campo próprio (MY_SIG do ADIF)')}>{t('Atividade especial')} <input bind:value={s.sig} placeholder="MY_SIG" /></label>
+          <label>{t('Referência na atividade')} <input bind:value={s.sigInfo} placeholder="MY_SIG_INFO" /></label>
+        </div>
+        <p class="muted hint">{t('Esses dados vão em cada QSO novo (campos MY_ do ADIF) e no cartão QSL.')}</p>
 
-    <h4>{t('Equipamento e referências')}</h4>
-    <div class="grid">
-      <label>{t('Rádio')} <input bind:value={s.rig} placeholder="FT-710" /></label>
-      <label>{t('Antena')} <input bind:value={s.antenna} /></label>
-      <label>SOTA <input class="mono" bind:value={s.sota} /></label>
-      <label>POTA <input class="mono" bind:value={s.pota} /></label>
-      <label>WWFF <input class="mono" bind:value={s.wwff} /></label>
+        <h4>{t('Programa')}</h4>
+        <div class="grid">
+          <label
+            >{t('Aparência')}
+            <select value={skin.id} onchange={(e) => skin.set(e.currentTarget.value)}>
+              {#each SKINS as [id, name] (id)}<option value={id}>{t(name)}</option>{/each}
+            </select></label
+          >
+          <label
+            >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
+            <select value={lang} onchange={langPicked}>
+              {#each LANGS as [code, name] (code)}<option value={code}>{name}</option>{/each}
+            </select>
+          </label>
+        </div>
+        <div class="reg">
+          <label class="ck"
+            ><input type="checkbox" checked={registro.cfg.choice === 'yes'} onchange={(e) => registro.set(e.currentTarget.checked, regEmail)} />
+            {t('Avisar o autor (PR8EP) que uso o ZuluLog: indicativo, grid de 4 letras, versão e idioma, uma vez por versão')}</label
+          >
+          {#if registro.cfg.choice === 'yes'}
+            <label
+              >{t('E-mail para aviso de versão nova (opcional)')}
+              <input type="email" bind:value={regEmail} onchange={() => emailOk(regEmail) && registro.set(true, regEmail)} />
+            </label>
+          {/if}
+        </div>
+      </div>
     </div>
-    <p class="muted hint">{t('Esses dados vão em cada QSO novo (campos MY_ do ADIF) e no cartão QSL.')}</p>
   {:else if tab === 'preferencias'}
     <PrefsForm bind:pf />
   {:else if tab === 'radio'}
@@ -478,6 +500,31 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
+  .st2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+  .st2 .col {
+    min-width: 0;
+  }
+  @media (max-width: 860px) {
+    .st2 {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+  }
+  .st2 input[readonly] {
+    border-style: dashed;
+    color: var(--muted);
+  }
+  .grid.g5 {
+    grid-template-columns: repeat(5, 1fr);
+    margin-top: 10px;
+  }
+  .g5 label {
+    justify-content: flex-end;
+  }
   .profbar {
     display: flex;
     gap: 10px;
@@ -489,9 +536,6 @@
   }
   .profbar label {
     flex: 1;
-  }
-  .grid.g3 {
-    grid-template-columns: 1fr 1fr 1fr;
   }
   .grid .wide {
     grid-column: 1 / -1;
@@ -632,19 +676,11 @@
     flex-direction: column;
     gap: 6px;
   }
-  .gridpick {
-    display: flex;
-    gap: 4px;
-  }
-  .gridpick input {
-    flex: 1;
-    min-width: 0;
-  }
   .pickmap {
     display: flex;
     flex-direction: column;
     flex: none;
-    height: 300px;
+    height: 210px;
     margin-top: 6px;
     border: 1px solid var(--line);
     border-radius: 6px;

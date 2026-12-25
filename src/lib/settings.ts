@@ -5,10 +5,10 @@ const KEY = 'zululog.station';
 const CTY_KEY = 'zululog.cty';
 
 export const emptyStation: Station = {
-  call: '', name: '', qth: '', grid: '', txPwr: 100, operator: '',
+  call: '', name: '', qth: '', grid: '', txPwr: 100, operator: '', owner: '',
   street: '', city: '', state: '', zip: '', county: '',
   country: '', dxcc: '', cqz: '', ituz: '', cont: '',
-  iota: '', sota: '', pota: '', wwff: '', rig: '', antenna: '', email: '',
+  iota: '', sota: '', pota: '', wwff: '', sig: '', sigInfo: '', rig: '', antenna: '', email: '',
 };
 
 export function loadStation(): Station {

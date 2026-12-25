@@ -2,6 +2,7 @@
   import { t, lang, LANGS } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { isGrid } from '../lib/geo';
+  import { fillFromCall } from '../lib/station';
   import { newProfile, PRESETS, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
   import { modelGroups } from '../lib/rigmodels';
   import Modal from './Modal.svelte';
@@ -64,7 +65,7 @@
     }
     if (s.grid.length >= 6) s.grid = s.grid.slice(0, 4).toUpperCase() + s.grid.slice(4).toLowerCase();
     else s.grid = s.grid.toUpperCase();
-    app.saveStation({ ...s, txPwr: Number(s.txPwr) || 100 });
+    app.saveStation({ ...fillFromCall(s, app.lookup(s.call)), txPwr: Number(s.txPwr) || 100 });
     rig.rigs = { profiles: $state.snapshot(profiles) as RigProfile[], active };
     rig.saveRigs();
     rig.wsjtxCfg = { ...w, port: Number(w.port) || 2237 };

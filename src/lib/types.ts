@@ -66,6 +66,8 @@ export interface Station {
   txPwr: number;
   /** Operador, quando não é o dono do indicativo (OPERATOR no ADIF). */
   operator: string;
+  /** Dono da estação, quando não é o do indicativo (OWNER_CALLSIGN). */
+  owner: string;
   /** Endereço (MY_STREET, MY_CITY, MY_STATE, MY_POSTAL_CODE, MY_CNTY). */
   street: string;
   city: string;
@@ -83,6 +85,9 @@ export interface Station {
   sota: string;
   pota: string;
   wwff: string;
+  /** Outra atividade ou grupo especial (MY_SIG) e a referência nele (MY_SIG_INFO). */
+  sig: string;
+  sigInfo: string;
   /** Equipamento (MY_RIG, MY_ANTENNA). */
   rig: string;
   antenna: string;

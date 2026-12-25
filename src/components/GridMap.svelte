@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tint, skin } from '../lib/skin.svelte';
   import { t } from '../lib/i18n';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { feature, mesh } from 'topojson-client';
   import type { Topology, GeometryCollection } from 'topojson-specification';
   import world from 'world-atlas/countries-50m.json';
@@ -12,7 +12,7 @@
    * Mapa de grids (Maidenhead, 4 letras = 2° × 1°): trabalhado em azul, confirmado em verde.
    * Roda do mouse aproxima, arrastar move, duplo clique volta para a sua região.
    */
-  let { cells, home = '', onpick }: { cells: Map<string, GridCell>; home?: string; onpick?: (grid: string) => void } = $props();
+  let { cells, home = '', near, onpick }: { cells: Map<string, GridCell>; home?: string; /** Sem grid ainda: abre nesta região. */ near?: { lat: number; lon: number }; onpick?: (grid: string) => void } = $props();
   /** Escolhendo o grid da estação: aproxima mais e o clique devolve o grid de 6 letras. */
   const maxZoom = $derived(onpick ? 400 : 40);
 
@@ -86,12 +86,23 @@
       cx = homeLL.lon;
       cy = homeLL.lat;
       zoom = onpick ? 25 : 3;
+    } else if (near) {
+      cx = near.lon;
+      cy = near.lat;
+      zoom = 6;
     } else {
       zoom = 1;
       cx = cy = 0;
     }
     clampView();
   }
+
+  /** Grid digitado, outro perfil ou outro país: o mapa vai até lá. O escolhido no clique já está à vista. */
+  let picked = '';
+  $effect(() => {
+    void [homeLL?.lat, homeLL?.lon, near?.lat, near?.lon];
+    if (onpick) untrack(() => (home !== picked || !home) && centerHome());
+  });
 
   let raf = 0;
   $effect(() => {
@@ -200,7 +211,7 @@
     const p = rel(e);
     if (Math.hypot(p.x - d.x, p.y - d.y) > 4) return;
     const ll = latLonAt(p.x, p.y);
-    if (ll) onpick(latLonToGrid(ll.lat, ll.lon, 6));
+    if (ll) onpick((picked = latLonToGrid(ll.lat, ll.lon, 6)));
   }
   function down(e: MouseEvent) {
     const p = rel(e);

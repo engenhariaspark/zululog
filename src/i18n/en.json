@@ -2392,5 +2392,13 @@
  "Trocar a aparência": "Change the appearance",
  "Clássica": "Classic",
  "Espectro": "Spectrum",
- "Noite DX": "DX Night"
+ "Noite DX": "DX Night",
+ "Dono da estação": "Station owner",
+ "se for outro indicativo": "if a different callsign",
+ "Só quando a estação é de outra pessoa ou clube (OWNER_CALLSIGN do ADIF)": "Only when the station belongs to someone else or to a club (ADIF OWNER_CALLSIGN)",
+ "Calculada pelo país": "Worked out from the country",
+ "Região IARU": "IARU region",
+ "Outra atividade ou grupo que não tem campo próprio (MY_SIG do ADIF)": "Another activity or group without a field of its own (ADIF MY_SIG)",
+ "Atividade especial": "Special activity",
+ "Referência na atividade": "Activity reference"
 }
