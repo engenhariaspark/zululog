@@ -116,7 +116,6 @@
  "Base de países: Jim Reisert, AD1C — country-files.com.": "Country file: Jim Reisert, AD1C — country-files.com.",
  "Base de países: {0}": "Country file: {0}",
  "Base e sobre": "Data & about",
- "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona: atualize de vez em quando.": "Big CTY by Jim Reisert, AD1C (country-files.com). A new version comes out when there is a new entity, DXpedition or zone change: update now and then.",
  "Bits de dados": "Data bits",
  "Bits de parada": "Stop bits",
  "Boa": "Good",
@@ -2400,5 +2399,8 @@
  "Região IARU": "IARU region",
  "Outra atividade ou grupo que não tem campo próprio (MY_SIG do ADIF)": "Another activity or group without a field of its own (ADIF MY_SIG)",
  "Atividade especial": "Special activity",
- "Referência na atividade": "Activity reference"
+ "Referência na atividade": "Activity reference",
+ "Atualizar sozinho uma vez por mês": "Update automatically once a month",
+ "a atualização automática foi desligada": "automatic update was turned off",
+ "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY by Jim Reisert, AD1C (country-files.com). A new version comes out when there is a new country, a DXpedition or a zone change."
 }

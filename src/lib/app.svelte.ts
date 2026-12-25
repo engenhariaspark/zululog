@@ -2,7 +2,7 @@
 import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
 import { closeLogFile, openStore, type DbCheck, type HistItem, type LogStore, type TrashItem } from './store';
-import { BUNDLED_CTY_DATE, emptyStation, loadCtyText, loadStation, saveCtyText, saveStation } from './settings';
+import { BUNDLED_CTY_DATE, ctyDue, emptyStation, loadCtyAuto, loadCtyText, loadCtyTry, loadStation, saveCtyAuto, saveCtyText, saveCtyTry, saveStation } from './settings';
 import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
@@ -251,6 +251,7 @@ class AppState {
   /** Data da base de países em uso (AAAA-MM-DD). */
   ctyDate = $state(BUNDLED_CTY_DATE);
   ctyUpdating = $state(false);
+  ctyAuto = $state(loadCtyAuto());
   ready = $state(false);
   storeKind = $state<'sqlite' | 'browser'>('browser');
   toast = $state<{ text: string; kind: 'ok' | 'erro' } | null>(null);
@@ -1311,11 +1312,31 @@ class AppState {
     saveCtyText(f.text, today);
     this.cty = db;
     this.ctyDate = today;
-    this.notify(t('Base de países carregada: {0} entidades', db.size));
+    // o arquivo que o operador escolheu não pode ser trocado sozinho no mês que vem
+    const wasAuto = this.ctyAuto;
+    this.setCtyAuto(false);
+    this.notify(t('Base de países carregada: {0} entidades', db.size) + (wasAuto ? ' · ' + t('a atualização automática foi desligada') : ''));
   }
 
-  /** Baixa a Big CTY mais nova do country-files.com (só no programa instalado). */
-  async updateCty() {
+  setCtyAuto(on: boolean) {
+    this.ctyAuto = on;
+    saveCtyAuto(on);
+  }
+
+  /** Confere pouco depois de abrir e a cada 6 horas (há PC de estação que fica ligado semanas). */
+  initCtyAuto() {
+    const check = () => {
+      if (!isTauri() || !this.ctyAuto || this.ctyUpdating || !ctyDue(this.ctyDate, loadCtyTry(), Date.now())) return;
+      saveCtyTry(Date.now());
+      void this.updateCty(true);
+    };
+    setTimeout(check, 60_000);
+    setInterval(check, 6 * 3_600_000);
+  }
+
+  /** Baixa a Big CTY mais nova do country-files.com (só no programa instalado). `auto`: sem aviso se falhar. */
+  async updateCty(auto = false) {
+    if (this.ctyUpdating) return;
     if (!isTauri()) {
       this.notify(t('Atualizar pela internet só funciona no programa instalado'), 'erro');
       return;
@@ -1326,14 +1347,16 @@ class AppState {
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
       const text = r.text;
       const db = CtyDb.parse(text);
-      if (db.size < 300) throw new Error(t('o arquivo baixado não parece a base de países'));
+      // sozinho é mais exigente: arquivo cortado no meio não toma o lugar da base boa
+      if (db.size < 300 || (auto && db.size < this.cty.size - 5)) throw new Error(t('o arquivo baixado não parece a base de países'));
       const today = new Date().toISOString().slice(0, 10);
       saveCtyText(text, today);
       this.cty = db;
       this.ctyDate = today;
       this.notify(t('Base de países atualizada: {0} entidades', db.size));
     } catch (e) {
-      this.notify(t('Não consegui atualizar a base: ') + (e instanceof Error ? e.message : String(e)), 'erro');
+      if (auto) console.warn('base de países:', e);
+      else this.notify(t('Não consegui atualizar a base: ') + (e instanceof Error ? e.message : String(e)), 'erro');
     } finally {
       this.ctyUpdating = false;
     }

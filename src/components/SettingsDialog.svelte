@@ -2,13 +2,14 @@
   import { registro } from '../lib/registro.svelte';
   import PrefsForm from './PrefsForm.svelte';
   import GridMap from './GridMap.svelte';
+  import CountryPick from './CountryPick.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import type { Prefs } from '../lib/prefs';
   import { emailOk } from '../lib/registro';
   import { skin, SKINS } from '../lib/skin.svelte';
   import { ask } from '../lib/ask.svelte';
   import { t, lang, LANGS } from '../lib/i18n';
-  import { fillFromCall, iaruRegion, withCountry } from '../lib/station';
+  import { dxccCountries, fillFromCall, iaruRegion, stationEntity, withCountry } from '../lib/station';
   import { app, VERSION, type SettingsTab } from '../lib/app.svelte';
   import { cluster, lookup, type ClusterSettings } from '../lib/net.svelte';
   import type { LookupSettings } from '../lib/qrz';
@@ -58,14 +59,8 @@
   let tab = $state<Tab>(app.settingsTab);
   let s = $state({ ...app.station });
   let profName = $state(app.profile.name);
-  /** Países da base, em ordem; os que só valem no WAE não são países do DXCC. */
-  const countries = $derived(app.cty.entities.filter((e) => !e.waeOnly).sort((a, b) => a.name.localeCompare(b.name)));
-  const ent = $derived(countries.find((e) => (s.dxcc.trim() ? String(e.dxcc) === s.dxcc.trim() : e.name === s.country)));
+  const ent = $derived(stationEntity(s, dxccCountries(app.cty.entities)));
   const region = $derived(iaruRegion(ent));
-  function pickCountry(name: string) {
-    const e = countries.find((x) => x.name === name);
-    if (e) s = withCountry(s, e);
-  }
   function pickProfile(id: string) {
     app.switchProfile(id);
     s = { ...app.station };
@@ -277,10 +272,7 @@
         </h4>
         <label
           >{t('País')}
-          <select value={s.country} onchange={(e) => pickCountry(e.currentTarget.value)}>
-            {#if !countries.some((e) => e.name === s.country)}<option value={s.country}>{s.country || '—'}</option>{/if}
-            {#each countries as e (e.name)}<option value={e.name}>{e.name} ({e.prefix})</option>{/each}
-          </select>
+          <CountryPick value={s.country} onpick={(e) => (s = withCountry(s, e))} />
         </label>
         <div class="grid g5">
           <label>{t('Nº DXCC')} <input class="mono" bind:value={s.dxcc} inputmode="numeric" /></label>
@@ -433,8 +425,9 @@
       </div>
     </div>
     <p class="note">
-      {t('Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona: atualize de vez em quando.')}
+      {t('Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.')}
     </p>
+    <label class="ck"><input type="checkbox" checked={app.ctyAuto} onchange={(e) => app.setCtyAuto(e.currentTarget.checked)} /> {t('Atualizar sozinho uma vez por mês')}</label>
 
     <h3>{t('Versão')}</h3>
     <p class="author">By <b>{t('Edimilson Pereira de Lucena')}</b> <span class="mono">{t('PR8EP')}</span> · <button class="ghost" onclick={() => { close(); tools.run('about'); }}>{t('Sobre o ZuluLog, licença e créditos…')}</button></p>

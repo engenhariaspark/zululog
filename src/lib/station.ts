@@ -46,6 +46,25 @@ export function fillFromCall(s: Station, info: CallInfo | undefined, force = fal
   };
 }
 
+/** Países do DXCC em ordem de nome (os que só valem no WAE não são países do DXCC). */
+export function dxccCountries(entities: Entity[]): Entity[] {
+  return entities.filter((e) => !e.waeOnly).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** O país da estação na base: pelo número; sem número, pelo nome. */
+export function stationEntity(s: Pick<Station, 'dxcc' | 'country'>, countries: Entity[]): Entity | undefined {
+  const n = s.dxcc.trim();
+  return countries.find((e) => (n ? String(e.dxcc) === n : e.name === s.country));
+}
+
+/**
+ * Indicativo mudou no assistente: outro país troca tudo; o mesmo país só completa o que falta, para não apagar a
+ * zona que o operador acertou à mão.
+ */
+export function followCall(s: Station, info: CallInfo | undefined): Station {
+  return fillFromCall(s, info, !!info && s.country.trim() !== info.name);
+}
+
 /** País escolhido na lista: nome, DXCC, continente e zonas vêm juntos, para nenhum ficar do país anterior. */
 export function withCountry(s: Station, e: Entity): Station {
   return { ...s, country: e.name, dxcc: e.dxcc ? String(e.dxcc) : '', cont: e.cont, cqz: String(e.cqz), ituz: String(e.ituz) };

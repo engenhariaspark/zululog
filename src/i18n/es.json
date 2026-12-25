@@ -108,7 +108,6 @@
  "Base de países atualizada: {0} entidades": "Base de países actualizada: {0} entidades",
  "Base de países carregada: {0} entidades": "Base de países cargada: {0} entidades",
  "Base e sobre": "Base y acerca de",
- "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona: atualize de vez em quando.": "Big CTY de Jim Reisert, AD1C (country-files.com). Sale versión nueva cuando hay país, expedición o cambio de zona: actualice de vez en cuando.",
  "Bits de dados": "Bits de datos",
  "Boa": "Buena",
  "Buscando a propagação…": "Buscando propagación…",
@@ -2400,5 +2399,8 @@
  "Região IARU": "Región IARU",
  "Outra atividade ou grupo que não tem campo próprio (MY_SIG do ADIF)": "Otra actividad o grupo que no tiene campo propio (MY_SIG del ADIF)",
  "Atividade especial": "Actividad especial",
- "Referência na atividade": "Referencia en la actividad"
+ "Referência na atividade": "Referencia en la actividad",
+ "Atualizar sozinho uma vez por mês": "Actualizar solo una vez al mes",
+ "a atualização automática foi desligada": "la actualización automática se desactivó",
+ "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY de Jim Reisert, AD1C (country-files.com). Sale una versión nueva cuando surge un país, una expedición o un cambio de zona."
 }

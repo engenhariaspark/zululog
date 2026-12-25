@@ -2,7 +2,9 @@
   import { t, lang, LANGS } from '../lib/i18n';
   import { app } from '../lib/app.svelte';
   import { isGrid } from '../lib/geo';
-  import { fillFromCall } from '../lib/station';
+  import { dxccCountries, fillFromCall, followCall, stationEntity, withCountry } from '../lib/station';
+  import CountryPick from './CountryPick.svelte';
+  import GridMap from './GridMap.svelte';
   import { newProfile, PRESETS, rig, type RigProfile, type WsjtxSettings } from '../lib/rig.svelte';
   import { modelGroups } from '../lib/rigmodels';
   import Modal from './Modal.svelte';
@@ -17,6 +19,11 @@
   let error = $state('');
 
   let s = $state({ ...app.station });
+  const noCells = new Map<string, never>();
+  const ent = $derived(stationEntity(s, dxccCountries(app.cty.entities)));
+  /** O país segue o indicativo até o operador escolher um na lista. */
+  let picked = false;
+  const callDone = () => !picked && (s = followCall(s, app.lookup(s.call.trim().toUpperCase())));
   let profiles = $state<RigProfile[]>($state.snapshot(rig.rigs.profiles) as RigProfile[]);
   let active = $state(rig.rigs.active);
   let presetIdx = $state(0);
@@ -112,12 +119,26 @@
       </label>
     </div>
     <div class="grid">
-      <label>{t('Indicativo')} <input class="mono" bind:value={s.call} placeholder={t('PR8EP')} /></label>
-      <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder={t('GI75su')} /></label>
+      <label>{t('Indicativo')} <input class="mono" bind:value={s.call} onchange={callDone} /></label>
+      <label
+        >{t('País')}
+        <CountryPick
+          value={s.country}
+          onpick={(e) => {
+            picked = true;
+            s = withCountry(s, e);
+          }}
+        />
+      </label>
       <label>{t('Nome')} <input bind:value={s.name} /></label>
       <label>QTH <input bind:value={s.qth} /></label>
+      <label>{t('Grid locator')} <input class="mono" bind:value={s.grid} placeholder="AA00aa" /></label>
       <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
     </div>
+    <div class="pickmap">
+      <GridMap cells={noCells} home={s.grid.trim()} near={ent} onpick={(g) => (s.grid = g)} />
+    </div>
+    <p class="note">{t('Roda do mouse aproxima, arrastar move. Clique no seu local: o grid de 6 letras vai para o campo. Quanto mais perto, mais exato.')}</p>
   {:else if step === 1}
     <p class="lead">{t('Qual rádio o ZuluLog vai ler? Escolha o modelo: protocolo CAT e velocidade vêm prontos. Depois confira a porta e clique em')} <b>{t('Testar conexão')}</b>.</p>
 
@@ -314,6 +335,15 @@
   }
   .sp {
     flex: 1;
+  }
+  .pickmap {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    height: 200px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
   }
   .langrow {
     max-width: 260px;

@@ -394,7 +394,7 @@ day +              (dia seguinte)</pre>
     body: `<p><b>O rádio não responde.</b> Confira a porta COM (Yaesu USB: Enhanced), a velocidade igual à do menu do rádio e se outro programa não está com a porta aberta.</p>
 <p><b>A frequência aparece mas não muda o rádio pelo cluster.</b> Alguns rádios pedem CAT TOT/RTS no menu; deixe RTS ligado nas Yaesu.</p>
 <p><b>O LoTW não envia.</b> O TQSL precisa estar instalado, com o certificado e um Station Location. O nome do local pode ter acento.</p>
-<p><b>País errado num QSO antigo.</b> Atualize a base de países em <b>Configurações → Base de países e versão</b> e use <b>Recalcular país</b> no Gerenciador de QSOs.</p>
+<p><b>País errado num QSO antigo.</b> A base de países se atualiza sozinha uma vez por mês; para atualizar na hora, vá em <b>Configurações → Base de países e versão</b>. Depois use <b>Recalcular país</b> no Gerenciador de QSOs.</p>
 <p><b>Versão nova.</b> Quando sai uma versão, o rodapé avisa e o botão <b>Atualizar agora</b> instala.</p>`,
   },
 ];

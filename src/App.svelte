@@ -101,6 +101,7 @@
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
     registro.init();
+    app.initCtyAuto();
   }
   // fechar com QSO pela metade pergunta antes (0.43.0)
   const hasUnsaved = $derived(app.unsaved.length > 0);
