@@ -135,7 +135,7 @@
     margin-left: auto;
     font-style: normal;
     font-weight: 600;
-    color: #f59e0b;
+    color: var(--t-warn, #f59e0b);
   }
   .col.cur .h {
     background: var(--panel-2);

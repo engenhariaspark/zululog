@@ -162,7 +162,7 @@
     width: 230px;
     overflow-y: auto;
     padding: 6px;
-    background: #0f1d33;
+    background: var(--s-pop, #0f1d33);
     border: 1px solid var(--line-2);
     border-radius: 6px;
     box-shadow: 0 10px 30px #000a;
@@ -173,7 +173,7 @@
     border-radius: 4px;
   }
   .opt:hover {
-    background: #1d3a63;
+    background: var(--s-hi, #1d3a63);
   }
   .opt label {
     flex: 1;
@@ -236,7 +236,7 @@
   }
   td {
     padding: 5px 10px;
-    border-bottom: 1px solid #1a3152;
+    border-bottom: 1px solid var(--l-cell, #1a3152);
     white-space: nowrap;
   }
   tbody tr:hover {
@@ -261,15 +261,15 @@
   }
   .lotw {
     background: #15803d55;
-    color: #86efac;
+    color: var(--t-ok, #86efac);
   }
   .qsl {
     background: #1d4ed855;
-    color: #bfdbfe;
+    color: var(--t-info, #bfdbfe);
   }
   .eqsl {
     background: #6d28d955;
-    color: #ddd6fe;
+    color: var(--t-vio, #ddd6fe);
   }
   .edit {
     padding: 2px 8px;

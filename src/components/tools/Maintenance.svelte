@@ -225,11 +225,11 @@
     margin: 6px 0 0;
   }
   .ok {
-    color: #22c55e;
+    color: var(--t-ok, #22c55e);
     font-size: 12px;
   }
   .err {
-    color: #ef4444;
+    color: var(--t-bad, #ef4444);
     font-size: 12px;
   }
   pre {

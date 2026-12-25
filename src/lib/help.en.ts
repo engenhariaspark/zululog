@@ -24,7 +24,8 @@ export const HELP_EN: Record<string, HelpText> = {
   telas: {
     title: 'Classic screen and modern screen',
     body: `<p>The <b>classic screen</b> has the radio display at the top, QSO entry on the left, the statistics panels on the right (${k('F1')}–${k('F5')}) and the bottom tabs (${k('F6')}–${k('F12')}).</p>
-<p>The <b>modern screen</b> is simpler: QSO entry, callsign card, cluster, and the log below. Switch with the window icon at the top (classic) or the <b>Classic screen</b> button (modern).</p>`,
+<p>The <b>modern screen</b> is simpler: QSO entry, callsign card, cluster, and the log below. Switch with the window icon at the top (classic) or the <b>Classic screen</b> button (modern).</p>
+<p><b>Appearance:</b> the half-circle button at the top of the classic screen changes the colours: <b>Classic</b>, <b>Spectrum</b>, <b>Day</b> (light, for a sunny room) and <b>DX Night</b> (warm and dark, for late nights). You can also choose it in <b>Settings → Station</b>. The radio display stays black in all of them.</p>`,
   },
   atalhos: {
     title: 'Keyboard shortcuts',

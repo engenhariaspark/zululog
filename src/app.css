@@ -47,7 +47,8 @@ button:hover {
   border-color: var(--accent);
 }
 button.primary {
-  background: linear-gradient(135deg, var(--accent-2), #1d4ed8);
+  color: var(--on-prim, var(--text));
+  background: linear-gradient(135deg, var(--accent-2), var(--s-prim, #1d4ed8));
   border-color: transparent;
   font-weight: 600;
 }
@@ -65,7 +66,7 @@ button.ghost:hover {
 }
 button.danger:hover {
   border-color: var(--new);
-  color: #fecaca;
+  color: var(--t-bad, #fecaca);
 }
 
 input,
@@ -73,7 +74,7 @@ select,
 textarea {
   font: inherit;
   color: var(--text);
-  background: #0b1a2f;
+  background: var(--s-in, #0b1a2f);
   border: 1px solid var(--line-2);
   border-radius: 7px;
   padding: 6px 8px;
@@ -160,7 +161,7 @@ label {
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #0b1626;
+  background: var(--s-in, #0b1626);
 }
 .tool table.grid {
   width: 100%;
@@ -170,7 +171,7 @@ label {
 .tool table.grid th {
   position: sticky;
   top: 0;
-  background: #13294a;
+  background: var(--s-head, #13294a);
   color: var(--muted);
   font-weight: 600;
   text-align: left;
@@ -180,16 +181,16 @@ label {
 }
 .tool table.grid td {
   padding: 3px 6px;
-  border-bottom: 1px solid #ffffff0a;
+  border-bottom: 1px solid var(--s-hair, #ffffff0a);
   white-space: nowrap;
 }
 .tool table.grid tr:hover td {
-  background: #ffffff08;
+  background: var(--s-hair, #ffffff08);
 }
 .tool table.grid td.c {
   font-family: var(--mono);
   font-weight: 700;
-  color: #ffae00;
+  color: var(--t-warn, #ffae00);
 }
 .tool .hint {
   font-size: 12px;
@@ -217,8 +218,8 @@ label {
   width: auto;
 }
 .tool .err {
-  color: #fca5a5;
+  color: var(--t-bad, #fca5a5);
 }
 .tool .ok {
-  color: #86efac;
+  color: var(--t-ok, #86efac);
 }

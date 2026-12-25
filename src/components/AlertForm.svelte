@@ -148,7 +148,7 @@
   }
   .chip.sel {
     background: #f59e0b33;
-    border-color: #f59e0b;
+    border-color: var(--f-warn, #f59e0b);
     color: var(--text);
   }
   .k {

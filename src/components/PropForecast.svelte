@@ -121,7 +121,7 @@
     min-width: 18px;
   }
   th.now {
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
   }
   td {
     height: 15px;
@@ -136,7 +136,7 @@
     color: var(--muted);
   }
   tr.cur td.b {
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
     font-weight: 700;
   }
   td.now {
@@ -155,7 +155,7 @@
     background: #65a30d99;
   }
   .g3 {
-    background: #16a34a;
+    background: var(--f-ok, #16a34a);
   }
   tr.muf td {
     border: none;

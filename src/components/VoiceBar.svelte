@@ -53,20 +53,20 @@
     flex-wrap: wrap;
   }
   .vbar.tx {
-    border-color: #ef4444;
+    border-color: var(--f-bad, #ef4444);
     box-shadow: 0 0 0 1px #ef444466;
   }
   .tag {
     font-weight: 700;
     font-size: 11px;
     padding: 0 6px;
-    color: #f59e0b;
+    color: var(--t-warn, #f59e0b);
   }
   .tx .tag {
-    color: #ef4444;
+    color: var(--t-bad, #ef4444);
   }
   .err {
-    color: #ef4444;
+    color: var(--t-bad, #ef4444);
     margin-left: 2px;
   }
   .mem {
@@ -81,7 +81,7 @@
     font-size: 10px;
   }
   .mem.on {
-    background: #ef4444;
+    background: var(--f-bad, #ef4444);
     color: #fff;
   }
   .mem.empty {
@@ -93,7 +93,7 @@
   }
   .msg {
     font-size: 11px;
-    color: #ef4444;
+    color: var(--t-bad, #ef4444);
     max-width: 260px;
     overflow: hidden;
     text-overflow: ellipsis;

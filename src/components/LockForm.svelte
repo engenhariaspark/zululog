@@ -84,7 +84,7 @@
     margin-top: 6px;
   }
   .code {
-    border: 1px solid #f59e0b;
+    border: 1px solid var(--f-warn, #f59e0b);
     background: #f59e0b22;
     border-radius: 6px;
     padding: 8px;

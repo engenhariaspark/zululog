@@ -67,10 +67,10 @@
     gap: 12px;
   }
   .ok {
-    color: #86efac;
+    color: var(--t-ok, #86efac);
   }
   .bad {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
     font-size: 13px;
   }
   .note {

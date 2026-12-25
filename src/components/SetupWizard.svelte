@@ -217,8 +217,8 @@
     border-color: var(--accent);
   }
   .done .n {
-    background: #15803d;
-    border-color: #22c55e;
+    background: var(--f-ok, #15803d);
+    border-color: var(--f-ok, #22c55e);
   }
   h4 {
     margin: 6px 0 0;
@@ -259,7 +259,7 @@
   }
   .pick.sel {
     border-color: var(--accent);
-    background: #22d3ee14;
+    background: var(--s-acc, #22d3ee14);
   }
   .pick input {
     width: auto;
@@ -305,7 +305,7 @@
     color: var(--text);
   }
   .error {
-    color: #fecaca;
+    color: var(--t-bad, #fecaca);
     background: #7f1d1d55;
     border: 1px solid #7f1d1d;
     border-radius: 7px;

@@ -156,7 +156,7 @@
   h2 {
     font-size: 14px;
     margin: 0 0 8px;
-    color: #22d3ee;
+    color: var(--t-info, #22d3ee);
   }
   .author b {
     font-size: 17px;
@@ -174,7 +174,7 @@
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
   }
   .call {
-    color: #22d3ee;
+    color: var(--t-info, #22d3ee);
     font-weight: 700;
     font-family: var(--mono, monospace);
   }
@@ -188,11 +188,11 @@
     flex-wrap: wrap;
   }
   .ok {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
     font-size: 13px;
   }
   .err {
-    color: #f87171;
+    color: var(--t-bad, #f87171);
     font-size: 13px;
   }
   .plain {
@@ -233,7 +233,7 @@
     font: inherit;
   }
   .link:hover {
-    color: #22d3ee;
+    color: var(--t-info, #22d3ee);
   }
   .lic {
     height: 100%;
@@ -249,7 +249,7 @@
     overflow: auto;
     margin: 0;
     padding: 12px;
-    background: #0a1426;
+    background: var(--s-in, #0a1426);
     border: 1px solid var(--line);
     border-radius: 6px;
     font-size: 12px;

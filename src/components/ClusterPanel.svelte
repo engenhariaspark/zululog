@@ -324,11 +324,11 @@
     flex: none;
   }
   .dot.on {
-    background: #22c55e;
+    background: var(--f-ok, #22c55e);
     box-shadow: 0 0 6px #22c55e;
   }
   .dot.err {
-    background: #ef4444;
+    background: var(--f-bad, #ef4444);
   }
   .bell {
     position: relative;
@@ -342,7 +342,7 @@
   .bell b {
     font-size: 10px;
     color: #fff;
-    background: #ef4444;
+    background: var(--f-bad, #ef4444);
     border-radius: 8px;
     padding: 0 4px;
     margin-left: 2px;
@@ -371,12 +371,12 @@
     color: var(--dim);
   }
   .ref.unconf {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
     border-color: #4ade80;
   }
   .ref.new {
     color: #000;
-    background: #4ade80;
+    background: var(--f-ok, #4ade80);
     border-color: #4ade80;
     font-weight: 700;
   }
@@ -423,7 +423,7 @@
   }
   .seg button.sel {
     color: var(--text);
-    background: #22d3ee1f;
+    background: var(--s-acc, #22d3ee1f);
     border-color: var(--accent);
   }
   .filters.more {
@@ -443,7 +443,7 @@
   }
   .seg3 button.sel {
     color: var(--text);
-    background: #22d3ee1f;
+    background: var(--s-acc, #22d3ee1f);
     border-color: var(--accent);
     text-decoration: none;
   }
@@ -458,7 +458,7 @@
   }
   .fwarn {
     font-size: 11px;
-    color: #f59e0b;
+    color: var(--t-warn, #f59e0b);
   }
   .filters select {
     width: auto;
@@ -516,28 +516,28 @@
     color: var(--dim);
   }
   .spot.NEW_ONE {
-    border-left-color: #ef4444;
+    border-left-color: var(--f-bad, #ef4444);
     background: #ef444418;
   }
   .spot.NEW_ONE .c {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
   }
   .spot.NEW_BAND,
   .spot.NEW_MODE,
   .spot.NEW_SLOT {
-    border-left-color: #f59e0b;
+    border-left-color: var(--f-warn, #f59e0b);
   }
   .spot.NEW_BAND .c,
   .spot.NEW_MODE .c,
   .spot.NEW_SLOT .c {
-    color: #fcd34d;
+    color: var(--t-warn, #fcd34d);
   }
   .spot.WORKED {
-    border-left-color: #3b82f6;
+    border-left-color: var(--f-info, #3b82f6);
   }
   .spot.CONFIRMED {
     opacity: 0.6;
-    border-left-color: #22c55e;
+    border-left-color: var(--f-ok, #22c55e);
   }
   .legend {
     display: flex;
@@ -557,16 +557,16 @@
     margin-right: 4px;
   }
   .k.NEW_ONE::before {
-    background: #ef4444;
+    background: var(--f-bad, #ef4444);
   }
   .k.NEW_BAND::before {
-    background: #f59e0b;
+    background: var(--f-warn, #f59e0b);
   }
   .k.WORKED::before {
-    background: #3b82f6;
+    background: var(--f-info, #3b82f6);
   }
   .k.CONFIRMED::before {
-    background: #22c55e;
+    background: var(--f-ok, #22c55e);
   }
   .console {
     height: 110px;

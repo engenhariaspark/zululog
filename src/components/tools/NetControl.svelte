@@ -149,11 +149,11 @@
     padding: 12px;
     border: 1px solid var(--line-2);
     border-radius: 8px;
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
   }
   .now b {
     font-size: 30px;
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
   }
   .cell {
     padding: 2px 5px;
@@ -164,7 +164,7 @@
   .cell:hover,
   .cell:focus {
     border-color: var(--line-2);
-    background: #0b1a2f;
+    background: var(--s-in, #0b1a2f);
   }
   tr.vez td {
     background: #14532d66;

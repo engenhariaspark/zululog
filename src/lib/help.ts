@@ -35,7 +35,8 @@ export const HELP_PT: HelpTopic[] = [
     group: 'Começando',
     title: 'Tela clássica e tela moderna',
     body: `<p>A <b>tela clássica</b> tem o mostrador do rádio no topo, a entrada do QSO à esquerda, os painéis de estatística à direita (${k('F1')}–${k('F5')}) e as abas de baixo (${k('F6')}–${k('F12')}).</p>
-<p>A <b>tela moderna</b> é mais simples: entrada do QSO, ficha do indicativo, cluster e o log embaixo. Troque pelo ícone de janela no topo (na clássica) ou pelo botão <b>Tela clássica</b> (na moderna).</p>`,
+<p>A <b>tela moderna</b> é mais simples: entrada do QSO, ficha do indicativo, cluster e o log embaixo. Troque pelo ícone de janela no topo (na clássica) ou pelo botão <b>Tela clássica</b> (na moderna).</p>
+<p><b>Aparência:</b> o botão de meia-lua no topo da tela clássica troca as cores: <b>Clássica</b>, <b>Espectro</b>, <b>Dia</b> (clara, para sala com sol) e <b>Noite DX</b> (tons quentes e escuros, para a madrugada). Também dá para escolher em <b>Configurações → Estação</b>. O mostrador do rádio fica preto em todas.</p>`,
   },
   {
     id: 'atalhos',

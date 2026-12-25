@@ -159,22 +159,22 @@
     font-size: 10px;
   }
   .spot.NEW_ONE {
-    border-left-color: #ef4444;
+    border-left-color: var(--f-bad, #ef4444);
     background: #ef444428;
   }
   .spot.NEW_ONE .c {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
   }
   .spot.NEW_BAND,
   .spot.NEW_MODE,
   .spot.NEW_SLOT {
-    border-left-color: #f59e0b;
+    border-left-color: var(--f-warn, #f59e0b);
   }
   .spot.WORKED {
-    border-left-color: #3b82f6;
+    border-left-color: var(--f-info, #3b82f6);
   }
   .spot.CONFIRMED {
-    border-left-color: #22c55e;
+    border-left-color: var(--f-ok, #22c55e);
     opacity: 0.6;
   }
 </style>

@@ -248,13 +248,13 @@
     gap: 12px;
   }
   .ok {
-    color: #86efac;
+    color: var(--t-ok, #86efac);
   }
   .ok b {
     color: var(--accent);
   }
   .bad {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
     font-size: 13px;
   }
 </style>

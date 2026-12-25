@@ -364,10 +364,10 @@
     color: var(--text);
   }
   .nums b.warn {
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
   }
   .nums b.ok {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
   }
   .grid {
     display: grid;
@@ -427,7 +427,7 @@
     color: var(--muted);
   }
   .run {
-    color: #f59e0b !important;
+    color: var(--t-warn, #f59e0b) !important;
   }
   .small {
     padding: 3px 8px;
@@ -443,7 +443,7 @@
     color: var(--text);
   }
   .note.stop {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
   }
   .acts {
     flex: 1;
@@ -456,13 +456,13 @@
     font-size: 12px;
   }
   .out {
-    color: #fcd34d;
+    color: var(--t-warn, #fcd34d);
   }
   .acts .ok {
-    color: #86efac;
+    color: var(--t-ok, #86efac);
   }
   .acts .erro {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
   }
   .acts .info {
     color: var(--muted);

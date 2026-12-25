@@ -1,0 +1,41 @@
+/* Aparências (0.44.0). A Clássica não aparece aqui: ela é o app.css, e cada var(--x, cor) cai na cor original. */
+:root[data-skin='espectro'] {
+  --bg: #0e1426; --panel: #161e37; --panel-2: #1e2949; --line: #2b3862; --line-2: #3b4b7e;
+  --text: #eaf0ff; --muted: #a3b1d6; --dim: #7584ad;
+  --accent: #5fe0ce; --accent-2: #1f9c8c; --s-prim: #17796d; --on-prim: #ffffff; --on-acc: #06231f;
+  --ok: #74cbff; --warn: #ffc65c; --new: #e8456b; --slot: #b7a4ff;
+  --t-ok: #74cbff; --t-warn: #ffc65c; --t-bad: #ff8fa9; --t-info: #5fe0ce; --t-off: #5d6c98;
+  --s-in: #0f1630; --s-head: #212c50; --s-hi: #2c3a68; --s-pop: #1a2340; --s-foot: #0b1020; --s-bar1: #1a2342; --s-bar2: #121930;
+  --s-call: #0f1630; --t-call: #ffffff; --t-ph: #7584ad;
+  --l-cell: #2b3862; --l-panel: #3b4b7e; --l-bar: #2b3862;
+  --f-ok: #3a9fd8; --f-info: #6f66d6; --f-bad: #e8456b; --f-warn: #ffc65c;
+  --m-sea: #111a33; --m-land: #35487f; --m-coast: #7f9be6; --m-box: #0e1426e0;
+}
+:root[data-skin='dia'] {
+  color-scheme: light;
+  --bg: #e4ebf4; --panel: #ffffff; --panel-2: #eef3f9; --line: #cbd6e4; --line-2: #aebfd4;
+  --text: #12203c; --muted: #4c5c7b; --dim: #66758f;
+  --accent: #0a6580; --accent-2: #1b66c9; --s-prim: #164fa0; --on-prim: #ffffff; --on-acc: #ffffff;
+  --ok: #15803d; --warn: #c2620a; --new: #c81e3a; --slot: #8b6be0; --bad: #b3182f;
+  --t-ok: #15703a; --t-warn: #8f4a00; --t-bad: #b3182f; --t-info: #0a6580; --t-vio: #5b34a8; --t-off: #7b89a1; --t-br: #0b6b34; --t-hi: #12203c;
+  --s-in: #f5f8fc; --s-head: #dfe8f3; --s-hi: #cfdff0; --s-pop: #ffffff; --s-foot: #d5dfec; --s-bar1: #f3f7fb; --s-bar2: #dfe8f3;
+  --s-hair: #12203c14; --s-acc: #0a65801f; --s-call: #ffffff; --t-call: #12203c; --t-ph: #66758f;
+  --l-cell: #b9c7da; --l-panel: #aebfd4; --l-bar: #aebfd4;
+  --m-sea: #dce7f3; --m-land: #b5c8e0; --m-coast: #4f6e9e; --m-box: #ffffffe6;
+}
+:root[data-skin='noite'] {
+  --bg: #130807; --panel: #1f0f0d; --panel-2: #2b1512; --line: #4a231c; --line-2: #653227;
+  --text: #ffd2c2; --muted: #d08e7c; --dim: #a86c5c;
+  --accent: #ff8a5c; --accent-2: #c2502f; --s-prim: #8f3820; --on-prim: #fff0e8; --on-acc: #2a0b02;
+  --ok: #e07a62; --warn: #ffad70; --new: #cf3626; --slot: #d99a7a; --bad: #ff8a75;
+  --t-ok: #e8876f; --t-warn: #ffad70; --t-bad: #ff8a75; --t-info: #ff8a5c; --t-vio: #ffd2c2; --t-off: #7d4a3e; --t-br: #ffad70; --t-hi: #fff0e8;
+  --s-in: #170a09; --s-head: #331915; --s-hi: #4a231c; --s-pop: #26120f; --s-foot: #0d0504; --s-bar1: #2b1512; --s-bar2: #1a0c0a;
+  --s-hair: #ffd2c212; --s-acc: #ff8a5c1f; --s-call: #170a09; --t-call: #ffe8de; --t-ph: #a86c5c;
+  --l-cell: #4a231c; --l-panel: #653227; --l-bar: #4a231c;
+  --f-ok: #a8503c; --f-info: #6e3a2f; --f-bad: #ffe1a6; --f-warn: #ffad70;
+  --m-sea: #1c0d0c; --m-land: #5a2a22; --m-coast: #c9674e; --m-box: #130807e0;
+}
+/* o cadeado é um emoji claro: some no fundo branco */
+:root[data-skin='dia'] .lock:not(.on) {
+  filter: grayscale(1) brightness(0.45);
+}

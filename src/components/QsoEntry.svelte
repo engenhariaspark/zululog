@@ -591,7 +591,7 @@
     max-width: 100%;
     overflow: hidden;
     padding: 4px;
-    background: #0f1d33;
+    background: var(--s-pop, #0f1d33);
     border: 1px solid var(--line-2);
     border-radius: 6px;
     box-shadow: 0 8px 24px #000a;
@@ -633,12 +633,12 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     padding: 3px 8px;
-    background: #f8fafc;
-    color: #0b1a2f;
+    background: var(--s-call, #f8fafc);
+    color: var(--t-call, #0b1a2f);
     border-radius: 3px;
   }
   .cl-call::placeholder {
-    color: #94a3b8;
+    color: var(--t-ph, #94a3b8);
   }
   .in {
     flex-direction: row;
@@ -694,7 +694,7 @@
     text-transform: uppercase;
   }
   .ro {
-    background: #0f1d33;
+    background: var(--s-pop, #0f1d33);
     color: var(--accent);
     border-style: dashed;
   }
@@ -816,7 +816,7 @@
     grid-template-columns: 1.2fr 1fr 1fr;
   }
   .error {
-    color: #fecaca;
+    color: var(--t-bad, #fecaca);
     background: #7f1d1d55;
     border: 1px solid #7f1d1d;
     border-radius: 7px;

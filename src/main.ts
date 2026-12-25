@@ -1,6 +1,8 @@
 import { mount } from 'svelte';
 import './app.css';
+import './skins.css';
 import { LOCALE } from './lib/i18n';
+import { skin } from './lib/skin.svelte';
 import { vault } from './lib/vault';
 
 // a janela de impressão (QSL Manager) e a do relógio UTC usam o mesmo programa, só com a sua página
@@ -28,4 +30,7 @@ const target = document.getElementById('app')!;
 // cada janela carrega só o seu programa; o principal espera as senhas, porque as configurações as leem ao nascer (0.38.3)
 if (which === 'imprimir') void import('./lib/qslprint').then((m) => m.showPrintPage());
 else if (which === 'relogio') void import('./components/UtcClock.svelte').then((m) => mount(m.default, { target, props: { window: true } }));
-else void vault.open().then(() => import('./App.svelte')).then((m) => mount(m.default, { target }));
+else {
+  skin.apply();
+  void vault.open().then(() => import('./App.svelte')).then((m) => mount(m.default, { target }));
+}

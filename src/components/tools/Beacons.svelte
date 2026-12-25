@@ -174,7 +174,7 @@
     color: var(--accent);
   }
   td.sel {
-    background: #22d3ee14;
+    background: var(--s-acc, #22d3ee14);
   }
   td.live {
     color: var(--ok);

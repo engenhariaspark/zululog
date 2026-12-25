@@ -238,7 +238,7 @@
     flex: none;
   }
   .frame {
-    border: 2px solid #15803d;
+    border: 2px solid var(--l-panel, #15803d);
     background: var(--panel);
     border-radius: 3px;
     min-height: 0;
@@ -257,12 +257,12 @@
     font-size: 12px;
     border-radius: 4px 4px 0 0;
     border-bottom: none;
-    background: #0d1b30;
+    background: var(--s-in, #0d1b30);
     border-color: var(--line);
     color: var(--muted);
   }
   .btabs button.sel {
-    background: #13294a;
+    background: var(--s-head, #13294a);
     color: var(--text);
     font-weight: 700;
   }
@@ -324,7 +324,7 @@
   .side td {
     padding: 1px 4px;
     text-align: center;
-    border-bottom: 1px solid #ffffff08;
+    border-bottom: 1px solid var(--s-hair, #ffffff08);
   }
   .side tr.cur td:first-child {
     color: var(--accent);
@@ -332,12 +332,12 @@
   }
   .c.worked {
     background: #f59e0b33;
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
     font-weight: 700;
   }
   .c.confirmed {
     background: #22c55e33;
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
     font-weight: 700;
   }
   .bm {
@@ -375,13 +375,13 @@
     flex-direction: column;
     min-width: 110px;
     padding: 8px 12px;
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
     border: 1px solid var(--line);
     border-radius: 6px;
   }
   .nums b {
     font-size: 22px;
-    color: #facc15;
+    color: var(--t-warn, #facc15);
   }
   .nums span {
     font-size: 11px;
@@ -399,15 +399,15 @@
     text-align: left;
   }
   .good {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
     font-weight: 700;
   }
   .fair {
-    color: #facc15;
+    color: var(--t-warn, #facc15);
     font-weight: 700;
   }
   .poor {
-    color: #f87171;
+    color: var(--t-bad, #f87171);
     font-weight: 700;
   }
   .suns {

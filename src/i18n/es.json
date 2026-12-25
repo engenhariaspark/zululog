@@ -2386,5 +2386,11 @@
  "{0} QSOs ainda não foram gravados e vão se perder: {1}. Continuar mesmo assim?": "{0} QSO aún no se han guardado y se perderán: {1}. ¿Continuar de todos modos?",
  " — tem versão nova; você pediu para não avisar dela.": " — hay una versión nueva; pidió que no se le avisara de ella.",
  "A versão {0} já saiu; você pediu para não avisar dela.": "La versión {0} ya salió; pidió que no se le avisara de ella.",
- "Usar o perfil ativo": "Usar el perfil activo"
+ "Usar o perfil ativo": "Usar el perfil activo",
+ "Aparência": "Apariencia",
+ "Aparência: {0}. Clique para trocar.": "Apariencia: {0}. Haga clic para cambiar.",
+ "Trocar a aparência": "Cambiar la apariencia",
+ "Clássica": "Clásica",
+ "Espectro": "Espectro",
+ "Noite DX": "Noche DX"
 }

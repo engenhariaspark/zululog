@@ -137,11 +137,11 @@
   }
   .koch span.on {
     color: var(--text);
-    background: #13294a;
+    background: var(--s-head, #13294a);
   }
   .koch span.new {
     border-color: #ffae00;
-    color: #ffae00;
+    color: var(--t-warn, #ffae00);
   }
   textarea {
     flex: 1;
@@ -164,8 +164,8 @@
     border-radius: 6px;
     font-size: 18px;
     letter-spacing: 2px;
-    color: #ffae00;
-    background: #0b1626;
+    color: var(--t-warn, #ffae00);
+    background: var(--s-in, #0b1626);
   }
   .hint {
     margin: 0;

@@ -119,7 +119,7 @@
     font-weight: 700;
     font-size: 11px;
     padding: 0 6px;
-    color: #22d3ee;
+    color: var(--t-info, #22d3ee);
   }
   select {
     width: auto;
@@ -131,8 +131,8 @@
     font-size: 12px;
   }
   .kb.on {
-    background: #15803d;
-    border-color: #22c55e;
+    background: var(--f-ok, #15803d);
+    border-color: var(--f-ok, #22c55e);
     color: #fff;
   }
   .mine {

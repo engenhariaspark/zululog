@@ -242,7 +242,7 @@
     gap: 4px;
   }
   .tabs button.mine b {
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
   }
   .plus {
     position: relative;
@@ -309,7 +309,7 @@
   }
   .seg button.sel {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-acc, #fff);
   }
   .tabs button {
     display: flex;
@@ -350,7 +350,7 @@
     margin-left: 8px;
   }
   .big.ok {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
     margin-left: 0;
   }
   .goal {
@@ -369,7 +369,7 @@
   .fill {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #22c55e, #22d3ee);
+    background: linear-gradient(90deg, var(--f-ok, #22c55e), #22d3ee);
   }
   .filters {
     display: flex;
@@ -425,7 +425,7 @@
   td {
     text-align: center;
     padding: 2px 4px;
-    border-bottom: 1px solid #ffffff08;
+    border-bottom: 1px solid var(--s-hair, #ffffff08);
     font-family: var(--mono, monospace);
   }
   .l {
@@ -435,14 +435,14 @@
   }
   td.W {
     background: #3b82f633;
-    color: #93c5fd;
+    color: var(--t-info, #93c5fd);
   }
   td.C {
     background: #22c55e33;
-    color: #86efac;
+    color: var(--t-ok, #86efac);
   }
   tr.none .l {
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
   }
   .k {
     color: var(--dim);

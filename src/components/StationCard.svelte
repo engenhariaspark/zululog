@@ -138,7 +138,7 @@
     gap: 10px 14px;
     margin: 0;
     padding: 14px 16px;
-    background: #0b1a2f;
+    background: var(--s-in, #0b1a2f);
     border: 1px solid var(--line);
     border-radius: 8px;
   }
@@ -169,7 +169,7 @@
     padding: 12px;
     border: 1px solid var(--line-2);
     border-radius: 10px;
-    background: linear-gradient(135deg, #0f2440, var(--panel-2));
+    background: linear-gradient(135deg, var(--s-head, #0f2440), var(--panel-2));
   }
   .photo {
     padding: 0;
@@ -186,7 +186,7 @@
     min-width: 120px;
     max-width: 300px;
     object-fit: contain;
-    background: #0a1426;
+    background: var(--s-in, #0a1426);
     border-radius: 8px;
     border: 1px solid var(--line-2);
     display: block;
@@ -257,7 +257,7 @@
   }
   .tags em.ok {
     border-color: #22c55e88;
-    color: #86efac;
+    color: var(--t-ok, #86efac);
   }
   .links {
     display: flex;

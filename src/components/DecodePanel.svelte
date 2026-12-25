@@ -186,7 +186,7 @@
   .hid {
     padding: 0 6px;
     font-size: 11px;
-    color: #f59e0b;
+    color: var(--t-warn, #f59e0b);
   }
   .ic {
     padding: 2px;
@@ -207,7 +207,7 @@
   .cfg {
     padding: 8px 10px;
     border-bottom: 1px solid var(--line);
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -346,10 +346,10 @@
   }
   .row.NEW_CALL .msg,
   .sw.NEW_CALL {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
   }
   .sw.NEW_CALL {
-    background: #4ade80;
+    background: var(--f-ok, #4ade80);
   }
   .row.B4 {
     color: #6b7280;

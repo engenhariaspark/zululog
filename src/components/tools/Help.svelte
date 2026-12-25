@@ -74,11 +74,11 @@
     font-size: 13px;
   }
   nav button:hover {
-    background: #13243d;
+    background: var(--s-head, #13243d);
   }
   nav button.sel {
-    background: #173a5e;
-    color: #fff;
+    background: var(--s-hi, #173a5e);
+    color: var(--t-hi, #fff);
   }
   .none {
     color: var(--muted);
@@ -109,14 +109,14 @@
     border: 1px solid var(--line);
     border-bottom-width: 2px;
     border-radius: 4px;
-    background: #0b1a2f;
+    background: var(--s-in, #0b1a2f);
     font-family: var(--mono, monospace);
     font-size: 12px;
   }
   article :global(code),
   article :global(pre) {
     font-family: var(--mono, monospace);
-    background: #0b1a2f;
+    background: var(--s-in, #0b1a2f);
     border-radius: 4px;
     padding: 1px 5px;
     font-size: 12.5px;

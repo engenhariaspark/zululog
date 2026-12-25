@@ -58,6 +58,7 @@
   const s = $derived(prop.solar);
   const kpCls = $derived(s?.k === undefined ? '' : s.k < 3 ? 'ok' : s.k < 5 ? 'warn' : 'bad');
   import { tools } from '../lib/tools.svelte';
+  import { skin } from '../lib/skin.svelte';
 </script>
 
 <header class="ctop">
@@ -135,6 +136,9 @@
     <button class="ico" onclick={() => app.setLayout('moderna')} title={t('Trocar para a tela moderna')} aria-label={t('Tela moderna')}>
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M10 10v10" /></svg>
     </button>
+    <button class="ico" onclick={() => skin.next()} title={t('Aparência: {0}. Clique para trocar.', t(skin.label))} aria-label={t('Trocar a aparência')}>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
+    </button>
     <button class="ico" onclick={() => app.openSettings()} title={t('Configurações')} aria-label={t('Configurações')}>
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
     </button>
@@ -169,8 +173,8 @@
     align-items: center;
     gap: 14px;
     padding: 6px 12px;
-    background: linear-gradient(180deg, #1b2738, #121b29);
-    border-bottom: 1px solid #000;
+    background: linear-gradient(180deg, var(--s-bar1, #1b2738), var(--s-bar2, #121b29));
+    border-bottom: 1px solid var(--l-bar, #000);
     flex-wrap: wrap;
   }
   .brand {
@@ -197,7 +201,14 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #ffdf00;
+    color: var(--t-br, #ffdf00);
+  }
+  /* mostrador: sempre preto, como num rádio; o texto dentro dele não segue a aparência */
+  .led,
+  .solar {
+    --text: #e6eef9;
+    --muted: #8fa6c6;
+    --dim: #5c7396;
   }
   .led {
     display: flex;

@@ -19,7 +19,7 @@
     font-size: 12px;
     height: auto;
     border-color: #f59e0b88;
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
     background: transparent;
   }
   .prof option {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tint } from '../lib/skin.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { feature, mesh } from 'topojson-client';
@@ -126,19 +127,19 @@
       lon: a.lon,
       kind: 'qso' as const,
       label: t('{0}{1} · {2} QSO{3}{4}', a.calls.join(', '), a.n > a.calls.length ? '…' : '', a.n, a.n > 1 ? 's' : '', a.conf ? t(', {0} confirmado{1}', a.conf, a.conf > 1 ? 's' : '') : ''),
-      color: a.conf ? '#22c55e' : '#3b82f6',
+      color: a.conf ? tint('#22c55e') : tint('#3b82f6'),
       r: Math.min(9, 4.5 + Math.log2(a.n)),
     }));
   });
 
   const index = $derived(matrixIndex(app.log));
   const ALERT_COLOR: Record<Alert, string> = {
-    NEW_ONE: '#ef4444',
-    NEW_BAND: '#f59e0b',
-    NEW_MODE: '#f59e0b',
-    NEW_SLOT: '#f59e0b',
-    WORKED: '#60a5fa',
-    CONFIRMED: '#4ade80',
+    NEW_ONE: tint('#ef4444'),
+    NEW_BAND: tint('#f59e0b'),
+    NEW_MODE: tint('#f59e0b'),
+    NEW_SLOT: tint('#f59e0b'),
+    WORKED: tint('#60a5fa'),
+    CONFIRMED: tint('#4ade80'),
   };
   const spotPts = $derived.by<Pt[]>(() => {
     if (!showSpots) return [];
@@ -168,7 +169,7 @@
       isGrid(app.draft.grid) ? gridToLatLon(app.draft.grid) : qd?.lat !== undefined && qd?.lon !== undefined ? { lat: qd.lat, lon: qd.lon } : posOf(c);
     if (!p) return undefined;
     const extra = home ? t(' · {0} km · {1}°', Math.round(distanceKm(home, p)).toLocaleString(LOCALE), Math.round(bearing(home, p))) : '';
-    return { ...p, kind: 'target', label: `${c}${extra}`, color: '#22d3ee', r: 7 };
+    return { ...p, kind: 'target', label: `${c}${extra}`, color: tint('#22d3ee'), r: 7 };
   });
 
   // ------------------------------------------------ linha cinza (imagem 360×180)
@@ -214,20 +215,20 @@
     if (canvas.height !== Math.round(H * dpr)) canvas.height = Math.round(H * dpr);
     const ctx = canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0b1d33';
+    ctx.fillStyle = tint('#0b1d33');
     ctx.fillRect(0, 0, W, H);
     const offs = offsets();
     for (const off of offs) {
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * X(0, off), dpr * Y(0));
       ctx.lineWidth = 0.6 / s;
-      ctx.strokeStyle = '#1e3a5f66';
+      ctx.strokeStyle = tint('#1e3a5f66');
       ctx.stroke(gridPath);
-      ctx.fillStyle = '#1f3b2c';
+      ctx.fillStyle = tint('#1f3b2c');
       ctx.fill(landPath);
       ctx.lineWidth = 0.7 / s;
-      ctx.strokeStyle = '#4b6b5588';
+      ctx.strokeStyle = tint('#4b6b5588');
       ctx.stroke(borderPath);
-      ctx.strokeStyle = '#5f8a6c';
+      ctx.strokeStyle = tint('#5f8a6c');
       ctx.lineWidth = 0.6 / s;
       ctx.stroke(landPath);
     }
@@ -240,8 +241,8 @@
           y = Y(sun.lat);
         ctx.beginPath();
         ctx.arc(x, y, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#facc15';
-        ctx.shadowColor = '#facc15';
+        ctx.fillStyle = tint('#facc15');
+        ctx.shadowColor = tint('#facc15');
         ctx.shadowBlur = 14;
         ctx.fill();
         ctx.shadowBlur = 0;
@@ -251,7 +252,7 @@
     // caminho até o indicativo da vez
     if (home && target) {
       const pts = greatCircle(home, target);
-      ctx.strokeStyle = '#22d3ee';
+      ctx.strokeStyle = tint('#22d3ee');
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       // a rota que cruza ±180° continua do outro lado do mapa, mesmo com uma cópia só do mundo
@@ -299,7 +300,7 @@
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.lineWidth = 1;
-        ctx.strokeStyle = '#020617';
+        ctx.strokeStyle = tint('#020617');
         ctx.stroke();
       }
     };
@@ -314,7 +315,7 @@
         const x = X(p.lon, off),
           y = Y(p.lat);
         const x0 = side === 'r' ? x + 9 : x - 19 - w;
-        ctx.fillStyle = '#020617cc';
+        ctx.fillStyle = tint('#020617cc');
         ctx.fillRect(x0, y - 9, w + 10, 18);
         ctx.fillStyle = color;
         ctx.fillText(text, x0 + 5, y + 4);
@@ -332,7 +333,7 @@
     }
     if (target) {
       dot(target);
-      label(target, target.label, '#22d3ee', targetSide);
+      label(target, target.label, tint('#22d3ee'), targetSide);
     }
     if (home) {
       for (const off of offs) {
@@ -340,13 +341,13 @@
           y = Y(home.lat);
         ctx.beginPath();
         ctx.arc(x, y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = '#f472b6';
+        ctx.fillStyle = tint('#f472b6');
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = '#fff';
         ctx.stroke();
       }
-      label(home, app.station.call || t('Casa'), '#f9a8d4', homeSide);
+      label(home, app.station.call || t('Casa'), tint('#f9a8d4'), homeSide);
     }
   }
 
@@ -472,12 +473,12 @@
   </div>
 
   <div class="leg">
-    <span><i style:background="#f472b6"></i>{t('Você')}</span>
-    <span><i style:background="#22d3ee"></i>{t('Indicativo')}</span>
-    <span><i style:background="#3b82f6"></i>{t('Trabalhado')}</span>
-    <span><i style:background="#22c55e"></i>{t('Confirmado')}</span>
-    <span><i class="tri" style:border-bottom-color="#ef4444"></i>{t('Spot país novo')}</span>
-    <span><i class="tri" style:border-bottom-color="#f59e0b"></i>{t('Spot banda/modo')}</span>
+    <span><i style:background={tint('#f472b6')}></i>{t('Você')}</span>
+    <span><i style:background={tint('#22d3ee')}></i>{t('Indicativo')}</span>
+    <span><i style:background={tint('#3b82f6')}></i>{t('Trabalhado')}</span>
+    <span><i style:background={tint('#22c55e')}></i>{t('Confirmado')}</span>
+    <span><i class="tri" style:border-bottom-color={tint('#ef4444')}></i>{t('Spot país novo')}</span>
+    <span><i class="tri" style:border-bottom-color={tint('#f59e0b')}></i>{t('Spot banda/modo')}</span>
     {#if showGrey}<span class="mono">☀ {utc}Z</span>{/if}
   </div>
 
@@ -493,7 +494,7 @@
     overflow: hidden;
     border-radius: 10px;
     border: 1px solid var(--line);
-    background: #0b1d33;
+    background: var(--m-sea, #0b1d33);
   }
   canvas {
     display: block;
@@ -511,7 +512,7 @@
     align-items: center;
     padding: 5px 8px;
     border-radius: 8px;
-    background: #020617cc;
+    background: var(--m-box, #020617cc);
     border: 1px solid var(--line);
     font-size: 12px;
   }
@@ -544,7 +545,7 @@
     gap: 12px;
     padding: 4px 10px;
     border-radius: 8px;
-    background: #020617cc;
+    background: var(--m-box, #020617cc);
     font-size: 11px;
     color: var(--muted);
   }
@@ -571,7 +572,7 @@
     pointer-events: none;
     padding: 4px 8px;
     border-radius: 6px;
-    background: #020617ee;
+    background: var(--m-box, #020617ee);
     border: 1px solid var(--line-2);
     font-size: 12px;
     white-space: nowrap;

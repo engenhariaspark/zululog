@@ -36,13 +36,13 @@
     border: 1px solid currentColor;
   }
   .recente {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
   }
   .antigo {
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
   }
   .parado {
-    color: #f87171;
+    color: var(--t-bad, #f87171);
   }
   .nunca {
     color: var(--muted);

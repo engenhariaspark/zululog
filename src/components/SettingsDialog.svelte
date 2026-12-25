@@ -5,6 +5,7 @@
   import { prefs } from '../lib/prefs.svelte';
   import type { Prefs } from '../lib/prefs';
   import { emailOk } from '../lib/registro';
+  import { skin, SKINS } from '../lib/skin.svelte';
   import { ask } from '../lib/ask.svelte';
   import { t, lang, LANGS } from '../lib/i18n';
   import { fillFromCall } from '../lib/station';
@@ -257,6 +258,12 @@
       <label>{t('Operador')} <input class="mono" bind:value={s.operator} placeholder={t('se não for o dono do indicativo')} /></label>
       <label>{t('Potência padrão (W)')} <input class="mono" type="number" bind:value={s.txPwr} min="0" /></label>
       <label>E-mail <input bind:value={s.email} /></label>
+      <label
+        >{t('Aparência')}
+        <select value={skin.id} onchange={(e) => skin.set(e.currentTarget.value)}>
+          {#each SKINS as [id, name] (id)}<option value={id}>{t(name)}</option>{/each}
+        </select></label
+      >
       <label
         >{t('Idioma')}{lang === 'en' ? '' : ' / Language'}
         <select value={lang} onchange={langPicked}>
@@ -612,7 +619,7 @@
     color: var(--text);
   }
   .error {
-    color: #fecaca;
+    color: var(--t-bad, #fecaca);
     background: #7f1d1d55;
     border: 1px solid #7f1d1d;
     border-radius: 7px;

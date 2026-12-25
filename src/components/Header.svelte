@@ -132,7 +132,7 @@
     align-items: center;
     gap: 18px;
     padding: 8px 16px;
-    background: linear-gradient(180deg, #0f2240, #0c1b33);
+    background: linear-gradient(180deg, var(--s-bar1, #0f2240), var(--s-bar2, #0c1b33));
     border-bottom: 1px solid var(--line);
   }
   .brand {
@@ -159,7 +159,7 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #ffdf00;
+    color: var(--t-br, #ffdf00);
   }
   .name {
     white-space: nowrap;
@@ -168,7 +168,7 @@
     letter-spacing: -0.02em;
   }
   .name b {
-    color: #ffdf00;
+    color: var(--t-br, #ffdf00);
   }
   .name small {
     margin-left: 8px;
@@ -234,7 +234,7 @@
   }
   .rig.on {
     border-style: solid;
-    border-color: #15803d;
+    border-color: var(--l-panel, #15803d);
     color: var(--text);
   }
   .rig.on .dot,
@@ -259,7 +259,7 @@
   .txs {
     font-size: 15px;
     font-weight: 700;
-    color: #f87171;
+    color: var(--t-bad, #f87171);
   }
   .side {
     display: flex;
@@ -286,7 +286,7 @@
   }
   .rot.on {
     border-style: solid;
-    border-color: #15803d;
+    border-color: var(--l-panel, #15803d);
     color: var(--accent);
   }
   .rot.err {
@@ -316,7 +316,7 @@
   }
   .wsjtx.on {
     border-style: solid;
-    border-color: #15803d;
+    border-color: var(--l-panel, #15803d);
     color: var(--text);
   }
   .tx {

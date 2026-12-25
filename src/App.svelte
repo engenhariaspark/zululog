@@ -268,7 +268,7 @@
   .views button.sel {
     color: var(--text);
     border-color: var(--accent);
-    background: #22d3ee14;
+    background: var(--s-acc, #22d3ee14);
   }
   .area {
     flex: 1;
@@ -294,7 +294,7 @@
     padding: 5px 16px;
     font-size: 12px;
     color: var(--muted);
-    background: #081325;
+    background: var(--s-foot, #081325);
     border-top: 1px solid var(--line);
   }
   .r {
@@ -307,7 +307,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
     font-weight: 600;
   }
   .upd .small {
@@ -364,6 +364,7 @@
     background: #14532d;
     border: 1px solid #22c55e88;
     box-shadow: 0 10px 30px #0008;
+    color: #e6eef9;
     z-index: 60;
     max-width: 80vw;
   }

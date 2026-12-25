@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tint, skin } from '../lib/skin.svelte';
   import { t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { feature, mesh } from 'topojson-client';
@@ -94,7 +95,7 @@
 
   let raf = 0;
   $effect(() => {
-    void [W, H, s, cx, cy, cells, homeLL];
+    void [skin.id, W, H, s, cx, cy, cells, homeLL];
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(paint);
   });
@@ -106,28 +107,28 @@
     if (canvas.height !== Math.round(H * dpr)) canvas.height = Math.round(H * dpr);
     const ctx = canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0b1d33';
+    ctx.fillStyle = tint('#0b1d33');
     ctx.fillRect(0, 0, W, H);
     // mundo em graus
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * X(0), dpr * Y(0));
-    ctx.fillStyle = '#1f3b2c';
+    ctx.fillStyle = tint('#1f3b2c');
     ctx.fill(landPath);
     ctx.lineWidth = 0.7 / s;
-    ctx.strokeStyle = '#4b6b5588';
+    ctx.strokeStyle = tint('#4b6b5588');
     ctx.stroke(borderPath);
     // grids trabalhados
     for (const c of cells.values()) {
       const p = sw(c.grid);
-      ctx.fillStyle = c.status === 'C' ? '#22c55ecc' : '#3b82f6bb';
+      ctx.fillStyle = c.status === 'C' ? tint('#22c55ecc') : tint('#3b82f6bb');
       ctx.fillRect(p.lon, -(p.lat + 1), 2, 1);
     }
     if (s >= 7) {
       ctx.lineWidth = 0.5 / s;
-      ctx.strokeStyle = '#ffffff14';
+      ctx.strokeStyle = tint('#ffffff14');
       ctx.stroke(squarePath);
     }
     ctx.lineWidth = 1 / s;
-    ctx.strokeStyle = '#60a5fa44';
+    ctx.strokeStyle = tint('#60a5fa44');
     ctx.stroke(fieldPath);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // nomes: campos (2 letras) de longe, quadrados (4) de perto
@@ -146,20 +147,20 @@
             String.fromCharCode(65 + Math.floor((lat + 90) / 10)) +
             String(Math.floor(((lon + 180) % 20) / 2)) +
             String(Math.floor((lat + 90) % 10));
-          ctx.fillStyle = cells.has(g) ? '#ffffff' : '#ffffff55';
+          ctx.fillStyle = cells.has(g) ? tint('#ffffff') : tint('#ffffff55');
           ctx.fillText(g, x, y);
         }
       }
     } else if (s * 20 >= 40) {
       ctx.font = `bold ${Math.min(16, s * 3)}px ui-monospace, monospace`;
-      ctx.fillStyle = '#93c5fd88';
+      ctx.fillStyle = tint('#93c5fd88');
       for (let lon = -180; lon < 180; lon += 20)
         for (let lat = -90; lat < 90; lat += 10)
           ctx.fillText(String.fromCharCode(65 + (lon + 180) / 20) + String.fromCharCode(65 + (lat + 90) / 10), X(lon + 10), Y(lat + 5));
     }
     if (homeLL) {
-      ctx.fillStyle = '#f472b6';
-      ctx.strokeStyle = '#0b1d33';
+      ctx.fillStyle = tint('#f472b6');
+      ctx.strokeStyle = tint('#0b1d33');
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(X(homeLL.lon), Y(homeLL.lat), 5, 0, Math.PI * 2);
@@ -283,9 +284,9 @@
     >
   </div>
   {#if !onpick}<div class="leg">
-    <span><i style:background="#3b82f6"></i>{t('Trabalhado')}</span>
-    <span><i style:background="#22c55e"></i>{t('Confirmado')}</span>
-    <span><i style:background="#f472b6" class="dot"></i>{t('Você')}</span>
+    <span><i style:background={tint('#3b82f6')}></i>{t('Trabalhado')}</span>
+    <span><i style:background={tint('#22c55e')}></i>{t('Confirmado')}</span>
+    <span><i style:background={tint('#f472b6')} class="dot"></i>{t('Você')}</span>
   </div>{/if}
   {#if tip}<div class="tip" style:left="{tip.x + 12}px" style:top="{tip.y + 12}px">{tip.text}</div>{/if}
 </div>
@@ -309,7 +310,7 @@
     gap: 6px;
   }
   .ctl button {
-    background: #0b1d33cc;
+    background: var(--m-box, #0b1d33cc);
     font-size: 12px;
     padding: 3px 8px;
   }
@@ -320,7 +321,7 @@
     display: flex;
     gap: 10px;
     font-size: 11px;
-    background: #0b1d33cc;
+    background: var(--m-box, #0b1d33cc);
     padding: 3px 8px;
     border-radius: 4px;
   }
@@ -337,7 +338,7 @@
   .tip {
     position: absolute;
     pointer-events: none;
-    background: #0b1d33ee;
+    background: var(--m-box, #0b1d33ee);
     border: 1px solid var(--line);
     padding: 3px 7px;
     border-radius: 4px;

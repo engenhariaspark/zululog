@@ -70,7 +70,7 @@
     align-items: center;
     gap: 4px;
     padding: 3px 6px;
-    background: #0b1324;
+    background: var(--s-in, #0b1324);
     border: 1px solid var(--line-2);
     border-radius: 3px;
     font-size: 12px;
@@ -86,7 +86,7 @@
     padding: 0 4px;
   }
   .err {
-    color: #f87171;
+    color: var(--t-bad, #f87171);
     margin-left: 2px;
   }
   .mem {
@@ -120,14 +120,14 @@
   }
   .stop {
     padding: 2px 8px;
-    color: #f87171;
+    color: var(--t-bad, #f87171);
   }
   .now {
     max-width: 180px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: #f87171;
+    color: var(--t-bad, #f87171);
   }
   .cfg {
     padding: 2px 6px;

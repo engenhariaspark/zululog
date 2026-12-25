@@ -134,7 +134,7 @@
     cursor: crosshair;
   }
   .ring {
-    fill: #0b1a30;
+    fill: var(--s-in, #0b1a30);
     stroke: var(--line-2);
     stroke-width: 1.5;
   }
@@ -174,7 +174,7 @@
     stroke-dasharray: 5 4;
   }
   .sp {
-    fill: #4ade80;
+    fill: var(--f-ok, #4ade80);
   }
   .lp {
     fill: none;
@@ -200,7 +200,7 @@
   }
   .err {
     margin: 0;
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
     font-size: 12px;
     text-align: center;
   }

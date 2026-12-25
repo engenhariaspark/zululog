@@ -341,7 +341,7 @@
     font-size: 12px;
   }
   .error {
-    color: #fecaca;
+    color: var(--t-bad, #fecaca);
     background: #7f1d1d55;
     border: 1px solid #7f1d1d;
     border-radius: 7px;

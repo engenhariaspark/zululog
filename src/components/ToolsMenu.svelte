@@ -99,7 +99,7 @@
     left: 0;
     z-index: 60;
     min-width: 250px;
-    background: #0f1d33;
+    background: var(--s-pop, #0f1d33);
     border: 1px solid var(--line-2);
     border-radius: 6px;
     box-shadow: 0 10px 30px #000a;
@@ -120,7 +120,7 @@
     color: var(--text);
   }
   .drop button:hover {
-    background: #1d3a63;
+    background: var(--s-hi, #1d3a63);
   }
   .ic {
     width: 18px;

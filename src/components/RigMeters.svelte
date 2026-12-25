@@ -67,7 +67,7 @@
   .bar i {
     display: block;
     height: 100%;
-    background: #22c55e;
+    background: var(--f-ok, #22c55e);
     transition: width 0.15s linear;
   }
   b {
@@ -79,11 +79,11 @@
     opacity: 1;
   }
   .bad .bar i {
-    background: #ef4444;
+    background: var(--f-bad, #ef4444);
   }
   .bad b,
   .bad .n {
-    color: #f87171;
+    color: var(--t-bad, #f87171);
   }
   .lim {
     flex-direction: row;

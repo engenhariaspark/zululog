@@ -245,7 +245,7 @@
   th {
     position: sticky;
     top: 0;
-    background: #13294a;
+    background: var(--s-head, #13294a);
     color: var(--muted);
     font-weight: 600;
     text-align: left;
@@ -262,11 +262,11 @@
   }
   tbody tr:not(.fc):hover,
   tr.sel {
-    background: #16305a;
+    background: var(--s-head, #16305a);
   }
   tr.fc td {
     white-space: normal;
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
     padding: 8px;
   }
   .r {
@@ -286,7 +286,7 @@
     font-size: 12px;
   }
   .lv.g3 {
-    background: #16a34a;
+    background: var(--f-ok, #16a34a);
   }
   .lv.g2 {
     background: #65a30d99;

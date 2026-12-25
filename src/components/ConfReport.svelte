@@ -145,13 +145,13 @@
     opacity: 0.4;
   }
   .dxcc {
-    color: #f5b942;
+    color: var(--t-warn, #f5b942);
   }
   .banda {
-    color: #4cc38a;
+    color: var(--t-ok, #4cc38a);
   }
   .modo {
-    color: #6cb6ff;
+    color: var(--t-info, #6cb6ff);
   }
   .ck {
     flex-direction: row;

@@ -206,11 +206,11 @@
     border-radius: 6px;
   }
   .sea {
-    fill: #0b1a2e;
+    fill: var(--s-in, #0b1a2e);
   }
   .land {
-    fill: #1e3a5f;
-    stroke: #2c5282;
+    fill: var(--m-land, #1e3a5f);
+    stroke: var(--m-coast, #2c5282);
     stroke-width: 0.4;
   }
   .ln {

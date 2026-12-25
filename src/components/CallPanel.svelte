@@ -239,7 +239,7 @@
   .track {
     height: 8px;
     border-radius: 4px;
-    background: #0b1a2f;
+    background: var(--s-in, #0b1a2f);
     overflow: hidden;
   }
   .fill {
@@ -259,7 +259,7 @@
     background: #a1620722;
     border-radius: 9px;
     padding: 12px;
-    color: #fde68a;
+    color: var(--t-warn, #fde68a);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -296,7 +296,7 @@
     background: var(--line-2);
   }
   .badge.CONFIRMED {
-    background: #15803d;
+    background: var(--f-ok, #15803d);
   }
   @keyframes pulse {
     50% {
@@ -357,7 +357,7 @@
     height: 26px;
     text-align: center;
     border-radius: 5px;
-    background: #0b1a2f;
+    background: var(--s-in, #0b1a2f);
     border: 1px solid var(--line);
     font-family: var(--mono);
     font-weight: 700;
@@ -373,7 +373,7 @@
   td.confirmed,
   .sw.confirmed {
     background: #15803d77;
-    color: #bbf7d0;
+    color: var(--t-ok, #bbf7d0);
   }
   .legend {
     display: flex;

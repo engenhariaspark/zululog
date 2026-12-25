@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tint, skin } from '../lib/skin.svelte';
   import { LOCALE, t } from '../lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { feature } from 'topojson-client';
@@ -105,7 +106,7 @@
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.fillStyle = '#5fb8d9';
+    ctx.fillStyle = tint('#5fb8d9');
     ctx.fill();
     ctx.clip();
 
@@ -113,10 +114,10 @@
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(R, R);
-    ctx.fillStyle = '#e9e4d4';
+    ctx.fillStyle = tint('#e9e4d4');
     ctx.fill(landPaths.fill, 'evenodd');
     ctx.lineWidth = 1 / R;
-    ctx.strokeStyle = '#7a8a6a';
+    ctx.strokeStyle = tint('#7a8a6a');
     ctx.stroke(landPaths.fill);
     ctx.stroke(landPaths.line);
     ctx.restore();
@@ -136,7 +137,7 @@
     }
 
     // anéis de distância (5.000 km) e raios de 30°
-    ctx.strokeStyle = '#ffffff55';
+    ctx.strokeStyle = tint('#ffffff55');
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 4]);
     for (let km = 5000; km < HALF_KM; km += 5000) {
@@ -156,10 +157,10 @@
     // borda e graus
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = tint('#94a3b8');
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = tint('#cbd5e1');
     ctx.font = '10px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -174,7 +175,7 @@
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.sin(a) * R, cy - Math.cos(a) * R);
-      ctx.strokeStyle = '#f97316';
+      ctx.strokeStyle = tint('#f97316');
       ctx.lineWidth = 3;
       ctx.stroke();
     }
@@ -186,19 +187,19 @@
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + x * R, cy + y * R);
-      ctx.strokeStyle = '#dc2626';
+      ctx.strokeStyle = tint('#dc2626');
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.beginPath();
       ctx.setLineDash([5, 4]);
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx - Math.sin(a) * R, cy + Math.cos(a) * R);
-      ctx.strokeStyle = '#dc262699';
+      ctx.strokeStyle = tint('#dc262699');
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.beginPath();
       ctx.arc(cx + x * R, cy + y * R, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#dc2626';
+      ctx.fillStyle = tint('#dc2626');
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 1.5;
@@ -208,7 +209,7 @@
     // estação
     ctx.beginPath();
     ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = tint('#facc15');
     ctx.fill();
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 1;
@@ -217,7 +218,7 @@
 
   $effect(() => {
     // redesenha quando qualquer coisa que aparece muda
-    void [size.w, size.h, now, landPaths, dx.dxPos, dx.path, rotor.live.az, rotor.live.connected, rotor.cfg.enabled];
+    void [skin.id, size.w, size.h, now, landPaths, dx.dxPos, dx.path, rotor.live.az, rotor.live.connected, rotor.cfg.enabled];
     draw();
   });
 
@@ -262,7 +263,7 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
     border: 1px solid var(--line);
     border-radius: 4px;
   }
@@ -303,7 +304,7 @@
   }
   .g {
     background: #22c55e33;
-    color: #86efac;
+    color: var(--t-ok, #86efac);
     padding: 0 6px;
     border-radius: 2px;
   }

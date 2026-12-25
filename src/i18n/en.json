@@ -2386,5 +2386,11 @@
  "{0} QSOs ainda não foram gravados e vão se perder: {1}. Continuar mesmo assim?": "{0} QSOs have not been logged yet and will be lost: {1}. Continue anyway?",
  " — tem versão nova; você pediu para não avisar dela.": " — there is a new version; you asked not to be told about it.",
  "A versão {0} já saiu; você pediu para não avisar dela.": "Version {0} is out; you asked not to be told about it.",
- "Usar o perfil ativo": "Use the active profile"
+ "Usar o perfil ativo": "Use the active profile",
+ "Aparência": "Appearance",
+ "Aparência: {0}. Clique para trocar.": "Appearance: {0}. Click to change.",
+ "Trocar a aparência": "Change the appearance",
+ "Clássica": "Classic",
+ "Espectro": "Spectrum",
+ "Noite DX": "DX Night"
 }

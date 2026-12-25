@@ -480,7 +480,7 @@
   }
   td {
     padding: 2px 6px;
-    border-bottom: 1px solid #ffffff08;
+    border-bottom: 1px solid var(--s-hair, #ffffff08);
   }
   td.b {
     font-weight: 700;
@@ -507,7 +507,7 @@
   .tabs button.sel {
     color: var(--text);
     border-color: var(--accent);
-    background: #22d3ee14;
+    background: var(--s-acc, #22d3ee14);
   }
   .opts {
     overflow-y: auto;
@@ -542,7 +542,7 @@
   .err {
     margin: 0;
     font-size: 12px;
-    color: #fca5a5;
+    color: var(--t-bad, #fca5a5);
   }
   .ck {
     flex-direction: row;
@@ -583,7 +583,7 @@
     padding: 2px 8px;
     border-radius: 4px;
     background: #000a;
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
   }
   .actions {
     display: flex;

@@ -241,7 +241,7 @@
   .tabs button.sel {
     color: var(--text);
     border-color: var(--accent);
-    background: #22d3ee14;
+    background: var(--s-acc, #22d3ee14);
   }
   .body {
     flex: 1;
@@ -276,7 +276,7 @@
     display: flex;
     flex-direction: column;
     padding: 8px 14px;
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
     border: 1px solid var(--line);
     border-radius: 6px;
     min-width: 150px;
@@ -311,10 +311,10 @@
     font-size: 11px;
   }
   .ok {
-    color: #4ade80;
+    color: var(--t-ok, #4ade80);
   }
   .warn {
-    color: #fbbf24;
+    color: var(--t-warn, #fbbf24);
   }
   .small {
     padding: 2px 10px;
@@ -361,7 +361,7 @@
   .list th,
   .list td {
     padding: 3px 8px;
-    border-bottom: 1px solid #ffffff0d;
+    border-bottom: 1px solid var(--s-hair, #ffffff0d);
     text-align: left;
   }
   .list th {

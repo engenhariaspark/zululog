@@ -24,7 +24,8 @@ export const HELP_ES: Record<string, HelpText> = {
   telas: {
     title: 'Pantalla clásica y pantalla moderna',
     body: `<p>La <b>pantalla clásica</b> tiene el visor de la radio arriba, la entrada del QSO a la izquierda, los paneles de estadística a la derecha (${k('F1')}–${k('F5')}) y las pestañas de abajo (${k('F6')}–${k('F12')}).</p>
-<p>La <b>pantalla moderna</b> es más simple: entrada del QSO, ficha del indicativo, cluster y el log debajo. Cambie con el icono de ventana de arriba (en la clásica) o con el botón <b>Pantalla clásica</b> (en la moderna).</p>`,
+<p>La <b>pantalla moderna</b> es más simple: entrada del QSO, ficha del indicativo, cluster y el log debajo. Cambie con el icono de ventana de arriba (en la clásica) o con el botón <b>Pantalla clásica</b> (en la moderna).</p>
+<p><b>Apariencia:</b> el botón de medio círculo en la parte superior de la pantalla clásica cambia los colores: <b>Clásica</b>, <b>Espectro</b>, <b>Día</b> (clara, para un cuarto con sol) y <b>Noche DX</b> (tonos cálidos y oscuros, para la madrugada). También se elige en <b>Configuración → Estación</b>. La pantalla del radio queda negra en todas.</p>`,
   },
   atalhos: {
     title: 'Atajos de teclado',

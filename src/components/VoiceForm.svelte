@@ -136,7 +136,7 @@
     color: var(--muted);
   }
   .recbtn {
-    color: #ef4444;
+    color: var(--t-bad, #ef4444);
   }
   .error {
     color: var(--bad, #ef4444);

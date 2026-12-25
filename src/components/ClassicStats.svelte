@@ -233,13 +233,13 @@
     padding: 3px 10px;
     font-size: 12px;
     border-radius: 4px 4px 0 0;
-    background: #0d1b30;
+    background: var(--s-in, #0d1b30);
     border-color: var(--line);
     border-bottom: none;
     color: var(--muted);
   }
   .tabs button.sel {
-    background: #13294a;
+    background: var(--s-head, #13294a);
     color: var(--text);
     font-weight: 700;
   }
@@ -247,7 +247,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    background: #13294a;
+    background: var(--s-head, #13294a);
     border-top: 1px solid var(--line-2);
     padding: 8px;
     display: flex;
@@ -275,7 +275,7 @@
   .right {
     flex: 1;
     min-width: 0;
-    background: #0d1b30;
+    background: var(--s-in, #0d1b30);
     border: 1px solid var(--line);
     border-radius: 4px;
     overflow: auto;
@@ -294,9 +294,9 @@
     font-weight: 700;
     text-align: center;
     padding: 2px 6px;
-    border: 1px solid #2a3c58;
-    background: #18263b;
-    color: #4b5d78;
+    border: 1px solid var(--l-cell, #2a3c58);
+    background: var(--s-in, #18263b);
+    color: var(--t-off, #4b5d78);
     border-radius: 2px;
   }
   .lamp.on {
@@ -312,7 +312,7 @@
     box-shadow: 0 0 8px #7c3aedaa;
   }
   .lamp.mode2.on {
-    background: #15803d;
+    background: var(--f-ok, #15803d);
     border-color: #86efac;
     box-shadow: none;
   }
@@ -335,21 +335,21 @@
   .svc {
     padding: 0 4px;
     color: var(--text);
-    background: #0d1b30;
+    background: var(--s-in, #0d1b30);
     border: 1px solid var(--line);
     width: 40px;
   }
   td.c {
     width: 16px;
     height: 14px;
-    border: 1px solid #2a3c58;
-    background: #0b1626;
+    border: 1px solid var(--l-cell, #2a3c58);
+    background: var(--s-in, #0b1626);
   }
   .c.worked {
-    background: #f59e0b;
+    background: var(--f-warn, #f59e0b);
   }
   .c.confirmed {
-    background: #22c55e;
+    background: var(--f-ok, #22c55e);
   }
   .grid th {
     font-weight: 600;
@@ -378,7 +378,7 @@
     display: inline-block;
     width: 12px;
     height: 10px;
-    border: 1px solid #2a3c58;
+    border: 1px solid var(--l-cell, #2a3c58);
   }
   .ent {
     padding: 10px;
@@ -420,14 +420,14 @@
   }
   .track {
     height: 8px;
-    background: #0b1626;
+    background: var(--s-in, #0b1626);
     border-radius: 4px;
     overflow: hidden;
   }
   .fillbar {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #22c55e, #22d3ee);
+    background: linear-gradient(90deg, var(--f-ok, #22c55e), #22d3ee);
   }
   .small {
     align-self: flex-start;
