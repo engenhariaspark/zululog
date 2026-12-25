@@ -1,11 +1,11 @@
 {
-  "version": "0.45.1",
-  "notes": "## Novidades da 0.45.1\n\n- **Sem a régua da banda**: a faixa de spots que entrou na 0.45.0 tirava muito espaço dos mapas, e saiu. A tela clássica volta a ser como era na 0.44.0.\n\n### English\nThe band ruler added in 0.45.0 took too much room from the maps and was removed. The classic screen is back to how it was in 0.44.0.\n\n### Español\nLa regla de la banda que llegó en la 0.45.0 quitaba mucho espacio a los mapas y se retiró. La pantalla clásica vuelve a ser como en la 0.44.0.\n",
-  "pub_date": "2026-12-25T12:22:12Z",
+  "version": "0.46.0",
+  "notes": "## Novidades da 0.46.0\n\n- **Tela Estação refeita**, para uso em qualquer país: duas colunas, com o mapa do grid sempre à vista. O mapa acompanha o grid digitado; sem grid, abre no seu país.\n- **País escolhido na lista**: DXCC, continente e zonas CQ e ITU vêm juntos. A região da IARU aparece ao lado.\n- **Campos novos**: dono da estação (OWNER_CALLSIGN) e atividade especial com a referência dela (MY_SIG e MY_SIG_INFO).\n- O assistente do primeiro uso já preenche país e zonas pelo indicativo.\n\n### English\nThe Station screen was redone for use in any country: two columns, with the grid map always in view and a country list that fills in DXCC, continent and zones, plus the IARU region. New fields: station owner (OWNER_CALLSIGN) and special activity (MY_SIG, MY_SIG_INFO). The setup wizard now fills in country and zones from your callsign.\n\n### Español\nLa pantalla Estación se rehízo para usarla en cualquier país: dos columnas, con el mapa del grid siempre a la vista y una lista de países que completa DXCC, continente y zonas, además de la región IARU. Campos nuevos: dueño de la estación (OWNER_CALLSIGN) y actividad especial (MY_SIG, MY_SIG_INFO). El asistente inicial ya completa país y zonas por el indicativo.\n",
+  "pub_date": "2026-12-25T19:06:09Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hPdEJUYlo3MlhGUFJhdjFJK29rQm5jVVpDQWZJSWs4S1QrKzMwMHhYYjJHWEpQdVUxcUs5MFh6WDVhdnZrTHpUNklPakw5MW9BSlVZSHNCNTdScUFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjAxMzMxCWZpbGU6WnVsdUxvZ18wLjQ1LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNDUuMQp4NW5jWkxXYXVHcnJibEtMaEVzUGZsUlk5bzd2V25iWjYxWWZWczNPMU1iWnczR0JhblVON3lJVVE2cE02ZlkzOTRmb28rSm16d2dITGtGZGZuSE1EUT09Cg==",
-      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.45.1/ZuluLog_0.45.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTVAyZ3RKcGw3V1hlb09rSDAydXJGMkZNT25Rc3FqTldHY1VhRHcvNldyZ0JudTJTd1UrY0pUeU9RTXd6QytjL0ZkV2dnSE0vU09oRUk3YW8vWG9MYTdWRE9wM0hsVkE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjI1NTY5CWZpbGU6WnVsdUxvZ18wLjQ2LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNDYuMApzVm4rVXBKd3pIQVdSYjU5VklkUTJiMEF2KytMQzVJRWNna0tSREJGYWJ2c05pU0xNRWhHeHBFMnErY2xUMU5uU2FLc1lRUTJZc0Z2ZTRYUGhhRVNCdz09Cg==",
+      "url": "https://github.com/engenhariaspark/zululog/releases/download/v0.46.0/ZuluLog_0.46.0_x64-setup.exe"
     }
   }
 }
