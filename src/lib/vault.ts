@@ -47,7 +47,13 @@ class Vault {
       this.fail('ler');
     }
     this.opened = true;
-    for (const key of Object.keys(SECRETS)) await this.migrate(key);
+    for (const key of Object.keys(SECRETS))
+      try {
+        await this.migrate(key);
+      } catch {
+        // sem espaço para regravar as configurações: a senha segue nelas, e o programa abre assim mesmo (0.47.1)
+        this.fail('gravar');
+      }
   }
 
   /** Leva para o cofre o que ainda estiver em texto comum. O das configurações é o mais novo: manda. */
@@ -117,7 +123,7 @@ class Vault {
     const name = nameOf(key, field);
     const n = (this.asked.get(name) ?? 0) + 1;
     this.asked.set(name, n);
-    this.chain = this.chain.then(async () => {
+    const job = async () => {
       const ok = await this.put(name, value);
       if (this.asked.get(name) !== n) return;
       if (ok) this.kept.set(name, value);
@@ -125,6 +131,11 @@ class Vault {
       if (!cfg) return;
       cfg[field] = ok ? '' : value;
       localStorage.setItem(key, JSON.stringify(cfg));
+    };
+    // uma falha avisa e não para a fila: as senhas seguintes ainda são gravadas (0.47.1)
+    this.chain = this.chain.then(job).catch(() => {
+      if (this.asked.get(name) === n) this.plain.add(name);
+      this.fail('gravar');
     });
   }
 

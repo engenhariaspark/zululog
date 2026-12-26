@@ -19,7 +19,8 @@ type Latest = { version: string; url: string; notes?: string; auto: boolean };
 type PluginUpdate = {
   version: string;
   body?: string;
-  downloadAndInstall(cb?: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void): Promise<void>;
+  download(cb?: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void): Promise<void>;
+  install(): Promise<void>;
 };
 
 /** A última resposta guardada; estragada ou incompleta = nenhuma. */
@@ -148,6 +149,8 @@ class Updater {
       this.progress = null;
       return;
     }
+    // o que ele já aceitou perder não é perguntado outra vez
+    const agreed = app.unsaved.join();
     // o log vem primeiro: sem backup, não instala
     try {
       await app.backupBefore();
@@ -160,13 +163,21 @@ class Updater {
     let total = 0;
     let got = 0;
     try {
-      await up.downloadAndInstall((ev) => {
+      await up.download((ev) => {
         if (ev.event === 'Started') total = ev.data?.contentLength ?? 0;
         else if (ev.event === 'Progress') {
           got += ev.data?.chunkLength ?? 0;
           this.progress = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
-        } else if (ev.event === 'Finished') this.progress = -1;
+        }
       });
+      // QSO digitado ou recebido durante o backup e o download: o instalador fecha o programa, então pergunta de novo (0.47.1)
+      await app.settled();
+      if (app.unsaved.length && app.unsaved.join() !== agreed && !(await app.mayLeave())) {
+        this.progress = null;
+        return;
+      }
+      this.progress = -1;
+      await up.install();
       // no Windows o instalador fecha o programa e abre a versão nova; nos outros, reabre aqui
       const { relaunch } = await import('@tauri-apps/plugin-process');
       await relaunch();

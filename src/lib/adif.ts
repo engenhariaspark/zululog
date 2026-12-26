@@ -342,7 +342,8 @@ export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
 const canonMode = (q: Qso) => fromAdifMode(q.mode ?? '', q.submode).mode;
 
 /** Os dois horários têm segundos (12:00:00 pode ser só "12:00") e são diferentes: podem ser dois contatos do mesmo minuto. */
-export const otherSecond = (a: string, b: string): boolean => a !== b && ![a, b].some((s) => /T\d\d:\d\d(:00(\.0+)?)?Z?$/.test(s));
+export const otherSecond = (a: string, b: string): boolean => a !== b && hasSeconds(a) && hasSeconds(b);
+const hasSeconds = (s: string): boolean => !/T\d\d:\d\d(:00(\.0+)?)?Z?$/.test(s);
 
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
 export class DupIndex {
@@ -405,7 +406,7 @@ function withSat(cur: Qso, q: Qso): Qso | undefined {
  * O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que
  * já estavam. `ambiguous`: trazem um satélite que serve igualmente a dois QSOs do log, ou são FT8 e FT4 do mesmo minuto
  * em que o log só tem um "DATA": o log fica como está, e o operador decide.
- * `near`: o arquivo traz dois do mesmo minuto com segundos diferentes. Entra um; o outro pode ser o mesmo contato gravado
+ * `near`: mesmo minuto com segundos diferentes, entre dois do arquivo ou entre o do arquivo e o do log (0.47.1). Fica um; o outro pode ser o mesmo contato gravado
  * por dois programas ou um segundo contato, e só o operador sabe (0.38.2).
  */
 export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number; ambiguous: Qso[]; near: Qso[] } {
@@ -423,6 +424,8 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
   let dups = 0;
   /** quais do arquivo caíram em cada QSO */
   const claims = new Map<Qso, Qso[]>();
+  /** os que completaram um do log (modo, satélite): já foram aproveitados */
+  const used = new Set<Qso>();
   const claim = (to: Qso, q: Qso) => void claims.set(to, [...(claims.get(to) ?? []), q]);
   /** Troca o QSO onde ele estiver; se ainda era o do log, entra em `list`. */
   const swap = (old: Qso, out: Qso, list: Qso[]) => {
@@ -441,7 +444,10 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
       // dois que combinam igual: não dá para saber qual completar
       const out = withSat(had.qso, q);
       if (out && !had.sure) ambiguous.push(q);
-      else if (out) swap(had.qso, out, sat);
+      else if (out) {
+        swap(had.qso, out, sat);
+        used.add(q);
+      }
       claim(out && had.sure ? out : had.qso, q);
       dups++;
       continue;
@@ -458,6 +464,7 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
       if (fresh.includes(v)) dups++;
       const full = withSat(out, q) ?? out;
       swap(v, full, named);
+      used.add(q);
       claim(full, q);
       continue;
     }
@@ -467,10 +474,13 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
   }
   const near: Qso[] = [];
   for (const [to, list] of claims) {
-    const keep = list.find((x) => x.start === to.start) ?? list[0];
+    // o que ficou no log manda; se ele só tem o minuto, compara os do arquivo entre si
+    const keep = hasSeconds(to.start) ? to : (list.find((x) => x.start === to.start) ?? list[0]);
+    // um para um com poucos segundos de diferença é o mesmo contato anotado por outro programa: sem aviso
+    if (list.length === 1 && Math.abs(Date.parse(list[0].start) - Date.parse(keep.start)) <= 15_000) continue;
     const seen = new Set<string>();
     for (const x of list)
-      if (keep && otherSecond(keep.start, x.start) && !seen.has(x.start) && !ambiguous.includes(x)) {
+      if ( otherSecond(keep.start, x.start) && !seen.has(x.start) && !ambiguous.includes(x) && !used.has(x)) {
         seen.add(x.start);
         near.push(x);
       }

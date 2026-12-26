@@ -72,14 +72,14 @@ describe('o que recarrega pergunta antes', () => {
   });
   it('atualizar: Não não instala e dá para tentar de novo', async () => {
     vi.spyOn(app, 'backupBefore').mockResolvedValue(undefined);
-    const up = { version: '9.9.9', downloadAndInstall: vi.fn(async () => {}) };
+    const up = { version: '9.9.9', download: vi.fn(async () => {}), install: vi.fn(async () => {}) };
     Object.assign(updater, { pending: up, latest: { version: '9.9.9', url: 'u', auto: true } });
     type('K1ABC');
     await updater.install();
-    expect([up.downloadAndInstall.mock.calls.length, updater.progress]).toEqual([0, null]);
+    expect([up.install.mock.calls.length, updater.progress]).toEqual([0, null]);
     h.answer = true;
     await updater.install();
-    expect(up.downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(up.install).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -213,16 +213,16 @@ describe('atualizador', () => {
   it('procurar durante o backup não troca nem derruba a instalação', async () => {
     let go;
     vi.spyOn(app, 'backupBefore').mockImplementation(() => new Promise((r) => (go = r)));
-    const a = { version: '9.44.0', downloadAndInstall: vi.fn(async () => {}) };
+    const a = { version: '9.44.0', download: vi.fn(async () => {}), install: vi.fn(async () => {}) };
     h.check = async () => a;
     await updater.check(true);
     const i = updater.install();
     await tick();
-    h.check = async () => ({ version: '9.45.0', downloadAndInstall: vi.fn() });
+    h.check = async () => ({ version: '9.45.0', download: vi.fn(), install: vi.fn() });
     await updater.check(true);
     go();
     await i;
-    expect([a.downloadAndInstall.mock.calls.length, updater.latest.version, updater.error]).toEqual([1, '9.44.0', '']);
+    expect([a.install.mock.calls.length, updater.latest.version, updater.error]).toEqual([1, '9.44.0', '']);
   });
   it('sem rede, não oferece instalar o que tinha achado antes', async () => {
     h.ls.set('zululog.update.latest', JSON.stringify({ version: '9.45.0', url: 'u' }));

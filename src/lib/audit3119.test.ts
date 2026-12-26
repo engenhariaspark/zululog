@@ -178,7 +178,7 @@ describe('programa', () => {
     inner.store = undefined;
     await expect(app.backupBefore()).rejects.toThrow();
     const install = vi.fn();
-    Object.assign(updater, { latest: { version: '9.9.9', url: 'https://x', auto: true }, pending: { version: '9.9.9', downloadAndInstall: install } });
+    Object.assign(updater, { latest: { version: '9.9.9', url: 'https://x', auto: true }, pending: { version: '9.9.9', download: async () => {}, install } });
     app.dbOpen = false;
     const open = vi.spyOn(updater, 'openPage').mockResolvedValue(undefined);
     await updater.install();

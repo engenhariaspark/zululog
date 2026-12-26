@@ -39,7 +39,8 @@ export function fillFromCall(s: Station, info: CallInfo | undefined, force = fal
   return {
     ...s,
     country: pick(s.country, info.name),
-    dxcc: pick(s.dxcc, info.dxcc),
+    // base sem o número: fica vazio, e não com o do país anterior (0.47.1)
+    dxcc: pick(s.dxcc, info.dxcc ?? (s.country.trim() && s.country.trim() !== info.name ? '' : undefined)),
     cqz: pick(s.cqz, info.cqz),
     ituz: pick(s.ituz, info.ituz),
     cont: pick(s.cont, info.cont),
@@ -51,10 +52,10 @@ export function dxccCountries(entities: Entity[]): Entity[] {
   return entities.filter((e) => !e.waeOnly).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** O país da estação na base: pelo número; sem número, pelo nome. */
+/** O país da estação na base: pelo número; sem número (na estação ou na base), pelo nome. */
 export function stationEntity(s: Pick<Station, 'dxcc' | 'country'>, countries: Entity[]): Entity | undefined {
   const n = s.dxcc.trim();
-  return countries.find((e) => (n ? String(e.dxcc) === n : e.name === s.country));
+  return countries.find((e) => (n && e.dxcc ? String(e.dxcc) === n : e.name === s.country));
 }
 
 /**
@@ -75,10 +76,11 @@ const ASIA_R1 = new Set([14, 15, 18, 75, 130, 135, 215, 262, 280, 283, 292, 304,
 /** Pacífico que é da Região 2: Havaí, Johnston, Kure e Midway. */
 const OCEANIA_R2 = new Set([110, 123, 138, 174]);
 
-/** Região da IARU (a mesma da UIT) da entidade. A Antártida passa pelas três: fica sem. */
+/** Região da IARU (a mesma da UIT) da entidade. A Antártida passa pelas três: fica sem; e sem o número DXCC não se adivinha a exceção (0.47.1). */
 export function iaruRegion(e: Pick<Entity, 'dxcc' | 'cont' | 'lon'> | undefined): 1 | 2 | 3 | undefined {
   if (!e || e.dxcc === 13) return undefined;
   const n = e.dxcc ?? 0;
+  if (!n && ['AS', 'OC', 'SA'].includes(e.cont)) return undefined;
   switch (e.cont) {
     case 'EU':
       return 1;

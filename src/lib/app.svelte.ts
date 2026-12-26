@@ -3,6 +3,7 @@ import type { CallInfo, Qso, Station } from './types';
 import { CtyDb } from './dxcc';
 import { closeLogFile, openStore, type DbCheck, type HistItem, type LogStore, type TrashItem } from './store';
 import { BUNDLED_CTY_DATE, ctyDue, emptyStation, loadCtyAuto, loadCtyText, loadCtyTry, loadStation, saveCtyAuto, saveCtyText, saveCtyTry, saveStation } from './settings';
+import { vault } from './vault';
 import bundledCty from '../data/cty.csv?raw';
 import { isTauri } from './store';
 
@@ -37,6 +38,12 @@ import { refsExtra } from './spotrefs';
 import { emptyDraft, nextDraft, otherCall, parkIn, unsavedCalls, type Draft, type LockField, type Parked } from './qsoentry';
 import { PROFILES_KEY, activeProfile, addProfile, loadProfiles, removeProfile, updateProfile, type ProfileSet } from './profiles';
 import { LOGFILE_KEY, currentLogFile, logName, pushRecent } from './logfile';
+
+/** O cty.dat não traz o número DXCC: vem da base do programa, pelo prefixo principal (0.47.1). */
+const parseCty = (text: string): CtyDb => {
+  const db = CtyDb.parse(text);
+  return db.size && !db.entities.some((e) => e.dxcc) ? db.numbersFrom(CtyDb.parse(bundledCty)) : db;
+};
 
 const RECENT_KEY = 'zululog.arquivos.recentes';
 
@@ -96,13 +103,17 @@ class AppState {
   byHand = $state('');
   /** Mandados gravar e ainda sem a resposta do banco: já saíram da entrada, mas não estão no log (0.43.1). */
   private saving = $state<Parked[]>([]);
-  /** QSOs que se perderiam ao fechar agora: os que estão sendo gravados, o digitado e os da espera. */
+  /** Chegaram de outro programa e ainda não foram gravados (a ficha do QRZ demora até 4 s): fechar agora os perderia (0.47.1). */
+  private incoming = $state<{ id: number; label: string }[]>([]);
+  private incomingSeq = 0;
+  /** QSOs que se perderiam ao fechar agora: os que estão sendo gravados, os que chegaram de outro programa, o digitado e os da espera. */
   get unsaved(): string[] {
-    return [...this.saving.map((p) => p.draft.call), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
+    // o WSJT-X manda o mesmo QSO duas vezes: conta uma
+    return [...this.saving.map((p) => p.draft.call), ...new Set(this.incoming.map((x) => x.label)), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
   }
-  /** Espera o que está na fila para gravar (o do operador e os de outros programas), sem prender a saída se o banco travar. */
+  /** Espera o que está na fila para gravar (o do operador, os de outros programas e as senhas), sem prender a saída se o banco travar. */
   settled(ms = 5000): Promise<void> {
-    const all = this.wsjtxChain.then(() => this.writeChain).then(() => undefined);
+    const all = this.wsjtxChain.then(() => this.writeChain).then(() => vault.settled());
     return Promise.race([all, new Promise<void>((r) => setTimeout(r, ms))]);
   }
   /** Antes de recarregar ou atualizar: termina de gravar e, com QSO pela metade, pergunta. false = o operador ficou (0.43.1). */
@@ -333,7 +344,7 @@ class AppState {
     // a base atualizada pelo usuário vale se for mais nova que a do programa
     const saved = loadCtyText();
     const useSaved = saved && saved.date >= BUNDLED_CTY_DATE && CtyDb.parse(saved.text).size > 0;
-    this.cty = CtyDb.parse(useSaved ? saved.text : bundledCty);
+    this.cty = parseCty(useSaved ? saved.text : bundledCty);
     this.ctyDate = useSaved ? saved.date : BUNDLED_CTY_DATE;
     const open = async () => {
       await this.unstick();
@@ -552,9 +563,13 @@ class AppState {
   private queueWsjtx(adif: string | null, qso: Record<string, unknown> | null, source = 'WSJT-X') {
     // a estação é a de quando o QSO chegou: trocar de perfil durante a consulta ao QRZ não muda quem o fez
     const st = this.stationNow();
+    const calls = adif ? [...adif.matchAll(/<CALL:\d+[^>]*>\s*([A-Z0-9/]+)/gi)].map((m) => m[1]) : [String(qso?.dxCall ?? '').trim()];
+    const id = ++this.incomingSeq;
+    this.incoming.push(...(calls.some(Boolean) ? calls.filter(Boolean) : [source]).map((c) => ({ id, label: c.toUpperCase() })));
     this.wsjtxChain = this.wsjtxChain
       .then(() => this.logFromWsjtx(adif, qso, source, st))
-      .catch((e) => this.notify(t('Não consegui gravar o QSO do {0}: ', source) + String(e), 'erro'));
+      .catch((e) => this.notify(t('Não consegui gravar o QSO do {0}: ', source) + String(e), 'erro'))
+      .finally(() => (this.incoming = this.incoming.filter((x) => x.id !== id)));
   }
 
   /** QSO que chegou de outro programa (N1MM, FLDigi, JS8Call), em ADIF. */
@@ -607,13 +622,20 @@ class AppState {
 
   /**
    * O log tem este contato só como "DATA", e agora chegou o modo certo: ele entra no mesmo QSO, como na importação. Só quando
-   * não há dúvida de qual é; senão devolve false, e o que chegou é gravado à parte (0.43.1).
+   * não há dúvida de qual é; senão devolve false, e o que chegou é gravado à parte (0.43.1). Nome, grid, comentário… que vieram
+   * junto entram só nos campos vazios (0.47.1).
    */
   private nameMode(q: Qso): Promise<boolean> {
     return this.locked(async () => {
       const cur = new DupIndex(this.log).vague(q);
       if (!cur || otherSecond(cur.start, q.start)) return false;
-      const out: Qso = { ...cur, mode: q.mode, submode: q.submode };
+      const blank = (v: unknown) => v === undefined || v === null || v === '';
+      const fill = <T extends object>(a: T, b: T): T => {
+        const o = { ...a } as Record<string, unknown>;
+        for (const [k, v] of Object.entries(b)) if (k !== 'id' && k !== 'extra' && !blank(v) && blank(o[k])) o[k] = v;
+        return o as T;
+      };
+      const out: Qso = { ...fill(cur, q), mode: q.mode, submode: q.submode, extra: fill(cur.extra, q.extra) };
       await this.need().update(out, false);
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
       const it = this.fromOther.get(cur.id ?? -1);
@@ -1303,12 +1325,13 @@ class AppState {
   async loadCty() {
     const f = await pickTextFile(t('Base de países (cty.csv ou cty.dat)'), ['csv', 'dat']);
     if (!f) return;
-    const db = CtyDb.parse(f.text);
+    const db = parseCty(f.text);
     if (!db.size) {
       this.notify(t('{0} não parece um cty.csv ou cty.dat', f.name), 'erro');
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
+    this.ctyPick++;
     saveCtyText(f.text, today);
     this.cty = db;
     this.ctyDate = today;
@@ -1317,6 +1340,9 @@ class AppState {
     this.setCtyAuto(false);
     this.notify(t('Base de países carregada: {0} entidades', db.size) + (wasAuto ? ' · ' + t('a atualização automática foi desligada') : ''));
   }
+
+  /** Muda quando o operador abre um arquivo: o download que já estava a caminho não toma o lugar dele (0.47.1). */
+  private ctyPick = 0;
 
   setCtyAuto(on: boolean) {
     this.ctyAuto = on;
@@ -1342,11 +1368,14 @@ class AppState {
       return;
     }
     this.ctyUpdating = true;
+    const pick = this.ctyPick;
     try {
       const r = await httpGo(CTY_URL, { headers: { 'User-Agent': 'ZuluLog' } }, 180_000);
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
+      // enquanto baixava, o operador abriu o arquivo dele ou desligou a atualização automática (0.47.1)
+      if (pick !== this.ctyPick || (auto && !this.ctyAuto)) return;
       const text = r.text;
-      const db = CtyDb.parse(text);
+      const db = parseCty(text);
       // sozinho é mais exigente: arquivo cortado no meio não toma o lugar da base boa
       if (db.size < 300 || (auto && db.size < this.cty.size - 5)) throw new Error(t('o arquivo baixado não parece a base de países'));
       const today = new Date().toISOString().slice(0, 10);

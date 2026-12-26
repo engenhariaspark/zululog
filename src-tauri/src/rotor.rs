@@ -529,7 +529,50 @@ fn drop_stale(rx: &Receiver<Cmd>, mut stop: bool) -> bool {
 /// um "parar" ficou na fila. Parada, não manda nada: outro programa pode estar usando o rotor. (0.43.1)
 fn park_on_exit(rot: &mut dyn Rotor, moving: bool, rx: &Receiver<Cmd>, must_stop: bool) {
     if drop_stale(rx, must_stop) || moving {
-        let _ = rot.stop();
+        park(rot);
+    }
+}
+
+/// Manda parar e insiste se der erro: uma falha na porta não pode deixar a antena virando. (0.47.1)
+fn park(rot: &mut dyn Rotor) {
+    for i in 0..3 {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(150));
+        }
+        if rot.stop().is_ok() {
+            return;
+        }
+    }
+}
+
+/// Quantas leituras seguidas o laço ainda tenta um "parar" que deu erro.
+const STOP_TRIES: u32 = 10;
+
+/// Para onde mandamos a antena, até ela chegar. O alvo da tela é só o azimute; aqui a elevação também conta, e isto
+/// continua valendo se a conexão cair: a antena segue virando sem nós. (0.47.1)
+struct Trip {
+    az: f64,
+    el: Option<f64>,
+    last: Option<(f64, Option<f64>)>,
+    still: u32,
+}
+
+impl Trip {
+    fn new(az: f64, el: Option<f64>) -> Self {
+        Trip { az, el, last: None, still: 0 }
+    }
+    /// Leu a posição: acabou? (chegou, ou não se mexe há 10 leituras)
+    fn done(&mut self, az: f64, el: Option<f64>) -> bool {
+        let far = |a: f64, b: f64| (a - b).rem_euclid(360.0).min((b - a).rem_euclid(360.0));
+        let same = self.last.is_some_and(|(a, e)| far(a, az) < 0.5 && (e.unwrap_or(0.0) - el.unwrap_or(0.0)).abs() < 0.5);
+        self.still = if same { self.still + 1 } else { 0 };
+        self.last = Some((az, el));
+        // sem leitura de elevação, só o azimute diz
+        let el_ok = match (self.el, el) {
+            (Some(t), Some(e)) => (t - e).abs() <= 2.0,
+            _ => true,
+        };
+        (far(az, self.az) <= 2.0 && el_ok) || self.still >= 10
     }
 }
 
@@ -561,6 +604,9 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
         }
     };
     let mut must_stop = false;
+    let mut stop_tries = 0;
+    let mut trip: Option<Trip> = None;
+    let mut parked = false;
     while !stop.load(Ordering::Relaxed) {
         let mut rot = match open_rotor(&cfg) {
             Ok(r) => r,
@@ -571,10 +617,8 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             }
         };
         let mut fails = 0;
-        let mut az_prev = f64::NAN;
         let mut az_now = 0.0;
         let mut el_now: Option<f64> = None;
-        let mut still = 0;
         // só aceita ordens depois da primeira leitura boa
         let mut live = false;
         let mut target: Option<f64> = None;
@@ -586,17 +630,26 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                 let r = match cmd {
                     Cmd::Goto(a) => {
                         target = Some(a);
-                        still = 0;
+                        trip = Some(Trip::new(a, None));
+                        must_stop = false;
                         rot.goto(a)
                     }
                     Cmd::GotoAzEl(a, e) => {
                         target = Some(a);
-                        still = 0;
+                        trip = Some(Trip::new(a, Some(e)));
+                        must_stop = false;
                         rot.goto_azel(a, e)
                     }
                     Cmd::Stop => {
                         target = None;
-                        rot.stop()
+                        let r = rot.stop();
+                        // deu erro: a antena pode seguir virando; tenta de novo a cada leitura
+                        must_stop = r.is_err();
+                        stop_tries = 0;
+                        if r.is_ok() {
+                            trip = None;
+                        }
+                        r
                     }
                 };
                 if let Err(e) = r {
@@ -606,25 +659,28 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             match rot.read_azel() {
                 Ok((az, el)) => {
                     live = true;
-                    if std::mem::take(&mut must_stop) {
-                        let _ = rot.stop();
+                    if must_stop {
+                        stop_tries += 1;
+                        if rot.stop().is_ok() {
+                            must_stop = false;
+                            trip = None;
+                        } else if stop_tries >= STOP_TRIES {
+                            must_stop = false;
+                        }
                     }
                     el_now = el;
                     *shared.pos.lock().unwrap() = (az, el.unwrap_or(0.0));
                     fails = 0;
-                    // chegou (ou parou de mexer por ~3 leituras): some o alvo
+                    if trip.as_mut().is_some_and(|t| t.done(az, el)) {
+                        trip = None;
+                    }
+                    // chegou (ou parou de mexer): some o alvo
                     if let Some(t) = target {
                         let diff = ((az - t).rem_euclid(360.0)).min((t - az).rem_euclid(360.0));
-                        if (az - az_prev).abs() < 0.5 {
-                            still += 1;
-                        } else {
-                            still = 0;
-                        }
-                        if diff <= 2.0 || still >= 10 {
+                        if diff <= 2.0 || trip.is_none() {
                             target = None;
                         }
                     }
-                    az_prev = az;
                     az_now = az;
                     emit(RotorState { connected: true, az, target, error: None, el, clients: shared.clients.load(Ordering::Relaxed) }, false);
                 }
@@ -636,13 +692,20 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                     }
                 }
             }
-            sleep_until_stop(&stop, Duration::from_millis(if target.is_some() { 400 } else { 1000 }));
+            sleep_until_stop(&stop, Duration::from_millis(if trip.is_some() { 400 } else { 1000 }));
         }
         if stop.load(Ordering::Relaxed) {
-            park_on_exit(&mut *rot, target.is_some(), &rx, must_stop);
+            park_on_exit(&mut *rot, trip.is_some(), &rx, must_stop);
+            parked = true;
         }
         drop(rot);
         sleep_until_stop(&stop, Duration::from_secs(2));
+    }
+    // desligando com a conexão caída e a antena a caminho: uma última tentativa de parar (0.47.1)
+    if !parked && (drop_stale(&rx, must_stop) || trip.is_some()) {
+        if let Ok(mut rot) = open_rotor(&cfg) {
+            park(&mut *rot);
+        }
     }
     let _ = app.emit("rotor-state", RotorState::default());
 }
@@ -982,6 +1045,42 @@ mod tests {
         // parada: não atrapalha outro programa; ordem de virar que nem saiu não vira nada
         assert_eq!(run(false, vec![], false), 0);
         assert_eq!(run(false, vec![Cmd::Goto(90.0)], false), 0);
+    }
+
+    #[test]
+    fn a_viagem_so_acaba_com_a_elevacao() {
+        // azimute já no lugar, elevação subindo: ainda está virando
+        let mut t = Trip::new(180.0, Some(45.0));
+        assert!(!t.done(180.0, Some(0.0)));
+        assert!(!t.done(180.0, Some(20.0)));
+        assert!(t.done(180.0, Some(44.0)));
+        // rotor sem elevação: só o azimute diz, e o norte não atrapalha
+        assert!(Trip::new(359.0, Some(30.0)).done(1.0, None));
+        // travou no caminho: desiste depois de 10 leituras iguais
+        let mut t = Trip::new(90.0, None);
+        assert_eq!((0..30).position(|_| t.done(10.0, None)), Some(10));
+    }
+
+    #[test]
+    fn parar_insiste_se_der_erro() {
+        struct Ruim(u32, u32);
+        impl Rotor for Ruim {
+            fn read(&mut self) -> Result<f64, String> {
+                Ok(0.0)
+            }
+            fn goto(&mut self, _: f64) -> Result<(), String> {
+                Ok(())
+            }
+            fn stop(&mut self) -> Result<(), String> {
+                self.1 += 1;
+                if self.1 > self.0 { Ok(()) } else { Err("porta".into()) }
+            }
+        }
+        for (erros, chamadas) in [(0, 1), (1, 2), (9, 3)] {
+            let mut r = Ruim(erros, 0);
+            park(&mut r);
+            assert_eq!(r.1, chamadas);
+        }
     }
 
     #[test]

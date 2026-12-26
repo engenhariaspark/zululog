@@ -48,6 +48,13 @@ export class CtyDb {
     return db;
   }
 
+  /** Completa o número DXCC de quem não tem, pelo prefixo principal da outra base. */
+  numbersFrom(ref: CtyDb): this {
+    const by = new Map(ref.entities.map((e) => [e.prefix, e.dxcc]));
+    for (const e of this.entities) e.dxcc ??= by.get(e.prefix);
+    return this;
+  }
+
   private addAliases(entity: Entity, list: string[]) {
     for (const raw of list) {
       const tok = raw.trim();
