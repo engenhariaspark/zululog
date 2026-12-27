@@ -1,6 +1,6 @@
 /**
  * Exporta o log para o Google Earth (KML): um marcador por estação, verde se confirmada
- * (LoTW ou QSL de papel), azul se só trabalhada, e a linha da sua estação até cada uma.
+ * (LoTW ou QSL de papel), azul se só trabalhada, e a linha até ela de cada lugar de onde você a trabalhou.
  */
 import { gridToLatLon, isGrid } from './geo';
 import type { Qso } from './types';
@@ -13,8 +13,10 @@ export interface LatLon {
 export interface KmlOptions {
   /** Indicativo da estação (nome do documento). */
   call: string;
-  /** Sua posição; sem ela não há linhas. */
+  /** Sua posição de hoje: vale para os QSOs sem o grid da sua estação. */
   home?: LatLon;
+  /** O grid dessa posição. */
+  homeGrid?: string;
   /** Posição pelo país quando o QSO não tem grid. */
   countryPos: (call: string) => (LatLon & { name?: string }) | undefined;
   confirmed: (q: Qso) => boolean;
@@ -39,6 +41,8 @@ interface Station {
   first: string;
   last: string;
   confirmed: boolean;
+  /** Grids de onde você a trabalhou ('' = QSO sem o seu grid). */
+  from: Set<string>;
 }
 
 /** Junta os QSOs por indicativo; posição pelo grid mais recente, senão pelo país. */
@@ -52,7 +56,7 @@ export function kmlStations(log: Qso[], o: KmlOptions): Station[] {
     const g = isGrid(q.grid) ? gridToLatLon(q.grid!) : undefined;
     let st = by.get(call);
     if (!st) {
-      st = { call, exact: false, country: q.country ?? '', name: q.name ?? '', qsos: 0, bands: new Set(), modes: new Set(), first: q.start, last: q.start, confirmed: false };
+      st = { call, exact: false, country: q.country ?? '', name: q.name ?? '', qsos: 0, bands: new Set(), modes: new Set(), first: q.start, last: q.start, confirmed: false, from: new Set() };
       by.set(call, st);
     }
     if (g) {
@@ -65,6 +69,7 @@ export function kmlStations(log: Qso[], o: KmlOptions): Station[] {
     if (q.band) st.bands.add(q.band);
     if (q.mode) st.modes.add(q.mode);
     st.last = q.start;
+    st.from.add(isGrid(q.myGrid) ? q.myGrid!.trim().toUpperCase() : '');
     if (o.confirmed(q)) st.confirmed = true;
   }
   const out: Station[] = [];
@@ -92,16 +97,30 @@ export function writeKml(log: Qso[], o: KmlOptions): string {
   const folder = (name: string, items: string[]) => `<Folder><name>${esc(name)}</name>${items.join('')}</Folder>`;
   const conf = list.filter((s) => s.confirmed);
   const work = list.filter((s) => !s.confirmed);
-  const lines = o.home
-    ? list.map(
-        (s) =>
-          `<Placemark><name>${esc(s.call)}</name><styleUrl>#${s.confirmed ? 'lconf' : 'lwork'}</styleUrl><LineString><tessellate>1</tessellate><coordinates>${coord(o.home!)} ${coord(s.pos)}</coordinates></LineString></Placemark>`,
-      )
-    : [];
+  // a linha sai de onde o QSO foi feito, e não do perfil em uso ao exportar (0.48.0)
+  const homeGrid = (o.homeGrid ?? '').trim().toUpperCase();
+  const origin = (g: string): LatLon | undefined =>
+    // GI75 e GI75SU são a mesma estação: um grid só está mais curto
+    !g || (o.home && homeGrid && (homeGrid.startsWith(g) || g.startsWith(homeGrid))) ? o.home : gridToLatLon(g);
+  const others = new Map<string, LatLon>();
+  const lines = list.flatMap((s) => {
+    const from = new Map<string, LatLon>();
+    for (const g of s.from) {
+      const p = origin(g);
+      if (!p) continue;
+      from.set(coord(p), p);
+      if (p !== o.home) others.set(g, p);
+    }
+    return [...from.values()].map(
+        (p) =>
+          `<Placemark><name>${esc(s.call)}</name><styleUrl>#${s.confirmed ? 'lconf' : 'lwork'}</styleUrl><LineString><tessellate>1</tessellate><coordinates>${coord(p)} ${coord(s.pos)}</coordinates></LineString></Placemark>`,
+    );
+  });
   const icon = (id: string, color: string) =>
     `<Style id="${id}"><IconStyle><color>${color}</color><scale>0.8</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.7</scale></LabelStyle></Style>`;
   const line = (id: string, color: string) => `<Style id="${id}"><LineStyle><color>${color}</color><width>1.5</width></LineStyle></Style>`;
-  const home = o.home ? `<Placemark><name>${esc(o.call)}</name><styleUrl>#home</styleUrl><Point><coordinates>${coord(o.home)}</coordinates></Point></Placemark>` : '';
+  const place = (name: string, p: LatLon) => `<Placemark><name>${esc(name)}</name><styleUrl>#home</styleUrl><Point><coordinates>${coord(p)}</coordinates></Point></Placemark>`;
+  const home = (o.home ? place(o.call, o.home) : '') + [...others].map(([g, p]) => place(`${o.call} ${g}`.trim(), p)).join('');
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(o.call || 'ZuluLog')}</name>` +
     // KML usa aabbggrr

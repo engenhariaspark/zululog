@@ -239,7 +239,7 @@ export const HELP_ES: Record<string, HelpText> = {
 <li><b>PTT por teclado</b>: elija una tecla (ej.: <code>\\</code>, Pause, F12). Mantenerla pulsada transmite; o marque la opción de pulsar una vez y otra para detener. Usa la misma línea de los mensajes de voz (CAT, DTR o RTS). Un <b>TX</b> rojo aparece arriba; haga clic en él para detener. Corta solo a los 3 minutos o si ZuluLog pierde el foco.</li></ul>
 <p><b>Transverter</b>: en Configuración → Radio, en la radio, complete <b>sumar a la frecuencia de la radio (kHz)</b>. Ej.: 2 m con la radio en 10 m = 116000. El log guarda 144 MHz y, al hacer clic en un spot de 144 MHz, la radio va a 28 MHz.</p>
 <p><b>Grid por el mapa</b>: en Configuración → Estación, botón <b>Mapa…</b> al lado del grid. Acerque con la rueda del ratón y haga clic en su lugar.</p>
-<p><b>Google Earth</b>: Utilidades → Exportar a Google Earth (KML) guarda un mapa con cada estación del log (verde = confirmada, azul = solo trabajada) y la línea desde su estación hasta ella.</p>`,
+<p><b>Google Earth</b>: Utilidades → Exportar a Google Earth (KML) guarda un mapa con cada estación del log (verde = confirmada, azul = solo trabajada) y la línea hasta ella, desde el grid donde hizo el QSO (casa, portátil, POTA).</p>`,
   },
   manutencao: {
     title: 'Mantenimiento y listas',

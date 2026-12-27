@@ -2222,6 +2222,7 @@
  "Pasta dos backups: {0}": "Backup folder: {0}",
  "{0} backups antigos não puderam ser apagados": "{0} old backups could not be deleted",
  "O rádio continua em {0} kHz: não foi para {1} kHz.": "The radio is still on {0} kHz: it did not go to {1} kHz.",
+ "O rádio parou em {0} kHz, e não em {1} kHz: confira a frequência antes de gravar o QSO.": "The radio stopped on {0} kHz, not on {1} kHz: check the frequency before saving the QSO.",
  "Se o outro programa travar transmitindo, o ZuluLog solta o PTT depois deste tempo. 0 = sem limite.": "If the other program hangs while transmitting, ZuluLog releases the PTT after this time. 0 = no limit.",
  "Transmissão seguida, no máximo (min)": "Longest continuous transmission (min)",
  "não li a pasta {0}: {1}": "could not read the folder {0}: {1}",

@@ -2222,6 +2222,7 @@
  "Pasta dos backups: {0}": "Carpeta de las copias: {0}",
  "{0} backups antigos não puderam ser apagados": "{0} copias antiguas no se pudieron borrar",
  "O rádio continua em {0} kHz: não foi para {1} kHz.": "La radio sigue en {0} kHz: no fue a {1} kHz.",
+ "O rádio parou em {0} kHz, e não em {1} kHz: confira a frequência antes de gravar o QSO.": "La radio quedó en {0} kHz, y no en {1} kHz: compruebe la frecuencia antes de guardar el QSO.",
  "Se o outro programa travar transmitindo, o ZuluLog solta o PTT depois deste tempo. 0 = sem limite.": "Si el otro programa se cuelga transmitiendo, ZuluLog suelta el PTT después de este tiempo. 0 = sin límite.",
  "Transmissão seguida, no máximo (min)": "Transmisión seguida, máximo (min)",
  "não li a pasta {0}: {1}": "no pude leer la carpeta {0}: {1}",

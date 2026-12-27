@@ -330,7 +330,13 @@ class AppState {
     }
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
     rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
-    rig.onFreqStuck = (asked, now) => this.notify(t('O rádio continua em {0} kHz: não foi para {1} kHz.', now / 1000, asked / 1000), 'erro');
+    rig.onFreqStuck = (asked, now, moved) =>
+      this.notify(
+        moved
+          ? t('O rádio parou em {0} kHz, e não em {1} kHz: confira a frequência antes de gravar o QSO.', now / 1000, asked / 1000)
+          : t('O rádio continua em {0} kHz: não foi para {1} kHz.', now / 1000, asked / 1000),
+        'erro',
+      );
     await rig.init();
     await rotor.init();
     await cluster.init(() => this.station.call);
@@ -1314,12 +1320,13 @@ class AppState {
     const text = writeKml(this.log, {
       call: this.station.call,
       home,
+      homeGrid: this.station.grid,
       countryPos: (c) => this.lookup(c),
       confirmed: isConfirmed,
       labels: { confirmed: t('Confirmados'), worked: t('Não confirmados'), lines: t('Linhas'), qsos: 'QSOs', bands: t('Bandas'), modes: t('Modos'), first: t('Primeiro'), last: t('Último') },
     });
     const path = await this.saveText(t('Exportar para o Google Earth (KML)'), name, 'kml', text);
-    if (path) this.notify(t('Mapa do log salvo em {0}. Abra no Google Earth.', path) + (home ? '' : ' ' + t('Sem o grid da estação, saiu sem as linhas.')));
+    if (path) this.notify(t('Mapa do log salvo em {0}. Abra no Google Earth.', path) + (text.includes('<LineString>') || !this.log.length ? '' : ' ' + t('Sem o grid da estação, saiu sem as linhas.')));
   }
 
   async loadCty() {

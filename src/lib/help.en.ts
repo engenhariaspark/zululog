@@ -239,7 +239,7 @@ export const HELP_EN: Record<string, HelpText> = {
 <li><b>Keyboard PTT</b>: choose a key (e.g. <code>\\</code>, Pause, F12). Holding it transmits; or check the option to press once to start and again to stop. It uses the same line as the voice messages (CAT, DTR or RTS). A red <b>TX</b> appears at the top; click it to stop. It cuts off by itself after 3 minutes or if ZuluLog loses focus.</li></ul>
 <p><b>Transverter</b>: in Settings → Radio, on the radio, fill in <b>add to the radio frequency (kHz)</b>. E.g. 2 m with the radio on 10 m = 116000. The log records 144 MHz and, when you click a 144 MHz spot, the radio goes to 28 MHz.</p>
 <p><b>Grid from the map</b>: in Settings → Station, the <b>Map…</b> button next to the grid. Zoom with the mouse wheel and click your location.</p>
-<p><b>Google Earth</b>: Utilities → Export to Google Earth (KML) saves a map with every station in the log (green = confirmed, blue = only worked) and the line from your station to it.</p>`,
+<p><b>Google Earth</b>: Utilities → Export to Google Earth (KML) saves a map with every station in the log (green = confirmed, blue = only worked) and the line to it, starting from the grid where you made the QSO (home, portable, POTA).</p>`,
   },
   manutencao: {
     title: 'Maintenance and lists',

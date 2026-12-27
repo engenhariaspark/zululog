@@ -453,18 +453,32 @@ class RigStore {
     );
   }
 
-  /** O rádio não saiu do lugar (aceitou a ordem e não a cumpriu): pedido e onde ele está, em Hz. */
-  onFreqStuck: ((asked: number, now: number) => void) | undefined;
-  private freqTimer: ReturnType<typeof setTimeout> | undefined;
+  /** O rádio aceitou a ordem e não a cumpriu: pedido e onde ele está, em Hz. `moved`: saiu do lugar e parou noutra frequência. */
+  onFreqStuck: ((asked: number, now: number, moved: boolean) => void) | undefined;
+  private freqTimer: ReturnType<typeof setInterval> | undefined;
 
   /** Yaesu e Kenwood não respondem à troca de frequência: só a leitura seguinte diz se ela aconteceu (0.36.2). */
   private watchFreq(asked: number, before: number) {
-    clearTimeout(this.freqTimer);
-    if (Math.abs(asked - before) < 1000) return;
-    const wait = 2 * (Number(this.active?.pollMs) || 1000) + 1500;
-    this.freqTimer = setTimeout(() => {
-      if (this.live.connected && this.live.freqHz === before) this.onFreqStuck?.(asked, before);
-    }, wait);
+    clearInterval(this.freqTimer);
+    // até 1 kHz é arredondamento do rádio ou o tom do CW
+    const near = (hz: number) => Math.abs(asked - hz) < 1000;
+    if (near(before) || near(this.live.freqHz)) return;
+    const poll = Number(this.active?.pollMs) || 1000;
+    const start = Date.now();
+    const end = start + 2 * poll + 1500;
+    let last = this.live.freqHz;
+    let changed = start;
+    this.freqTimer = setInterval(() => {
+      const { connected, freqHz } = this.live;
+      // chegou: daqui em diante, quem muda é o operador ou outro programa (0.48.0)
+      if (!connected || near(freqHz)) return clearInterval(this.freqTimer);
+      const now = Date.now();
+      if (freqHz !== last) [last, changed] = [freqHz, now];
+      if (now < end) return;
+      clearInterval(this.freqTimer);
+      // ainda mudando: é o operador girando o VFO
+      if (now - changed > poll) this.onFreqStuck?.(asked, freqHz, freqHz !== before);
+    }, 200);
   }
 
   /** Clicar num spot troca também o modo do rádio (SSB → LSB/USB, CW, digitais → DATA-U). */

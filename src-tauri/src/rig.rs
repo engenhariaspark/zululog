@@ -650,9 +650,33 @@ pub(crate) fn yaesu_old_mode(code: u8) -> String {
 
 struct YaesuOld {
     port: Box<dyn serialport::SerialPort>,
+    /// O rádio ainda não respondeu ao último PTT: o byte pode chegar no meio da próxima resposta.
+    owed: bool,
 }
 
+/// Quanto o PTT espera pela resposta do rádio, que é de 1 byte.
+const OLD_PTT_ACK: Duration = Duration::from_millis(150);
+
 impl YaesuOld {
+    fn new(port: Box<dyn serialport::SerialPort>) -> Self {
+        Self { port, owed: false }
+    }
+
+    /// Um byte, se chegar dentro do prazo.
+    fn byte(&mut self, wait: Duration) -> Option<u8> {
+        let deadline = Instant::now() + wait;
+        let mut b = [0u8; 1];
+        while Instant::now() < deadline {
+            match self.port.read(&mut b) {
+                Ok(1) => return Some(b[0]),
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(_) => return None,
+            }
+        }
+        None
+    }
+
     fn cmd(&mut self, frame: [u8; 5], want: usize) -> Result<Vec<u8>, String> {
         let _ = self.port.clear(serialport::ClearBuffer::Input);
         self.port.write_all(&frame).map_err(|e| msg!("erro ao escrever na porta: {0}", e))?;
@@ -668,6 +692,12 @@ impl YaesuOld {
         }
         if acc.len() < want {
             return Err(msg!("o rádio não respondeu (confira porta, velocidade 4800/9600/38400 e o menu CAT RATE)"));
+        }
+        // sobrou um byte: o primeiro era a resposta atrasada do PTT, e não da pergunta (0.48.0)
+        if std::mem::take(&mut self.owed) {
+            acc.extend(self.byte(Duration::from_millis(60)));
+            let extra = acc.len() - want;
+            acc.drain(..extra);
         }
         Ok(acc)
     }
@@ -697,9 +727,13 @@ impl Rig for YaesuOld {
         serial_line(&mut self.port, rts, on)
     }
 
-    /// FT-817/857/897: 0x08 = PTT ligado, 0x88 = desligado.
+    /// FT-817/857/897: 0x08 = PTT ligado, 0x88 = desligado. O rádio responde com 1 byte: sem tirá-lo da porta, ele
+    /// entrava na leitura seguinte e a frequência saía errada (0.48.0). Sem resposta, a ordem vale do mesmo jeito.
     fn ptt(&mut self, on: bool) -> Result<(), String> {
-        self.port.write_all(&[0, 0, 0, 0, if on { 0x08 } else { 0x88 }]).map_err(|e| e.to_string())
+        let _ = self.port.clear(serialport::ClearBuffer::Input);
+        self.port.write_all(&[0, 0, 0, 0, if on { 0x08 } else { 0x88 }]).map_err(|e| e.to_string())?;
+        self.owed = self.byte(OLD_PTT_ACK).is_none();
+        Ok(())
     }
 }
 
@@ -1107,7 +1141,7 @@ fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
         "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false, ft710: None, ft991: None })),
         "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false, ft710: None, ft991: None })),
-        "yaesu-old" => Ok(Box::new(YaesuOld { port: open_serial(cfg)? })),
+        "yaesu-old" => Ok(Box::new(YaesuOld::new(open_serial(cfg)?))),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
         "rigctld" => Ok(Box::new(Rigctld::open(format!("{}:{}", cfg.host, cfg.tcp_port))?)),
         other => Err(msg!("tipo de rádio desconhecido: {0}", other)),
@@ -2453,6 +2487,68 @@ mod tests {
         let e = ev.lock().unwrap();
         assert_eq!(e.len(), 1, "{e:?}");
         assert!(e[0].contains("o CW não saiu"), "{e:?}");
+    }
+
+    /// FT-897D de mentira: responde ao PTT com 1 byte, `lag` depois da ordem, como o rádio pela porta USB.
+    #[cfg(unix)]
+    fn ft897(lag: Option<u64>) -> (YaesuOld, Arc<Mutex<Vec<u8>>>) {
+        use serialport::SerialPort;
+        let (mut m, s) = serialport::TTYPort::pair().unwrap();
+        m.set_timeout(Duration::from_millis(50)).unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let s2 = seen.clone();
+        std::thread::spawn(move || {
+            let (mut buf, mut b) = (Vec::new(), [0u8; 64]);
+            loop {
+                match m.read(&mut b) {
+                    Ok(n) => buf.extend_from_slice(&b[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
+                    Err(_) => return,
+                }
+                while buf.len() >= 5 {
+                    let c: Vec<u8> = buf.drain(..5).collect();
+                    s2.lock().unwrap().push(c[4]);
+                    let r: &[u8] = match (c[4], lag) {
+                        (0x03, _) => &[0x01, 0x40, 0x74, 0x00, 0x0A],
+                        (_, None) => &[], // rádio que não responde ao PTT
+                        (_, Some(ms)) => {
+                            std::thread::sleep(Duration::from_millis(ms));
+                            &[0x00]
+                        }
+                    };
+                    if m.write_all(r).is_err() { return; }
+                }
+            }
+        });
+        (YaesuOld::new(Box::new(s)), seen)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ft897_a_resposta_do_ptt_nao_entra_na_frequencia() {
+        // 20 ms: resposta normal; 260 ms: chega depois de o PTT ter desistido de esperar
+        for lag in [20, 260] {
+            let (mut r, seen) = ft897(Some(lag));
+            for on in [true, false] {
+                r.ptt(on).unwrap();
+                for _ in 0..3 {
+                    assert_eq!(r.read().unwrap(), (14_074_000, "DATA-U".into()), "lag {lag} ptt {on}");
+                }
+            }
+            assert_eq!(seen.lock().unwrap().iter().filter(|c| **c != 0x03).copied().collect::<Vec<_>>(), [0x08, 0x88]);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ft897_mudo_no_ptt_continua_soltando() {
+        let (mut r, seen) = ft897(None);
+        let t = Instant::now();
+        r.ptt(true).unwrap();
+        r.ptt(false).unwrap();
+        assert!(t.elapsed() < Duration::from_millis(900), "{:?}", t.elapsed());
+        assert_eq!(r.read().unwrap().0, 14_074_000);
+        assert_eq!(*seen.lock().unwrap(), [0x08, 0x88, 0x03]);
     }
 
     /// FT-710 de mentira numa porta serial virtual: guarda os ajustes, responde como o manual e anota o que recebe.
