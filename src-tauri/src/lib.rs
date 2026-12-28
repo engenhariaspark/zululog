@@ -5,6 +5,7 @@ mod msg;
 mod backup;
 mod cluster;
 mod cofre;
+mod falhas;
 mod weblog;
 mod links;
 mod origem;
@@ -68,6 +69,7 @@ pub fn run() {
             wsjtx::wsjtx_stop,
             wsjtx::wsjtx_reply,
             wsjtx::wsjtx_highlight,
+            falhas::falha_anterior,
             cofre::cofre_ler,
             cofre::cofre_gravar,
             cluster::cluster_connect,
@@ -97,6 +99,7 @@ pub fn run() {
             tqsl::tqsl_upload,
         ])
         .setup(|_app| {
+            falhas::liga(_app.handle());
             // só no build de depuração: ZULULOG_ABRIR=imprimir abre essa janela sozinha (teste sem clicar)
             #[cfg(debug_assertions)]
             if std::env::var("ZULULOG_ABRIR").as_deref() == Ok("pela-tela") {

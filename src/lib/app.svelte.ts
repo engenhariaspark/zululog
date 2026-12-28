@@ -342,6 +342,7 @@ class AppState {
     } finally {
       opened();
     }
+    void this.lastCrash();
     rig.onLogged = (adif, qso) => this.queueWsjtx(adif, qso);
     rig.onDxCall = (call, grid) => this.wsjtxDx(call, grid);
     rig.onFreqStuck = (asked, now, moved) =>
@@ -358,6 +359,20 @@ class AppState {
     // programa aberto por dias: o backup de cada dia sai também na virada, não só ao abrir (0.36.2)
     clearInterval(this.backupTimer);
     this.backupTimer = setInterval(() => void this.dailyBackup(), 10 * 60_000);
+  }
+
+  /** O programa fechou sozinho da última vez? Diz onde está o registro da falha (falhas.rs). */
+  private async lastCrash() {
+    if (!isTauri()) return;
+    const { invoke } = await import('./native');
+    const f = await invoke<{ quando: string; arquivo: string } | null>('falha_anterior').catch(() => null);
+    if (!f) return;
+    const say = () => {
+      // não passa por cima de um aviso que está na tela (o log que não abriu, por exemplo)
+      if (this.toast) return void setTimeout(say, 1000);
+      this.notify(t('O ZuluLog fechou por uma falha em {0} (UTC). O registro está em {1}: mande esse arquivo ao autor do programa, para a correção.', f.quando.replace(/Z$/, ''), f.arquivo), 'erro', 30_000);
+    };
+    say();
   }
 
   private async openLog() {
