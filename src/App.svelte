@@ -81,6 +81,8 @@
       app.notify(
         kind === 'ler'
           ? t('Não consegui ler as suas senhas no Gerenciador de Credenciais do Windows. Feche e abra o ZuluLog; se continuar, digite-as de novo.')
+          : kind === 'apagar'
+          ? t('O Windows não deixou apagar uma senha do Gerenciador de Credenciais. O ZuluLog não vai mais usá-la e tenta apagar de novo ao abrir; para tirar agora, apague lá os itens que começam com ZuluLog.')
           : t('O Windows não aceitou guardar uma senha no Gerenciador de Credenciais: ela continua nas configurações do ZuluLog, sem cifra.'),
         'erro',
         60_000,
@@ -107,6 +109,12 @@
   const hasUnsaved = $derived(app.unsaved.length > 0);
   $effect(() => {
     if (hasUnsaved) return guardClose(() => app.unsaved, () => app.settled());
+  });
+
+  /** O operador fechou o aviso de parada do rotor (desligou o controlador): volta só numa parada nova (0.48.3). */
+  let stopSeen = $state(false);
+  $effect(() => {
+    if (!rotor.live.stopFailed) stopSeen = false;
   });
 
   const tot = $derived(totals(app.log, app.cty.entities));
@@ -164,8 +172,8 @@
 
   {#if prefs.tx}<button class="pttx" onclick={() => prefs.release()} title={t('Transmitindo pela tecla de PTT. Clique para parar.')}>TX</button>{/if}
 
-  {#if rotor.live.stopFailed}
-    <div class="rotstop" role="alert">{t('A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.')} <button onclick={() => rotor.stop()}>{t('Parar de novo')}</button></div>
+  {#if rotor.live.stopFailed && !stopSeen}
+    <div class="rotstop" role="alert">{t('A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.')} <button onclick={() => rotor.stop()}>{t('Parar de novo')}</button> <button onclick={() => (stopSeen = true)}>{t('Fechar')}</button></div>
   {/if}
 
   <footer>
@@ -451,5 +459,13 @@
       gap: 6px;
       padding: 6px;
     }
+  }
+  /* muitos avisos no rodapé: quebra a linha, para o "Atualizar agora" não sair da tela (0.48.3) */
+  footer {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  footer > .r {
+    max-width: 100%;
   }
 </style>

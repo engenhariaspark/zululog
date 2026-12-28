@@ -395,6 +395,22 @@ export class DupIndex {
   }
 }
 
+/** Entre os que podem dar o modo ao mesmo "DATA", o mais perto no horário vem primeiro: a ordem do arquivo não decide (0.48.3). */
+function nearestFirst(log: DupIndex, list: Qso[]): Qso[] {
+  const slots = new Map<Qso, number[]>();
+  list.forEach((q, i) => {
+    const v = log.match(q) ? undefined : log.vague(q);
+    if (v) slots.set(v, [...(slots.get(v) ?? []), i]);
+  });
+  const out = [...list];
+  for (const [v, at] of slots) {
+    const far = (q: Qso) => Math.abs(Date.parse(q.start) - Date.parse(v.start)) || 0;
+    const sorted = at.map((i) => list[i]).sort((a, b) => far(a) - far(b) || a.start.localeCompare(b.start));
+    at.forEach((i, k) => (out[i] = sorted[k]));
+  }
+  return out;
+}
+
 /** Dos que chegaram juntos, os que disputam o mesmo "DATA" do log (FT8 e FT4 do mesmo minuto): a ordem não pode decidir (0.48.1). */
 export function rivals(log: DupIndex, list: Qso[]): Set<Qso> {
   const open = list.map((q) => ({ q, v: log.match(q) ? undefined : log.vague(q) })).filter((x) => x.v);
@@ -447,11 +463,12 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     }
     list.push(out);
   };
-  for (const q of incoming) {
+  for (const q of nearestFirst(before, incoming)) {
     const had = idx.match(q);
     if (had) {
       // dois que combinam igual: não dá para saber qual completar
-      const out = withSat(had.qso, q);
+      // longe no relógio: pode ser outro contato, e o satélite dele não é deste; `near` avisa (0.48.3)
+      const out = farSecond(had.qso.start, q.start) ? undefined : withSat(had.qso, q);
       if (out && !had.sure) ambiguous.push(q);
       else if (out) {
         swap(had.qso, out, sat);

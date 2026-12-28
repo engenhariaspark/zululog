@@ -588,7 +588,8 @@ struct Halt {
     /// Parada não confirmada; acompanha a posição até a antena ficar imóvel.
     alarm: Option<Trip>,
     /// "Parar" aceito agora há pouco e onde a antena estava passado o embalo. Aceito não é parado: o GS-232 e o SPID não respondem.
-    sent: Option<(Instant, Option<f64>)>,
+    /// Azimute e elevação: um pode parar e o outro não. (0.48.3)
+    sent: Option<(Instant, Option<(f64, Option<f64>)>)>,
 }
 
 /// O freio e o embalo da antena.
@@ -620,6 +621,16 @@ impl Halt {
             self.tries = 0;
         }
     }
+    /// A leitura caiu logo depois do "parar": ninguém viu a antena parar. (0.48.3)
+    fn blind(&mut self) {
+        if self.sent.take().is_some() {
+            self.alarm.get_or_insert_with(Self::watch);
+        }
+    }
+    /// Ao desligar: a parada ainda está em dúvida? Então manda parar mais uma vez. (0.48.3)
+    fn doubt(&self, now: Instant) -> bool {
+        self.retry || self.alarm.is_some() || self.sent.is_some_and(|(at, _)| now.duration_since(at) <= HALT_WATCH)
+    }
     /// A cada leitura boa. true = um "parar" que tinha falhado foi aceito agora.
     fn reading(&mut self, rot: &mut dyn Rotor, now: Instant, az: f64, el: Option<f64>) -> bool {
         if self.retry {
@@ -637,8 +648,11 @@ impl Halt {
                 self.sent = None;
             } else if t >= HALT_COAST {
                 match base {
-                    None => self.sent = Some((at, Some(az))),
-                    Some(b) if (az - b).rem_euclid(360.0).min((b - az).rem_euclid(360.0)) > 3.0 => {
+                    None => self.sent = Some((at, Some((az, el)))),
+                    Some((a, e))
+                        if (az - a).rem_euclid(360.0).min((a - az).rem_euclid(360.0)) > 3.0
+                            || matches!((e, el), (Some(x), Some(y)) if (x - y).abs() > 3.0) =>
+                    {
                         self.sent = None;
                         self.alarm = Some(Self::watch());
                     }
@@ -664,6 +678,8 @@ struct Running {
 #[derive(Default)]
 struct Shared {
     pos: Mutex<(f64, f64)>,
+    /// O rotor está respondendo: só então uma posição pedida chega a ele. (0.48.3)
+    live: AtomicBool,
     clients: AtomicU32,
 }
 
@@ -734,6 +750,7 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             match rot.read_azel() {
                 Ok((az, el)) => {
                     live = true;
+                    shared.live.store(true, Ordering::Relaxed);
                     if halt.reading(&mut *rot, Instant::now(), az, el) {
                         trip = None;
                     }
@@ -756,6 +773,8 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                 Err(e) => {
                     fails += 1;
                     if fails >= 3 {
+                        halt.blind();
+                        shared.live.store(false, Ordering::Relaxed);
                         emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), ..Default::default() }, false);
                         break;
                     }
@@ -764,14 +783,14 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             sleep_until_stop(&stop, Duration::from_millis(if trip.is_some() || halt.alarm.is_some() { 400 } else { 1000 }));
         }
         if stop.load(Ordering::Relaxed) {
-            park_on_exit(&mut *rot, trip.is_some(), &rx, halt.retry || halt.alarm.is_some());
+            park_on_exit(&mut *rot, trip.is_some(), &rx, halt.doubt(Instant::now()));
             parked = true;
         }
         drop(rot);
         sleep_until_stop(&stop, Duration::from_secs(2));
     }
     // desligando com a conexão caída e a antena a caminho: uma última tentativa de parar (0.47.1)
-    if !parked && (drop_stale(&rx, halt.retry || halt.alarm.is_some()) || trip.is_some()) {
+    if !parked && (drop_stale(&rx, halt.doubt(Instant::now())) || trip.is_some()) {
         if let Ok(mut rot) = open_rotor(&cfg) {
             park(&mut *rot);
         }
@@ -843,6 +862,15 @@ pub(crate) fn parse_server_cmd(line: &str) -> ServerCmd {
     }
 }
 
+/// A resposta do rotctld a uma ordem: feita, ou erro de comunicação (RIG_EIO).
+fn done(ok: bool) -> &'static str {
+    if ok {
+        "RPRT 0\n"
+    } else {
+        "RPRT -6\n"
+    }
+}
+
 fn serve_client(sock: TcpStream, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc<AtomicBool>) {
     sock.set_read_timeout(Some(Duration::from_millis(300))).ok();
     let mut w = match sock.try_clone() {
@@ -865,12 +893,14 @@ fn serve_client(sock: TcpStream, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc
                 format!("{a:.6}\n{e:.6}\n")
             }
             ServerCmd::SetPos(a, e) => {
-                let _ = tx.send(Cmd::GotoAzEl(a.rem_euclid(360.0), e.clamp(0.0, 180.0)));
-                "RPRT 0\n".into()
+                // sem o rotor a posição seria descartada: dizer "feito" enganaria o programa de satélite (0.48.3)
+                let ok = shared.live.load(Ordering::Relaxed) && tx.send(Cmd::GotoAzEl(a.rem_euclid(360.0), e.clamp(0.0, 180.0))).is_ok();
+                done(ok).into()
             }
             ServerCmd::Stop => {
-                let _ = tx.send(Cmd::Stop);
-                "RPRT 0\n".into()
+                // vai para a fila mesmo sem o rotor: é a primeira ordem quando ele voltar
+                let ok = tx.send(Cmd::Stop).is_ok() && shared.live.load(Ordering::Relaxed);
+                done(ok).into()
             }
             ServerCmd::Info => "ZuluLog\n".into(),
             ServerCmd::Quit => break,
@@ -1010,6 +1040,26 @@ mod tests {
         assert!(!h.reading(&mut r, t0, 10.0, None) && h.alarm.is_some());
         r.0 = true;
         assert!(h.reading(&mut r, t0, 13.0, None) && h.alarm.is_none() && !h.retry);
+    }
+
+    #[test]
+    fn parada_vigia_a_elevacao_a_queda_e_a_saida() {
+        let t0 = Instant::now();
+        let sec = |s| t0 + Duration::from_secs(s);
+        let (mut r, mut h) = (Teimoso(true, 0), Halt::default());
+        h.ordered(true, t0);
+        assert!(h.doubt(sec(1)) && !h.doubt(sec(21)));
+        assert!((0..15).any(|s| {
+            h.reading(&mut r, sec(s), 100.0, Some(s as f64 * 2.0));
+            h.alarm.is_some()
+        }));
+        // caiu a leitura antes de alguém ver a antena parada
+        let mut h = Halt::default();
+        h.blind();
+        assert!(h.alarm.is_none());
+        h.ordered(true, t0);
+        h.blind();
+        assert!(h.alarm.is_some() && h.doubt(sec(60)));
     }
 
     #[test]
@@ -1233,6 +1283,7 @@ mod tests {
         // um cliente de verdade conversando com o servidor
         let shared = Arc::new(Shared::default());
         *shared.pos.lock().unwrap() = (123.0, 10.0);
+        shared.live.store(true, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1258,6 +1309,15 @@ mod tests {
             Cmd::GotoAzEl(a, e) => assert_eq!((a, e), (200.0, 35.0)),
             _ => panic!("esperava GotoAzEl"),
         }
+        // rotor fora: a posição não entra na fila, o "parar" entra, e nenhum dos dois diz que foi feito
+        shared.live.store(false, Ordering::Relaxed);
+        for cmd in [&b"P 10.0 5.0\n"[..], b"S\n"] {
+            c.write_all(cmd).unwrap();
+            ok.clear();
+            r.read_line(&mut ok).unwrap();
+            assert_eq!(ok.trim(), "RPRT -6");
+        }
+        assert!(matches!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), Cmd::Stop) && rx.try_recv().is_err());
         stop.store(true, Ordering::Relaxed);
     }
 

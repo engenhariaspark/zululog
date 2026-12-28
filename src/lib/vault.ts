@@ -19,6 +19,27 @@ const nameOf = (key: string, field: string) => `${key.replace('zululog.', '')}.$
 export const SECRET_NAMES = Object.entries(SECRETS).flatMap(([k, fs]) => fs.map((f) => nameOf(k, f)));
 
 type Cfg = Record<string, unknown>;
+type Trouble = 'ler' | 'gravar' | 'apagar';
+
+/** Nomes (nunca as senhas) do que o operador apagou e o cofre não deixou apagar: não volta ao reabrir, e tenta de novo (0.48.3). */
+const GONE_KEY = 'zululog.cofre.apagar';
+const gone = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(GONE_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((n) => SECRET_NAMES.includes(n)) : [];
+  } catch {
+    return [];
+  }
+};
+const setGone = (name: string, on: boolean) => {
+  const l = gone();
+  if (l.includes(name) === on) return;
+  try {
+    localStorage.setItem(GONE_KEY, JSON.stringify(on ? [...l, name] : l.filter((n) => n !== name)));
+  } catch {
+    // sem espaço: o aviso de que não apagou já saiu
+  }
+};
 
 class Vault {
   /** o que está no cofre, ou a caminho dele: sempre o último valor pedido */
@@ -30,10 +51,10 @@ class Vault {
   private opened = false;
   private chain: Promise<void> = Promise.resolve();
   /** O que não deu certo, para a tela avisar ('' = nada). */
-  problem: '' | 'ler' | 'gravar' = '';
-  onProblem: (kind: 'ler' | 'gravar') => void = () => undefined;
+  problem: '' | Trouble = '';
+  onProblem: (kind: Trouble) => void = () => undefined;
 
-  private fail(kind: 'ler' | 'gravar') {
+  private fail(kind: Trouble) {
     this.problem = kind;
     this.onProblem(kind);
   }
@@ -47,6 +68,10 @@ class Vault {
       this.fail('ler');
     }
     this.opened = true;
+    for (const name of gone()) {
+      this.kept.delete(name);
+      await this.put(name, '');
+    }
     for (const key of Object.keys(SECRETS))
       try {
         await this.migrate(key);
@@ -83,10 +108,12 @@ class Vault {
     try {
       await invoke('cofre_gravar', { nome: name, valor: value });
       this.plain.delete(name);
+      setGone(name, false);
       return true;
     } catch {
       this.plain.add(name);
-      this.fail('gravar');
+      if (!value) setGone(name, true);
+      this.fail(value ? 'gravar' : 'apagar');
       return false;
     }
   }

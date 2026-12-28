@@ -2406,5 +2406,7 @@
  "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY de Jim Reisert, AD1C (country-files.com). Sale una versión nueva cuando surge un país, una expedición o un cambio de zona.",
  "A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.": "No se confirmó la parada del rotor: la antena puede seguir girando. Si no se detiene, apague el controlador.",
  "Parar de novo": "Parar de nuevo",
- "{0}: {1} do mesmo minuto podem ser o QSO que está no log só como DATA. Gravei à parte; confira e apague o que sobrar: {2}": "{0}: {1} del mismo minuto pueden ser el QSO que está en el log solo como DATA. Los guardé aparte; revise y borre el que sobre: {2}"
+ "{0}: {1} do mesmo minuto podem ser o QSO que está no log só como DATA. Gravei à parte; confira e apague o que sobrar: {2}": "{0}: {1} del mismo minuto pueden ser el QSO que está en el log solo como DATA. Los guardé aparte; revise y borre el que sobre: {2}",
+ "{0}: QSO com {1} das {2} não foi gravado, porque o log já tem um igual às {3}. Se for outro contato, registre-o à mão.": "{0}: el QSO con {1} de las {2} no se guardó, porque el log ya tiene uno igual a las {3}. Si es otro contacto, regístrelo a mano.",
+ "O Windows não deixou apagar uma senha do Gerenciador de Credenciais. O ZuluLog não vai mais usá-la e tenta apagar de novo ao abrir; para tirar agora, apague lá os itens que começam com ZuluLog.": "Windows no dejó borrar una contraseña del Administrador de credenciales. ZuluLog ya no la usará e intentará borrarla de nuevo al abrir; para quitarla ahora, borre allí los elementos que empiezan con ZuluLog."
 }

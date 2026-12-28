@@ -589,12 +589,25 @@ class AppState {
    */
   private fromOther = new Map<number, { at: number; q: Qso; auto: (keyof Qso)[] }>();
 
+  private told = new Set<string>();
+  /** Chegou de outro programa e não foi gravado porque há um igual no mesmo minuto, longe nos segundos: o operador decide (0.48.3). */
+  private skipped(source: string, q: Qso, cur: Qso) {
+    // o WSJT-X manda o mesmo QSO duas vezes: avisa uma
+    const k = `${q.call}|${q.start}|${q.band}|${cur.id}`;
+    if (this.told.has(k)) return;
+    if (this.told.size > 500) this.told.clear();
+    this.told.add(k);
+    this.notify(t('{0}: QSO com {1} das {2} não foi gravado, porque o log já tem um igual às {3}. Se for outro contato, registre-o à mão.', source, q.call, q.start.slice(11, 19), cur.start.slice(11, 19)), 'erro', 60_000);
+  }
+
   /** A segunda mensagem do mesmo QSO (o ADIF) traz o que a primeira não tinha: concurso, satélite… Só completa. */
-  private async completeFromOther(q: Qso) {
+  private async completeFromOther(q: Qso, source: string) {
     await this.locked(async () => {
       // o QSO que combina agora, e só se não há dúvida: dois satélites no mesmo minuto são dois QSOs
       const m = new DupIndex(this.log).match(q);
       if (!m || !(m.only || (m.sure && m.qso.start === q.start))) return;
+      // o mesmo minuto com segundos bem diferentes pode ser outro contato: nada dele entra neste (0.48.3)
+      if (farSecond(m.qso.start, q.start)) return this.skipped(source, q, m.qso);
       const cur = m.qso;
       const it = this.fromOther.get(cur.id ?? -1);
       if (!it || !sameContact(it.q, cur) || Date.now() - it.at > 5 * 60_000) return;
@@ -733,7 +746,7 @@ class AppState {
       q.stationCall ||= active.call || undefined;
       const st = this.stationOf(q.stationCall, active);
       if (seen.find(q) || (!split && seen.vague(q) && (await this.nameMode(q)))) {
-        await this.completeFromOther(q);
+        await this.completeFromOther(q, source);
         continue;
       }
       // o que o operador escreveu no campo vale; o resto vem do QRZ/HamQTH
@@ -761,7 +774,7 @@ class AppState {
       const saved = await this.addToLog(q, true);
       if (!saved) {
         // entrou por outro caminho (gravado à mão, importado) enquanto o QRZ respondia
-        await this.completeFromOther(q);
+        await this.completeFromOther(q, source);
         continue;
       }
       if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved, auto });

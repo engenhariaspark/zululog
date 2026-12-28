@@ -469,4 +469,9 @@
       flex-basis: 260px;
     }
   }
+  @media (max-width: 1280px) {
+    .main.ft8 {
+      grid-template-columns: 150px minmax(0, 1fr) minmax(0, 0.8fr) 240px;
+    }
+  }
 </style>

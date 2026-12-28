@@ -42,6 +42,8 @@ class Updater {
   /** Versão que o usuário mandou não avisar mais. */
   skipped = $state(localStorage.getItem(KEY + '.skip') ?? '');
   private pending: PluginUpdate | null = null;
+  /** Número da última busca: a resposta de uma antiga não desfaz a de uma mais nova (0.48.3). */
+  private turn = 0;
 
   get available(): boolean {
     return !!this.latest && compareVersions(this.latest.version, VERSION) > 0 && this.latest.version !== this.skipped;
@@ -60,7 +62,9 @@ class Updater {
   /** `force`: o botão "Procurar atualização" ignora o intervalo e a versão pulada. */
   async check(force = false) {
     // instalando: procurar de novo trocaria a versão no meio do backup (0.43.1)
-    if (!isTauri() || this.progress !== null) return;
+    if (!isTauri() || this.progress !== null || (!force && this.checking)) return;
+    const me = ++this.turn;
+    const old = () => me !== this.turn;
     const last = Number(localStorage.getItem(KEY + '.last') ?? 0);
     const age = Date.now() - last;
     // negativa: foi gravada com o relógio do PC adiantado
@@ -72,7 +76,8 @@ class Updater {
         if (this.pending?.version !== cached.version) this.pending = null;
         // para instalar sozinho precisa do objeto do plugin: procura de novo, em silêncio
         if (compareVersions(this.latest.version, VERSION) > 0) {
-          await this.checkPlugin().catch(() => (this.pending = null));
+          await this.checkPlugin(old).catch(() => old() || (this.pending = null));
+          if (old()) return;
           // o plugin não achou o instalador assinado: a versão publicada continua valendo, para baixar pela página (0.36.2)
           if (!this.pending) this.latest = cached;
         }
@@ -88,46 +93,53 @@ class Updater {
     this.error = '';
     try {
       const known = readLatest(localStorage.getItem(KEY + '.latest'));
-      await this.checkPlugin().catch(() => (this.pending = null));
+      await this.checkPlugin(old).catch(() => old() || (this.pending = null));
+      if (old()) return;
       // sem instalador assinado para baixar não quer dizer "em dia": a página de versões é quem diz (0.36.2)
       if (!this.pending)
         try {
-          await this.checkGithub();
+          await this.checkGithub(old);
         } catch (e) {
+          if (old()) return;
           // sem a página não dá para dizer "em dia": mostra o erro, não guarda, e a versão nova já vista não some (0.38.2)
           this.latest = known && compareVersions(known.version, VERSION) > 0 ? known : null;
           throw e;
         }
+      if (old()) return;
       localStorage.setItem(KEY + '.latest', JSON.stringify(this.latest));
       localStorage.setItem(KEY + '.last', String(Date.now()));
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
-      this.checking = false;
+      if (!old()) this.checking = false;
     }
   }
 
-  private async checkPlugin() {
+  private async checkPlugin(old: () => boolean) {
     const { check } = await import('@tauri-apps/plugin-updater');
     const u = (await check({ timeout: 20_000 })) as PluginUpdate | null;
+    if (old()) return;
     this.pending = u;
     this.latest = u
       ? { version: u.version, url: `https://github.com/${REPO}/releases/tag/v${u.version}`, notes: u.body, auto: true }
       : { version: VERSION, url: `https://github.com/${REPO}/releases/latest`, auto: true };
   }
 
-  private async checkGithub() {
+  private async checkGithub(old: () => boolean) {
     const r = await httpGo(`https://api.github.com/repos/${REPO}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZuluLog/${VERSION}` },
     }, 30_000);
     if (!r.ok) throw new Error(t('o GitHub respondeu {0}', r.status));
     const j = JSON.parse(r.text) as { tag_name: string; html_url: string; body?: string };
+    if (old()) return;
     this.latest = { version: j.tag_name.replace(/^v/i, ''), url: j.html_url, notes: j.body, auto: false };
   }
 
   /** Atualiza sozinho quando dá; senão abre a página da versão. */
   async install() {
     if (!this.latest) return;
+    // só instala a versão que a tela anuncia (0.48.3)
+    if (this.pending && this.pending.version !== this.latest.version) this.pending = null;
     if (!this.pending) {
       await this.openPage();
       return;
@@ -138,6 +150,9 @@ class Updater {
     // trava já aqui: dois cliques não fazem dois backups nem dois downloads
     this.progress = 0;
     this.error = '';
+    // uma busca ainda no ar não mexe em nada daqui para a frente
+    this.turn++;
+    this.checking = false;
     if (!app.dbOpen) {
       // não há log aberto para copiar; e pode ser justamente a versão nova que conserta
       this.progress = null;

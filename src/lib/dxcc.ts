@@ -45,9 +45,13 @@ export class CtyDb {
     const zone = (n: number | undefined, max: number) => n === undefined || (Number.isInteger(n) && n >= 1 && n <= max);
     const cont = (c: string | undefined) => c === undefined || /^(AF|AN|AS|EU|NA|OC|SA)$/.test(c);
     const ok = (e: Entity) =>
-      !!e.name && zone(e.cqz, 40) && zone(e.ituz, 90) && cont(e.cont) && Math.abs(e.lat) <= 90 && Math.abs(e.lon) <= 180;
+      !!e.name && zone(e.cqz, 40) && zone(e.ituz, 90) && cont(e.cont) && Math.abs(e.lat) <= 90 && Math.abs(e.lon) <= 180 && Math.abs(e.tz) <= 15;
     if (new Set(this.entities.map((e) => e.prefix)).size !== this.entities.length) return false;
-    const alias = (a: Alias) => zone(a.cqz, 40) && zone(a.ituz, 90) && cont(a.cont);
+    // o número é o do ADIF; só as entidades do WAE (IT9, GM/s…) repetem o do país delas (0.48.3)
+    const nums = this.entities.filter((e) => !e.waeOnly && e.dxcc !== undefined).map((e) => e.dxcc!);
+    if (new Set(nums).size !== nums.length || this.entities.some((e) => !zone(e.dxcc, 999))) return false;
+    const upTo = (n: number | undefined, max: number) => n === undefined || Math.abs(n) <= max;
+    const alias = (a: Alias) => zone(a.cqz, 40) && zone(a.ituz, 90) && cont(a.cont) && upTo(a.lat, 90) && upTo(a.lon, 180) && upTo(a.tz, 15);
     return this.entities.every(ok) && [...this.exact.values(), ...this.prefixes.values()].every(alias);
   }
 
