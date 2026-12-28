@@ -93,6 +93,7 @@ class AppState {
 
   /** Limpa o QSO digitado, mantendo os campos travados. */
   clearDraft() {
+    this.draftSeq++;
     this.draftStation = null;
     this.byHand = '';
     // o que for digitado agora é do operador, mesmo que seja o indicativo que o WSJT-X tinha posto (0.36.2)
@@ -111,6 +112,17 @@ class AppState {
     // o WSJT-X manda o mesmo QSO duas vezes: conta uma
     return [...this.saving.map((p) => p.draft.call), ...new Set(this.incoming.map((x) => x.label)), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
   }
+  /** Um nome para cada QSO de `unsaved`: outro QSO com o mesmo indicativo é outro, e quem aceitou perder um não aceitou perder o outro (0.48.4). */
+  get unsavedIds(): string[] {
+    return [
+      ...this.saving.map((p) => `e${p.id}`),
+      ...this.incoming.map((x) => `r${x.id}`),
+      ...(unsavedCalls(this.draft, this.byHand, this.locks, []).length ? [`d${this.draftSeq}`] : []),
+      ...this.parked.map((p) => `e${p.id}`),
+    ];
+  }
+  /** Muda quando a entrada passa a ser de outro QSO. */
+  private draftSeq = 0;
   /** Espera o que está na fila para gravar (o do operador, os de outros programas e as senhas), sem prender a saída se o banco travar. */
   settled(ms = 5000): Promise<void> {
     const all = this.wsjtxChain.then(() => this.writeChain).then(() => vault.settled());
@@ -135,6 +147,7 @@ class AppState {
     if (call === this.draft.call) return;
     // outro indicativo é outro QSO: a estação que tinha ficado com o anterior não vale para ele (0.43.1)
     if (otherCall(this.draft.call, call)) this.draftStation = null;
+    if (!call || otherCall(this.draft.call, call)) this.draftSeq++;
     clearAuto(this.draft, this.autoVals);
     this.autoVals = {};
     this.draft.call = call;
@@ -178,6 +191,7 @@ class AppState {
     };
   }
   private loadDraft(p: Parked) {
+    this.draftSeq++;
     Object.assign(this.draft, $state.snapshot(p.draft));
     this.byHand = p.draft.call;
     this.autoVals = { ...p.auto };
@@ -605,9 +619,10 @@ class AppState {
     await this.locked(async () => {
       // o QSO que combina agora, e só se não há dúvida: dois satélites no mesmo minuto são dois QSOs
       const m = new DupIndex(this.log).match(q);
-      if (!m || !(m.only || (m.sure && m.qso.start === q.start))) return;
+      if (!m) return;
       // o mesmo minuto com segundos bem diferentes pode ser outro contato: nada dele entra neste (0.48.3)
       if (farSecond(m.qso.start, q.start)) return this.skipped(source, q, m.qso);
+      if (!(m.only || (m.sure && m.qso.start === q.start))) return;
       const cur = m.qso;
       const it = this.fromOther.get(cur.id ?? -1);
       if (!it || !sameContact(it.q, cur) || Date.now() - it.at > 5 * 60_000) return;
@@ -1354,7 +1369,7 @@ class AppState {
     const f = await pickTextFile(t('Base de países (cty.csv ou cty.dat)'), ['csv', 'dat']);
     if (!f) return;
     const db = parseCty(f.text);
-    if (!db.size) {
+    if (!db.size || db.bad > db.size) {
       this.notify(t('{0} não parece um cty.csv ou cty.dat', f.name), 'erro');
       return;
     }
@@ -1405,7 +1420,7 @@ class AppState {
       const text = r.text;
       const db = parseCty(text);
       // sozinho é mais exigente: arquivo cortado no meio não toma o lugar da base boa
-      if (db.size < 300 || (auto && db.size < this.cty.size - 5) || !db.sane) throw new Error(t('o arquivo baixado não parece a base de países'));
+      if (db.size < 300 || (auto && db.size < this.cty.size - 5) || !db.sane || (auto && !db.covers(this.cty))) throw new Error(t('o arquivo baixado não parece a base de países'));
       const today = new Date().toISOString().slice(0, 10);
       saveCtyText(text, today);
       this.cty = db;

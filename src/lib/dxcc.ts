@@ -42,6 +42,10 @@ export class CtyDb {
 
   /** Zonas, continentes e coordenadas possíveis, e nenhum país repetido: contar as entidades não basta para trocar a base boa (0.48.1). */
   get sane(): boolean {
+    if (this.bad || this.clash) return false;
+    const used = new Set([...this.exact.values(), ...this.prefixes.values()].map((a) => a.entity));
+    // país sem nenhum indicativo que leve a ele (os do WAE podem perder o seu para o país)
+    if (this.entities.some((e) => !e.waeOnly && !used.has(e))) return false;
     const zone = (n: number | undefined, max: number) => n === undefined || (Number.isInteger(n) && n >= 1 && n <= max);
     const cont = (c: string | undefined) => c === undefined || /^(AF|AN|AS|EU|NA|OC|SA)$/.test(c);
     const ok = (e: Entity) =>
@@ -55,10 +59,23 @@ export class CtyDb {
     return this.entities.every(ok) && [...this.exact.values(), ...this.prefixes.values()].every(alias);
   }
 
+  /** Linhas que não deu para entender. */
+  bad = 0;
+  /** O mesmo alias em dois países do DXCC (nos do WAE, como IT9, é normal). */
+  private clash = false;
+
+  /** Os países da base atual continuam aqui, com o próprio prefixo levando a eles? Uns poucos mudam de verdade (0.48.4). */
+  covers(old: CtyDb): boolean {
+    const home = (db: CtyDb, p: string) => db.lookup(p)?.prefix === p;
+    return old.entities.filter((e) => home(old, e.prefix) && !home(this, e.prefix)).length <= 5;
+  }
+
   static parse(text: string): CtyDb {
     const db = new CtyDb();
-    const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
-    if (/^[^:]+,[^,]+,\d+,[A-Z]{2},/.test(firstLine)) db.loadCsv(text);
+    text = text.replace(/^\uFEFF/, '').trimStart();
+    // pelos separadores, e não pelos valores: um campo estragado na primeira linha não muda o formato (0.48.4)
+    const c = (/^[^\r\n]{0,2000}/.exec(text)?.[0] ?? '').split(',');
+    if (c.length >= 9 && !c.slice(0, 9).join().includes(':')) db.loadCsv(text);
     else db.loadDat(text);
     return db;
   }
@@ -91,6 +108,8 @@ export class CtyDb {
       }
       if (ct) a.cont = ct[1];
       if (tz) a.tz = -Number(tz[1]);
+      const had = (m[1] === '=' ? this.exact : this.prefixes).get(m[2]);
+      if (had && had.entity !== entity && !had.entity.waeOnly && !entity.waeOnly) this.clash = true;
       if (m[1] === '=') this.exact.set(m[2], a);
       else {
         // o primeiro que aparece vale (igual aos outros logs)
@@ -113,22 +132,19 @@ export class CtyDb {
     return e;
   }
 
+  /** Uma entidade por ";": 8 campos separados por ":" e a lista de aliases. Lido de uma vez só: a busca de antes travava a tela com um arquivo errado (0.48.4). */
   private loadDat(text: string) {
-    // cada entidade: linha de cabeçalho com 8 campos ":" e lista de aliases até ";"
-    const re = /([^:\r\n][^:]*):\s*(\d+):\s*(\d+):\s*([A-Z]{2}):\s*(-?[\d.]+):\s*(-?[\d.]+):\s*(-?[\d.]+):\s*(\*?[A-Za-z0-9/]+):\s*([^;]*);/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text))) {
-      const e = this.pushEntity({
-        name: m[1].trim(),
-        cqz: Number(m[2]),
-        ituz: Number(m[3]),
-        cont: m[4],
-        lat: Number(m[5]),
-        lon: -Number(m[6]),
-        tz: -Number(m[7]),
-        prefix: m[8],
-      });
-      if (e) this.addAliases(e, m[9].replace(/\s+/g, '').split(','));
+    const int = /^\d+$/;
+    const num = /^-?[\d.]+$/;
+    for (const part of text.split(';')) {
+      if (!part.trim()) continue;
+      const c = part.split(':', 10).map((x) => x.trim());
+      if (c.length !== 9 || !c[0] || !int.test(c[1]) || !int.test(c[2]) || !/^[A-Z]{2}$/.test(c[3]) || !c.slice(4, 7).every((x) => num.test(x)) || !/^\*?[A-Za-z0-9/]+$/.test(c[7])) {
+        this.bad++;
+        continue;
+      }
+      const e = this.pushEntity({ name: c[0], cqz: Number(c[1]), ituz: Number(c[2]), cont: c[3], lat: Number(c[4]), lon: -Number(c[5]), tz: -Number(c[6]), prefix: c[7] });
+      if (e) this.addAliases(e, c[8].replace(/\s+/g, '').split(','));
     }
   }
 
@@ -136,7 +152,15 @@ export class CtyDb {
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
       const c = line.split(',');
-      if (c.length < 10) continue;
+      if (c.length < 10) {
+        this.bad++;
+        continue;
+      }
+      // a linha estragada não entra, e conta: a base com ela não serve para trocar a boa (0.48.4)
+      if (!/^\*?[A-Z0-9/]+$/i.test(c[0]) || !c[1] || !/^\d+$/.test(c[2]) || !/^[A-Z]{2}$/.test(c[3]) || !c.slice(4, 9).every((x) => x.trim() !== '' && isFinite(Number(x)))) {
+        this.bad++;
+        continue;
+      }
       const e = this.pushEntity({
         prefix: c[0],
         name: c[1],

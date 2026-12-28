@@ -395,6 +395,25 @@ export class DupIndex {
   }
 }
 
+/** Sempre na mesma ordem, venha o arquivo como vier: pelo horário e, no mesmo instante, primeiro o que traz mais informação (0.48.4). */
+function steady(list: Qso[]): Qso[] {
+  const full = (q: Qso) => [...Object.values(q), ...Object.values(q.extra ?? {})].filter((v) => v !== undefined && v !== '').length;
+  const text = (q: Qso) => JSON.stringify(Object.entries({ ...q, ...q.extra }).filter(([k]) => k !== 'extra').sort(([a], [b]) => (a < b ? -1 : 1)));
+  const less = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...list].sort((a, b) => less(a.start, b.start) || full(b) - full(a) || less(text(a), text(b)));
+}
+
+/** Os que trazem satélites diferentes para o mesmo QSO do log, que não diz nenhum: não dá para saber de qual ele é (0.48.4). */
+function satRivals(log: DupIndex, list: Qso[]): Set<Qso> {
+  const by = new Map<Qso, Qso[]>();
+  for (const q of list) {
+    if (!q.extra?.SAT_NAME) continue;
+    const v = log.match(q)?.qso;
+    if (v && !v.extra?.SAT_NAME && !farSecond(v.start, q.start)) by.set(v, [...(by.get(v) ?? []), q]);
+  }
+  return new Set([...by.values()].filter((l) => new Set(l.map((q) => satKey(q.extra.SAT_NAME))).size > 1).flat());
+}
+
 /** Entre os que podem dar o modo ao mesmo "DATA", o mais perto no horário vem primeiro: a ordem do arquivo não decide (0.48.3). */
 function nearestFirst(log: DupIndex, list: Qso[]): Qso[] {
   const slots = new Map<Qso, number[]>();
@@ -463,7 +482,13 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     }
     list.push(out);
   };
-  for (const q of nearestFirst(before, incoming)) {
+  const list = nearestFirst(before, steady(incoming));
+  const split = satRivals(before, list);
+  for (const q of list) {
+    if (split.has(q)) {
+      ambiguous.push(q);
+      continue;
+    }
     const had = idx.match(q);
     if (had) {
       // dois que combinam igual: não dá para saber qual completar

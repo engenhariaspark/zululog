@@ -19,7 +19,7 @@ const nameOf = (key: string, field: string) => `${key.replace('zululog.', '')}.$
 export const SECRET_NAMES = Object.entries(SECRETS).flatMap(([k, fs]) => fs.map((f) => nameOf(k, f)));
 
 type Cfg = Record<string, unknown>;
-type Trouble = 'ler' | 'gravar' | 'apagar';
+type Trouble = 'ler' | 'gravar' | 'apagar' | 'volta';
 
 /** Nomes (nunca as senhas) do que o operador apagou e o cofre não deixou apagar: não volta ao reabrir, e tenta de novo (0.48.3). */
 const GONE_KEY = 'zululog.cofre.apagar';
@@ -31,13 +31,15 @@ const gone = (): string[] => {
     return [];
   }
 };
-const setGone = (name: string, on: boolean) => {
+/** false: não deu para guardar a marca. */
+const setGone = (name: string, on: boolean): boolean => {
   const l = gone();
-  if (l.includes(name) === on) return;
+  if (l.includes(name) === on) return true;
   try {
     localStorage.setItem(GONE_KEY, JSON.stringify(on ? [...l, name] : l.filter((n) => n !== name)));
+    return gone().includes(name) === on;
   } catch {
-    // sem espaço: o aviso de que não apagou já saiu
+    return false;
   }
 };
 
@@ -105,6 +107,8 @@ class Vault {
   }
 
   private async put(name: string, value: string): Promise<boolean> {
+    // a marca vem antes: se o programa fechar no meio, a próxima abertura termina de apagar (0.48.4)
+    const marked = !value && setGone(name, true);
     try {
       await invoke('cofre_gravar', { nome: name, valor: value });
       this.plain.delete(name);
@@ -112,8 +116,7 @@ class Vault {
       return true;
     } catch {
       this.plain.add(name);
-      if (!value) setGone(name, true);
-      this.fail(value ? 'gravar' : 'apagar');
+      this.fail(value ? 'gravar' : marked ? 'apagar' : 'volta');
       return false;
     }
   }

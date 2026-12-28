@@ -82,6 +82,8 @@ pub struct RotorState {
     pub clients: u32,
     /// Mandamos parar e não dá para dizer que parou: a antena pode estar virando. (0.48.1)
     pub stop_failed: bool,
+    /// Número da ordem de parar: o aviso de uma, já fechado, não esconde o da próxima. (0.48.4)
+    pub stop_order: u32,
 }
 
 trait Rotor: Send {
@@ -697,13 +699,14 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
         }
     };
     let mut halt = Halt::default();
+    let mut stop_order = 0u32;
     let mut trip: Option<Trip> = None;
     let mut parked = false;
     while !stop.load(Ordering::Relaxed) {
         let mut rot = match open_rotor(&cfg) {
             Ok(r) => r,
             Err(e) => {
-                emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), ..Default::default() }, false);
+                emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), stop_order, ..Default::default() }, false);
                 sleep_until_stop(&stop, Duration::from_secs(3));
                 continue;
             }
@@ -737,6 +740,7 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                         let r = rot.stop();
                         // deu erro: a antena pode seguir virando; tenta de novo a cada leitura
                         halt.ordered(r.is_ok(), Instant::now());
+                        stop_order = stop_order.wrapping_add(1);
                         if r.is_ok() {
                             trip = None;
                         }
@@ -744,7 +748,7 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                     }
                 };
                 if let Err(e) = r {
-                    emit(RotorState { connected: true, az: az_now, target, error: Some(e), el: el_now, clients: shared.clients.load(Ordering::Relaxed), stop_failed: halt.alarm.is_some() }, true);
+                    emit(RotorState { connected: true, az: az_now, target, error: Some(e), el: el_now, clients: shared.clients.load(Ordering::Relaxed), stop_failed: halt.alarm.is_some(), stop_order }, true);
                 }
             }
             match rot.read_azel() {
@@ -768,14 +772,14 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                         }
                     }
                     az_now = az;
-                    emit(RotorState { connected: true, az, target, error: None, el, clients: shared.clients.load(Ordering::Relaxed), stop_failed: halt.alarm.is_some() }, false);
+                    emit(RotorState { connected: true, az, target, error: None, el, clients: shared.clients.load(Ordering::Relaxed), stop_failed: halt.alarm.is_some(), stop_order }, false);
                 }
                 Err(e) => {
                     fails += 1;
                     if fails >= 3 {
                         halt.blind();
                         shared.live.store(false, Ordering::Relaxed);
-                        emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), ..Default::default() }, false);
+                        emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), stop_order, ..Default::default() }, false);
                         break;
                     }
                 }
@@ -889,8 +893,13 @@ fn serve_client(sock: TcpStream, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc
         }
         let reply = match parse_server_cmd(&line) {
             ServerCmd::GetPos => {
-                let (a, e) = *shared.pos.lock().unwrap();
-                format!("{a:.6}\n{e:.6}\n")
+                // rotor fora: a última posição não é a de agora (0.48.4)
+                if shared.live.load(Ordering::Relaxed) {
+                    let (a, e) = *shared.pos.lock().unwrap();
+                    format!("{a:.6}\n{e:.6}\n")
+                } else {
+                    done(false).into()
+                }
             }
             ServerCmd::SetPos(a, e) => {
                 // sem o rotor a posição seria descartada: dizer "feito" enganaria o programa de satélite (0.48.3)
@@ -1311,7 +1320,7 @@ mod tests {
         }
         // rotor fora: a posição não entra na fila, o "parar" entra, e nenhum dos dois diz que foi feito
         shared.live.store(false, Ordering::Relaxed);
-        for cmd in [&b"P 10.0 5.0\n"[..], b"S\n"] {
+        for cmd in [&b"P 10.0 5.0\n"[..], b"S\n", b"p\n"] {
             c.write_all(cmd).unwrap();
             ok.clear();
             r.read_line(&mut ok).unwrap();

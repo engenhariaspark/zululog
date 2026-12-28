@@ -38,6 +38,8 @@ export interface RotorLive {
   clients?: number;
   /** Mandamos parar e não dá para dizer que parou (0.48.1). */
   stopFailed?: boolean;
+  /** Número da última ordem de parar (0.48.4). */
+  stopOrder?: number;
 }
 
 export interface RotorPreset {
