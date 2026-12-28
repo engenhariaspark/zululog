@@ -188,7 +188,7 @@
       <button class="ghost small" onclick={() => void rig.releasePort()} title={t('Solta a porta COM para o WSJT-X usar o rádio. O ZuluLog segue a frequência dele e volta ao CAT quando ele fechar.')}>{t('Soltar o CAT para o WSJT-X')}</button>
     {/if}
     <span>{t('DXCC {0} trabalhados · {1} confirmados', tot.dxccWorked, tot.dxccConfirmed)}</span>
-    <span>{t('Base de países: {0}', app.cty.size ? t('{0} entidades', app.cty.size) : t('não carregada'))}</span>
+    <span class="extra">{t('Base de países: {0}', app.cty.size ? t('{0} entidades', app.cty.size) : t('não carregada'))}</span>
     {#if updater.available}
       <span class="upd">
         {t('Versão {0} disponível', updater.latest?.version)}
@@ -413,5 +413,43 @@
     font-weight: 700;
     letter-spacing: 2px;
     box-shadow: 0 0 12px #dc262699;
+  }
+  footer > * {
+    white-space: nowrap;
+    flex: none;
+  }
+  footer > .r {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* telas menores (0.48.2) */
+  main {
+    overflow-y: auto;
+  }
+  @media (max-width: 1280px) {
+    main {
+      grid-template-columns: 340px minmax(0, 1fr) 280px;
+    }
+    footer {
+      gap: 12px;
+      padding: 4px 10px;
+    }
+    footer .extra {
+      display: none;
+    }
+  }
+  @media (max-width: 1000px) {
+    main {
+      grid-template-columns: 320px minmax(0, 1fr) 240px;
+    }
+  }
+  @media (max-height: 620px) {
+    main {
+      grid-template-rows: minmax(220px, auto) minmax(200px, 1fr);
+      gap: 6px;
+      padding: 6px;
+    }
   }
 </style>

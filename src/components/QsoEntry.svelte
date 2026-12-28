@@ -829,4 +829,68 @@
     gap: 8px;
     margin-top: 2px;
   }
+  /* o Gravar fica à vista mesmo quando os campos rolam (0.48.2) */
+  .entry .actions {
+    position: sticky;
+    bottom: 0;
+    margin: 2px -14px -12px;
+    padding: 0 14px 12px;
+    background: var(--panel);
+  }
+  .cl-row.top {
+    flex-wrap: wrap;
+  }
+  @media (max-width: 1280px) {
+    .cl-call {
+      width: 10ch;
+      min-width: 8ch;
+      font-size: 19px;
+    }
+    .in {
+      width: 54px;
+    }
+    .in input {
+      padding: 4px 5px;
+    }
+    .cl-row,
+    .acts {
+      gap: 4px;
+    }
+    .acts button {
+      padding: 3px 7px;
+    }
+  }
+  @media (max-height: 620px) {
+    .cl-entry {
+      padding: 5px 10px;
+      gap: 4px;
+    }
+    .cl-grid {
+      gap: 2px 8px;
+    }
+    .cl-grid input,
+    .cl-grid select {
+      padding: 1px 6px;
+    }
+  }
+  @media (max-height: 760px) {
+    .body {
+      gap: 4px;
+      padding: 6px 14px;
+    }
+    .body input,
+    .body select {
+      padding: 2px 8px;
+    }
+    .call input {
+      font-size: 20px;
+    }
+    .entry .actions {
+      margin-bottom: -6px;
+      padding: 4px 14px 6px;
+    }
+    .actions button {
+      padding: 3px 12px;
+    }
+  }
 </style>

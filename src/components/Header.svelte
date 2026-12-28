@@ -339,4 +339,34 @@
     opacity: 0.45;
     cursor: default;
   }
+  /* tela estreita: o topo quebra a linha em vez de sair da tela (0.48.2) */
+  @media (max-width: 1560px) {
+    header {
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 6px 12px;
+    }
+    .name small {
+      display: none;
+    }
+    .date,
+    .rig,
+    .rot,
+    .wsjtx,
+    nav button {
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 1200px) {
+    .br span {
+      display: none;
+    }
+    .br {
+      padding: 2px 3px;
+    }
+    nav button {
+      padding: 5px 9px;
+      font-size: 13px;
+    }
+  }
 </style>

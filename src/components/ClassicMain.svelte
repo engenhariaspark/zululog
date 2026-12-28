@@ -111,7 +111,7 @@
     {/each}
   </nav>
 
-  <div class="area">
+  <div class="area" class:tall={app.bottomTab !== 'main'}>
     {#if app.bottomTab === 'main'}
       <div class="main" class:ft8={ft8Live}>
         <div class="side">
@@ -229,6 +229,8 @@
     flex-direction: column;
     gap: 6px;
     padding: 6px;
+    /* janela baixa demais para tudo: rola, em vez de sumir com o mapa (0.48.2) */
+    overflow-y: auto;
   }
   .topbox {
     display: grid;
@@ -267,7 +269,7 @@
     font-weight: 700;
   }
   .area {
-    flex: 1;
+    flex: 1 0 145px;
     min-height: 0;
     display: flex;
   }
@@ -438,5 +440,33 @@
   .small {
     padding: 1px 8px;
     font-size: 11px;
+  }
+  .btabs button {
+    white-space: nowrap;
+  }
+  @media (max-width: 1280px) {
+    .topbox {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    }
+    .btabs {
+      flex-wrap: wrap;
+    }
+    .btabs button {
+      padding: 3px 7px;
+      font-size: 11px;
+    }
+    .main {
+      grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1fr) 150px;
+    }
+  }
+  @media (max-height: 620px) {
+    .topbox {
+      height: 262px;
+    }
+  }
+  @media (max-height: 620px) {
+    .area.tall {
+      flex-basis: 260px;
+    }
   }
 </style>

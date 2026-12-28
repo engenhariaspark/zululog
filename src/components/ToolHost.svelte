@@ -119,4 +119,14 @@
   .body > :global(*) {
     flex: 1;
   }
+  /* janela baixa: a ferramenta rola, em vez de cortar os botões do fim (0.48.2) */
+  @media (max-height: 620px) {
+    .body {
+      overflow: auto;
+      padding: 8px 14px;
+    }
+    .dlg:not(.small) .body > :global(*) {
+      min-height: 500px;
+    }
+  }
 </style>

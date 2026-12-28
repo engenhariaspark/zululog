@@ -402,4 +402,18 @@
   .solar .bad {
     color: #f87171;
   }
+  /* tela estreita ou baixa: o topo encolhe para sobrar lugar para o mapa e o log (0.48.2) */
+  @media (max-width: 1200px), (max-height: 620px) {
+    .ctop {
+      zoom: 0.85;
+      gap: 6px 10px;
+      padding: 4px 12px;
+    }
+    .br span {
+      display: none;
+    }
+    .br {
+      padding: 2px 3px;
+    }
+  }
 </style>

@@ -596,4 +596,12 @@
     font-size: 12px;
     margin-right: auto;
   }
+  /* área pequena: rola inteiro, em vez de cortar os botões de baixo (0.48.2) */
+  @media (max-width: 1280px), (max-height: 760px) {
+    .paper {
+      overflow: auto;
+      grid-template-columns: minmax(280px, 0.8fr) minmax(520px, 1.4fr);
+      grid-template-rows: minmax(320px, 1fr);
+    }
+  }
 </style>

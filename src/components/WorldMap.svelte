@@ -578,4 +578,37 @@
     white-space: nowrap;
     z-index: 2;
   }
+  /* mapa estreito: os controles e a legenda quebram a linha, em vez de sair dele (0.48.2) */
+  .ctl,
+  .leg {
+    flex-wrap: wrap;
+    max-width: calc(100% - 16px);
+    row-gap: 2px;
+  }
+  .ctl button,
+  .ctl label,
+  .leg span {
+    white-space: nowrap;
+  }
+  @media (max-width: 1280px), (max-height: 620px) {
+    .ctl {
+      top: 4px;
+      left: 4px;
+      gap: 4px 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+    }
+    .ctl select,
+    .ctl label,
+    .ctl button {
+      padding: 1px 4px;
+      font-size: 11px;
+    }
+  }
+  /* o mapa vale mais que a legenda quando a tela é baixa */
+  @media (max-height: 620px) {
+    .leg {
+      display: none;
+    }
+  }
 </style>

@@ -42,6 +42,22 @@
   let open = $state(false);
   let root: HTMLDivElement;
 
+  /** O menu cabe na janela: em tela baixa ele rola, e perto da borda abre para a esquerda (0.48.2). */
+  function fit(el: HTMLElement) {
+    const place = () => {
+      el.style.maxHeight = el.style.left = '';
+      // o topo da tela clássica encolhe com zoom: as medidas da tela valem mais lá dentro
+      const z = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+      const r = el.getBoundingClientRect();
+      el.style.maxHeight = `${Math.max(120, (innerHeight - r.top - 8) / z)}px`;
+      const over = el.getBoundingClientRect().right - (innerWidth - 8);
+      if (over > 0) el.style.left = `${-over / z}px`;
+    };
+    place();
+    addEventListener('resize', place);
+    return { destroy: () => removeEventListener('resize', place) };
+  }
+
   function choose(id: MenuId) {
     open = false;
     tools.run(id);
@@ -60,7 +76,7 @@
   <button class="trigger help" class:compact onclick={() => tools.run('help')} title={t('Ajuda (Alt+H)')} aria-label={t('Ajuda')}>?</button>
   <button class="trigger help" class:compact onclick={() => tools.run('about')} title={t('Sobre o ZuluLog: licença e créditos')} aria-label={t('Sobre o ZuluLog')}>ⓘ</button>
   {#if open}
-    <div class="drop" role="menu">
+    <div class="drop" role="menu" use:fit>
       {#each ITEMS as it, i (i)}
         {#if it}
           <button role="menuitem" onclick={() => choose(it[0])}><span class="ic">{it[1]}</span>{it[2]}</button>
@@ -132,5 +148,14 @@
     border: none;
     border-top: 1px solid var(--line);
     margin: 3px 4px;
+  }
+  .trigger {
+    white-space: nowrap;
+  }
+  .drop {
+    overflow-y: auto;
+  }
+  .drop > * {
+    flex: none;
   }
 </style>
