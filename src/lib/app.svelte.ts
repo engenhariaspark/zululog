@@ -14,7 +14,7 @@ import { writeKml } from './kml';
 import { gridToLatLon, isGrid } from './geo';
 import { isConfirmed } from './worked';
 import { mayLeave } from './closeguard';
-import { DupIndex, importPlan, otherSecond, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { DupIndex, importPlan, farSecond, rivals, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
@@ -634,7 +634,7 @@ class AppState {
   private nameMode(q: Qso): Promise<boolean> {
     return this.locked(async () => {
       const cur = new DupIndex(this.log).vague(q);
-      if (!cur || otherSecond(cur.start, q.start)) return false;
+      if (!cur || farSecond(cur.start, q.start)) return false;
       const blank = (v: unknown) => v === undefined || v === null || v === '';
       const fill = <T extends object>(a: T, b: T): T => {
         const o = { ...a } as Record<string, unknown>;
@@ -642,7 +642,8 @@ class AppState {
         return o as T;
       };
       const out: Qso = { ...fill(cur, q), mode: q.mode, submode: q.submode, extra: fill(cur.extra, q.extra) };
-      await this.need().update(out, false);
+      // com histórico: o modo é parte do contato, e o operador pode querer voltar atrás (0.48.1)
+      await this.need().update(out);
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
       const it = this.fromOther.get(cur.id ?? -1);
       if (it) it.q = { ...it.q, mode: q.mode, submode: q.submode };
@@ -712,7 +713,14 @@ class AppState {
       }
     }
     const seen = new DupIndex(this.log);
+    // FT8 e FT4 para um "DATA" só: ele fica como está, e os dois são gravados à parte (0.48.1)
+    const rival = rivals(seen, list);
+    if (rival.size) {
+      const l = [...rival];
+      this.notify(t('{0}: {1} do mesmo minuto podem ser o QSO que está no log só como DATA. Gravei à parte; confira e apague o que sobrar: {2}', source, l.map((q) => q.submode || q.mode).join(', '), l[0].call), 'erro', 60_000);
+    }
     for (let q of list) {
+      const split = rival.has(q);
       if (!q.band) {
         this.lost(source, q.call, t('a banda (ou a frequência está fora das bandas)'), q.start, !adif, { stationCall: q.stationCall });
         continue;
@@ -724,7 +732,7 @@ class AppState {
       }
       q.stationCall ||= active.call || undefined;
       const st = this.stationOf(q.stationCall, active);
-      if (seen.find(q) || (seen.vague(q) && (await this.nameMode(q)))) {
+      if (seen.find(q) || (!split && seen.vague(q) && (await this.nameMode(q)))) {
         await this.completeFromOther(q);
         continue;
       }
@@ -1384,7 +1392,7 @@ class AppState {
       const text = r.text;
       const db = parseCty(text);
       // sozinho é mais exigente: arquivo cortado no meio não toma o lugar da base boa
-      if (db.size < 300 || (auto && db.size < this.cty.size - 5)) throw new Error(t('o arquivo baixado não parece a base de países'));
+      if (db.size < 300 || (auto && db.size < this.cty.size - 5) || !db.sane) throw new Error(t('o arquivo baixado não parece a base de países'));
       const today = new Date().toISOString().slice(0, 10);
       saveCtyText(text, today);
       this.cty = db;

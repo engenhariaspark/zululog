@@ -80,6 +80,8 @@ pub struct RotorState {
     pub el: Option<f64>,
     /// Programas ligados no servidor rotctld (Gpredict…).
     pub clients: u32,
+    /// Mandamos parar e não dá para dizer que parou: a antena pode estar virando. (0.48.1)
+    pub stop_failed: bool,
 }
 
 trait Rotor: Send {
@@ -576,6 +578,81 @@ impl Trip {
     }
 }
 
+/// O que se sabe da última ordem de parar. O aviso só sai quando um "parar" é aceito ou a antena fica imóvel: antes, o erro
+/// sumia da tela na leitura seguinte, e desistir depois de 10 tentativas não avisava ninguém. (0.48.1)
+#[derive(Default)]
+struct Halt {
+    /// Deu erro: tenta de novo a cada leitura.
+    retry: bool,
+    tries: u32,
+    /// Parada não confirmada; acompanha a posição até a antena ficar imóvel.
+    alarm: Option<Trip>,
+    /// "Parar" aceito agora há pouco e onde a antena estava passado o embalo. Aceito não é parado: o GS-232 e o SPID não respondem.
+    sent: Option<(Instant, Option<f64>)>,
+}
+
+/// O freio e o embalo da antena.
+const HALT_COAST: Duration = Duration::from_secs(5);
+/// Depois disto, se ela virar, foi outra pessoa ou outro programa.
+const HALT_WATCH: Duration = Duration::from_secs(20);
+
+impl Halt {
+    /// Só a antena imóvel encerra: nenhum azimute é "o destino" de uma parada.
+    fn watch() -> Trip {
+        Trip::new(f64::NAN, None)
+    }
+    fn ordered(&mut self, ok: bool, now: Instant) {
+        self.retry = !ok;
+        self.tries = 0;
+        if ok {
+            self.alarm = None;
+            self.sent = Some((now, None));
+        } else {
+            self.alarm = Some(Self::watch());
+            self.sent = None;
+        }
+    }
+    /// O que ficou na fila com o rotor fora.
+    fn queued(&mut self, rx: &Receiver<Cmd>) {
+        let was = self.retry;
+        self.retry = drop_stale(rx, was);
+        if self.retry && !was {
+            self.tries = 0;
+        }
+    }
+    /// A cada leitura boa. true = um "parar" que tinha falhado foi aceito agora.
+    fn reading(&mut self, rot: &mut dyn Rotor, now: Instant, az: f64, el: Option<f64>) -> bool {
+        if self.retry {
+            if rot.stop().is_ok() {
+                self.ordered(true, now);
+                return true;
+            }
+            self.tries += 1;
+            self.retry = self.tries < STOP_TRIES;
+            self.alarm.get_or_insert_with(Self::watch);
+        }
+        if let Some((at, base)) = self.sent {
+            let t = now.duration_since(at);
+            if t > HALT_WATCH {
+                self.sent = None;
+            } else if t >= HALT_COAST {
+                match base {
+                    None => self.sent = Some((at, Some(az))),
+                    Some(b) if (az - b).rem_euclid(360.0).min((b - az).rem_euclid(360.0)) > 3.0 => {
+                        self.sent = None;
+                        self.alarm = Some(Self::watch());
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if self.alarm.as_mut().is_some_and(|a| a.done(az, el)) {
+            self.alarm = None;
+        }
+        false
+    }
+}
+
 struct Running {
     stop: Arc<AtomicBool>,
     tx: Sender<Cmd>,
@@ -603,15 +680,14 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
             last_emit = Instant::now();
         }
     };
-    let mut must_stop = false;
-    let mut stop_tries = 0;
+    let mut halt = Halt::default();
     let mut trip: Option<Trip> = None;
     let mut parked = false;
     while !stop.load(Ordering::Relaxed) {
         let mut rot = match open_rotor(&cfg) {
             Ok(r) => r,
             Err(e) => {
-                emit(RotorState { error: Some(e), ..Default::default() }, false);
+                emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), ..Default::default() }, false);
                 sleep_until_stop(&stop, Duration::from_secs(3));
                 continue;
             }
@@ -624,28 +700,27 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
         let mut target: Option<f64> = None;
         while !stop.load(Ordering::Relaxed) {
             if !live {
-                must_stop = drop_stale(&rx, must_stop);
+                halt.queued(&rx);
             }
             while let Ok(cmd) = rx.try_recv() {
                 let r = match cmd {
                     Cmd::Goto(a) => {
                         target = Some(a);
                         trip = Some(Trip::new(a, None));
-                        must_stop = false;
+                        halt = Halt::default();
                         rot.goto(a)
                     }
                     Cmd::GotoAzEl(a, e) => {
                         target = Some(a);
                         trip = Some(Trip::new(a, Some(e)));
-                        must_stop = false;
+                        halt = Halt::default();
                         rot.goto_azel(a, e)
                     }
                     Cmd::Stop => {
                         target = None;
                         let r = rot.stop();
                         // deu erro: a antena pode seguir virando; tenta de novo a cada leitura
-                        must_stop = r.is_err();
-                        stop_tries = 0;
+                        halt.ordered(r.is_ok(), Instant::now());
                         if r.is_ok() {
                             trip = None;
                         }
@@ -653,20 +728,14 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                     }
                 };
                 if let Err(e) = r {
-                    emit(RotorState { connected: true, az: az_now, target, error: Some(e), el: el_now, clients: shared.clients.load(Ordering::Relaxed) }, true);
+                    emit(RotorState { connected: true, az: az_now, target, error: Some(e), el: el_now, clients: shared.clients.load(Ordering::Relaxed), stop_failed: halt.alarm.is_some() }, true);
                 }
             }
             match rot.read_azel() {
                 Ok((az, el)) => {
                     live = true;
-                    if must_stop {
-                        stop_tries += 1;
-                        if rot.stop().is_ok() {
-                            must_stop = false;
-                            trip = None;
-                        } else if stop_tries >= STOP_TRIES {
-                            must_stop = false;
-                        }
+                    if halt.reading(&mut *rot, Instant::now(), az, el) {
+                        trip = None;
                     }
                     el_now = el;
                     *shared.pos.lock().unwrap() = (az, el.unwrap_or(0.0));
@@ -682,27 +751,27 @@ fn run_loop(app: AppHandle, cfg: RotorConfig, stop: Arc<AtomicBool>, rx: Receive
                         }
                     }
                     az_now = az;
-                    emit(RotorState { connected: true, az, target, error: None, el, clients: shared.clients.load(Ordering::Relaxed) }, false);
+                    emit(RotorState { connected: true, az, target, error: None, el, clients: shared.clients.load(Ordering::Relaxed), stop_failed: halt.alarm.is_some() }, false);
                 }
                 Err(e) => {
                     fails += 1;
                     if fails >= 3 {
-                        emit(RotorState { error: Some(e), ..Default::default() }, false);
+                        emit(RotorState { error: Some(e), stop_failed: halt.alarm.is_some(), ..Default::default() }, false);
                         break;
                     }
                 }
             }
-            sleep_until_stop(&stop, Duration::from_millis(if trip.is_some() { 400 } else { 1000 }));
+            sleep_until_stop(&stop, Duration::from_millis(if trip.is_some() || halt.alarm.is_some() { 400 } else { 1000 }));
         }
         if stop.load(Ordering::Relaxed) {
-            park_on_exit(&mut *rot, trip.is_some(), &rx, must_stop);
+            park_on_exit(&mut *rot, trip.is_some(), &rx, halt.retry || halt.alarm.is_some());
             parked = true;
         }
         drop(rot);
         sleep_until_stop(&stop, Duration::from_secs(2));
     }
     // desligando com a conexão caída e a antena a caminho: uma última tentativa de parar (0.47.1)
-    if !parked && (drop_stale(&rx, must_stop) || trip.is_some()) {
+    if !parked && (drop_stale(&rx, halt.retry || halt.alarm.is_some()) || trip.is_some()) {
         if let Ok(mut rot) = open_rotor(&cfg) {
             park(&mut *rot);
         }
@@ -902,6 +971,63 @@ pub fn rotor_stop(mgr: State<'_, RotorManager>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Rotor cujo "parar" falha até `ok` virar true.
+    struct Teimoso(bool, u32);
+    impl Rotor for Teimoso {
+        fn read(&mut self) -> Result<f64, String> {
+            Ok(0.0)
+        }
+        fn goto(&mut self, _az: f64) -> Result<(), String> {
+            Ok(())
+        }
+        fn stop(&mut self) -> Result<(), String> {
+            self.1 += 1;
+            if self.0 { Ok(()) } else { Err("porta".into()) }
+        }
+    }
+
+    #[test]
+    fn parada_que_falha_avisa_ate_a_antena_ficar_imovel() {
+        let (t0, mut r, mut h) = (Instant::now(), Teimoso(false, 0), Halt::default());
+        h.ordered(false, t0);
+        // virando: desiste de insistir, mas o aviso fica
+        for i in 0..40 {
+            h.reading(&mut r, t0, i as f64 * 3.0, None);
+            assert!(h.alarm.is_some());
+        }
+        assert_eq!((r.1, h.retry), (STOP_TRIES, false));
+        for _ in 0..12 {
+            h.reading(&mut r, t0, 117.0, None);
+        }
+        assert!(h.alarm.is_none());
+    }
+
+    #[test]
+    fn parada_aceita_na_segunda_tentativa_tira_o_aviso() {
+        let (t0, mut r, mut h) = (Instant::now(), Teimoso(false, 0), Halt::default());
+        h.ordered(false, t0);
+        assert!(!h.reading(&mut r, t0, 10.0, None) && h.alarm.is_some());
+        r.0 = true;
+        assert!(h.reading(&mut r, t0, 13.0, None) && h.alarm.is_none() && !h.retry);
+    }
+
+    #[test]
+    fn parada_aceita_mas_a_antena_segue_virando() {
+        let t0 = Instant::now();
+        let run = |az: &dyn Fn(u64) -> f64| {
+            let (mut r, mut h) = (Teimoso(true, 0), Halt::default());
+            h.ordered(true, t0);
+            (0..30).any(|s| {
+                h.reading(&mut r, t0 + Duration::from_secs(s), az(s), None);
+                h.alarm.is_some()
+            })
+        };
+        assert!(run(&|s| (350 + s * 6) as f64 % 360.0), "não parou");
+        assert!(!run(&|s| 100.0 + s.min(3) as f64 * 5.0), "só o embalo");
+        assert!(!run(&|s| 100.0 + (s % 2) as f64), "indicador tremendo");
+        assert!(!run(&|s| if s > 22 { 200.0 } else { 100.0 }), "outra pessoa virou depois");
+    }
 
     #[test]
     fn gs232_respostas() {

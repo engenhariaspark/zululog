@@ -343,6 +343,9 @@ const canonMode = (q: Qso) => fromAdifMode(q.mode ?? '', q.submode).mode;
 
 /** Os dois horários têm segundos (12:00:00 pode ser só "12:00") e são diferentes: podem ser dois contatos do mesmo minuto. */
 export const otherSecond = (a: string, b: string): boolean => a !== b && hasSeconds(a) && hasSeconds(b);
+/** Segundos diferentes demais para ser o mesmo contato anotado por dois programas (0.48.1). */
+export const farSecond = (a: string, b: string): boolean => otherSecond(a, b) && Math.abs(Date.parse(a) - Date.parse(b)) > SAME_MS;
+const SAME_MS = 15_000;
 const hasSeconds = (s: string): boolean => !/T\d\d:\d\d(:00(\.0+)?)?Z?$/.test(s);
 
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
@@ -390,6 +393,12 @@ export class DupIndex {
     const l = this.map.get(this.key(old));
     if (l) l[l.indexOf(old)] = q;
   }
+}
+
+/** Dos que chegaram juntos, os que disputam o mesmo "DATA" do log (FT8 e FT4 do mesmo minuto): a ordem não pode decidir (0.48.1). */
+export function rivals(log: DupIndex, list: Qso[]): Set<Qso> {
+  const open = list.map((q) => ({ q, v: log.match(q) ? undefined : log.vague(q) })).filter((x) => x.v);
+  return new Set(open.filter((a) => open.some((b) => a.v === b.v && twoContacts(a.q, b.q))).map((x) => x.q));
 }
 
 /** O QSO do log com o satélite que só o repetido informa; undefined se ele não traz nada de novo. */
@@ -459,6 +468,11 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
         continue;
       }
       // os dois do próprio arquivo: entram como vieram
+    } else if (v && farSecond(v.start, q.start)) {
+      // pode ser outro contato do mesmo minuto: o "DATA" fica como está, e `near` avisa (0.48.1)
+      claim(v, q);
+      dups++;
+      continue;
     } else if (v) {
       const out: Qso = { ...v, mode: q.mode, submode: q.submode };
       if (fresh.includes(v)) dups++;
@@ -477,7 +491,7 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     // o que ficou no log manda; se ele só tem o minuto, compara os do arquivo entre si
     const keep = hasSeconds(to.start) ? to : (list.find((x) => x.start === to.start) ?? list[0]);
     // um para um com poucos segundos de diferença é o mesmo contato anotado por outro programa: sem aviso
-    if (list.length === 1 && Math.abs(Date.parse(list[0].start) - Date.parse(keep.start)) <= 15_000) continue;
+    if (list.length === 1 && Math.abs(Date.parse(list[0].start) - Date.parse(keep.start)) <= SAME_MS) continue;
     const seen = new Set<string>();
     for (const x of list)
       if ( otherSecond(keep.start, x.start) && !seen.has(x.start) && !ambiguous.includes(x) && !used.has(x)) {

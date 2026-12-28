@@ -177,5 +177,5 @@ it('importação: outro segundo do mesmo minuto do log é avisado; poucos segund
   expect(sum([at('05')], [at('09')])).toEqual([0, 1, 0, 0]);
   expect(sum([at('00')], [at('45')])).toEqual([0, 1, 0, 0]);
   expect(sum([at('00')], [at('05'), at('45')])).toEqual([0, 1, 1, 0]);
-  expect(sum([at('05', { mode: 'DATA' })], [at('45', { mode: 'FT8' })])).toEqual([0, 0, 0, 1]);
+  expect(sum([at('05', { mode: 'DATA' })], [at('45', { mode: 'FT8' })])).toEqual([0, 0, 1, 0]); // 0.48.1: não renomeia
 });

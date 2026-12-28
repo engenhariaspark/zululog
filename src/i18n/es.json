@@ -2403,5 +2403,8 @@
  "Referência na atividade": "Referencia en la actividad",
  "Atualizar sozinho uma vez por mês": "Actualizar solo una vez al mes",
  "a atualização automática foi desligada": "la actualización automática se desactivó",
- "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY de Jim Reisert, AD1C (country-files.com). Sale una versión nueva cuando surge un país, una expedición o un cambio de zona."
+ "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY de Jim Reisert, AD1C (country-files.com). Sale una versión nueva cuando surge un país, una expedición o un cambio de zona.",
+ "A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.": "No se confirmó la parada del rotor: la antena puede seguir girando. Si no se detiene, apague el controlador.",
+ "Parar de novo": "Parar de nuevo",
+ "{0}: {1} do mesmo minuto podem ser o QSO que está no log só como DATA. Gravei à parte; confira e apague o que sobrar: {2}": "{0}: {1} del mismo minuto pueden ser el QSO que está en el log solo como DATA. Los guardé aparte; revise y borre el que sobre: {2}"
 }

@@ -36,6 +36,8 @@ export interface RotorLive {
   el?: number | null;
   /** Programas ligados no servidor rotctld. */
   clients?: number;
+  /** Mandamos parar e não dá para dizer que parou (0.48.1). */
+  stopFailed?: boolean;
 }
 
 export interface RotorPreset {

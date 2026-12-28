@@ -40,6 +40,17 @@ export class CtyDb {
     return this.entities.length;
   }
 
+  /** Zonas, continentes e coordenadas possíveis, e nenhum país repetido: contar as entidades não basta para trocar a base boa (0.48.1). */
+  get sane(): boolean {
+    const zone = (n: number | undefined, max: number) => n === undefined || (Number.isInteger(n) && n >= 1 && n <= max);
+    const cont = (c: string | undefined) => c === undefined || /^(AF|AN|AS|EU|NA|OC|SA)$/.test(c);
+    const ok = (e: Entity) =>
+      !!e.name && zone(e.cqz, 40) && zone(e.ituz, 90) && cont(e.cont) && Math.abs(e.lat) <= 90 && Math.abs(e.lon) <= 180;
+    if (new Set(this.entities.map((e) => e.prefix)).size !== this.entities.length) return false;
+    const alias = (a: Alias) => zone(a.cqz, 40) && zone(a.ituz, 90) && cont(a.cont);
+    return this.entities.every(ok) && [...this.exact.values(), ...this.prefixes.values()].every(alias);
+  }
+
   static parse(text: string): CtyDb {
     const db = new CtyDb();
     const firstLine = text.split(/\r?\n/, 1)[0] ?? '';

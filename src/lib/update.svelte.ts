@@ -68,6 +68,8 @@ class Updater {
       const cached = readLatest(localStorage.getItem(KEY + '.latest'));
       if (cached) {
         this.latest = cached;
+        // o instalador que estava à mão é de outra versão: não entra no lugar da que a tela anuncia (0.48.1)
+        if (this.pending?.version !== cached.version) this.pending = null;
         // para instalar sozinho precisa do objeto do plugin: procura de novo, em silêncio
         if (compareVersions(this.latest.version, VERSION) > 0) {
           await this.checkPlugin().catch(() => (this.pending = null));

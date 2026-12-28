@@ -48,7 +48,20 @@ export function endIso(start: string, endDate: string, endTime: string, startTyp
  */
 export function otherCall(before: string, now: string): boolean {
   if (before.length < 2 || !now) return false;
-  return now.length === 1 || (now.slice(0, 2) !== before.slice(0, 2) && !oneOff(before, now));
+  return now.length === 1 || swapped(before, now) || (now.slice(0, 2) !== before.slice(0, 2) && !oneOff(before, now));
+}
+
+/**
+ * Trocado de uma vez (colado) por outro que começa igual, como PY2ABC por PY5XYZ: duas letras ou mais por outras duas ou mais (0.48.1).
+ * As mesmas letras noutra ordem são correção.
+ */
+function swapped(a: string, b: string): boolean {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const [x, y] = [a.slice(i, a.length - j), b.slice(i, b.length - j)];
+  return x.length > 1 && y.length > 1 && [...x].sort().join() !== [...y].sort().join();
 }
 
 /** Fim da faixa "submm" do ADIF: acima disso não é rádio. */

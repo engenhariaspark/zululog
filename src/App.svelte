@@ -164,6 +164,10 @@
 
   {#if prefs.tx}<button class="pttx" onclick={() => prefs.release()} title={t('Transmitindo pela tecla de PTT. Clique para parar.')}>TX</button>{/if}
 
+  {#if rotor.live.stopFailed}
+    <div class="rotstop" role="alert">{t('A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.')} <button onclick={() => rotor.stop()}>{t('Parar de novo')}</button></div>
+  {/if}
+
   <footer>
     <span>{t('{0} QSOs', tot.qsos.toLocaleString(LOCALE))}</span>
     {#if app.layout === 'classica'}
@@ -372,6 +376,28 @@
   .toast.erro {
     background: #7f1d1d;
     border-color: #ef444488;
+  }
+  .rotstop {
+    position: fixed;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    max-width: min(640px, 92vw);
+    background: #b91c1c;
+    color: #fff;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-weight: 600;
+  }
+  .rotstop button {
+    margin-left: 8px;
+    background: #fff;
+    color: #b91c1c;
+    border: 0;
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-weight: 700;
   }
   .pttx {
     position: fixed;
