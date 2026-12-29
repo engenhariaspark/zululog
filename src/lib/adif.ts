@@ -436,6 +436,19 @@ export function rivals(log: DupIndex, list: Qso[]): Set<Qso> {
   return new Set(open.filter((a) => open.some((b) => a.v === b.v && twoContacts(a.q, b.q))).map((x) => x.q));
 }
 
+/** `cur` com o que `q` traz e ele não tem: nome, grid, comentário, IOTA, confirmações… Nada que já está escrito muda (0.48.6). */
+export function fillBlank(cur: Qso, q: Qso): Qso {
+  const blank = (v: unknown) => v === undefined || v === null || v === '';
+  const fill = <T extends object>(a: T, b: T, skip: string[]): T => {
+    const o = { ...a } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(b)) if (!skip.includes(k) && !blank(v) && blank(o[k])) o[k] = v;
+    return o as T;
+  };
+  // a recepção é um par: só entra se o QSO não tem nenhum dos dois
+  const rx = cur.extra?.FREQ_RX || cur.extra?.BAND_RX ? ['FREQ_RX', 'BAND_RX'] : [];
+  return { ...fill(cur, q, ['id', 'extra']), extra: fill(cur.extra ?? {}, q.extra ?? {}, rx) };
+}
+
 /** O QSO do log com o satélite que só o repetido informa; undefined se ele não traz nada de novo. */
 function withSat(cur: Qso, q: Qso): Qso | undefined {
   if (q.extra?.PROP_MODE?.trim().toUpperCase() !== 'SAT' && !q.extra?.SAT_NAME) return undefined;
@@ -494,12 +507,16 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
       // dois que combinam igual: não dá para saber qual completar
       // longe no relógio: pode ser outro contato, e o satélite dele não é deste; `near` avisa (0.48.3)
       const out = farSecond(had.qso.start, q.start) ? undefined : withSat(had.qso, q);
-      if (out && !had.sure) ambiguous.push(q);
-      else if (out) {
+      // só na conta dos que ficam para o operador, e não também na dos que já estavam (0.48.6)
+      if (out && !had.sure) {
+        ambiguous.push(q);
+        continue;
+      }
+      if (out) {
         swap(had.qso, out, sat);
         used.add(q);
       }
-      claim(out && had.sure ? out : had.qso, q);
+      claim(out ?? had.qso, q);
       dups++;
       continue;
     }
@@ -516,7 +533,8 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
       dups++;
       continue;
     } else if (v) {
-      const out: Qso = { ...v, mode: q.mode, submode: q.submode };
+      // nome, grid, IOTA… que o arquivo traz entram nos campos vazios, como no que vem do WSJT-X (0.48.6)
+      const out: Qso = { ...fillBlank(v, q), mode: q.mode, submode: q.submode };
       if (fresh.includes(v)) dups++;
       const full = withSat(out, q) ?? out;
       swap(v, full, named);

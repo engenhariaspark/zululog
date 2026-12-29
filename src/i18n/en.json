@@ -2403,6 +2403,7 @@
  "Referência na atividade": "Activity reference",
  "Atualizar sozinho uma vez por mês": "Update automatically once a month",
  "a atualização automática foi desligada": "automatic update was turned off",
+ "ATENÇÃO: este arquivo tem erros, e alguns países podem sair errados. Para voltar à base boa, use Atualizar pela internet": "WARNING: this file has errors, and some countries may come out wrong. To go back to the good database, use Update from the internet",
  "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY by Jim Reisert, AD1C (country-files.com). A new version comes out when there is a new country, a DXpedition or a zone change.",
  "A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.": "The rotator stop was not confirmed: the antenna may still be turning. If it does not stop, switch off the controller.",
  "Parar de novo": "Stop again",

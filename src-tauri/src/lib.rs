@@ -70,6 +70,7 @@ pub fn run() {
             wsjtx::wsjtx_reply,
             wsjtx::wsjtx_highlight,
             falhas::falha_anterior,
+            falhas::falha_vista,
             cofre::cofre_ler,
             cofre::cofre_gravar,
             cluster::cluster_connect,

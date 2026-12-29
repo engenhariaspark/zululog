@@ -110,7 +110,7 @@
   // fechar com QSO pela metade pergunta antes (0.43.0)
   const hasUnsaved = $derived(app.unsaved.length > 0);
   $effect(() => {
-    if (hasUnsaved) return guardClose(() => app.unsaved, () => app.settled());
+    if (hasUnsaved) return guardClose(() => app.unsaved, () => app.settled(), () => app.unsavedIds);
   });
 
   /** O operador fechou o aviso de parada do rotor (desligou o controlador): volta na próxima ordem de parar que falhar (0.48.4). */

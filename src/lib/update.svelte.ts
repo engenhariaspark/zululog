@@ -162,12 +162,12 @@ class Updater {
       return;
     }
     // o instalador fecha o programa sem perguntar: QSO pela metade se perderia (0.43.1)
-    if (!(await app.mayLeave())) {
+    // o que ele já aceitou perder não é perguntado outra vez; só o que estava escrito na pergunta (0.48.6)
+    const agreed = new Set<string>();
+    if (!(await app.mayLeave(agreed))) {
       this.progress = null;
       return;
     }
-    // o que ele já aceitou perder não é perguntado outra vez
-    const agreed = new Set(app.unsavedIds);
     // o log vem primeiro: sem backup, não instala
     try {
       await app.backupBefore();
@@ -188,8 +188,7 @@ class Updater {
         }
       });
       // QSO digitado ou recebido durante o backup e o download: o instalador fecha o programa, então pergunta de novo (0.47.1)
-      await app.settled();
-      if (app.unsaved.length && app.unsavedIds.some((x) => !agreed.has(x)) && !(await app.mayLeave())) {
+      if (!(await app.mayLeave(agreed))) {
         this.progress = null;
         return;
       }

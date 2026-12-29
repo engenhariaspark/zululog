@@ -56,12 +56,15 @@ fn anota(dir: &Path, quando: &str, onde: &str, linha: &str, texto: &str) -> std:
     std::fs::write(dir.join(AVISO), quando)
 }
 
-/// A falha que a tela ainda não mostrou. Só conta uma vez.
+/// A falha que a tela ainda não mostrou. Só ler não conta como visto: a tela confirma depois de mostrar. (0.48.6)
 fn pega(dir: &Path) -> Option<Falha> {
-    let aviso = dir.join(AVISO);
-    let quando = std::fs::read_to_string(&aviso).ok()?;
-    let _ = std::fs::remove_file(&aviso);
+    let quando = std::fs::read_to_string(dir.join(AVISO)).ok()?;
     Some(Falha { quando: quando.trim().to_string(), arquivo: dir.join(REGISTRO).display().to_string() })
+}
+
+/// O operador viu o aviso: não volta na próxima abertura. O registro continua.
+fn vista(dir: &Path) {
+    let _ = std::fs::remove_file(dir.join(AVISO));
 }
 
 fn pasta(app: &AppHandle) -> Option<PathBuf> {
@@ -94,6 +97,14 @@ pub fn falha_anterior(app: AppHandle) -> Option<Falha> {
     pega(&pasta(&app)?)
 }
 
+/// A tela mostrou o aviso.
+#[tauri::command]
+pub fn falha_vista(app: AppHandle) {
+    if let Some(d) = pasta(&app) {
+        vista(&d);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +133,9 @@ mod tests {
         assert_eq!(f.quando, "2026-12-28 18:30:00Z");
         let t = std::fs::read_to_string(&f.arquivo).unwrap();
         assert!(t.contains("quebrou") && t.contains("de novo") && t.contains("src/rig.rs:10:5") && t.contains(env!("CARGO_PKG_VERSION")));
+        // fechou antes de o aviso aparecer: ele volta
+        assert!(pega(&d).is_some());
+        vista(&d);
         assert_eq!(pega(&d), None);
         let _ = std::fs::remove_dir_all(&d);
     }

@@ -103,7 +103,7 @@ describe('02 e 10: importação', () => {
   it('empate: não mexe em nenhum, e avisa quais', async () => {
     const two = [Q('K1ABC', { id: 1 }), Q('K1ABC', { id: 2 })];
     const inc = Q('K1ABC', { stationCall: 'PR8EP', ...sat('AO-91') });
-    expect(importPlan(two, [inc])).toMatchObject({ fresh: [], sat: [], dups: 1, ambiguous: [inc] });
+    expect(importPlan(two, [inc])).toMatchObject({ fresh: [], sat: [], dups: 0, ambiguous: [inc] });
     expect(importPlan(two, [Q('K1ABC')]).ambiguous).toEqual([]);
     app.log = two;
     net.file = { name: 'x.adi', text: '<CALL:5>K1ABC<QSO_DATE:8>20261210<TIME_ON:4>1200<BAND:3>20M<MODE:3>SSB<SAT_NAME:5>AO-91<EOR>' };

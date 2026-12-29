@@ -28,6 +28,9 @@ const KG4_US = /^KG4(?:[A-Z]|[A-Z]{3,})$/;
 /** Marítimo e aeronáutico móvel: não contam país. */
 const NO_ENTITY_SUFFIX = new Set(['MM', 'AM']);
 
+/** O que pode vir depois de um alias: (zona CQ) [zona ITU] <lat/lon> {continente} ~fuso~. */
+const QUALIFIERS = /^(?:\(\d+\)|\[\d+\]|<-?[\d.]+\/-?[\d.]+>|\{[A-Z]{2}\}|~-?[\d.]+~)*$/;
+
 export class CtyDb {
   readonly entities: Entity[] = [];
   private prefixes = new Map<string, Alias>();
@@ -67,7 +70,19 @@ export class CtyDb {
   /** Os países da base atual continuam aqui, com o próprio prefixo levando a eles? Uns poucos mudam de verdade (0.48.4). */
   covers(old: CtyDb): boolean {
     const home = (db: CtyDb, p: string) => db.lookup(p)?.prefix === p;
-    return old.entities.filter((e) => home(old, e.prefix) && !home(this, e.prefix)).length <= 5;
+    if (old.entities.filter((e) => home(old, e.prefix) && !home(this, e.prefix)).length > 5) return false;
+    // o número DXCC de um país não muda nunca: outro número é arquivo errado (0.48.6)
+    const nums = new Map(old.entities.map((e) => [e.prefix, e.dxcc]));
+    if (this.entities.some((e) => e.dxcc !== undefined && (nums.get(e.prefix) ?? e.dxcc) !== e.dxcc)) return false;
+    // nem um país perde de uma vez metade dos prefixos: PR8, PU2… ficariam sem país (0.48.6)
+    const all = new Map<string, number>();
+    const lost = new Map<string, number>();
+    for (const [p, a] of old.prefixes) {
+      const k = a.entity.prefix;
+      all.set(k, (all.get(k) ?? 0) + 1);
+      if (this.longest(p)?.entity.prefix !== k) lost.set(k, (lost.get(k) ?? 0) + 1);
+    }
+    return ![...lost].some(([k, n]) => n >= 3 && n * 2 > all.get(k)!);
   }
 
   static parse(text: string): CtyDb {
@@ -92,6 +107,8 @@ export class CtyDb {
       const tok = raw.trim();
       if (!tok) continue;
       const m = /^(=?)([A-Z0-9/]+)(.*)$/.exec(tok.toUpperCase());
+      // alias com algo que não é zona, posição, continente ou fuso: linha estragada (0.48.6)
+      if (!m || !QUALIFIERS.test(m[3])) this.bad++;
       if (!m) continue;
       const rest = m[3];
       const a: Alias = { entity };

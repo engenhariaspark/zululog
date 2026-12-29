@@ -110,7 +110,7 @@ describe('satélite', () => {
   it('completa o QSO da estação certa, com a recepção; empate não mexe em nenhum', () => {
     const p = importPlan([Q('K1ABC', { id: 1 }), Q('K1ABC', { id: 2, stationCall: 'PR8EP' })], [inc]);
     expect(p.sat.map((q) => [q.id, q.extra])).toEqual([[2, inc.extra]]);
-    expect(importPlan([Q('K1ABC', { id: 1 }), Q('K1ABC', { id: 2 })], [inc])).toMatchObject({ fresh: [], sat: [], dups: 1 });
+    expect(importPlan([Q('K1ABC', { id: 1 }), Q('K1ABC', { id: 2 })], [inc])).toMatchObject({ fresh: [], sat: [], dups: 0, ambiguous: [inc] });
     expect(importPlan([Q('K1ABC', { id: 1, extra: { BAND_RX: '2m' } })], [inc]).sat[0].extra).toMatchObject({ BAND_RX: '2m', SAT_NAME: 'AO-91' });
     expect(importPlan([Q('K1ABC', { id: 1, extra: { BAND_RX: '2m' } })], [inc]).sat[0].extra.FREQ_RX).toBeUndefined();
   });

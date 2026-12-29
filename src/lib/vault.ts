@@ -109,7 +109,11 @@ class Vault {
   private async put(name: string, value: string): Promise<boolean> {
     // a marca vem antes: se o programa fechar no meio, a próxima abertura termina de apagar (0.48.4)
     const marked = !value && setGone(name, true);
+    // senha nova: a marca antiga sai ANTES de gravar, senão a próxima abertura apagaria a nova. Se ela não sai, a senha fica
+    // nas configurações, e a próxima abertura a leva para o cofre depois de atender a marca (0.48.6)
+    const free = !value || setGone(name, false);
     try {
+      if (!free) throw new Error('marca');
       await invoke('cofre_gravar', { nome: name, valor: value });
       this.plain.delete(name);
       setGone(name, false);

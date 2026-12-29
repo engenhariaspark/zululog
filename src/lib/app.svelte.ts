@@ -14,7 +14,7 @@ import { writeKml } from './kml';
 import { gridToLatLon, isGrid } from './geo';
 import { isConfirmed } from './worked';
 import { mayLeave } from './closeguard';
-import { DupIndex, importPlan, farSecond, rivals, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { DupIndex, fillBlank, importPlan, farSecond, rivals, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
@@ -128,9 +128,12 @@ class AppState {
     const all = this.wsjtxChain.then(() => this.writeChain).then(() => vault.settled());
     return Promise.race([all, new Promise<void>((r) => setTimeout(r, ms))]);
   }
-  /** Antes de recarregar ou atualizar: termina de gravar e, com QSO pela metade, pergunta. false = o operador ficou (0.43.1). */
-  mayLeave(): Promise<boolean> {
-    return mayLeave(() => this.unsaved, () => this.settled());
+  /**
+   * Antes de recarregar ou atualizar: termina de gravar e, com QSO pela metade, pergunta. false = o operador ficou (0.43.1).
+   * `agreed`: os que ele já aceitou perder; não são perguntados outra vez (0.48.6).
+   */
+  mayLeave(agreed?: Set<string>): Promise<boolean> {
+    return mayLeave(() => this.unsaved, () => this.settled(), () => this.unsavedIds, agreed);
   }
   /** Troca o idioma, que recarrega o programa. false = o operador desistiu. */
   async changeLang(l: Lang): Promise<boolean> {
@@ -371,6 +374,12 @@ class AppState {
       // não passa por cima de um aviso que está na tela (o log que não abriu, por exemplo)
       if (this.toast) return void setTimeout(say, 1000);
       this.notify(t('O ZuluLog fechou por uma falha em {0} (UTC). O registro está em {1}: mande esse arquivo ao autor do programa, para a correção.', f.quando.replace(/Z$/, ''), f.arquivo), 'erro', 30_000);
+      // só conta como visto depois de ficar na tela; se outro aviso tomou o lugar, mostra de novo (0.48.6)
+      const mine = this.toast;
+      setTimeout(() => {
+        if (this.toast !== mine) say();
+        else void invoke('falha_vista').catch(() => undefined);
+      }, 8000);
     };
     say();
   }
@@ -678,13 +687,7 @@ class AppState {
     return this.locked(async () => {
       const cur = new DupIndex(this.log).vague(q);
       if (!cur || farSecond(cur.start, q.start)) return false;
-      const blank = (v: unknown) => v === undefined || v === null || v === '';
-      const fill = <T extends object>(a: T, b: T): T => {
-        const o = { ...a } as Record<string, unknown>;
-        for (const [k, v] of Object.entries(b)) if (k !== 'id' && k !== 'extra' && !blank(v) && blank(o[k])) o[k] = v;
-        return o as T;
-      };
-      const out: Qso = { ...fill(cur, q), mode: q.mode, submode: q.submode, extra: fill(cur.extra, q.extra) };
+      const out: Qso = { ...fillBlank(cur, q), mode: q.mode, submode: q.submode };
       // com histórico: o modo é parte do contato, e o operador pode querer voltar atrás (0.48.1)
       await this.need().update(out);
       this.log = this.log.map((x) => (x.id === out.id ? out : x));
@@ -1396,7 +1399,15 @@ class AppState {
     // o arquivo que o operador escolheu não pode ser trocado sozinho no mês que vem
     const wasAuto = this.ctyAuto;
     this.setCtyAuto(false);
-    this.notify(t('Base de países carregada: {0} entidades', db.size) + (wasAuto ? ' · ' + t('a atualização automática foi desligada') : ''));
+    // a escolha é do operador (pode ser uma base dele), mas ele precisa saber (0.48.6)
+    const odd = !db.sane;
+    this.notify(
+      t('Base de países carregada: {0} entidades', db.size) +
+        (wasAuto ? ' · ' + t('a atualização automática foi desligada') : '') +
+        (odd ? ' · ' + t('ATENÇÃO: este arquivo tem erros, e alguns países podem sair errados. Para voltar à base boa, use Atualizar pela internet') : ''),
+      odd ? 'erro' : 'ok',
+      odd ? 15_000 : undefined,
+    );
   }
 
   /** Muda quando o operador abre um arquivo: o download que já estava a caminho não toma o lugar dele (0.47.1). */
