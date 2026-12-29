@@ -38,7 +38,7 @@ beforeEach(() => {
   h.ls.clear();
   Object.assign(h, { reload: 0, answer: false, asked: [], inv: async () => undefined, check: async () => null });
   app.store = { add: async (q) => ({ ...q, id: ++n }), update: async () => undefined, updateMany: async () => undefined };
-  Object.assign(app, { dbOpen: true, log: [], parked: [], station: { ...HOME }, logFile: '' });
+  Object.assign(app, { dbOpen: true, log: [], parked: [], stuck: [], station: { ...HOME }, logFile: '' });
   app.profiles = { active: 'a', list: [{ id: 'a', name: 'Casa', station: HOME, lotwLocation: '' }, { id: 'b', name: 'Portátil', station: PORT, lotwLocation: '' }] };
   app.clearDraft();
   app.setCall('');

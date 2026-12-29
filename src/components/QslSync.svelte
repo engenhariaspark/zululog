@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { qsl } from '../lib/qslsync.svelte';
-  import { clublogSent, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogPending, qrzlogSent } from '../lib/online';
+  import { clublogSent, hrdlogSent, lotwPending, qrzlogConfirmed, qrzlogPending, qrzlogSent, weblogOpen } from '../lib/online';
   import { autosync } from '../lib/autosync.svelte';
   import { UP_LABEL, type DownSvc, type UpSvc } from '../lib/autosync';
 
@@ -227,6 +227,7 @@
         <span><b class="mono">{wl.sent}</b>{t('enviados')}</span>
       </div>
       <label>{t('Endereço')} <input class="mono" bind:value={qsl.cfg.wavelogUrl} onchange={() => qsl.save()} placeholder="https://log.exemplo.com" autocomplete="off" /></label>
+      {#if weblogOpen(qsl.cfg.wavelogUrl)}<p class="note" role="alert">⚠ {t('Este endereço é http://, sem proteção: a chave de API e os QSOs vão abertos pela internet. Se o servidor aceitar, use https://.')}</p>{/if}
       <div class="grid">
         <label>{t('Chave de API (leitura e escrita)')} <input class="mono" type="password" bind:value={qsl.cfg.wavelogKey} onchange={() => qsl.save()} autocomplete="off" /></label>
         <label>{t('Nº da estação')} <input class="mono" bind:value={qsl.cfg.wavelogStation} onchange={() => qsl.save()} placeholder="1" autocomplete="off" /></label>

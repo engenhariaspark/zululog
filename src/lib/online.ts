@@ -292,6 +292,17 @@ export function weblogApiUrl(base: string): string {
   return u + '/index.php/api/qso';
 }
 
+/** Endereço http:// fora do computador e da rede de casa: a chave de API iria aberta pela internet (0.48.7). */
+export function weblogOpen(base: string): boolean {
+  const m = /^\s*http:\/\/(?:[^/?#]*@)?(\[[^\]]*\]|[^/:?#\s]+)/i.exec(base);
+  if (!m) return false;
+  const h = m[1].toLowerCase();
+  // nome sem ponto (http://servidor) é da rede local
+  if (/^\[(::1|f[cd][0-9a-f]{2}:.*|fe80:.*)\]$/.test(h) || (!h.includes('.') && !h.startsWith('['))) return false;
+  if (/\.(local|lan|home|internal|localhost|home\.arpa)$/.test(h)) return false;
+  return !/^(127|10)(\.\d+){3}$|^192\.168(\.\d+){2}$|^169\.254(\.\d+){2}$|^172\.(1[6-9]|2\d|3[01])(\.\d+){2}$/.test(h);
+}
+
 /** Corpo do pedido ao Wavelog/Cloudlog (um QSO). */
 export function weblogBody(key: string, stationId: string, adif: string): string {
   return JSON.stringify({ key: key.trim(), station_profile_id: stationId.trim(), type: 'adif', string: adif });

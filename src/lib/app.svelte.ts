@@ -14,7 +14,7 @@ import { writeKml } from './kml';
 import { gridToLatLon, isGrid } from './geo';
 import { isConfirmed } from './worked';
 import { mayLeave } from './closeguard';
-import { DupIndex, fillBlank, importPlan, farSecond, rivals, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
+import { DupIndex, endsBefore, fillBlank, importPlan, farSecond, rivals, parseAdif, recordToQso, writeAdif, type AdifRecord } from './adif';
 import { isRealDate, detectFormat, parseCabrillo, parseCsv } from './importers';
 import { clubs } from './clubs.svelte';
 import { pickTextFile, saveTextFile } from './fileio';
@@ -107,16 +107,20 @@ class AppState {
   /** Chegaram de outro programa e ainda não foram gravados (a ficha do QRZ demora até 4 s): fechar agora os perderia (0.47.1). */
   private incoming = $state<{ id: number; label: string }[]>([]);
   private incomingSeq = 0;
+  /** Chegaram de outro programa e o banco recusou gravar: ficam aqui, e o programa tenta de novo (0.48.7). */
+  private stuck = $state<{ id: number; q: Qso; source: string; apart: boolean }[]>([]);
+  private stuckTimer: ReturnType<typeof setTimeout> | undefined;
   /** QSOs que se perderiam ao fechar agora: os que estão sendo gravados, os que chegaram de outro programa, o digitado e os da espera. */
   get unsaved(): string[] {
     // o WSJT-X manda o mesmo QSO duas vezes: conta uma
-    return [...this.saving.map((p) => p.draft.call), ...new Set(this.incoming.map((x) => x.label)), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
+    return [...this.saving.map((p) => p.draft.call), ...new Set([...this.incoming.map((x) => x.label), ...this.stuck.map((x) => x.q.call)]), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
   }
   /** Um nome para cada QSO de `unsaved`: outro QSO com o mesmo indicativo é outro, e quem aceitou perder um não aceitou perder o outro (0.48.4). */
   get unsavedIds(): string[] {
     return [
       ...this.saving.map((p) => `e${p.id}`),
       ...this.incoming.map((x) => `r${x.id}`),
+      ...this.stuck.map((x) => `s${x.id}`),
       ...(unsavedCalls(this.draft, this.byHand, this.locks, []).length ? [`d${this.draftSeq}`] : []),
       ...this.parked.map((p) => `e${p.id}`),
     ];
@@ -664,7 +668,7 @@ class AppState {
           }
         return out as T;
       };
-      const out: Qso = { ...fill(cur, q, true), extra: fill(cur.extra, q.extra, false) };
+      const out: Qso = { ...fill(cur, endsBefore(cur.start, q.end) ? { ...q, end: undefined } : q, true), extra: fill(cur.extra, q.extra, false) };
       if (JSON.stringify(out) === JSON.stringify(cur)) {
         it.auto = [...auto] as (keyof Qso)[];
         return;
@@ -766,70 +770,109 @@ class AppState {
       this.notify(t('{0}: {1} do mesmo minuto podem ser o QSO que está no log só como DATA. Gravei à parte; confira e apague o que sobrar: {2}', source, l.map((q) => q.submode || q.mode).join(', '), l[0].call), 'erro', 60_000);
     }
     for (let q of list) {
-      const split = rival.has(q);
-      if (!q.band) {
-        this.lost(source, q.call, t('a banda (ou a frequência está fora das bandas)'), q.start, !adif, { stationCall: q.stationCall });
-        continue;
-      }
-      // sem modo não é um QSO completo: inventar um (FT8) ou gravar vazio estraga ADIF, diplomas e envios (0.34.3)
-      if (!q.mode) {
-        this.notify(t('{0}: QSO com {1} chegou sem o modo e não foi gravado. Registre-o à mão.', source, q.call), 'erro');
-        continue;
-      }
-      q.stationCall ||= active.call || undefined;
-      const st = this.stationOf(q.stationCall, active);
-      if (seen.find(q) || (!split && seen.vague(q) && (await this.nameMode(q)))) {
-        await this.completeFromOther(q, source);
-        continue;
-      }
-      // o que o operador escreveu no campo vale; o resto vem do QRZ/HamQTH
-      if (this.draft.call === q.call) {
-        q.name ||= this.draft.name || undefined;
-        q.qth ||= this.draft.qth || undefined;
-        q.grid ||= this.draft.grid || undefined;
-      }
-      /** a ficha não veio a tempo: o QSO é gravado já, e completado quando ela chegar (0.42.2) */
-      let late: Promise<CallData | undefined> | undefined;
-      if ((!q.name || !q.qth || !q.grid) && lookup.active && lookup.cfg.fill) {
-        // `quiet`: a consulta do indicativo que o operador está digitando não é cancelada (0.42.2)
-        const ask = lookup.data?.call.toUpperCase() === q.call ? Promise.resolve(lookup.data) : lookup.quiet(q.call).catch(() => undefined);
-        const d = await Promise.race([ask, new Promise<'demora'>((r) => setTimeout(() => r('demora'), LOOKUP_WAIT_MS))]);
-        if (d === 'demora') late = ask;
-        else q = fillQsoFromLookup(q, d);
-      }
-      q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...(source === 'WSJT-X' && this.draft.call === q.call ? refsExtra(this.draft.refs) : {}), ...q.extra };
-      const auto: (keyof Qso)[] = [];
-      if (!q.myGrid && st?.grid) auto.push('myGrid');
-      if (q.txPwr === undefined && st?.txPwr) auto.push('txPwr');
-      q.myGrid ||= st?.grid || undefined;
-      q.txPwr ??= st?.txPwr || undefined;
-      seen.add(q);
-      const saved = await this.addToLog(q, true);
-      if (!saved) {
-        // entrou por outro caminho (gravado à mão, importado) enquanto o QRZ respondia
-        await this.completeFromOther(q, source);
-        continue;
-      }
-      if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved, auto });
-      if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
-      this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
-      this.runAddedHooks(saved);
-      void late
-        ?.then((d) =>
-          d &&
-          this.changeMany([saved], (cur) => {
-            const f = fillQsoFromLookup(cur, d);
-            return f.name === cur.name && f.qth === cur.qth && f.grid === cur.grid ? cur : f;
-          }, false),
-        )
-        .catch((e) => console.error(e));
-      // só o WSJT-X limpa o que o WSJT-X pôs: o mesmo indicativo vindo do N1MM é outro QSO (0.36.2)
-      if (source === 'WSJT-X' && this.draft.call === q.call && this.wsjtxDraft === q.call) {
-        this.clearDraft();
-        this.draftCleared++;
-        this.wsjtxDraft = '';
+      // um que falha não leva os outros do mesmo lote (0.48.7)
+      try {
+        const split = rival.has(q);
+        if (!q.band) {
+          this.lost(source, q.call, t('a banda (ou a frequência está fora das bandas)'), q.start, !adif, { stationCall: q.stationCall });
+          continue;
+        }
+        // sem modo não é um QSO completo: inventar um (FT8) ou gravar vazio estraga ADIF, diplomas e envios (0.34.3)
+        if (!q.mode) {
+          this.notify(t('{0}: QSO com {1} chegou sem o modo e não foi gravado. Registre-o à mão.', source, q.call), 'erro');
+          continue;
+        }
+        q.stationCall ||= active.call || undefined;
+        const st = this.stationOf(q.stationCall, active);
+        if (seen.find(q) || (!split && seen.vague(q) && (await this.nameMode(q)))) {
+          await this.completeFromOther(q, source);
+          continue;
+        }
+        // o que o operador escreveu no campo vale; o resto vem do QRZ/HamQTH
+        if (this.draft.call === q.call) {
+          q.name ||= this.draft.name || undefined;
+          q.qth ||= this.draft.qth || undefined;
+          q.grid ||= this.draft.grid || undefined;
+        }
+        /** a ficha não veio a tempo: o QSO é gravado já, e completado quando ela chegar (0.42.2) */
+        let late: Promise<CallData | undefined> | undefined;
+        if ((!q.name || !q.qth || !q.grid) && lookup.active && lookup.cfg.fill) {
+          // `quiet`: a consulta do indicativo que o operador está digitando não é cancelada (0.42.2)
+          const ask = lookup.data?.call.toUpperCase() === q.call ? Promise.resolve(lookup.data) : lookup.quiet(q.call).catch(() => undefined);
+          const d = await Promise.race([ask, new Promise<'demora'>((r) => setTimeout(() => r('demora'), LOOKUP_WAIT_MS))]);
+          if (d === 'demora') late = ask;
+          else q = fillQsoFromLookup(q, d);
+        }
+        q.extra = { ...(st ? stationExtra(st) : {}), ...clubs.extraFor(q.call), ...(source === 'WSJT-X' && this.draft.call === q.call ? refsExtra(this.draft.refs) : {}), ...q.extra };
+        const auto: (keyof Qso)[] = [];
+        if (!q.myGrid && st?.grid) auto.push('myGrid');
+        if (q.txPwr === undefined && st?.txPwr) auto.push('txPwr');
+        q.myGrid ||= st?.grid || undefined;
+        q.txPwr ??= st?.txPwr || undefined;
+        seen.add(q);
+        const saved = await this.addToLog(q, true);
+        if (!saved) {
+          // entrou por outro caminho (gravado à mão, importado) enquanto o QRZ respondia
+          await this.completeFromOther(q, source);
+          continue;
+        }
+        if (saved.id !== undefined) this.fromOther.set(saved.id, { at: Date.now(), q: saved, auto });
+        if (this.fromOther.size > 500) this.fromOther.delete(this.fromOther.keys().next().value!);
+        this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, source));
+        this.runAddedHooks(saved);
+        void late
+          ?.then((d) =>
+            d &&
+            this.changeMany([saved], (cur) => {
+              const f = fillQsoFromLookup(cur, d);
+              return f.name === cur.name && f.qth === cur.qth && f.grid === cur.grid ? cur : f;
+            }, false),
+          )
+          .catch((e) => console.error(e));
+        // só o WSJT-X limpa o que o WSJT-X pôs: o mesmo indicativo vindo do N1MM é outro QSO (0.36.2)
+        if (source === 'WSJT-X' && this.draft.call === q.call && this.wsjtxDraft === q.call) {
+          this.clearDraft();
+          this.draftCleared++;
+          this.wsjtxDraft = '';
+        }
+      } catch (e) {
+        this.hold(q, source, e, rival.has(q));
       }
     }
+  }
+
+  /** O banco recusou este (disco cheio, arquivo preso): guarda, avisa qual foi e tenta de novo a cada meio minuto (0.48.7). */
+  private hold(q: Qso, source: string, e: unknown, apart: boolean) {
+    // o WSJT-X manda o mesmo QSO duas vezes: guarda um, com o que os dois dizem
+    const had = this.stuck.find((x) => new DupIndex([x.q]).find(q));
+    if (had) had.q = fillBlank(had.q, q);
+    else this.stuck.push({ id: ++this.incomingSeq, q, source, apart });
+    this.notify(t('{0}: não consegui gravar o QSO com {1} ({2}). Ele está guardado, e vou tentar de novo; não feche o programa.', source, q.call, String(e)), 'erro', 60_000);
+    this.retryLater();
+  }
+  private retryLater() {
+    this.stuckTimer ??= setTimeout(() => {
+      this.stuckTimer = undefined;
+      this.wsjtxChain = this.wsjtxChain.then(() => this.retryStuck());
+    }, 30_000);
+  }
+  private async retryStuck() {
+    for (const x of [...this.stuck]) {
+      try {
+        const q = $state.snapshot(x.q) as Qso;
+        // o mesmo caminho da chegada: pode ser o modo certo de um "DATA", ou já ter entrado de outro jeito
+        const named = !x.apart && !new DupIndex(this.log).find(q) && (await this.nameMode(q));
+        const saved = named ? undefined : await this.addToLog(q, true);
+        if (!saved) await this.completeFromOther(q, x.source);
+        this.stuck = this.stuck.filter((y) => y.id !== x.id);
+        if (!saved) continue;
+        this.notify(t('{0}: QSO com {1} gravado pelo {2}', q.mode, q.call, x.source));
+        this.runAddedHooks(saved);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    if (this.stuck.length) this.retryLater();
   }
 
   /**

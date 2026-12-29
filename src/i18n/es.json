@@ -2403,6 +2403,8 @@
  "Referência na atividade": "Referencia en la actividad",
  "Atualizar sozinho uma vez por mês": "Actualizar solo una vez al mes",
  "a atualização automática foi desligada": "la actualización automática se desactivó",
+ "{0}: não consegui gravar o QSO com {1} ({2}). Ele está guardado, e vou tentar de novo; não feche o programa.": "{0}: no pude guardar el QSO con {1} ({2}). Está retenido y lo intentaré de nuevo; no cierre el programa.",
+ "Este endereço é http://, sem proteção: a chave de API e os QSOs vão abertos pela internet. Se o servidor aceitar, use https://.": "Esta dirección es http://, sin protección: la clave de API y los QSO viajan abiertos por internet. Si el servidor lo acepta, use https://.",
  "ATENÇÃO: este arquivo tem erros, e alguns países podem sair errados. Para voltar à base boa, use Atualizar pela internet": "ATENCIÓN: este archivo tiene errores y algunos países pueden salir mal. Para volver a la base buena, use Actualizar por internet",
  "Big CTY de Jim Reisert, AD1C (country-files.com). Sai versão nova quando surge país, expedição ou mudança de zona.": "Big CTY de Jim Reisert, AD1C (country-files.com). Sale una versión nueva cuando surge un país, una expedición o un cambio de zona.",
  "A parada do rotor não foi confirmada: a antena pode estar girando. Se ela não parar, desligue o controlador.": "No se confirmó la parada del rotor: la antena puede seguir girando. Si no se detiene, apague el controlador.",

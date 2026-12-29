@@ -387,24 +387,29 @@ impl Rotor for Rotctld {
 
 // ---------------------------------------------------------------- PstRotator
 
+/// Número que pode ser uma posição: "NaN", "inf" ou 99999 não dizem onde a antena está. (0.48.7)
+fn pos_ok(v: f64) -> Option<f64> {
+    (v.is_finite() && v.abs() <= 720.0).then_some(v)
+}
+
 /// "AZ:180" ou "<PST><AZIMUTH>180</AZIMUTH></PST>" → 180.
 pub(crate) fn parse_pst(s: &str) -> Option<f64> {
     if let Some(i) = s.find("AZ:") {
-        return s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next()?.parse().ok();
+        return s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next()?.parse().ok().and_then(pos_ok);
     }
     let i = s.find("<AZIMUTH>")? + 9;
     let j = s[i..].find('<')? + i;
-    s[i..j].trim().parse().ok()
+    s[i..j].trim().parse().ok().and_then(pos_ok)
 }
 
 /// "EL:45" ou "<ELEVATION>45</ELEVATION>" → 45.
 pub(crate) fn parse_pst_el(s: &str) -> Option<f64> {
     if let Some(i) = s.find("EL:") {
-        return s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next()?.parse().ok();
+        return s[i + 3..].trim().split(|c: char| !(c.is_ascii_digit() || c == '.')).next()?.parse().ok().and_then(pos_ok);
     }
     let i = s.find("<ELEVATION>")? + 11;
     let j = s[i..].find('<')? + i;
-    s[i..j].trim().parse().ok()
+    s[i..j].trim().parse().ok().and_then(pos_ok)
 }
 
 struct Pst {
@@ -1334,6 +1339,11 @@ mod tests {
     fn pst_respostas() {
         assert_eq!(parse_pst("AZ:180"), Some(180.0));
         assert_eq!(parse_pst("<PST><AZIMUTH>275</AZIMUTH></PST>"), Some(275.0));
+        for x in ["NaN", "inf", "1e9", ""] {
+            assert_eq!(parse_pst(&format!("<PST><AZIMUTH>{x}</AZIMUTH></PST>")), None);
+            assert_eq!(parse_pst_el(&format!("<PST><ELEVATION>{x}</ELEVATION></PST>")), None);
+        }
+        assert_eq!(parse_pst("AZ:99999"), None);
     }
 
     #[test]

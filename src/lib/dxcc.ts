@@ -57,6 +57,8 @@ export class CtyDb {
     // o número é o do ADIF; só as entidades do WAE (IT9, GM/s…) repetem o do país delas (0.48.3)
     const nums = this.entities.filter((e) => !e.waeOnly && e.dxcc !== undefined).map((e) => e.dxcc!);
     if (new Set(nums).size !== nums.length || this.entities.some((e) => !zone(e.dxcc, 999))) return false;
+    // ou todos os países têm número (cty.csv) ou nenhum tem (cty.dat): faltar em um é linha estragada (0.48.7)
+    if (nums.length && nums.length < this.entities.filter((e) => !e.waeOnly).length) return false;
     const upTo = (n: number | undefined, max: number) => n === undefined || Math.abs(n) <= max;
     const alias = (a: Alias) => zone(a.cqz, 40) && zone(a.ituz, 90) && cont(a.cont) && upTo(a.lat, 90) && upTo(a.lon, 180) && upTo(a.tz, 15);
     return this.entities.every(ok) && [...this.exact.values(), ...this.prefixes.values()].every(alias);

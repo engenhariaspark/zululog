@@ -2,6 +2,7 @@
 import { CtyDb } from './dxcc';
 import { satKey } from './satname';
 import { t } from './i18n';
+import { toAdifMode } from './bands';
 import { otherSecond, parseAdif, recordToQso, qsoToRecord, type AdifRecord } from './adif';
 import { modeGroup, modesAgree } from './bands';
 export { modesAgree };
@@ -214,7 +215,8 @@ function nearest(list: Qso[], c: Confirmation, modeOk: ModeOk): Qso | 'ambiguous
   const best = top.filter((x) => x.d === bestDiff).sort((a, b) => b.exact - a.exact);
   if (best.some((x) => x.q.start !== best[0].q.start)) return 'ambiguous';
   // confirmação sem os segundos (12:00) serve para todos os do minuto
-  const near = c.start.endsWith(':00Z') ? top.filter((x) => x.q.start.slice(0, 16) === best[0].q.start.slice(0, 16)) : best;
+  // e o do minuto que ela diz disputa com o do minuto vizinho, mesmo mais longe dos :00 (0.48.7)
+  const near = c.start.endsWith(':00Z') ? top.filter((x) => [best[0].q.start, c.start].some((s) => x.q.start.slice(0, 16) === s.slice(0, 16))) : best;
   // dois contatos diferentes que ela não distingue (JT65A e JT65B, dois países): escolher confirmaria o errado.
   // O mesmo QSO gravado duas vezes não é dúvida; dois do mesmo minuto com segundos diferentes são (0.38.2)
   return near.some((x, i) => near.slice(i + 1).some((y) => differ(ident(x.q), ident(y.q)) || otherSecond(x.q.start, y.q.start))) ? 'ambiguous' : best[0].q;
@@ -478,6 +480,16 @@ function warnMatches(w: EqslWarning, q: Qso): boolean {
   return true;
 }
 
+/** O QSO tem o modo e a banda que o aviso cita? */
+function warnSays(w: EqslWarning): (q: Qso) => boolean {
+  const mode = /\bMode:\s*([A-Z0-9-]+)/i.exec(w.text)?.[1].toUpperCase();
+  const band = /\b(\d+(?:\.\d+)?(?:CM|MM|M))\b/i.exec(w.text)?.[1].toLowerCase();
+  return (q) => {
+    const m = toAdifMode(q.mode, q.submode);
+    return (!mode || [q.mode, q.submode, m.mode, m.submode].some((x) => x?.toUpperCase() === mode)) && (!band || q.band.toLowerCase() === band);
+  };
+}
+
 /** Motivo do aviso em português (o texto do eQSL vai junto). */
 export function eqslWarningPt(w: EqslWarning): string {
   const s = w.text;
@@ -523,6 +535,14 @@ export function eqslSettle(part: Qso[], r: EqslReply): { sent: Qso[]; rejected: 
   let unmapped = 0;
   for (const w of r.warnings) {
     const hit = part.filter((q) => warnMatches(w, q));
+    // dois do mesmo minuto: o modo ou a banda do aviso dizem qual; se não dizem, nenhum leva a culpa do outro (0.48.7)
+    if (!w.dup && hit.length > 1) {
+      const said = warnSays(w);
+      const own = hit.filter((q) => said(q));
+      const one = own.length ? own : hit;
+      hit.length = 0;
+      if (one.every((q) => q.band === one[0].band && q.mode === one[0].mode && q.submode === one[0].submode)) hit.push(...one);
+    }
     if (w.dup) {
       if (hit.length === 1) dupOf.add(hit[0]);
       continue;

@@ -85,7 +85,11 @@ describe('QSO de outro programa e a saída', () => {
     app.store.add = async () => { throw new Error('banco'); };
     app.queueExternal('N1MM', ft8());
     await app.settled();
-    expect(app.unsaved).toEqual([]);
+    // 0.48.7: fica guardado, conta uma vez, e deixa de contar quando o banco aceita
+    expect(app.unsaved).toEqual(['K1ABC']);
+    app.store.add = async (q) => ({ ...q, id: 1 });
+    await app.retryStuck();
+    expect([app.log.length, app.unsaved]).toEqual([1, []]);
   });
 });
 

@@ -346,6 +346,8 @@ export const otherSecond = (a: string, b: string): boolean => a !== b && hasSeco
 /** Segundos diferentes demais para ser o mesmo contato anotado por dois programas (0.48.1). */
 export const farSecond = (a: string, b: string): boolean => otherSecond(a, b) && Math.abs(Date.parse(a) - Date.parse(b)) > SAME_MS;
 const SAME_MS = 15_000;
+/** O fim que veio de outro registro é anterior a este início? (0.48.7) */
+export const endsBefore = (start: string, end: string | undefined): boolean => !!end && Date.parse(end) < Date.parse(start);
 const hasSeconds = (s: string): boolean => !/T\d\d:\d\d(:00(\.0+)?)?Z?$/.test(s);
 
 /** Acha o QSO repetido: mesmo indicativo, minuto, banda, modo, estação e satélite. "DATA" (digital sem dizer qual) serve para FT8, RTTY… */
@@ -368,10 +370,14 @@ export class DupIndex {
   }
   /** O repetido que mais combina: mesma estação, satélite e submodo, e depois o mais perto no horário. `sure`: nenhum outro combina igual; `only`: não há outro candidato. */
   match(q: Qso): { qso: Qso; sure: boolean; only: boolean } | undefined {
-    const l = (this.map.get(this.key(q)) ?? []).filter((x) => sameQso(x, q));
-    // modo pela forma única: SSB e USB, FT4 e MFSK+FT4 são o mesmo (0.34.3)
-    const own = l.filter((x) => canonMode(x) === canonMode(q));
-    const list = own.length ? own : q.mode === 'DATA' ? l.filter((x) => modeGroup(x.mode) === 'DIGI') : [];
+    const pick = (all: Qso[]) => {
+      const l = all.filter((x) => sameQso(x, q));
+      // modo pela forma única: SSB e USB, FT4 e MFSK+FT4 são o mesmo (0.34.3)
+      const own = l.filter((x) => canonMode(x) === canonMode(q));
+      return own.length ? own : q.mode === 'DATA' ? l.filter((x) => modeGroup(x.mode) === 'DIGI') : [];
+    };
+    const here = pick(this.map.get(this.key(q)) ?? []);
+    const list = here.length ? here : pick(this.nextMinute(q));
     if (!list.length) return undefined;
     const eq = (a: string | undefined, b: string | undefined) => (!!a?.trim() && a.trim().toUpperCase() === b?.trim().toUpperCase() ? 1 : 0);
     const rank = list
@@ -382,6 +388,13 @@ export class DupIndex {
       }))
       .sort((a, b) => b.hits - a.hits || a.far - b.far);
     return { qso: rank[0].x, only: list.length === 1, sure: !(rank[1] && rank[1].hits === rank[0].hits && rank[1].far === rank[0].far) };
+  }
+  /** Os do minuto vizinho a poucos segundos: 12:00:59 num programa e 12:01:01 no outro são o mesmo contato (0.48.7). */
+  private nextMinute(q: Qso): Qso[] {
+    const t = Date.parse(q.start);
+    if (!Number.isFinite(t) || !hasSeconds(q.start)) return [];
+    const other = new Date(t + (new Date(t).getUTCSeconds() < 30 ? -60_000 : 60_000)).toISOString();
+    return (this.map.get(this.key({ ...q, start: other })) ?? []).filter((x) => hasSeconds(x.start) && Math.abs(Date.parse(x.start) - t) <= SAME_MS);
   }
   /** O único QSO gravado só como "DATA" que pode ser este, agora com o modo certo. */
   vague(q: Qso): Qso | undefined {
@@ -436,7 +449,13 @@ export function rivals(log: DupIndex, list: Qso[]): Set<Qso> {
   return new Set(open.filter((a) => open.some((b) => a.v === b.v && twoContacts(a.q, b.q))).map((x) => x.q));
 }
 
-/** `cur` com o que `q` traz e ele não tem: nome, grid, comentário, IOTA, confirmações… Nada que já está escrito muda (0.48.6). */
+/** O que ainda serve quando os dois dizem países diferentes: nada de lugar nem de confirmação (0.48.7). */
+const ANY_PLACE = ['name', 'freq', 'rstSent', 'rstRcvd', 'comment', 'end', 'txPwr', 'stationCall', 'myGrid'];
+
+/**
+ * `cur` com o que `q` traz e ele não tem: nome, grid, comentário, IOTA, confirmações… Nada que já está escrito muda (0.48.6).
+ * O fim não pode ficar antes do início, e com outro país não entram zona, grid nem confirmação: o crédito iria para o país errado (0.48.7).
+ */
 export function fillBlank(cur: Qso, q: Qso): Qso {
   const blank = (v: unknown) => v === undefined || v === null || v === '';
   const fill = <T extends object>(a: T, b: T, skip: string[]): T => {
@@ -446,7 +465,9 @@ export function fillBlank(cur: Qso, q: Qso): Qso {
   };
   // a recepção é um par: só entra se o QSO não tem nenhum dos dois
   const rx = cur.extra?.FREQ_RX || cur.extra?.BAND_RX ? ['FREQ_RX', 'BAND_RX'] : [];
-  return { ...fill(cur, q, ['id', 'extra']), extra: fill(cur.extra ?? {}, q.extra ?? {}, rx) };
+  const place = !!cur.dxcc && !!q.dxcc && cur.dxcc !== q.dxcc;
+  const skip = ['id', 'extra', ...(place ? Object.keys(q).filter((k) => !ANY_PLACE.includes(k)) : []), ...(endsBefore(cur.start, q.end) ? ['end'] : [])];
+  return { ...fill(cur, q, skip), extra: place ? { ...cur.extra } : fill(cur.extra ?? {}, q.extra ?? {}, rx) };
 }
 
 /** O QSO do log com o satélite que só o repetido informa; undefined se ele não traz nada de novo. */

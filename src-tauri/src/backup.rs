@@ -211,9 +211,10 @@ async fn confere(p: &std::path::Path) -> Result<(), String> {
         if !["id", "call", "start", "band", "mode", "data"].iter().all(|n| tem.iter().any(|t| t == n)) {
             return Err(msg!("não é um log do ZuluLog (é de outro programa)"));
         }
+        // data que não existe (31/02) também não abre: o '+0 days' faz o SQLite normalizar, e aí ela fica diferente (0.48.7)
         // inteiro por fora, mas nenhum QSO dá para ler (a regra completa é a do readRows, na tela): voltar isto daria um log vazio (0.38.2)
         let n = sqlx::query(
-            "SELECT count(*), coalesce(sum(CASE WHEN json_valid(data) THEN json_type(data, '$.call') = 'text' AND trim(json_extract(data, '$.call')) <> '' AND json_type(data, '$.start') = 'text' ELSE 0 END), 0) FROM qso",
+            "SELECT count(*), coalesce(sum(CASE WHEN json_valid(data) THEN json_type(data, '$.call') = 'text' AND trim(json_extract(data, '$.call')) <> '' AND json_type(data, '$.start') = 'text' AND coalesce(strftime('%Y-%m-%d', trim(json_extract(data, '$.start')), '+0 days') = substr(trim(json_extract(data, '$.start')), 1, 10), 0) ELSE 0 END), 0) FROM qso",
         )
         .fetch_one(&mut c)
         .await
@@ -526,6 +527,36 @@ mod tests {
             c.close().await.unwrap();
         });
     }
+    /// 0.48.7: um backup em que todas as datas são impossíveis abriria vazio.
+    #[test]
+    fn backup_so_com_datas_impossiveis_e_recusado() {
+        let d = std::env::temp_dir().join(format!("zululog-teste-datas-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("b.db");
+        banco(&p, "qso", "PY2X", 2);
+        let muda = |onde: &str, start: &str| {
+            use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection};
+            let q = format!("UPDATE qso SET data = json_set(data, '$.start', '{start}') {onde}");
+            tauri::async_runtime::block_on(async {
+                let mut c = SqliteConnectOptions::new().filename(&p).connect().await.unwrap();
+                sqlx::raw_sql(sqlx::AssertSqlSafe(q)).execute(&mut c).await.unwrap();
+                c.close().await.unwrap();
+            });
+        };
+        let ve = || tauri::async_runtime::block_on(confere(&p));
+        for ruim in ["2026-02-31T12:00:00Z", "2026-13-01T12:00:00Z", "ontem", ""] {
+            muda("", ruim);
+            assert!(ve().is_err(), "{ruim}");
+        }
+        // as formas que a tela lê continuam valendo, e um QSO bom basta
+        for bom in ["2026-12-01T12:00:00Z", "2026-12-01T12:00Z", "2026-12-01 12:00:00", "2026-12-01T12:00:00.000Z", "2028-02-29T00:00:00Z"] {
+            muda("", "2026-02-31T12:00:00Z");
+            muda("WHERE id = 1", bom);
+            assert!(ve().is_ok(), "{bom}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// (quantos QSOs, indicativo do primeiro)
     fn conta(p: &std::path::Path) -> (i64, String) {
         use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection, Row};
