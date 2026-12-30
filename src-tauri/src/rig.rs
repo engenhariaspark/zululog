@@ -143,6 +143,10 @@ impl Vfos {
 
 trait Rig: Send {
     fn read(&mut self) -> Result<(u64, String), String>;
+    /// Leitura logo depois de uma ordem: trocando de banda o rádio pode ficar mudo, e quem pediu está esperando.
+    fn read_soon(&mut self) -> Result<(u64, String), String> {
+        self.read()
+    }
     fn set_freq(&mut self, hz: u64) -> Result<(), String>;
     /// Troca o modo do rádio. `mode` no nosso nome: LSB, USB, CW, AM, FM, RTTY, DATA-U, DATA-L.
     fn set_mode(&mut self, _mode: &str) -> Result<(), String> {
@@ -365,7 +369,13 @@ fn no_mode(mode: &str) -> String {
     msg!("modo {0} não existe neste rádio", mode)
 }
 
+/// Quanto se espera por uma resposta: na leitura de rotina e logo depois de uma ordem de outro programa.
+const ASK_WAIT: Duration = Duration::from_millis(700);
+const ASK_SOON: Duration = Duration::from_millis(250);
+
 struct AsciiRig {
+    /// Espera em uso no `ask`.
+    wait: Duration,
     port: Box<dyn serialport::SerialPort>,
     kind: Ascii,
     buf: Vec<u8>,
@@ -407,7 +417,7 @@ impl AsciiRig {
         let _ = self.port.clear(serialport::ClearBuffer::Input);
         self.buf.clear();
         self.port.write_all(cmd.as_bytes()).map_err(|e| msg!("erro ao escrever na porta: {0}", e))?;
-        let deadline = Instant::now() + Duration::from_millis(700);
+        let deadline = Instant::now() + self.wait;
         let mut byte = [0u8; 64];
         while Instant::now() < deadline {
             match self.port.read(&mut byte) {
@@ -465,6 +475,16 @@ impl Rig for AsciiRig {
             }
         };
         Ok((hz, mode))
+    }
+
+    fn read_soon(&mut self) -> Result<(u64, String), String> {
+        // a Kenwood conta as falhas do "DA;" para sempre: lá a espera curta poderia desligar a leitura do modo DATA
+        if self.kind == Ascii::Yaesu {
+            self.wait = ASK_SOON;
+        }
+        let r = self.read();
+        self.wait = ASK_WAIT;
+        r
     }
 
     fn set_freq(&mut self, hz: u64) -> Result<(), String> {
@@ -1139,8 +1159,8 @@ pub(crate) fn cat_text(text: &str, join: bool) -> String {
 
 fn open_rig(cfg: &RigConfig) -> Result<Box<dyn Rig>, String> {
     match cfg.kind.as_str() {
-        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false, ft710: None, ft991: None })),
-        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false, ft710: None, ft991: None })),
+        "kenwood" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Kenwood, buf: Vec::new(), fa_digits: 11, data_fails: 0, rx_b: false, ft710: None, ft991: None, wait: ASK_WAIT })),
+        "yaesu" => Ok(Box::new(AsciiRig { port: open_serial(cfg)?, kind: Ascii::Yaesu, buf: Vec::new(), fa_digits: 9, data_fails: 0, rx_b: false, ft710: None, ft991: None, wait: ASK_WAIT })),
         "yaesu-old" => Ok(Box::new(YaesuOld::new(open_serial(cfg)?))),
         "icom" => Ok(Box::new(IcomRig { port: open_serial(cfg)?, addr: cfg.civ_addr, data_fails: 0 })),
         "rigctld" => Ok(Box::new(Rigctld::open(format!("{}:{}", cfg.host, cfg.tcp_port))?)),
@@ -1516,8 +1536,10 @@ fn set_and_check(rig: &mut Box<dyn Rig>, cmd: &Cmd, sh: &Shared) -> Result<(), S
             _ => {}
         }
     } else {
+        let mut heard = false;
         for last in [false, true] {
-            if let Ok((hz, mode)) = rig.read() {
+            if let Ok((hz, mode)) = rig.read_soon() {
+                heard = true;
                 (st.freq_hz, st.mode) = (hz, mode);
                 // rádio que ainda não trocou: lê mais uma vez. Se arredondou, vale o que ele diz
                 if last || want.is_none_or(|w| w == hz) {
@@ -1525,6 +1547,14 @@ fn set_and_check(rig: &mut Box<dyn Rig>, cmd: &Cmd, sh: &Shared) -> Result<(), S
                 }
             }
             std::thread::sleep(Duration::from_millis(60));
+        }
+        // mudo (trocando de banda): vale o pedido até a próxima volta do laço, e não a frequência de antes (0.48.8)
+        if !heard {
+            match cmd {
+                Cmd::SetFreq(hz) => st.freq_hz = *hz,
+                Cmd::SetMode(m) => st.mode = m.clone(),
+                _ => {}
+            }
         }
     }
     sh.set(&st);
@@ -2592,6 +2622,28 @@ mod tests {
         });
         let cfg = serde_json::from_value(json!({ "kind": "yaesu", "port": port, "pollMs": 200 })).unwrap();
         (cfg, log, st)
+    }
+
+    /// Trocando de banda o rádio fica mudo: o WSJT-X recebe a resposta logo, e com a frequência nova.
+    #[cfg(unix)]
+    #[test]
+    fn radio_mudo_na_troca_de_banda() {
+        use serialport::SerialPort;
+        let (mut m, s) = serialport::TTYPort::pair().unwrap();
+        m.set_timeout(Duration::from_millis(20)).unwrap();
+        let cfg: RigConfig = serde_json::from_value(json!({ "kind": "yaesu", "port": s.name().unwrap() })).unwrap();
+        let mut rig = open_rig(&cfg).unwrap();
+        let sh = Shared::default();
+        sh.set(&RigState { connected: true, freq_hz: 14_074_000, mode: "DATA-U".into(), rx_vfo: "A".into(), ..Default::default() });
+        let t = Instant::now();
+        set_and_check(&mut rig, &Cmd::SetFreq(7_074_000), &sh).unwrap();
+        assert!(t.elapsed() < Duration::from_millis(900), "{:?}", t.elapsed());
+        let st = sh.state.lock().unwrap().clone();
+        assert_eq!((st.freq_hz, st.mode.as_str()), (7_074_000, "DATA-U"));
+        // e a leitura de rotina volta a esperar o tempo normal
+        let t = Instant::now();
+        assert!(rig.read().is_err());
+        assert!(t.elapsed() >= Duration::from_millis(650), "{:?}", t.elapsed());
     }
 
     #[cfg(unix)]
