@@ -1,6 +1,6 @@
 # Baixar o Papa Yankee Logger
 
-Versão atual: **0.48.8** (Windows 10/11, 64 bits)
+Versão atual: **0.49.0** (Windows 10/11, 64 bits)
 
 | Arquivo | Para quê |
 |---|---|
