@@ -1,4 +1,4 @@
-/** Última consulta ao PSK Reporter (fica guardada enquanto o ZuluLog está aberto). */
+/** Última consulta ao PSK Reporter (fica guardada enquanto o Papa Yankee Logger está aberto). */
 import type { Reception } from './pskreporter';
 
 class PskState {

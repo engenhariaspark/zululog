@@ -74,7 +74,7 @@
     const call = app.station.call.toUpperCase();
     try {
       const url = pskQueryUrl(call, psk.minutes);
-      const r = await httpGo(url, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 60_000);
+      const r = await httpGo(url, isTauri() ? { headers: { 'User-Agent': 'PapaYankeeLogger' } } : {}, 60_000);
       if (!r.ok) throw new Error(t('o PSK Reporter respondeu {0}', r.status));
       const text = r.text;
       psk.list = parsePskXml(text);
@@ -151,7 +151,7 @@
       </tbody>
     </table>
   </div>
-  <p class="note">{t('Fonte: pskreporter.info (dados de quem roda WSJT-X, JTDX, FLDigi, skimmers…). O ZuluLog consulta no máximo a cada 5 minutos, como o site pede.')}</p>
+  <p class="note">{t('Fonte: pskreporter.info (dados de quem roda WSJT-X, JTDX, FLDigi, skimmers…). O Papa Yankee Logger consulta no máximo a cada 5 minutos, como o site pede.')}</p>
 </div>
 
 <style>

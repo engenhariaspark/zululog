@@ -30,7 +30,7 @@ export interface RigProfile {
   pollMs: number;
   /** Transverter: soma esta frequência (kHz, pode ser negativa) à do rádio. Ex.: 144 MHz com o rádio em 28 MHz = 116000. */
   offsetKHz?: number;
-  /** Compartilhar com o WSJT-X e outros programas: o ZuluLog atende como um rigctld nesta porta. */
+  /** Compartilhar com o WSJT-X e outros programas: o Papa Yankee Logger atende como um rigctld nesta porta. */
   share?: boolean;
   sharePort?: number;
   /** Minutos que outro programa pode transmitir sem parar (0 = sem limite); vazio = o padrão. */
@@ -295,7 +295,7 @@ class RigStore {
     return !!k && k !== 'wsjtx' && k !== 'rigctld';
   }
 
-  /** O rádio em uso está compartilhado: o WSJT-X fala com ele pelo ZuluLog, e a porta não pode ser solta. */
+  /** O rádio em uso está compartilhado: o WSJT-X fala com ele pelo Papa Yankee Logger, e a porta não pode ser solta. */
   get shared(): boolean {
     return this.usesPort && !!this.active?.share;
   }

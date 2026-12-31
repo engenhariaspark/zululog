@@ -122,7 +122,7 @@ export function writeKml(log: Qso[], o: KmlOptions): string {
   const place = (name: string, p: LatLon) => `<Placemark><name>${esc(name)}</name><styleUrl>#home</styleUrl><Point><coordinates>${coord(p)}</coordinates></Point></Placemark>`;
   const home = (o.home ? place(o.call, o.home) : '') + [...others].map(([g, p]) => place(`${o.call} ${g}`.trim(), p)).join('');
   return (
-    `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(o.call || 'ZuluLog')}</name>` +
+    `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(o.call || 'Papa Yankee Logger')}</name>` +
     // KML usa aabbggrr
     icon('conf', 'ff5ec522') +
     icon('work', 'fff6823b') +

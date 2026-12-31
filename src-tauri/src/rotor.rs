@@ -10,9 +10,9 @@
 //! Um laço em segundo plano lê o azimute (e a elevação, se o rotor tiver) e manda o evento
 //! `rotor-state` para a tela.
 //!
-//! Servidor rotctld: com `server`, o ZuluLog escuta na porta `server_port` falando o protocolo do
+//! Servidor rotctld: com `server`, o Papa Yankee Logger escuta na porta `server_port` falando o protocolo do
 //! rotctld (p / P az el / S). Assim o Gpredict (ou outro programa de satélite) aponta a antena
-//! pelo ZuluLog, que repassa ao rotor de verdade.
+//! pelo Papa Yankee Logger, que repassa ao rotor de verdade.
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -815,7 +815,7 @@ fn sleep_until_stop(stop: &AtomicBool, d: Duration) {
 }
 
 /// Ao fechar o programa: a antena que mandamos virar não segue sozinha. Espera no máximo 3 s: um rotor que não responde não
-/// pode prender o ZuluLog aberto. (0.43.1)
+/// pode prender o Papa Yankee Logger aberto. (0.43.1)
 pub fn stop_on_exit(mgr: &RotorManager) {
     let Some(r) = mgr.0.lock().unwrap().take() else { return };
     r.stop.store(true, Ordering::Relaxed);
@@ -916,7 +916,7 @@ fn serve_client(sock: TcpStream, tx: Sender<Cmd>, shared: Arc<Shared>, stop: Arc
                 let ok = tx.send(Cmd::Stop).is_ok() && shared.live.load(Ordering::Relaxed);
                 done(ok).into()
             }
-            ServerCmd::Info => "ZuluLog\n".into(),
+            ServerCmd::Info => "Papa Yankee Logger\n".into(),
             ServerCmd::Quit => break,
             ServerCmd::Unknown => "RPRT -4\n".into(),
         };

@@ -92,7 +92,7 @@ describe('ClubLog', () => {
     expect(clublogTokenOk(' cl_abc123 ')).toBe(true);
     expect(clublogTokenOk('0beec7b5ea3f0fdbc95d0dd47f3c5bc275da8a33')).toBe(false);
     expect(clublogTokenOk('cl_')).toBe(false);
-    expect(clublogUserAgent('0.24.0', 'pr8ep')).toBe('ZuluLog/0.24.0 (PR8EP)');
+    expect(clublogUserAgent('0.24.0', 'pr8ep')).toBe('PapaYankeeLogger/0.24.0 (PR8EP)');
     expect(clublogLogPath('vp8/g7vjr')).toBe('/logs/VP8/G7VJR');
   });
   it('para de vez em 401/403/404 e espera no 429', () => {

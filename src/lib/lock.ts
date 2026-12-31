@@ -1,5 +1,5 @@
 /**
- * Senha para abrir o ZuluLog. Só impede abrir a tela: o arquivo do log (SQLite) não é
+ * Senha para abrir o Papa Yankee Logger. Só impede abrir a tela: o arquivo do log (SQLite) não é
  * cifrado. Guarda só o resumo (PBKDF2) da senha e de um código de recuperação.
  */
 

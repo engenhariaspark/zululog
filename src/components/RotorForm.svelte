@@ -58,7 +58,7 @@
 </script>
 
 <div class="form">
-  <label class="ck big"><input type="checkbox" bind:checked={r.enabled} /> {t('Tenho rotor e quero controlar pelo ZuluLog')}</label>
+  <label class="ck big"><input type="checkbox" bind:checked={r.enabled} /> {t('Tenho rotor e quero controlar pelo Papa Yankee Logger')}</label>
 
   <div class="add">
     <select bind:value={presetIdx} onchange={usePreset}>
@@ -133,14 +133,14 @@
   <h4>{t('Satélite')}</h4>
   <label class="ck"><input type="checkbox" bind:checked={r.elevation} /> {t('O rotor também tem elevação (az/el)')}</label>
   <div class="srv">
-    <label class="ck"><input type="checkbox" bind:checked={r.server} /> {t('Deixar o Gpredict (ou outro programa de satélite) apontar a antena pelo ZuluLog')}</label>
+    <label class="ck"><input type="checkbox" bind:checked={r.server} /> {t('Deixar o Gpredict (ou outro programa de satélite) apontar a antena pelo Papa Yankee Logger')}</label>
     {#if r.server}
       <label>{t('Porta')} <input class="mono" type="number" bind:value={r.serverPort} /></label>
     {/if}
   </div>
   {#if r.server}
     <p class="note">
-      {t('No Gpredict: Edit → Preferences → Interfaces → Rotators → Add new: Host')} <b class="mono">localhost</b>, {t('Port')} <b class="mono">{r.serverPort}</b>, {t('tipo AZ/EL. O ZuluLog repassa a posição ao rotor de verdade. A correção de Doppler do rádio continua com o Gpredict (pelo rigctld).')}
+      {t('No Gpredict: Edit → Preferences → Interfaces → Rotators → Add new: Host')} <b class="mono">localhost</b>, {t('Port')} <b class="mono">{r.serverPort}</b>, {t('tipo AZ/EL. O Papa Yankee Logger repassa a posição ao rotor de verdade. A correção de Doppler do rádio continua com o Gpredict (pelo rigctld).')}
       {#if rotor.serverError}<br /><span class="bad">✖ {rotor.serverError}</span>{/if}
     </p>
   {/if}

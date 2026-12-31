@@ -9,13 +9,13 @@
   const bad = $derived(!emailOk(email));
 </script>
 
-<Modal title={t('Você usa o ZuluLog?')} onclose={() => registro.answer(false)} width="520px">
-  <p class="lead">{t('O ZuluLog é grátis. Ajude o autor (PR8EP) a saber quantas estações usam o programa: com a sua permissão, ele avisa uma vez por versão.')}</p>
+<Modal title={t('Você usa o Papa Yankee Logger?')} onclose={() => registro.answer(false)} width="520px">
+  <p class="lead">{t('O Papa Yankee Logger é grátis. Ajude o autor (PR8EP) a saber quantas estações usam o programa: com a sua permissão, ele avisa uma vez por versão.')}</p>
   <div class="box">
     <b>{t('O que vai:')}</b>
     {t('indicativo')} <span class="mono">{normCall(app.station.call)}</span>,
     {t('grid')} <span class="mono">{grid4(app.station.grid) || '—'}</span>,
-    {t('versão do ZuluLog e idioma.')}
+    {t('versão do Papa Yankee Logger e idioma.')}
     <br /><b>{t('O que não vai:')}</b> {t('nenhum QSO, senha ou outro dado do seu log.')}
   </div>
   <label class="em"

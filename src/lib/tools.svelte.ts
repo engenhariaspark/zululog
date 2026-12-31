@@ -50,7 +50,7 @@ class Tools {
       return;
     }
     const { invoke } = await import('./native');
-    await invoke('abrir_janela', { label: 'relogio', title: 'ZuluLog — UTC', width: 420, height: 190, alwaysOnTop: true });
+    await invoke('abrir_janela', { label: 'relogio', title: 'Papa Yankee Logger — UTC', width: 420, height: 190, alwaysOnTop: true });
   }
 }
 

@@ -92,14 +92,14 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 const WAIT_MS = 180_000;
 
 async function http(url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }): Promise<string> {
-  const r = await httpGo(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init?.headers ?? {}) } }, WAIT_MS, true);
+  const r = await httpGo(url, { ...init, headers: { 'User-Agent': `PapaYankeeLogger/${VERSION}`, ...(init?.headers ?? {}) } }, WAIT_MS, true);
   if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
   return r.text;
 }
 
 /** Como `http`, mas devolve o código e o texto mesmo quando o site responde erro. */
 async function httpRaw(url: string, init: { method: string; body: string | FormData; headers?: Record<string, string> }) {
-  const r = await httpGo(url, { ...init, headers: { 'User-Agent': `ZuluLog/${VERSION}`, ...(init.headers ?? {}) } }, WAIT_MS, true);
+  const r = await httpGo(url, { ...init, headers: { 'User-Agent': `PapaYankeeLogger/${VERSION}`, ...(init.headers ?? {}) } }, WAIT_MS, true);
   return { status: r.status, text: r.text };
 }
 
@@ -611,7 +611,7 @@ class QslSync {
     if (!call || !this.cfg.hrdlogCode.trim()) return this.say(t('Ham365: informe o indicativo e o código de envio.'), 'erro');
     const code = this.cfg.hrdlogCode.trim();
     await this.oneByOne(name, 'hrdlog-up', 'hrdlog', qs, async (q) => {
-      const body = new URLSearchParams({ Callsign: call, Code: code, App: `ZuluLog ${VERSION}`, ADIFData: adifLine(q, call) }).toString();
+      const body = new URLSearchParams({ Callsign: call, Code: code, App: `Papa Yankee Logger ${VERSION}`, ADIFData: adifLine(q, call) }).toString();
       // pelo TLS do Windows: o servidor do Ham365 (robot.hrdlog.net, o mesmo do antigo HRDlog) só tem cifras que o fetch do plugin recusa
       const r = isTauri()
         ? await invoke<{ status: number; text: string }>('hrdlog_post', { body })
@@ -682,7 +682,7 @@ class QslSync {
   }
 
   async downloadQrz(all = false) {
-    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.', 'QRZ'), 'erro');
+    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o Papa Yankee Logger.', 'QRZ'), 'erro');
     if (!this.cfg.qrzlogKey.trim()) return this.say(t('QRZ: informe a chave de API do logbook do QRZ.com.'), 'erro');
     this.busy = 'qrz-down';
     try {
@@ -825,7 +825,7 @@ class QslSync {
       if (now - last > (got ? idleMs : waitMs)) giveUp(new Error(t('o site parou de responder. Tente de novo daqui a pouco.')));
     }, 1000);
     const work = async () => {
-      const r = await fetch(url, { headers: { 'User-Agent': `ZuluLog/${VERSION}` }, signal: ac.signal, connectTimeout: 30_000 });
+      const r = await fetch(url, { headers: { 'User-Agent': `PapaYankeeLogger/${VERSION}` }, signal: ac.signal, connectTimeout: 30_000 });
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
       const reader = r.body?.getReader();
       if (!reader) return r.text();
@@ -860,7 +860,7 @@ class QslSync {
   }
 
   async downloadLotw(all = false) {
-    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.', 'LoTW'), 'erro');
+    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o Papa Yankee Logger.', 'LoTW'), 'erro');
     if (!this.cfg.lotwUser || !this.cfg.lotwPassword) return this.say(t('LoTW: informe usuário e senha do site do LoTW.'), 'erro');
     this.busy = 'lotw-down';
     try {
@@ -1005,7 +1005,7 @@ class QslSync {
   }
 
   async downloadEqsl(all = false) {
-    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o ZuluLog.', 'eQSL'), 'erro');
+    if (!app.dbOpen) return this.say(t('{0}: o log não está aberto; não baixei nada. Feche e abra o Papa Yankee Logger.', 'eQSL'), 'erro');
     if (!this.cfg.eqslUser || !this.cfg.eqslPassword) return this.say(t('eQSL: informe usuário e senha do eQSL.'), 'erro');
     this.busy = 'eqsl-down';
     try {

@@ -262,7 +262,7 @@ export function beep(w: Worth) {
   }
 }
 
-/** Pisca o ZuluLog na barra de tarefas quando ele está atrás do WSJT-X. */
+/** Pisca o Papa Yankee Logger na barra de tarefas quando ele está atrás do WSJT-X. */
 export async function flash() {
   if (!isTauri() || document.hasFocus()) return;
   try {

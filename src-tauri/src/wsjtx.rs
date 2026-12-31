@@ -349,7 +349,7 @@ impl Wr {
 /// Mensagem 12 (Logged ADIF): para repassar um QSO a outro programa (GridTracker…).
 pub fn encode_logged_adif(id: &str, adif: &str) -> Vec<u8> {
     let mut w = Wr::head(12, id);
-    w.utf8(&format!("<ADIF_VER:5>3.1.4\n<PROGRAMID:7>ZuluLog\n<EOH>\n{adif}"));
+    w.utf8(&format!("<ADIF_VER:5>3.1.4\n<PROGRAMID:18>Papa Yankee Logger\n<EOH>\n{adif}"));
     w.0
 }
 
@@ -499,7 +499,7 @@ fn peer_for<A: Copy>(peers: &HashMap<String, A>, id: &str) -> Result<A, String> 
 
 fn send_to_peer(mgr: &WsjtxManager, id: &str, bytes: &[u8]) -> Result<(), String> {
     let g = mgr.0.lock().unwrap();
-    let r = g.as_ref().ok_or_else(|| msg!("o WSJT-X não está ligado no ZuluLog"))?;
+    let r = g.as_ref().ok_or_else(|| msg!("o WSJT-X não está ligado no Papa Yankee Logger"))?;
     let addr = peer_for(&r.peers.lock().unwrap(), id)?;
     r.sock.send_to(bytes, addr).map_err(|e| e.to_string())?;
     Ok(())

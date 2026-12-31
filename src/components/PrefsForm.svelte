@@ -66,7 +66,7 @@
 </div>
 {#if keyMsg}<p class="error">{keyMsg}</p>{/if}
 <p class="muted hint">
-  {t('Segure a tecla para transmitir pela linha {0} (a mesma das mensagens de voz, aba Voz). Ela para sozinha em 3 minutos, ao soltar a tecla e se o ZuluLog perder o foco.', lineName)}
+  {t('Segure a tecla para transmitir pela linha {0} (a mesma das mensagens de voz, aba Voz). Ela para sozinha em 3 minutos, ao soltar a tecla e se o Papa Yankee Logger perder o foco.', lineName)}
 </p>
 
 <style>

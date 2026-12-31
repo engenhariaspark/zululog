@@ -37,7 +37,7 @@
 </script>
 
 <label class="ck big"><input type="checkbox" bind:checked={a.enabled} /> {t('Avisar quando o cluster trouxer um spot que bate com uma regra')}</label>
-<p class="note">{t('Cada alerta toca um bipe, pisca o ZuluLog na barra de tarefas, aparece no aviso e na lista 🔔 do painel do cluster. O mesmo indicativo/banda/modo não repete por 30 minutos.')}</p>
+<p class="note">{t('Cada alerta toca um bipe, pisca o Papa Yankee Logger na barra de tarefas, aparece no aviso e na lista 🔔 do painel do cluster. O mesmo indicativo/banda/modo não repete por 30 minutos.')}</p>
 
 <div class="quiet">
   <label class="ck"><input type="checkbox" bind:checked={a.quiet.on} /> {t('Horário de silêncio')}</label>

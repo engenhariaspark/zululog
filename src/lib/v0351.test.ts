@@ -76,11 +76,11 @@ describe('02: banco de outro programa', () => {
   it.each(['', 'C:/x/outro.db'])('recusa sem criar nada (arquivo "%s")', async (file) => {
     if (file) h.map.set('zululog.arquivo', file);
     const d = await real("CREATE TABLE qso (id INTEGER PRIMARY KEY, call TEXT, start TEXT, band TEXT, mode TEXT, notes TEXT); INSERT INTO qso VALUES (1,'W1AW','x','20m','CW','f')");
-    await expect(SqliteStore.open()).rejects.toThrow('não é um log do ZuluLog');
+    await expect(SqliteStore.open()).rejects.toThrow('não é um log do Papa Yankee Logger');
     expect(d.names()).toEqual(['qso']);
     expect(d.st.closed).toBe(1);
   });
-  it('log antigo do ZuluLog, só com a tabela qso, abre e migra com os QSOs', async () => {
+  it('log antigo do Papa Yankee Logger, só com a tabela qso, abre e migra com os QSOs', async () => {
     const d = await real(`CREATE TABLE qso (id INTEGER PRIMARY KEY AUTOINCREMENT, call TEXT NOT NULL, start TEXT NOT NULL, band TEXT NOT NULL, mode TEXT NOT NULL, data TEXT NOT NULL);
       INSERT INTO qso (call,start,band,mode,data) VALUES ('W1AW','2026-12-18T12:00:00Z','20m','CW','${JSON.stringify(Q('W1AW'))}')`);
     expect((await (await SqliteStore.open()).all()).map((q) => q.call)).toEqual(['W1AW']);

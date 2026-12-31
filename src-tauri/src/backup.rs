@@ -49,7 +49,7 @@ pub fn ensure_dir(path: String) -> Result<(), String> {
     std::fs::create_dir_all(&path).map_err(|e| msg!("não criei {0}: {1}", path, e))
 }
 
-/// Documentos\ZuluLog\backup (cria se não existir).
+/// Documentos\Papa Yankee Logger\backup (cria se não existir).
 #[tauri::command]
 pub fn backup_default_dir(app: AppHandle) -> Result<String, String> {
     let base = app
@@ -57,7 +57,9 @@ pub fn backup_default_dir(app: AppHandle) -> Result<String, String> {
         .document_dir()
         .or_else(|_| app.path().home_dir())
         .map_err(|e| e.to_string())?;
-    let d = base.join("ZuluLog").join("backup");
+    // quem já usava com o nome antigo (ZuluLog, até a 0.48) continua na mesma pasta, com os backups que já tem
+    let antiga = base.join("ZuluLog").join("backup");
+    let d = if antiga.is_dir() { antiga } else { base.join("Papa Yankee Logger").join("backup") };
     std::fs::create_dir_all(&d).map_err(|e| msg!("não criei {0}: {1}", d.display(), e))?;
     Ok(d.display().to_string())
 }
@@ -167,7 +169,7 @@ fn with_suffix(p: &std::path::Path, s: &str) -> PathBuf {
     PathBuf::from(o)
 }
 
-/// Copia o backup para `tmp` e confere a cópia: precisa ser um log do ZuluLog inteiro. Os auxiliares
+/// Copia o backup para `tmp` e confere a cópia: precisa ser um log do Papa Yankee Logger inteiro. Os auxiliares
 /// do backup (ele pode ter sido aberto como log) vão junto, e o conteúdo deles entra na cópia aqui.
 fn prepara(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
     let mut head = [0u8; 16];
@@ -175,7 +177,7 @@ fn prepara(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
         .map_err(|e| msg!("não li {0}: {1}", src.display(), e))?;
     if &head != b"SQLite format 3\0" {
-        return Err(msg!("{0} não é um backup do ZuluLog", src.display()));
+        return Err(msg!("{0} não é um backup do Papa Yankee Logger", src.display()));
     }
     for s in ["", "-wal", "-journal"] {
         let (from, to) = (with_suffix(src, s), with_suffix(tmp, s));
@@ -194,7 +196,7 @@ fn prepara(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-/// O arquivo é um log do ZuluLog e está inteiro? Só o cabeçalho não basta: um arquivo cortado ou
+/// O arquivo é um log do Papa Yankee Logger e está inteiro? Só o cabeçalho não basta: um arquivo cortado ou
 /// de outro programa também o tem.
 async fn confere(p: &std::path::Path) -> Result<(), String> {
     use sqlx::{sqlite::SqliteConnectOptions, ConnectOptions, Connection, Row};
@@ -209,7 +211,7 @@ async fn confere(p: &std::path::Path) -> Result<(), String> {
         let cols = sqlx::query("SELECT name FROM pragma_table_info('qso')").fetch_all(&mut c).await.map_err(ruim)?;
         let tem: Vec<String> = cols.iter().filter_map(|r| r.try_get(0).ok()).collect();
         if !["id", "call", "start", "band", "mode", "data"].iter().all(|n| tem.iter().any(|t| t == n)) {
-            return Err(msg!("não é um log do ZuluLog (é de outro programa)"));
+            return Err(msg!("não é um log do Papa Yankee Logger (é de outro programa)"));
         }
         // data que não existe (31/02) também não abre: o '+0 days' faz o SQLite normalizar, e aí ela fica diferente (0.48.7)
         // inteiro por fora, mas nenhum QSO dá para ler (a regra completa é a do readRows, na tela): voltar isto daria um log vazio (0.38.2)

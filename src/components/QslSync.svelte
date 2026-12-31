@@ -296,7 +296,7 @@
           {#each [1, 3, 6, 12, 24] as h (h)}<option value={h}>{t('a cada {0} h', h)}</option>{/each}
         </select>
       </div>
-      <p class="note">{t('Só funciona com o ZuluLog aberto. Um serviço por vez, e nunca junto com um envio que você mandou. O que der certo ou errado aparece em Atividade. O LoTW precisa do TQSL com o certificado sem senha (ou com a senha guardada no TQSL).')}</p>
+      <p class="note">{t('Só funciona com o Papa Yankee Logger aberto. Um serviço por vez, e nunca junto com um envio que você mandou. O que der certo ou errado aparece em Atividade. O LoTW precisa do TQSL com o certificado sem senha (ou com a senha guardada no TQSL).')}</p>
     </div>
 
     <div class="col act">

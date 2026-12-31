@@ -5,7 +5,7 @@ export interface Program {
   name: string;
   path: string;
   args: string;
-  /** Abrir junto com o ZuluLog. */
+  /** Abrir junto com o Papa Yankee Logger. */
   auto: boolean;
 }
 
@@ -41,7 +41,7 @@ export const emptyLinks: LinkSettings = {
   programs: [],
 };
 
-/** Nome do modem do FLDigi → modo do ZuluLog ("BPSK31" → "PSK31"). Vazio se não souber. */
+/** Nome do modem do FLDigi → modo do Papa Yankee Logger ("BPSK31" → "PSK31"). Vazio se não souber. */
 export function fldigiMode(modem: string): string {
   const m = modem.trim().toUpperCase();
   if (!m) return '';

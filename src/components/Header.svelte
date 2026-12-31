@@ -22,10 +22,10 @@
 </script>
 
 <header>
-  <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o ZuluLog')}>
+  <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o Papa Yankee Logger')}>
     <img src="/icone.svg" alt="" width="34" height="34" />
-    <span class="name">{t('Zulu')}<b>Log</b><small>Ham Radio Logger</small></span>
-    <span class="br" title={t('ZuluLog — sistema brasileiro, feito no Brasil por PR8EP')}>
+    <span class="name">Papa Yankee <b>Logger</b></span>
+    <span class="br" title={t('Papa Yankee Logger — sistema brasileiro, feito no Brasil por PR8EP')}>
       <img src="/bandeira-br.svg" alt={t('Brasil')} width="24" height="17" />
       <span>{t('Feito no Brasil')}</span>
     </span>
@@ -169,13 +169,6 @@
   }
   .name b {
     color: var(--t-br, #ffdf00);
-  }
-  .name small {
-    margin-left: 8px;
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    color: var(--muted);
   }
   .station {
     display: flex;
@@ -345,9 +338,6 @@
       flex-wrap: wrap;
       gap: 6px 10px;
       padding: 6px 12px;
-    }
-    .name small {
-      display: none;
     }
     .date,
     .rig,

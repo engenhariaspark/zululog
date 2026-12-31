@@ -97,7 +97,7 @@
   <div class="row">
     <span class="hint grow">{t('{0}: {1} itens · {2} confirmados', name, rows.length.toLocaleString(LOCALE), conf)}</span>
     <button disabled={!rows.length} onclick={csv}>{t('Salvar CSV (Excel)')}</button>
-    <button class="primary" disabled={!rows.length} onclick={() => app.print(awardReportHtml(def, rows, st, subtitle), t('ZuluLog — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
+    <button class="primary" disabled={!rows.length} onclick={() => app.print(awardReportHtml(def, rows, st, subtitle), t('Papa Yankee Logger — Relatório de diploma'))}>{t('Imprimir / PDF')}</button>
   </div>
 </div>
 

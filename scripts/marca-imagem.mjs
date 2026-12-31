@@ -1,10 +1,10 @@
-// Gera a imagem de marca do ZuluLog (1920x1080 e 1200x630) a partir do ícone e da torre.
+// Gera a imagem de marca do Papa Yankee Logger (1920x1080 e 1200x630) a partir do ícone e da torre.
 // node scripts/marca-imagem.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 
 const inner = (f) => readFileSync(f, 'utf8').replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-const icone = inner('marca/zululog-icone.svg');
+const icone = inner('marca/papa-yankee-icone.svg');
 const torre = inner('marca/torre.svg').replace(/<!--[\s\S]*?-->/g, '');
 
 // grade do globo (meridianos e paralelos de uma esfera vista de frente)
@@ -59,16 +59,16 @@ function imagem(W, H) {
   <!-- ícone -->
   <g transform="translate(${icX} ${icY}) scale(${ic / 512})">${icone}</g>
   <!-- nome -->
-  <text x="${tx}" y="${icY + 250 * k}" font-family="${font}" font-size="${200 * k}" font-weight="700" fill="#FFFFFF" letter-spacing="${-5 * k}">Zulu<tspan fill="#FFDF00">Log</tspan></text>
-  <text x="${tx + 8 * k}" y="${icY + 350 * k}" font-family="${font}" font-size="${64 * k}" font-weight="700" fill="url(#sub)" letter-spacing="${9 * k}">HAM RADIO LOGGER</text>
+  <text x="${tx}" y="${icY + 250 * k}" font-family="${font}" font-size="${150 * k}" font-weight="700" fill="#FFFFFF" letter-spacing="${-5 * k}">Papa Yankee</text>
+  <text x="${tx + 8 * k}" y="${icY + 350 * k}" font-family="${font}" font-size="${64 * k}" font-weight="700" fill="url(#sub)" letter-spacing="${30 * k}">LOGGER</text>
   <rect x="${tx + 8 * k}" y="${icY + 392 * k}" width="${150 * k}" height="${7 * k}" rx="${3.5 * k}" fill="url(#faixa)"/>
   <!-- linha de benefícios -->
-  <text x="${icX}" y="${H - 150 * k}" font-family="${font}" font-size="${40 * k}" fill="#9FB3D1" letter-spacing="${1 * k}">Grátis  ·  Código aberto (GPL)  ·  CAT  ·  FT8  ·  LoTW  ·  QRZ  ·  DX Cluster</text>
+  <text x="${icX}" y="${H - 150 * k}" font-family="${font}" font-size="${40 * k}" fill="#9FB3D1" letter-spacing="${1 * k}">Ham radio log  ·  Made in Brazil  ·  Grátis  ·  Código aberto (GPL)</text>
   <text x="${icX}" y="${H - 90 * k}" font-family="${font}" font-size="${32 * k}" fill="#6F86A8" letter-spacing="${1 * k}">by Edimilson Pereira de Lucena <tspan fill="#22D3EE" font-weight="700">PR8EP</tspan></text>
 </svg>`;
 }
 
-for (const [W, H, nome] of [[1920, 1080, 'zululog-marca'], [1200, 630, 'zululog-marca-social']]) {
+for (const [W, H, nome] of [[1920, 1080, 'papa-yankee-marca'], [1200, 630, 'papa-yankee-marca-social']]) {
   const svg = imagem(W, H);
   writeFileSync(`marca/${nome}.svg`, svg);
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W }, font: { loadSystemFonts: true } }).render().asPng();

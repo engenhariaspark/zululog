@@ -62,9 +62,9 @@
 </script>
 
 <header class="ctop">
-  <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o ZuluLog')}>
+  <button class="brand" onclick={() => tools.run('about')} title={t('Sobre o Papa Yankee Logger')}>
     <img src="/icone.svg" alt="" width="30" height="30" />
-    <span class="br" title={t('ZuluLog — sistema brasileiro, feito no Brasil por PR8EP')}>
+    <span class="br" title={t('Papa Yankee Logger — sistema brasileiro, feito no Brasil por PR8EP')}>
       <img src="/bandeira-br.svg" alt={t('Brasil')} width="22" height="15" />
       <span>{t('Feito no Brasil')}</span>
     </span>

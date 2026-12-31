@@ -126,7 +126,7 @@ it('erro de rede não mostra a senha que vai no endereço', async () => {
   const { httpGo } = await import('./nethttp');
   for (const url of [
     'https://lotw.arrl.org/lotwuser/lotwreport.adi?login=pr8ep&password=segredo(1)&x=1',
-    'https://xmldata.qrz.com/xml/current/?username=pr8ep;password=segredo;agent=ZuluLog',
+    'https://xmldata.qrz.com/xml/current/?username=pr8ep;password=segredo;agent=Papa Yankee Logger',
     'https://api.telegram.org/bot123:segredo/sendMessage',
   ]) {
     h.fetch = `error sending request for url (${url})`;

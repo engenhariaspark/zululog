@@ -18,7 +18,7 @@ pub async fn weblog_post(url: String, body: String) -> Result<WebReply, String> 
     }
     let client = tauri_plugin_http::reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
-        .user_agent(concat!("ZuluLog/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("PapaYankeeLogger/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())?;
     let r = client
@@ -41,7 +41,7 @@ pub async fn hrdlog_post(body: String) -> Result<WebReply, String> {
     let client = tauri_plugin_http::reqwest::Client::builder()
         .use_native_tls()
         .timeout(std::time::Duration::from_secs(30))
-        .user_agent(concat!("ZuluLog/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("PapaYankeeLogger/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())?;
     let r = client
@@ -62,7 +62,7 @@ mod tests {
     #[test]
     #[ignore = "usa a internet"]
     fn hrdlog_conecta() {
-        let r = tauri::async_runtime::block_on(super::hrdlog_post("Callsign=TEST&Code=x&App=ZuluLog-teste&ADIFData=".into())).expect("conectar");
+        let r = tauri::async_runtime::block_on(super::hrdlog_post("Callsign=TEST&Code=x&App=Papa Yankee Logger-teste&ADIFData=".into())).expect("conectar");
         eprintln!("status {} resposta {}", r.status, r.text.replace(char::is_whitespace, " "));
         assert_eq!(r.status, 200);
         // o caminho antigo (rustls) não fecha a conexão com esse servidor

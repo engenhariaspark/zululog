@@ -1,4 +1,4 @@
-/** Um QSO como o ZuluLog guarda. Campos ADIF que não usamos ficam em `extra`. */
+/** Um QSO como o Papa Yankee Logger guarda. Campos ADIF que não usamos ficam em `extra`. */
 export interface Qso {
   id?: number;
   call: string;

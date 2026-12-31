@@ -1,4 +1,4 @@
-//! Rádio compartilhado: o ZuluLog fica com a porta COM e atende os outros programas (WSJT-X, JTDX,
+//! Rádio compartilhado: o Papa Yankee Logger fica com a porta COM e atende os outros programas (WSJT-X, JTDX,
 //! FLDigi...) pela rede, falando a mesma língua do `rigctld` do Hamlib. No outro programa, o rádio é
 //! "Hamlib NET rigctl" em 127.0.0.1:4532.
 //!
@@ -46,7 +46,7 @@ impl Shared {
 }
 
 /// Pedido que espera resposta: o laço responde em `done`. `gone` = quem pediu já desistiu. `ui` = é da tela do
-/// ZuluLog (e não de outro programa pela rede).
+/// Papa Yankee Logger (e não de outro programa pela rede).
 pub(crate) struct Net {
     pub cmd: Box<Cmd>,
     pub done: Sender<Result<(), String>>,
@@ -86,7 +86,7 @@ fn width(mode: &str) -> u32 {
 }
 
 /// Descrição do rádio que o Hamlib pede ao conectar (protocolo 0): uma faixa só, de 30 kHz a 10 GHz, com
-/// todos os modos que o ZuluLog conhece. Quem recusa frequência ou modo é o rádio de verdade.
+/// todos os modos que o Papa Yankee Logger conhece. Quem recusa frequência ou modo é o rádio de verdade.
 fn dump_state() -> String {
     const MODES: &str = "0x1dbf";
     let range = format!("30000.000000 10000000000.000000 {MODES} -1 -1 0x3 0x1\n");
@@ -124,7 +124,7 @@ pub(crate) fn answer(line: &str, sh: &Shared, live: bool, run: &mut dyn FnMut(Cm
         "\\set_vfo_opt" => return code(0),
         "\\dump_state" => return Some(dump_state()),
         "\\get_powerstat" => return Some(if live { "1\n".into() } else { format!("RPRT {EIO}\n") }),
-        "_" | "\\get_info" => return Some("ZuluLog\n".into()),
+        "_" | "\\get_info" => return Some("Papa Yankee Logger\n".into()),
         // soltar o PTT vale sempre, mesmo com o rádio sem responder
         "T" | "\\set_ptt" if arg == "0" => return code(run(Cmd::Ptt { on: false, line: "cat".into(), who: 0 })),
         _ => {}
@@ -197,7 +197,7 @@ fn run_cmd(tx: &Sender<Cmd>, cmd: Cmd, wait: Duration) -> i32 {
     }
 }
 
-/// Número de cada programa ligado (0 é o próprio ZuluLog): o PTT só é solto por quem apertou.
+/// Número de cada programa ligado (0 é o próprio Papa Yankee Logger): o PTT só é solto por quem apertou.
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 /// Programas ligados ao mesmo tempo; o maior pedido do protocolo cabe com folga em LINE_MAX.

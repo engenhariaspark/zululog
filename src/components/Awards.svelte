@@ -81,7 +81,7 @@
   }
   async function importFile() {
     newMenu = false;
-    const f = await pickTextFile(t('Diploma do ZuluLog'), ['json']);
+    const f = await pickTextFile(t('Diploma do Papa Yankee Logger'), ['json']);
     if (!f) return;
     try {
       editing = importCustom(f.text);

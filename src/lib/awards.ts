@@ -202,7 +202,7 @@ export function gridsWorked(log: Qso[], by: ConfirmBy, only?: (q: Qso) => boolea
   return m;
 }
 
-// ---------------------------------------------------------------- os diplomas que já vêm no ZuluLog
+// ---------------------------------------------------------------- os diplomas que já vêm no Papa Yankee Logger
 
 /** A entidade do QSO; computeAward junta número e nome da mesma entidade. */
 const entityItem = (q: Qso): AwardItemRef[] =>

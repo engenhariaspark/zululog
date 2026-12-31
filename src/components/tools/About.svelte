@@ -5,7 +5,7 @@
   import { isTauri } from '../../lib/store';
   import gpl from '../../../COPYING?raw';
 
-  /** Sobre o ZuluLog: versão, autor, licença em palavras simples e créditos de dados e serviços. */
+  /** Sobre o Papa Yankee Logger: versão, autor, licença em palavras simples e créditos de dados e serviços. */
   const REPO = 'https://github.com/engenhariaspark/zululog';
   let showLicense = $state(false);
 
@@ -42,7 +42,7 @@
   ];
   const SECTIONS: { title: string; list: Credit[] }[] = [
     { title: t('Dados usados'), list: DATA },
-    { title: t('Serviços com que o ZuluLog conversa'), list: SERVICES },
+    { title: t('Serviços com que o Papa Yankee Logger conversa'), list: SERVICES },
     { title: t('Software livre usado'), list: SOFTWARE },
   ];
 </script>
@@ -57,10 +57,11 @@
     <header>
       <img src="/icone.svg" alt="" width="84" height="84" />
       <div>
-        <h1>Zulu<span>Log</span></h1>
-        <div class="sub">HAM RADIO LOGGER</div>
+        <h1>Papa Yankee <span>Logger</span></h1>
+        <div class="sub">HAM RADIO LOG · MADE IN BRAZIL</div>
         <div class="br"><img src="/bandeira-br.svg" alt="" width="30" height="21" /> {t('Sistema brasileiro · feito no Brasil')}</div>
         <div class="ver">{t('Versão {0}', VERSION)} · {app.storeKind === 'sqlite' ? 'Windows' : t('modo navegador')}</div>
+        <div class="ver">{t('Até a versão 0.48 o nome era ZuluLog.')}</div>
       </div>
     </header>
 
@@ -87,7 +88,7 @@
         <li>⚠ {t('Quem distribuir uma versão modificada precisa manter a mesma licença, abrir o código e manter os créditos.')}</li>
         <li>⚠ {t('Vem sem nenhuma garantia: faça backup do seu log.')}</li>
       </ul>
-      <p class="copy">Copyright © 2026 Edimilson Pereira de Lucena, PR8EP, {t('e colaboradores do ZuluLog')}.</p>
+      <p class="copy">Copyright © 2026 Edimilson Pereira de Lucena, PR8EP, {t('e colaboradores do Papa Yankee Logger')}.</p>
       <button onclick={() => (showLicense = true)}>{t('Ver a licença completa')}</button>
     </section>
 
@@ -107,7 +108,7 @@
         </table>
       </section>
     {/each}
-    <p class="note">{t('QRZ.com, LoTW, eQSL, Club Log, HamQTH e WSJT-X são marcas e serviços dos seus donos. O ZuluLog não é ligado a eles: só usa o que cada um oferece, com a sua conta.')}</p>
+    <p class="note">{t('QRZ.com, LoTW, eQSL, Club Log, HamQTH e WSJT-X são marcas e serviços dos seus donos. O Papa Yankee Logger não é ligado a eles: só usa o que cada um oferece, com a sua conta.')}</p>
   {/if}
 </div>
 

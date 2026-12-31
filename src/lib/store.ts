@@ -173,18 +173,18 @@ export class SqliteStore implements LogStore {
   }
 
   private static async prepare(db: { execute: (q: string, b?: unknown[]) => Promise<unknown>; select: <T>(q: string, b?: unknown[]) => Promise<T> }, file: string) {
-    // só leitura até aqui embaixo: um banco que não é do ZuluLog não ganha tabela, índice nem gatilho
+    // só leitura até aqui embaixo: um banco que não é do Papa Yankee Logger não ganha tabela, índice nem gatilho
     if (file) {
       // não mexer num banco de outro programa (ex.: o .SQLite do Log4OM)
       const tabs = await db.select<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
       if (tabs.length && !tabs.some((x) => x.name === 'qso')) {
-        throw new Error(t('{0} não é um log do ZuluLog (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file));
+        throw new Error(t('{0} não é um log do Papa Yankee Logger (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file));
       }
     }
-    // outro programa também pode ter uma tabela "qso": todo log do ZuluLog, desde a primeira versão, tem estas colunas
+    // outro programa também pode ter uma tabela "qso": todo log do Papa Yankee Logger, desde a primeira versão, tem estas colunas
     const cols = (await db.select<{ name: string }[]>("SELECT name FROM pragma_table_info('qso')")).map((x) => x.name);
     if (cols.length && !['id', 'call', 'start', 'band', 'mode', 'data'].every((c) => cols.includes(c)))
-      throw new Error(t('{0} não é um log do ZuluLog (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file || 'zululog.db'));
+      throw new Error(t('{0} não é um log do Papa Yankee Logger (é de outro programa). Para trazer QSOs de outro programa, exporte um ADIF nele e importe aqui.', file || 'zululog.db'));
     await db.execute(`CREATE TABLE IF NOT EXISTS qso (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       call TEXT NOT NULL,

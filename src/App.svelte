@@ -46,6 +46,9 @@
   import { updater } from './lib/update.svelte';
   import { registro } from './lib/registro.svelte';
   import RegistroDialog from './components/RegistroDialog.svelte';
+  import NomeNovo from './components/NomeNovo.svelte';
+  import { avisarNome, nomeVisto } from './lib/nomenovo';
+  let nomeNovo = $state(false);
   import type { View } from './lib/app.svelte';
   import BandMaps from './components/BandMaps.svelte';
   import { guardClose } from './lib/closeguard';
@@ -80,12 +83,12 @@
     vault.onProblem = (kind) =>
       app.notify(
         kind === 'ler'
-          ? t('Não consegui ler as suas senhas no Gerenciador de Credenciais do Windows. Feche e abra o ZuluLog; se continuar, digite-as de novo.')
+          ? t('Não consegui ler as suas senhas no Gerenciador de Credenciais do Windows. Feche e abra o Papa Yankee Logger; se continuar, digite-as de novo.')
           : kind === 'volta'
-          ? t('O Windows não deixou apagar uma senha do Gerenciador de Credenciais, e ela pode voltar ao reabrir o ZuluLog. Apague lá os itens que começam com ZuluLog.')
+          ? t('O Windows não deixou apagar uma senha do Gerenciador de Credenciais, e ela pode voltar ao reabrir o Papa Yankee Logger. Apague lá os itens que começam com ZuluLog.')
           : kind === 'apagar'
-          ? t('O Windows não deixou apagar uma senha do Gerenciador de Credenciais. O ZuluLog não vai mais usá-la e tenta apagar de novo ao abrir; para tirar agora, apague lá os itens que começam com ZuluLog.')
-          : t('O Windows não aceitou guardar uma senha no Gerenciador de Credenciais: ela continua nas configurações do ZuluLog, sem cifra.'),
+          ? t('O Windows não deixou apagar uma senha do Gerenciador de Credenciais. O Papa Yankee Logger não vai mais usá-la e tenta apagar de novo ao abrir; para tirar agora, apague lá os itens que começam com ZuluLog.')
+          : t('O Windows não aceitou guardar uma senha no Gerenciador de Credenciais: ela continua nas configurações do Papa Yankee Logger, sem cifra.'),
         'erro',
         60_000,
       );
@@ -105,6 +108,7 @@
     void decodes.init();
     setTimeout(() => updater.check(), 8000);
     registro.init();
+    nomeNovo = avisarNome(nomeVisto(), app.station.call);
     app.initCtyAuto();
   }
   // fechar com QSO pela metade pergunta antes (0.43.0)
@@ -144,7 +148,7 @@
 {#if !unlocked && lockData}<LockScreen lock={lockData} onunlock={unlock} />{:else}
 <div class="shell">
   <div class="marca" aria-hidden="true"></div>
-  {#if app.ready && !app.dbOpen}<div class="nodb" role="alert">{t('O log não abriu: nada do que você digitar vai ser gravado. Feche e abra o ZuluLog; se continuar, veja Configurações → Banco de dados.')}</div>{/if}
+  {#if app.ready && !app.dbOpen}<div class="nodb" role="alert">{t('O log não abriu: nada do que você digitar vai ser gravado. Feche e abra o Papa Yankee Logger; se continuar, veja Configurações → Banco de dados.')}</div>{/if}
   {#if app.layout === 'classica'}<ClassicTop />{:else}<Header /><div class="cwwrap"><RigPanel /><CwBar /><VoiceBar /></div>{/if}
 
   {#if app.ready && app.layout === 'classica'}
@@ -193,9 +197,9 @@
       </span>
     {:else if rig.shared}
       {@const s = rig.shareState}
-      <button class="st" class:on={s.clients > 0} class:err={!!s.error} onclick={() => app.openSettings('radio')} title={s.error ? t('O rádio não foi compartilhado: {0}', s.error) : s.clients ? t('Programas usando o rádio pelo ZuluLog: {0}', s.clients) : t('Esperando o WSJT-X ou outro programa se ligar')}>{t('Rádio compartilhado')}{s.clients ? ` (${s.clients})` : ''}</button>
+      <button class="st" class:on={s.clients > 0} class:err={!!s.error} onclick={() => app.openSettings('radio')} title={s.error ? t('O rádio não foi compartilhado: {0}', s.error) : s.clients ? t('Programas usando o rádio pelo Papa Yankee Logger: {0}', s.clients) : t('Esperando o WSJT-X ou outro programa se ligar')}>{t('Rádio compartilhado')}{s.clients ? ` (${s.clients})` : ''}</button>
     {:else if rig.live.connected && rig.usesPort && rig.wsjtxCfg.enabled}
-      <button class="ghost small" onclick={() => void rig.releasePort()} title={t('Solta a porta COM para o WSJT-X usar o rádio. O ZuluLog segue a frequência dele e volta ao CAT quando ele fechar.')}>{t('Soltar o CAT para o WSJT-X')}</button>
+      <button class="ghost small" onclick={() => void rig.releasePort()} title={t('Solta a porta COM para o WSJT-X usar o rádio. O Papa Yankee Logger segue a frequência dele e volta ao CAT quando ele fechar.')}>{t('Soltar o CAT para o WSJT-X')}</button>
     {/if}
     <span>{t('DXCC {0} trabalhados · {1} confirmados', tot.dxccWorked, tot.dxccConfirmed)}</span>
     <span class="extra">{t('Base de países: {0}', app.cty.size ? t('{0} entidades', app.cty.size) : t('não carregada'))}</span>
@@ -226,7 +230,8 @@
 {#if rotor.open && rotor.cfg.enabled}<RotorCompass />{/if}
 {#if app.settingsOpen}<SettingsDialog />{/if}
 {#if app.wizardOpen}<SetupWizard />{/if}
-{#if registro.asking && !app.wizardOpen}<RegistroDialog />{/if}
+{#if nomeNovo && !app.wizardOpen}<NomeNovo onclose={() => (nomeNovo = false)} />
+{:else if registro.asking && !app.wizardOpen}<RegistroDialog />{/if}
 <ToolHost />
 <Notepad />
 <ConfReport />

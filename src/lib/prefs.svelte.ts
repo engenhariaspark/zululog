@@ -38,7 +38,7 @@ class PrefsStore {
     if (on === this.tx) return;
     clearTimeout(this.cut);
     if (on && (!isTauri() || !rig.live.connected || rig.followsWsjtx)) {
-      app.notify(t('PTT pela tecla: o rádio precisa estar ligado no ZuluLog pelo CAT'), 'erro');
+      app.notify(t('PTT pela tecla: o rádio precisa estar ligado no Papa Yankee Logger pelo CAT'), 'erro');
       return;
     }
     this.tx = on;

@@ -152,7 +152,7 @@
       </div>
       <button class="ghost" onclick={() => open('check')}>{t('Abrir')}</button>
     </div>
-    <p class="muted">{t('Estatísticas e diplomas não precisam ser reconstruídos: o ZuluLog calcula tudo na hora, a partir do log.')}</p>
+    <p class="muted">{t('Estatísticas e diplomas não precisam ser reconstruídos: o Papa Yankee Logger calcula tudo na hora, a partir do log.')}</p>
   </section>
 </div>
 

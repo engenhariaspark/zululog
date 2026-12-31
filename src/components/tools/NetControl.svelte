@@ -54,7 +54,7 @@
         `<h1>NET ${esc(net.info.name)} — ${esc(net.info.station?.call || app.station.call)}</h1><p>${esc(net.info.freq)} MHz · ${esc(net.info.mode)} · ${net.info.started.slice(0, 10)} ${net.info.started.slice(11, 16)}Z · ${esc(t('{0} participantes', net.list.length))}</p>` +
           `<table><tr><th>#</th><th>UTC</th><th>${esc(t('INDICATIVO'))}</th><th>${esc(t('NOME'))}</th><th>QTH</th><th>${esc(t('SITUAÇÃO'))}</th><th>${esc(t('OBS.'))}</th></tr>${rows}</table>`,
       ),
-      t('ZuluLog — Rodada'),
+      t('Papa Yankee Logger — Rodada'),
     );
   }
 </script>

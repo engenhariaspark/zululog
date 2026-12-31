@@ -324,9 +324,9 @@ function field(k: string, v: string): string {
 export function writeAdif(qsos: Qso[], programVersion = '0.1.0'): string {
   const now = new Date().toISOString();
   const lines = [
-    'ZuluLog ADIF export',
+    'Papa Yankee Logger ADIF export',
     field('ADIF_VER', '3.1.5'),
-    field('PROGRAMID', 'ZuluLog'),
+    field('PROGRAMID', 'Papa Yankee Logger'),
     field('PROGRAMVERSION', programVersion),
     field('CREATED_TIMESTAMP', `${ymd(now)} ${hms(now)}`),
     '<EOH>',

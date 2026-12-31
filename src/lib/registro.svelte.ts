@@ -70,7 +70,7 @@ class Registro {
     try {
       const r = await httpGo(REGISTRO_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': `ZuluLog/${VERSION}` },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': `PapaYankeeLogger/${VERSION}` },
         body: JSON.stringify(body),
       }, 30_000, true);
       return r.ok;

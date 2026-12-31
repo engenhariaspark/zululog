@@ -1,4 +1,4 @@
-// Auditoria independente ZuluLog 0.34.1 (c39dc56).
+// Auditoria independente Papa Yankee Logger 0.34.1 (c39dc56).
 // Testes de regressão: afirmam o comportamento desejado; falham na versão auditada.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Qso } from './types';

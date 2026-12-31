@@ -5,8 +5,8 @@ import { isTauri } from './store';
 
 export const closeText = (calls: string[]) =>
   calls.length === 1
-    ? t('O QSO com {0} ainda não foi gravado. Fechar o ZuluLog mesmo assim?', calls[0])
-    : t('{0} QSOs ainda não foram gravados: {1}. Fechar o ZuluLog mesmo assim?', calls.length, calls.join(', '));
+    ? t('O QSO com {0} ainda não foi gravado. Fechar o Papa Yankee Logger mesmo assim?', calls[0])
+    : t('{0} QSOs ainda não foram gravados: {1}. Fechar o Papa Yankee Logger mesmo assim?', calls.length, calls.join(', '));
 
 const leaveText = (calls: string[]) =>
   calls.length === 1

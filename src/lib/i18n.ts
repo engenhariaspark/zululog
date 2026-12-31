@@ -1,5 +1,5 @@
 /**
- * Idiomas do ZuluLog. O texto em português é a própria chave: t('Gravar QSO') devolve
+ * Idiomas do Papa Yankee Logger. O texto em português é a própria chave: t('Gravar QSO') devolve
  * a tradução do idioma escolhido ou o português, se faltar. {0}, {1}... recebem os valores.
  * Trocar o idioma recarrega a tela (os textos são montados uma vez).
  */

@@ -379,7 +379,7 @@ export function acceptCountry(q: Qso | undefined, c: Confirmation, which: QslSer
 export function eqslAdif(qsos: Qso[], nick: string): string {
   const f = (k: string, v: string) => `<${k}:${[...v].length}>${v}`;
   const keep = ['CALL', 'QSO_DATE', 'TIME_ON', 'BAND', 'MODE', 'SUBMODE', 'RST_SENT', 'FREQ', 'PROP_MODE', 'SAT_NAME', 'COMMENT'];
-  const lines = [f('PROGRAMID', 'ZuluLog'), '<EOH>'];
+  const lines = [f('PROGRAMID', 'Papa Yankee Logger'), '<EOH>'];
   for (const q of qsos) {
     const r = qsoToRecord(q);
     const parts = keep.filter((k) => r[k]).map((k) => f(k === 'COMMENT' ? 'QSLMSG' : k, r[k]));

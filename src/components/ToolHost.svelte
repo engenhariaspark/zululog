@@ -38,8 +38,8 @@
     farois: t('Faróis NCDXF/IARU'),
     clock: t('Relógio UTC'),
     manut: t('Manutenção e listas'),
-    help: t('Ajuda do ZuluLog'),
-    about: t('Sobre o ZuluLog'),
+    help: t('Ajuda do Papa Yankee Logger'),
+    about: t('Sobre o Papa Yankee Logger'),
   };
   const close = () => (tools.open = null);
   function onKey(e: KeyboardEvent) {

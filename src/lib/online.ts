@@ -126,8 +126,8 @@ export const clublogQsoId = (q: Qso) => q.extra.APP_CLUBLOG_QSOID ?? '';
 /** O token pessoal do Club Log começa com cl_ (Settings → API → Create token). */
 export const clublogTokenOk = (token: string) => /^cl_\S+$/.test(token.trim());
 
-/** O Club Log exige programa, versão e o indicativo do dono do token: "ZuluLog/0.24.0 (PR8EP)". */
-export const clublogUserAgent = (version: string, call: string) => `ZuluLog/${version} (${call.trim().toUpperCase()})`;
+/** O Club Log exige programa, versão e o indicativo do dono do token: "PapaYankeeLogger/0.24.0 (PR8EP)". */
+export const clublogUserAgent = (version: string, call: string) => `PapaYankeeLogger/${version} (${call.trim().toUpperCase()})`;
 
 /** Caminho do log no endereço: o indicativo vai como está, com a barra (VP8/G7VJR), sem %2F. */
 export const clublogLogPath = (call: string) => `/logs/${call.trim().toUpperCase()}`;
@@ -165,20 +165,20 @@ export function clublogFail(status: number, text: string, retryAfter: string | n
   if (status === 404) return { stop: 'token', until: 0, message: said(t('o Club Log não conhece este indicativo')) };
   if (status === 429) {
     const sec = Number(retryAfter) || m.retry || 60;
-    return { stop: 'wait', until: now + sec * 1000, message: t('limite de pedidos do Club Log; o ZuluLog espera {0} min', Math.ceil(sec / 60)) };
+    return { stop: 'wait', until: now + sec * 1000, message: t('limite de pedidos do Club Log; o Papa Yankee Logger espera {0} min', Math.ceil(sec / 60)) };
   }
   if (status === 0) {
     // quase sempre é a internet que caiu; pode ser o Club Log fechando a conexão de quem insiste:
     // por isso a espera dobra a cada vez (15 min, 30 min, 1 h… até 4 h)
     const min = Math.min(240, 15 * 2 ** Math.min(drops, 8));
-    return { stop: 'wait', until: now + min * 60_000, message: t('sem resposta do Club Log (confira a internet); o ZuluLog tenta de novo em {0} min', min) };
+    return { stop: 'wait', until: now + min * 60_000, message: t('sem resposta do Club Log (confira a internet); o Papa Yankee Logger tenta de novo em {0} min', min) };
   }
   if (status === 444) {
     const midnight = new Date(now);
     midnight.setUTCHours(24, 0, 0, 0);
-    return { stop: 'wait', until: midnight.getTime(), message: t('o Club Log fechou a conexão por excesso de pedidos; o ZuluLog só tenta de novo depois de 00:00 UTC') };
+    return { stop: 'wait', until: midnight.getTime(), message: t('o Club Log fechou a conexão por excesso de pedidos; o Papa Yankee Logger só tenta de novo depois de 00:00 UTC') };
   }
-  if (status >= 500) return { stop: 'wait', until: now + 15 * 60_000, message: said(t('erro no servidor do Club Log; o ZuluLog tenta de novo em 15 min')) };
+  if (status >= 500) return { stop: 'wait', until: now + 15 * 60_000, message: said(t('erro no servidor do Club Log; o Papa Yankee Logger tenta de novo em 15 min')) };
   return { stop: 'run', until: 0, message: said(t('o Club Log recusou o pedido')) };
 }
 
@@ -272,7 +272,7 @@ function hash(u: string, stationId: string): string {
 const weblogMarks = (q: Qso) => (q.extra.APP_ZULULOG_WAVELOG ?? '').toUpperCase().split(',').filter(Boolean);
 
 /**
- * Já foi para este Wavelog/Cloudlog? (marca própria do ZuluLog, não existe campo ADIF oficial)
+ * Já foi para este Wavelog/Cloudlog? (marca própria do Papa Yankee Logger, não existe campo ADIF oficial)
  * Até a 0.31.5 a marca era só "Y", sem dizer para onde: vale para `first`, o destino daquele tempo.
  */
 export const weblogSent = (q: Qso, target: string, first = '') => {

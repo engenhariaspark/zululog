@@ -1,5 +1,5 @@
 /**
- * Registro opcional de uso: com a permissão do usuário, o ZuluLog avisa o autor (PR8EP)
+ * Registro opcional de uso: com a permissão do usuário, o Papa Yankee Logger avisa o autor (PR8EP)
  * que esta estação usa o programa. Vai só o indicativo, a versão, o idioma, o grid de
  * 4 letras e, se a pessoa quiser, um e-mail para avisos de versão nova. Nada do log.
  * Manda uma vez por versão (assim o autor sabe quantos usam cada versão).

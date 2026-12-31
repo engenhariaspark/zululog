@@ -162,7 +162,7 @@ export const cluster = new ClusterStore();
 const LOOKUP_KEY = 'zululog.lookup';
 
 async function httpGet(url: string): Promise<string> {
-  const r = await httpGo(url, { headers: { 'User-Agent': 'ZuluLog' } }, 30_000, true);
+  const r = await httpGo(url, { headers: { 'User-Agent': 'PapaYankeeLogger' } }, 30_000, true);
   if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
   return r.text;
 }
@@ -249,7 +249,7 @@ export const lookup = new LookupStore();
 export interface BackupSettings {
   /** backup automático uma vez por dia, ao abrir o programa */
   auto: boolean;
-  /** pasta; vazio = Documentos\ZuluLog\backup */
+  /** pasta; vazio = Documentos\Papa Yankee Logger\backup */
   dir: string;
   keep: number;
   /** data (AAAA-MM-DD) do último backup automático */

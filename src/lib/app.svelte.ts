@@ -335,7 +335,7 @@ class AppState {
   dbOpen = $state(true);
   /** O banco, ou um erro que diz o que fazer (nunca perder um QSO calado). */
   private need(): LogStore {
-    if (!this.store) throw new Error(t('o log não está aberto, nada foi gravado. Feche e abra o ZuluLog'));
+    if (!this.store) throw new Error(t('o log não está aberto, nada foi gravado. Feche e abra o Papa Yankee Logger'));
     return this.store;
   }
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -377,7 +377,7 @@ class AppState {
     const say = () => {
       // não passa por cima de um aviso que está na tela (o log que não abriu, por exemplo)
       if (this.toast) return void setTimeout(say, 1000);
-      this.notify(t('O ZuluLog fechou por uma falha em {0} (UTC). O registro está em {1}: mande esse arquivo ao autor do programa, para a correção.', f.quando.replace(/Z$/, ''), f.arquivo), 'erro', 30_000);
+      this.notify(t('O Papa Yankee Logger fechou por uma falha em {0} (UTC). O registro está em {1}: mande esse arquivo ao autor do programa, para a correção.', f.quando.replace(/Z$/, ''), f.arquivo), 'erro', 30_000);
       // só conta como visto depois de ficar na tela; se outro aviso tomou o lugar, mostra de novo (0.48.6)
       const mine = this.toast;
       setTimeout(() => {
@@ -1268,7 +1268,7 @@ class AppState {
           } catch {
             /* o aviso abaixo diz o nome */
           }
-          this.notify(t('Não voltei o backup, e o log não pôde ser posto de volta no lugar: {0}. Seus QSOs estão guardados em {1}, na pasta do log. Feche o ZuluLog e abra de novo: ele tenta terminar.', stuck[2], stuck[1]), 'erro', 3600_000);
+          this.notify(t('Não voltei o backup, e o log não pôde ser posto de volta no lugar: {0}. Seus QSOs estão guardados em {1}, na pasta do log. Feche o Papa Yankee Logger e abra de novo: ele tenta terminar.', stuck[2], stuck[1]), 'erro', 3600_000);
           return;
         }
         this.notify(t('Não voltei o backup, e o log continua como estava: {0}', e instanceof Error ? e.message : String(e)), 'erro');
@@ -1298,13 +1298,13 @@ class AppState {
 
   async openLogFile() {
     const { open } = await import('@tauri-apps/plugin-dialog');
-    const f = await open({ title: t('Abrir outro arquivo de log'), multiple: false, filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db', 'sqlite'] }] });
+    const f = await open({ title: t('Abrir outro arquivo de log'), multiple: false, filters: [{ name: 'Papa Yankee Logger (SQLite)', extensions: ['db', 'sqlite'] }] });
     if (typeof f === 'string') await this.switchLog(f);
   }
 
   async newLogFile() {
     const { save } = await import('@tauri-apps/plugin-dialog');
-    const f = await save({ title: t('Novo arquivo de log'), defaultPath: 'novo-log.db', filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db'] }] });
+    const f = await save({ title: t('Novo arquivo de log'), defaultPath: 'novo-log.db', filters: [{ name: 'Papa Yankee Logger (SQLite)', extensions: ['db'] }] });
     if (f) await this.switchLog(/\.db$/i.test(f) ? f : f + '.db');
   }
 
@@ -1482,7 +1482,7 @@ class AppState {
     this.ctyUpdating = true;
     const pick = this.ctyPick;
     try {
-      const r = await httpGo(CTY_URL, { headers: { 'User-Agent': 'ZuluLog' } }, 180_000);
+      const r = await httpGo(CTY_URL, { headers: { 'User-Agent': 'PapaYankeeLogger' } }, 180_000);
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
       // enquanto baixava, o operador abriu o arquivo dele ou desligou a atualização automática (0.47.1)
       if (pick !== this.ctyPick || (auto && !this.ctyAuto)) return;

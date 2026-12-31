@@ -48,7 +48,7 @@
   {:else if k.kind === 'cat'}
     {t('O texto vai para o manipulador interno do rádio: Kenwood/Elecraft (KY), Icom (CI-V 0x17), Hamlib rigctld. A Yaesu não aceita texto livre pelo CAT: use DTR/RTS.')}
   {:else if k.kind === 'winkeyer'}
-    {t('WinKeyer 2 ou 3 (K1EL, e os compatíveis), 1200 bps. O ZuluLog abre o modo host ao ligar.')}
+    {t('WinKeyer 2 ou 3 (K1EL, e os compatíveis), 1200 bps. O Papa Yankee Logger abre o modo host ao ligar.')}
   {/if}
 </p>
 

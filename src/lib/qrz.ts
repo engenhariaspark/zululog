@@ -168,7 +168,7 @@ export class CallLookup {
     const u = encodeURIComponent(this.cfg.user.trim());
     const p = encodeURIComponent(this.cfg.password);
     if (this.cfg.service === 'qrz') {
-      const s = qrzSession(await this.get(`https://xmldata.qrz.com/xml/current/?username=${u};password=${p};agent=ZuluLog`));
+      const s = qrzSession(await this.get(`https://xmldata.qrz.com/xml/current/?username=${u};password=${p};agent=Papa Yankee Logger`));
       if (!s.key) throw new Error(s.error ?? t('o QRZ.com não aceitou o login'));
       return s.key;
     }
@@ -183,7 +183,7 @@ export class CallLookup {
       const xml = await this.get(`https://xmldata.qrz.com/xml/current/?s=${key};callsign=${c}`);
       return { data: qrzCallsign(xml), error: qrzSession(xml).error };
     }
-    const xml = await this.get(`https://www.hamqth.com/xml.php?id=${key}&callsign=${c}&prg=ZuluLog`);
+    const xml = await this.get(`https://www.hamqth.com/xml.php?id=${key}&callsign=${c}&prg=Papa Yankee Logger`);
     return { data: hamqthCallsign(xml), error: hamqthSession(xml).error };
   }
 

@@ -60,7 +60,7 @@
       <button class="ghost x" onclick={() => (notes.open = false)} aria-label={t('Fechar')} title={t('Fechar (o texto fica guardado)')}>✕</button>
     </div>
     <textarea bind:this={area} class="mono" value={notes.text} oninput={(e) => { sure = false; notes.set(e.currentTarget.value); }} spellcheck="false" placeholder={t('Anote pedaços de indicativo, frequências, combinados…')} aria-label={t('Bloco de notas')}></textarea>
-    {#if notes.failed}<p class="err">{t('Não consegui guardar: o texto some ao fechar o ZuluLog.')}</p>{/if}
+    {#if notes.failed}<p class="err">{t('Não consegui guardar: o texto some ao fechar o Papa Yankee Logger.')}</p>{/if}
     {#if calls.length}
       <div class="calls">
         {#each calls as c (c)}<button class="mono" onclick={() => app.setCall(c)} title={t('Levar {0} para o QSO', c)}>{c}</button>{/each}

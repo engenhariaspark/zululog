@@ -40,7 +40,7 @@
   async function go(m: Memory) {
     const sent = app.tune(m.mhz, m.mode);
     tools.open = null;
-    // pelo WSJT-X o ZuluLog só lê a frequência, não manda
+    // pelo WSJT-X o Papa Yankee Logger só lê a frequência, não manda
     const res = await sent;
     if (res === 'ok') app.notify(t('Rádio em {0} MHz · {1}', fmt(m.mhz), m.name));
     else if (res === 'falha') app.notify(t('O rádio não aceitou {0} MHz · {1}: confira a conexão do rádio.', fmt(m.mhz), m.name), 'erro');

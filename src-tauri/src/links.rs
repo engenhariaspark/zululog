@@ -4,7 +4,7 @@
 //! - JS8Call: API UDP em JSON (porta 2242 por padrão); `LOG.QSO` traz o ADIF → `link-qso`.
 //! - FLDigi por XML-RPC (porta 7362): indicativo, frequência e modo na tela dele.
 //! - Repasse: cada QSO gravado vai para outro programa (GridTracker…) como "Logged ADIF" do WSJT-X.
-//! - Abrir programas junto com o ZuluLog.
+//! - Abrir programas junto com o Papa Yankee Logger.
 
 use serde::{Deserialize, Serialize};
 use std::net::UdpSocket;
@@ -248,7 +248,7 @@ pub fn links_stop(mgr: State<'_, LinksManager>) {
 #[tauri::command]
 pub fn link_forward(host: String, port: u16, adif: String) -> Result<(), String> {
     let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
-    let msg = crate::wsjtx::encode_logged_adif("ZuluLog", &adif);
+    let msg = crate::wsjtx::encode_logged_adif("Papa Yankee Logger", &adif);
     let to = crate::rig::udp_v4(&format!("{}:{port}", host.trim()))?;
     sock.send_to(&msg, to).map(|_| ()).map_err(|e| msg!("não mandei para {0}:{1}: {2}", host, port, e))
 }
@@ -479,7 +479,7 @@ mod tests {
 
     #[test]
     fn repasse_logged_adif() {
-        let m = crate::wsjtx::encode_logged_adif("ZuluLog", "<CALL:4>PY2X <EOR>");
+        let m = crate::wsjtx::encode_logged_adif("Papa Yankee Logger", "<CALL:4>PY2X <EOR>");
         assert_eq!(&m[0..4], &[0xAD, 0xBC, 0xCB, 0xDA]);
         assert_eq!(u32::from_be_bytes([m[8], m[9], m[10], m[11]]), 12);
     }
@@ -489,7 +489,7 @@ mod tests {
     fn acha_programa_de_nome_comprido() {
         let dir = std::env::temp_dir().join(format!("zululog-links-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let name = "ZuluLog-Programa-De-Nome-Bem-Comprido.exe";
+        let name = "PYL-Programa-De-Nome-Bem-Comprido.exe";
         let exe = dir.join(name);
         std::fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
         assert!(!is_running(name));

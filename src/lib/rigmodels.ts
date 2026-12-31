@@ -2,7 +2,7 @@
  * Rádios prontos (HF e HF+VHF/UHF), por fabricante, como na lista do Hamlib.
  * Escolher um preenche o protocolo, a velocidade e o endereço CI-V; tudo pode ser trocado depois.
  *
- * Protocolos do ZuluLog:
+ * Protocolos do Papa Yankee Logger:
  * - yaesu:     CAT de texto (FA; MD0;) — da FT-450/FT-950 em diante (8 ou 9 dígitos, aprende sozinho)
  * - yaesu-old: CAT binário de 5 bytes das FT-817/818/857/897
  * - kenwood:   CAT de texto Kenwood (também Elecraft, Flex, Lab599, QRP Labs e programas SDR)
@@ -159,7 +159,7 @@ const others = [
 
 const hamlib = [
   m('Hamlib', t('Hamlib (rigctld) — qualquer rádio'), 'rigctld', 0, t('Qualquer rádio do Hamlib: rode o rigctld e informe endereço e porta (padrão 4532).')),
-  m('Hamlib', t('Pela frequência do WSJT-X / JTDX'), 'wsjtx', 0, t('Quando o WSJT-X controla o rádio: o ZuluLog lê a frequência dele, sem usar a porta COM.')),
+  m('Hamlib', t('Pela frequência do WSJT-X / JTDX'), 'wsjtx', 0, t('Quando o WSJT-X controla o rádio: o Papa Yankee Logger lê a frequência dele, sem usar a porta COM.')),
 ];
 
 export const MODELS: Model[] = [...yaesu, ...yaesuHamlib, ...icom, ...kenwood, ...elecraft, ...flex, ...xiegu, ...others, ...hamlib];

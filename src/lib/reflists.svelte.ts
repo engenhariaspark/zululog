@@ -62,7 +62,7 @@ class RefLists {
     this.busy = id;
     this.msg = t('Baixando a lista do {0}…', src.name);
     try {
-      const r = await httpGo(src.url, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 300_000);
+      const r = await httpGo(src.url, isTauri() ? { headers: { 'User-Agent': 'PapaYankeeLogger' } } : {}, 300_000);
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
       const text = r.text;
       const rows = parseRefList(id, text);

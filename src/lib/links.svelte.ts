@@ -89,7 +89,7 @@ class Links {
         if (s.name.trim()) app.fillAuto(call, { name: s.name.trim() });
       }
       this.lastCall = call;
-      // sem CAT no ZuluLog, a frequência e o modo vêm do FLDigi
+      // sem CAT no Papa Yankee Logger, a frequência e o modo vêm do FLDigi
       if (!rig.live.connected && s.freq_hz > 0) {
         const mhz = s.freq_hz / 1e6;
         if (!app.locks.freq) app.draft.freq = mhz.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');

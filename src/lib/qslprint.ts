@@ -343,7 +343,7 @@ export function cardsHtml(qsos: Qso[], st: Station, d: CardDesign): string {
 }
 
 export function page(css: string, body: string): string {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ZuluLog QSL</title><style>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Papa Yankee Logger QSL</title><style>
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     html,body{margin:0;padding:0;background:#fff}
     ${css}</style></head><body>${body}</body></html>`;
@@ -357,7 +357,7 @@ export const PRINT_KEY = 'zululog.print';
  * No programa instalado abre uma janela própria com a prévia e o botão Imprimir — o print() do
  * WebView2 é assíncrono e não funciona num quadro escondido. No navegador usa um quadro na página.
  */
-export async function printHtml(html: string, title = 'ZuluLog — Imprimir'): Promise<void> {
+export async function printHtml(html: string, title = 'Papa Yankee Logger — Imprimir'): Promise<void> {
   if (isTauri()) {
     // IndexedDB: no localStorage só cabem uns 5 milhões de letras (logbook grande, cartões com foto)
     await listPut(PRINT_KEY, html);

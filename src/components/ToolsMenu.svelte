@@ -35,7 +35,7 @@
     ['cw', '·–', t('Treino de CW')],
     null,
     ['help', '?', t('Ajuda (Alt+H)')],
-    ['about', 'ⓘ', t('Sobre o ZuluLog')],
+    ['about', 'ⓘ', t('Sobre o Papa Yankee Logger')],
   ];
 
   let { compact = false }: { compact?: boolean } = $props();
@@ -74,7 +74,7 @@
     {t('Utilitários')} ▾
   </button>
   <button class="trigger help" class:compact onclick={() => tools.run('help')} title={t('Ajuda (Alt+H)')} aria-label={t('Ajuda')}>?</button>
-  <button class="trigger help" class:compact onclick={() => tools.run('about')} title={t('Sobre o ZuluLog: licença e créditos')} aria-label={t('Sobre o ZuluLog')}>ⓘ</button>
+  <button class="trigger help" class:compact onclick={() => tools.run('about')} title={t('Sobre o Papa Yankee Logger: licença e créditos')} aria-label={t('Sobre o Papa Yankee Logger')}>ⓘ</button>
   {#if open}
     <div class="drop" role="menu" use:fit>
       {#each ITEMS as it, i (i)}

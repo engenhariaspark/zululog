@@ -11,7 +11,7 @@
     ['cat', t('Pelo CAT do rádio (comando de transmitir)')],
     ['dtr', t('Linha DTR da porta do CAT')],
     ['rts', t('Linha RTS da porta do CAT')],
-    ['vox', t('VOX do rádio (o ZuluLog não aperta o PTT)')],
+    ['vox', t('VOX do rádio (o Papa Yankee Logger não aperta o PTT)')],
   ];
 
   async function devices() {
@@ -67,7 +67,7 @@
 </div>
 {#if !named}<button class="ghost small" onclick={showNames}>{t('Mostrar os nomes das placas de som')}</button>{/if}
 <p class="note">
-  {t('Escolha como saída a placa ligada ao rádio (ex.: "USB Audio CODEC" do IC-7300, FT-991 ou TS-590) e, no rádio, a entrada de áudio da USB/ACC para transmissão em fonia. Em PTT pelo CAT o rádio precisa estar ligado no ZuluLog.')}
+  {t('Escolha como saída a placa ligada ao rádio (ex.: "USB Audio CODEC" do IC-7300, FT-991 ou TS-590) e, no rádio, a entrada de áudio da USB/ACC para transmissão em fonia. Em PTT pelo CAT o rádio precisa estar ligado no Papa Yankee Logger.')}
 </p>
 
 <h4>{t('Mensagens')}</h4>

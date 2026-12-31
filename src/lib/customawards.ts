@@ -47,7 +47,7 @@ export const CUSTOM_FIELDS: [string, string][] = [
   ['NOTES', t('Nota')],
 ];
 
-/** Valor do campo no QSO (campos próprios do ZuluLog ou do extra do ADIF). */
+/** Valor do campo no QSO (campos próprios do Papa Yankee Logger ou do extra do ADIF). */
 export function fieldValue(q: Qso, field: string): string {
   switch (field.toUpperCase()) {
     case 'CALL':
@@ -255,7 +255,7 @@ export function exportCustom(c: CustomAward): string {
 
 export function importCustom(text: string): CustomAward {
   const v = JSON.parse(text);
-  if (!v || v.zululogDiploma !== 1) throw new Error(t('o arquivo não é um diploma do ZuluLog'));
+  if (!v || v.zululogDiploma !== 1) throw new Error(t('o arquivo não é um diploma do Papa Yankee Logger'));
   const base = newCustomAward();
   return {
     ...base,

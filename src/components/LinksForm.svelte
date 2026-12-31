@@ -29,7 +29,7 @@
 <p class="note">
   {t('No N1MM: Config → Configure Ports… → Broadcast Data: marque')} <b>Contact</b> {t('e coloque')} <span class="mono">127.0.0.1:{k.n1mmPort}</span>.
   {t('No FLDigi: Configure → Logging → N1MM: marque')} <b>{t('Enable UDP')}</b>, {t('endereço')} <span class="mono">127.0.0.1</span> {t('porta')} <span class="mono">{k.n1mmPort}</span>.
-  {t('Cada QSO gravado lá entra no ZuluLog na hora (o QSO repetido não entra de novo).')}
+  {t('Cada QSO gravado lá entra no Papa Yankee Logger na hora (o QSO repetido não entra de novo).')}
 </p>
 <div class="row">
   <label class="ck"><input type="checkbox" bind:checked={k.js8} /> JS8Call</label>
@@ -46,7 +46,7 @@
   <label class="port">{t('Porta')} <input class="mono" type="number" bind:value={k.fldigiPort} /></label>
 </div>
 <p class="note">
-  {t('O FLDigi já deixa a porta 7362 aberta (XML-RPC). O indicativo que você clicar lá aparece no QSO do ZuluLog. A frequência só vem do FLDigi quando o ZuluLog não está ligado no rádio.')}
+  {t('O FLDigi já deixa a porta 7362 aberta (XML-RPC). O indicativo que você clicar lá aparece no QSO do Papa Yankee Logger. A frequência só vem do FLDigi quando o Papa Yankee Logger não está ligado no rádio.')}
   {#if links.cfg.fldigi}<br />{links.fldigi.ok ? t('✔ FLDigi respondendo') + (links.fldigi.modem ? ` (${links.fldigi.modem})` : '') : links.fldigi.error ? '✖ ' + links.fldigi.error : ''}{/if}
 </p>
 
@@ -56,12 +56,12 @@
   <label class="host">{t('Endereço')} <input class="mono" bind:value={k.fwdHost} /></label>
   <label class="port">{t('Porta UDP')} <input class="mono" type="number" bind:value={k.fwdPort} /></label>
 </div>
-<p class="note">{t('Vai no formato do WSJT-X (Logged ADIF), que o GridTracker, o JTAlert e outros entendem. No outro programa, abra uma escuta UDP nessa mesma porta. Não use a porta em que o ZuluLog escuta o WSJT-X (2237), senão o QSO volta para o próprio ZuluLog.')}</p>
+<p class="note">{t('Vai no formato do WSJT-X (Logged ADIF), que o GridTracker, o JTAlert e outros entendem. No outro programa, abra uma escuta UDP nessa mesma porta. Não use a porta em que o Papa Yankee Logger escuta o WSJT-X (2237), senão o QSO volta para o próprio Papa Yankee Logger.')}</p>
 
-<h4>{t('Abrir programas junto com o ZuluLog')}</h4>
+<h4>{t('Abrir programas junto com o Papa Yankee Logger')}</h4>
 {#each k.programs as p, i}
   <div class="prog">
-    <input type="checkbox" bind:checked={p.auto} title={t('Abrir junto com o ZuluLog')} />
+    <input type="checkbox" bind:checked={p.auto} title={t('Abrir junto com o Papa Yankee Logger')} />
     <input class="name" placeholder={t('Nome')} bind:value={p.name} />
     <input class="mono path" placeholder={t('C:\\…\\programa.exe')} bind:value={p.path} />
     <button class="ghost" onclick={() => pick(i)}>{t('Procurar…')}</button>
@@ -73,7 +73,7 @@
   <button class="ghost" onclick={add}>+ {t('Programa')}</button>
   {#if k.programs.length}<button class="ghost" onclick={() => links.launchAll(true)}>{t('Abrir todos agora')}</button>{/if}
 </div>
-<p class="note">{t('Ex.: WSJT-X, JS8Call, FLDigi, PstRotator, TQSL. Se o programa já estiver aberto, não abre de novo. Os marcados abrem sozinhos quando o ZuluLog abre.')}</p>
+<p class="note">{t('Ex.: WSJT-X, JS8Call, FLDigi, PstRotator, TQSL. Se o programa já estiver aberto, não abre de novo. Os marcados abrem sozinhos quando o Papa Yankee Logger abre.')}</p>
 
 <style>
   h4 {

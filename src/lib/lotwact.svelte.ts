@@ -79,7 +79,7 @@ class LotwActivity {
     this.busy = true;
     if (!quiet) this.msg = t('Baixando a lista de usuários do LoTW…');
     try {
-      const r = await httpGo(LOTW_ACTIVITY_URL, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 300_000);
+      const r = await httpGo(LOTW_ACTIVITY_URL, isTauri() ? { headers: { 'User-Agent': 'PapaYankeeLogger' } } : {}, 300_000);
       if (!r.ok) throw new Error(t('o site respondeu {0}', r.status));
       const text = r.text;
       const rows = parseLotwActivity(text);

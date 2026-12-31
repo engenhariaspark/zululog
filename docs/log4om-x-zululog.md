@@ -1,12 +1,12 @@
-# Log4OM 2 × ZuluLog — o que falta trazer
+# Log4OM 2 × Papa Yankee Logger — o que falta trazer
 
 Levantado em 10/12/2026 no Log4OM 2.42.1.0 aberto no PC (janela principal + árvore de Configuração).
 Os menus suspensos (File, Connect, Contest, View, Utilities…) não foram abertos um a um; o conteúdo
 deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser vistos na tela dele.
 
-## Já temos no ZuluLog
+## Já temos no Papa Yankee Logger
 
-| Log4OM | ZuluLog |
+| Log4OM | Papa Yankee Logger |
 |---|---|
 | Log, importar/exportar ADIF, país pela Big CTY | ✅ |
 | CAT (Yaesu, Kenwood, Icom, Hamlib) | ✅ — 0.13.0: VFO A e VFO B separados |
@@ -34,7 +34,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 - **Entrada compacta** (só a linha do QSO, para concurso e expedição).
 
 ### 2. Concurso — NÃO vai ter (decisão do PR8EP, 10/12/2026)
-- Para concurso o operador usa o **N1MM Logger+**. No ZuluLog fica só receber os QSOs do N1MM (ver item 8, UDP) e importar o ADIF dele.
+- Para concurso o operador usa o **N1MM Logger+**. No Papa Yankee Logger fica só receber os QSOs do N1MM (ver item 8, UDP) e importar o ADIF dele.
 
 ### 3. Manipulador de CW — ✅ feito na 0.15.0 (falta o voice keyer)
 - **WinKeyer** (porta COM) e CW pelo CAT (KY; do Yaesu/Kenwood) com **memórias F1–F8** (CQ, 5NN, TU…) e macros (indicativo, série, nome).
@@ -43,7 +43,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 ### 4. Cluster mais forte — ✅ feito na 0.16.0 (Super Cluster com RBN, alertas por regra, Telegram; falta PSK Reporter e e-mail)
 - **Super Cluster**: vários clusters + RBN + PSK Reporter juntos, sem repetição.
 - **Cluster Alert**: regras de alerta (país/banda/modo novo, indicativo vigiado) com som, janela e e-mail/Telegram.
-- Spot enviado pelo próprio ZuluLog (DX de PR8EP) (conferir se já existe).
+- Spot enviado pelo próprio Papa Yankee Logger (DX de PR8EP) (conferir se já existe).
 
 ### 5. Envio automático e agenda — ✅ feito na 0.17.0 (ao gravar e na agenda; Wavelog/Cloudlog e HRDlog novos)
 - **Agendador** (Program Scheduler): mandar ao LoTW/eQSL/ClubLog/QRZ sozinho de tempos em tempos e baixar confirmações.
@@ -72,7 +72,7 @@ deles vem do que o Log4OM 2 oferece. Itens marcados com (conferir) precisam ser 
 ### 10. Extras — ✅ feito na 0.22.0
 - Mensagens de voz gravadas (F1–F8 em fonia, PTT por CAT, DTR/RTS ou VOX).
 - PSK Reporter: quem ouve o meu sinal, em mapa e lista.
-- Mandar spot para o cluster pelo ZuluLog.
+- Mandar spot para o cluster pelo Papa Yankee Logger.
 
 ### 11. Além da lista — ✅ feito na 0.23.0
 - **Decodificador de CW** com vários sinais ao mesmo tempo (cascata do áudio, uma linha por estação, PPM e dB), indicativos achados indo para a lista do cluster e para os alertas. Ouve a faixa do filtro do rádio (~3 kHz), não a banda inteira (isso exigiria um SDR).

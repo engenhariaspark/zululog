@@ -140,7 +140,7 @@
     </div>
     <p class="note">{t('Roda do mouse aproxima, arrastar move. Clique no seu local: o grid de 6 letras vai para o campo. Quanto mais perto, mais exato.')}</p>
   {:else if step === 1}
-    <p class="lead">{t('Qual rádio o ZuluLog vai ler? Escolha o modelo: protocolo CAT e velocidade vêm prontos. Depois confira a porta e clique em')} <b>{t('Testar conexão')}</b>.</p>
+    <p class="lead">{t('Qual rádio o Papa Yankee Logger vai ler? Escolha o modelo: protocolo CAT e velocidade vêm prontos. Depois confira a porta e clique em')} <b>{t('Testar conexão')}</b>.</p>
 
     {#if profiles.length}
       <div class="rigs">
@@ -175,7 +175,7 @@
     <h4>{t('Consulta de indicativos')}</h4>
     <LookupForm {l} />
   {:else}
-    <p class="lead">{t('Se você usa FT8/FT4, o ZuluLog recebe os QSOs do WSJT-X ou do JTDX e grava sozinho.')}</p>
+    <p class="lead">{t('Se você usa FT8/FT4, o Papa Yankee Logger recebe os QSOs do WSJT-X ou do JTDX e grava sozinho.')}</p>
     <label class="ck big"><input type="checkbox" bind:checked={w.enabled} /> {t('Receber dados do WSJT-X / JTDX')}</label>
     <div class="grid">
       <label>{t('Porta UDP')} <input class="mono" type="number" bind:value={w.port} /></label>

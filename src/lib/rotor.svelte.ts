@@ -57,7 +57,7 @@ export const ROTOR_PRESETS: RotorPreset[] = [
   { label: t('SPID Rot2Prog'), kind: 'spid', baud: 600, hint: t('Controlador SPID Rot2Prog: 600 baud 8N1.') },
   { label: 'SPID MD-01 / MD-02', kind: 'spid', baud: 460800, hint: t('No MD-01/02 escolha o protocolo SPID (Rot2Prog). Confira a velocidade no menu (USB costuma ser 460800).') },
   { label: t('Hamlib (rotctld)'), kind: 'rotctld', baud: 0, tcpPort: 4533, hint: t('Qualquer rotor do Hamlib: rode o rotctld e informe endereço e porta (padrão 4533).') },
-  { label: t('PstRotator'), kind: 'pst', baud: 0, tcpPort: 12000, hint: t('No PstRotator: Setup → UDP Control, porta 12000 ligada. O ZuluLog recebe a posição na porta 12001.') },
+  { label: t('PstRotator'), kind: 'pst', baud: 0, tcpPort: 12000, hint: t('No PstRotator: Setup → UDP Control, porta 12000 ligada. O Papa Yankee Logger recebe a posição na porta 12001.') },
 ];
 
 export const ROTOR_KIND_LABEL: Record<RotorKind, string> = {

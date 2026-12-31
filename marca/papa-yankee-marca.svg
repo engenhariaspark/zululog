@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
   <defs>
     <radialGradient id="ceu" cx="0.78" cy="0.35" r="0.9">
       <stop offset="0" stop-color="#14305C"/>
@@ -14,16 +14,16 @@
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
   </defs>
-  <rect width="1200" height="630" fill="url(#ceu)"/>
+  <rect width="1920" height="1080" fill="url(#ceu)"/>
   <!-- globo com grade (propagação) -->
-  <g fill="none" stroke="#22D3EE" stroke-width="0.82" opacity="0.13"><circle cx="985.17" cy="327.6" r="390.6"/><ellipse cx="985.17" cy="327.6" rx="377.3" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="338.3" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="276.2" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="195.3" ry="390.6"/><ellipse cx="985.17" cy="327.6" rx="101.1" ry="390.6"/><line x1="985.17" y1="-63" x2="985.17" y2="718.2"/><line x1="884.1" y1="-49.7" x2="1086.3" y2="-49.7"/><line x1="789.9" y1="-10.7" x2="1180.5" y2="-10.7"/><line x1="709.0" y1="51.4" x2="1261.4" y2="51.4"/><line x1="646.9" y1="132.3" x2="1323.4" y2="132.3"/><line x1="607.9" y1="226.5" x2="1362.5" y2="226.5"/><line x1="594.6" y1="327.6" x2="1375.8" y2="327.6"/><line x1="607.9" y1="428.7" x2="1362.5" y2="428.7"/><line x1="646.9" y1="522.9" x2="1323.4" y2="522.9"/><line x1="709.0" y1="603.8" x2="1261.4" y2="603.8"/><line x1="789.9" y1="665.9" x2="1180.5" y2="665.9"/><line x1="884.1" y1="704.9" x2="1086.3" y2="704.9"/></g>
+  <g fill="none" stroke="#22D3EE" stroke-width="1.40" opacity="0.13"><circle cx="1551.72" cy="561.6" r="669.6"/><ellipse cx="1551.72" cy="561.6" rx="646.8" ry="669.6"/><ellipse cx="1551.72" cy="561.6" rx="579.9" ry="669.6"/><ellipse cx="1551.72" cy="561.6" rx="473.5" ry="669.6"/><ellipse cx="1551.72" cy="561.6" rx="334.8" ry="669.6"/><ellipse cx="1551.72" cy="561.6" rx="173.3" ry="669.6"/><line x1="1551.72" y1="-108" x2="1551.72" y2="1231.2"/><line x1="1378.4" y1="-85.2" x2="1725.0" y2="-85.2"/><line x1="1216.9" y1="-18.3" x2="1886.5" y2="-18.3"/><line x1="1078.2" y1="88.1" x2="2025.2" y2="88.1"/><line x1="971.8" y1="226.8" x2="2131.6" y2="226.8"/><line x1="904.9" y1="388.3" x2="2198.5" y2="388.3"/><line x1="882.1" y1="561.6" x2="2221.3" y2="561.6"/><line x1="904.9" y1="734.9" x2="2198.5" y2="734.9"/><line x1="971.8" y1="896.4" x2="2131.6" y2="896.4"/><line x1="1078.2" y1="1035.1" x2="2025.2" y2="1035.1"/><line x1="1216.9" y1="1141.5" x2="1886.5" y2="1141.5"/><line x1="1378.4" y1="1208.4" x2="1725.0" y2="1208.4"/></g>
   <!-- arcos de propagação -->
-  <g fill="none" stroke="#22D3EE" stroke-linecap="round" opacity="0.22" stroke-width="1.75">
-    <path d="M 624 579.6 Q 840 113.39999999999999 1104 390.6"/>
-    <path d="M 672.0000000000001 598.5 Q 936 189 1224 315" stroke-dasharray="3.5 5.833333333333334"/>
+  <g fill="none" stroke="#22D3EE" stroke-linecap="round" opacity="0.22" stroke-width="3">
+    <path d="M 998.4000000000001 993.6 Q 1344 194.4 1766.4 669.6"/>
+    <path d="M 1075.2 1026 Q 1497.6000000000001 324 1958.4 540" stroke-dasharray="6 10"/>
   </g>
   <!-- torre com antenas -->
-  <g transform="translate(780 75.83333333333337) scale(0.5541666666666667)" opacity="0.28" fill="none" stroke="#7dd3fc" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(1200 130) scale(0.95)" opacity="0.28" fill="none" stroke="#7dd3fc" stroke-linecap="round" stroke-linejoin="round">
 
 <line x1="210.0" y1="980.0" x2="280.0" y2="330.0" stroke-width="5"/>
 <line x1="390.0" y1="980.0" x2="320.0" y2="330.0" stroke-width="5"/>
@@ -89,24 +89,23 @@
 <path d="M 550 50 A 100 100 0 0 1 550 250" stroke-width="2.5" stroke-linecap="round"/>
 </g>
   <!-- ícone -->
-  <g transform="translate(84.00000000000001 169.16666666666666) scale(0.47851562500000006)">
+  <g transform="translate(134.4 290) scale(0.8203125)">
   <defs>
-    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#00692A"/></linearGradient>
-    <linearGradient id="aro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#FFC400"/></linearGradient>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12306B"/><stop offset="1" stop-color="#030B24"/></linearGradient>
+    <linearGradient id="verde" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19D45B"/><stop offset="1" stop-color="#00963A"/></linearGradient>
+    <linearGradient id="amarelo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#FFB800"/></linearGradient>
   </defs>
   <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fundo)"/>
-  <g fill="none" stroke="#7EE2A0" stroke-width="12">
-    <ellipse cx="256" cy="256" rx="88" ry="188"/>
-    <line x1="68" y1="256" x2="444" y2="256"/>
+  <g transform="translate(36 40) scale(.84)">
+  <path fill="url(#verde)" fill-rule="evenodd" d="M102 152 H214 Q276 152 262 214 Q248 278 184 278 H140 L118 376 H50 Z M158 206 L152 228 H182 Q198 228 201 216 Q204 206 190 206 Z"/>
+  <path fill="url(#amarelo)" d="M284 152 H354 L372 226 L424 152 H498 L390 294 L371 376 H303 L322 294 Z" transform="translate(-22 0)"/>
   </g>
-  <circle cx="256" cy="256" r="188" fill="none" stroke="url(#aro)" stroke-width="20"/>
-  <polygon points="160,156 352,156 352,204 222,308 352,308 352,356 160,356 160,308 290,204 160,204" fill="#002776" stroke="#FFDF00" stroke-width="28" stroke-linejoin="round" paint-order="stroke"/>
 </g>
   <!-- nome -->
-  <text x="369.83333333333337" y="315" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="116.66666666666667" font-weight="700" fill="#FFFFFF" letter-spacing="-2.916666666666667">Zulu<tspan fill="#FFDF00">Log</tspan></text>
-  <text x="374.50000000000006" y="373.33333333333337" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="37.333333333333336" font-weight="700" fill="url(#sub)" letter-spacing="5.25">HAM RADIO LOGGER</text>
-  <rect x="374.50000000000006" y="397.83333333333337" width="87.5" height="4.083333333333334" rx="2.041666666666667" fill="url(#faixa)"/>
+  <text x="624.4" y="540" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="150" font-weight="700" fill="#FFFFFF" letter-spacing="-5">Papa Yankee</text>
+  <text x="632.4" y="640" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="64" font-weight="700" fill="url(#sub)" letter-spacing="30">LOGGER</text>
+  <rect x="632.4" y="682" width="150" height="7" rx="3.5" fill="url(#faixa)"/>
   <!-- linha de benefícios -->
-  <text x="84.00000000000001" y="542.5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="23.333333333333336" fill="#9FB3D1" letter-spacing="0.5833333333333334">Grátis  ·  Código aberto (GPL)  ·  CAT  ·  FT8  ·  LoTW  ·  QRZ  ·  DX Cluster</text>
-  <text x="84.00000000000001" y="577.5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="18.666666666666668" fill="#6F86A8" letter-spacing="0.5833333333333334">by Edimilson Pereira de Lucena <tspan fill="#22D3EE" font-weight="700">PR8EP</tspan></text>
+  <text x="134.4" y="930" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="40" fill="#9FB3D1" letter-spacing="1">Ham radio log  ·  Made in Brazil  ·  Grátis  ·  Código aberto (GPL)</text>
+  <text x="134.4" y="990" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="32" fill="#6F86A8" letter-spacing="1">by Edimilson Pereira de Lucena <tspan fill="#22D3EE" font-weight="700">PR8EP</tspan></text>
 </svg>

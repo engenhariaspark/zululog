@@ -1,4 +1,4 @@
-//! Painel do rádio: os ajustes que o ZuluLog lê e muda pelo CAT, além da frequência e do modo.
+//! Painel do rádio: os ajustes que o Papa Yankee Logger lê e muda pelo CAT, além da frequência e do modo.
 //!
 //! Só o FT-710 por enquanto (manual CAT da Yaesu, ID 0800): nos outros o mesmo comando pode ter outros valores.
 //! A tela pede um ajuste pelo nome e um número dentro da faixa; ela nunca manda texto de CAT. Assim não existe pedido

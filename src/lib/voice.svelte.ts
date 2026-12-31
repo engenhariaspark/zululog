@@ -123,7 +123,7 @@ class Voice {
     localStorage.setItem(KEY, JSON.stringify(this.cfg));
   }
 
-  /** O rádio pode ter ficado transmitindo, ou o ZuluLog cortou a transmissão de outro programa. */
+  /** O rádio pode ter ficado transmitindo, ou o Papa Yankee Logger cortou a transmissão de outro programa. */
   onWarn: ((text: string) => void) | undefined;
 
   async init() {

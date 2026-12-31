@@ -1,7 +1,7 @@
 /**
  * Atualização do programa.
  * - Procura pelo atualizador do Tauri (latest.json da última release, assinado com a chave
- *   do ZuluLog): achou versão nova → baixa, confere a assinatura, faz backup do log e instala.
+ *   do Papa Yankee Logger): achou versão nova → baixa, confere a assinatura, faz backup do log e instala.
  * - Se o atualizador não responder (release antiga sem latest.json, GitHub fora…), cai no
  *   aviso antigo pela API do GitHub, com botão que abre a página da versão.
  */
@@ -127,7 +127,7 @@ class Updater {
 
   private async checkGithub(old: () => boolean) {
     const r = await httpGo(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `ZuluLog/${VERSION}` },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `PapaYankeeLogger/${VERSION}` },
     }, 30_000);
     if (!r.ok) throw new Error(t('o GitHub respondeu {0}', r.status));
     const j = JSON.parse(r.text) as { tag_name: string; html_url: string; body?: string };

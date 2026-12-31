@@ -60,7 +60,7 @@
 
   <div class="row">
     <span class="hint grow">{t('{0} QSOs · {1} páginas · a prévia mostra a primeira', list.length.toLocaleString(LOCALE), pages)}</span>
-    <button class="primary" disabled={!list.length} onclick={() => app.print(logbookHtml(list, st, o), t('ZuluLog — Logbook'))}>{t('Imprimir / PDF')}</button>
+    <button class="primary" disabled={!list.length} onclick={() => app.print(logbookHtml(list, st, o), t('Papa Yankee Logger — Logbook'))}>{t('Imprimir / PDF')}</button>
   </div>
 </div>
 

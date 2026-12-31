@@ -1,5 +1,5 @@
 /**
- * Quando o ZuluLog segue a frequência do WSJT-X/JTDX no lugar do CAT.
+ * Quando o Papa Yankee Logger segue a frequência do WSJT-X/JTDX no lugar do CAT.
  * 'auto': o CAT não respondeu e o WSJT-X está aberto. 'manual': o operador soltou a porta para ele.
  */
 export type Standby = 'none' | 'auto' | 'manual';

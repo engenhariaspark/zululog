@@ -18,7 +18,7 @@ const FIELDS = ['CALL', 'QSO_DATE', 'TIME_ON', 'BAND', 'MODE', 'SUBMODE', 'FREQ'
 
 export function lotwAdif(qsos: Qso[]): string {
   const f = (k: string, v: string) => `<${k}:${[...v].length}>${v}`;
-  const lines = ['ZuluLog', f('PROGRAMID', 'ZuluLog'), '<EOH>'];
+  const lines = ['Papa Yankee Logger', f('PROGRAMID', 'Papa Yankee Logger'), '<EOH>'];
   for (const q of qsos) {
     const r = qsoToRecord(q);
     lines.push(FIELDS.filter((k) => r[k]).map((k) => f(k, r[k])).join(' ') + ' <EOR>');

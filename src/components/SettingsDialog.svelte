@@ -326,7 +326,7 @@
         <div class="reg">
           <label class="ck"
             ><input type="checkbox" checked={registro.cfg.choice === 'yes'} onchange={(e) => registro.set(e.currentTarget.checked, regEmail)} />
-            {t('Avisar o autor (PR8EP) que uso o ZuluLog: indicativo, grid de 4 letras, versão e idioma, uma vez por versão')}</label
+            {t('Avisar o autor (PR8EP) que uso o Papa Yankee Logger: indicativo, grid de 4 letras, versão e idioma, uma vez por versão')}</label
           >
           {#if registro.cfg.choice === 'yes'}
             <label
@@ -430,9 +430,9 @@
     <label class="ck"><input type="checkbox" checked={app.ctyAuto} onchange={(e) => app.setCtyAuto(e.currentTarget.checked)} /> {t('Atualizar sozinho uma vez por mês')}</label>
 
     <h3>{t('Versão')}</h3>
-    <p class="author">By <b>{t('Edimilson Pereira de Lucena')}</b> <span class="mono">{t('PR8EP')}</span> · <button class="ghost" onclick={() => { close(); tools.run('about'); }}>{t('Sobre o ZuluLog, licença e créditos…')}</button></p>
+    <p class="author">By <b>{t('Edimilson Pereira de Lucena')}</b> <span class="mono">{t('PR8EP')}</span> · <button class="ghost" onclick={() => { close(); tools.run('about'); }}>{t('Sobre o Papa Yankee Logger, licença e créditos…')}</button></p>
     <p class="note">
-      {t('ZuluLog {0} · software livre (GPL-3.0) · log guardado {1}.', VERSION, app.storeKind === 'sqlite'
+      {t('Papa Yankee Logger {0} · software livre (GPL-3.0) · log guardado {1}.', VERSION, app.storeKind === 'sqlite'
         ? t('no arquivo zululog.db, na pasta de dados do programa')
         : t('no navegador (modo de teste)'))}<br />{t('Base de países: Jim Reisert, AD1C — country-files.com.')}
     </p>

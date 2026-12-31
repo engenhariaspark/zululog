@@ -19,7 +19,7 @@ export const HELP_EN: Record<string, HelpText> = {
 <ol><li>Import your old log with <b>Import log</b> (the down arrow at the top). Duplicate QSOs are skipped.</li>
 <li>Set up the radio in <b>Settings → Radio</b> so that frequency and mode fill in by themselves.</li>
 <li>Type a callsign and press ${k('Enter')} to log the QSO.</li></ol>
-<p>The log is kept in the <code>zululog.db</code> file and is copied every day to <code>Documents\\ZuluLog\\backup</code>.</p>`,
+<p>The log is kept in the <code>zululog.db</code> file and is copied every day to <code>Documents\\Papa Yankee Logger\\backup</code>.</p>`,
   },
   telas: {
     title: 'Classic screen and modern screen',
@@ -43,7 +43,7 @@ export const HELP_EN: Record<string, HelpText> = {
   },
   qso: {
     title: 'Entering and logging a QSO',
-    body: `<p>Type the callsign: ZuluLog shows the country, the zones, the bearing and whether it is a <b>new country</b>, <b>new band</b> or <b>new mode</b>. With QRZ.com/HamQTH enabled, name, QTH and grid fill in by themselves.</p>
+    body: `<p>Type the callsign: Papa Yankee Logger shows the country, the zones, the bearing and whether it is a <b>new country</b>, <b>new band</b> or <b>new mode</b>. With QRZ.com/HamQTH enabled, name, QTH and grid fill in by themselves.</p>
 <p>Date and time left blank = <b>now (UTC)</b>. To enter an old QSO, fill in the date (YYYY-MM-DD) and time (HHMM).</p>
 <p>With the radio connected through CAT, band, frequency and mode follow the radio. Without a radio, choose them by hand.</p>
 <p>To correct a QSO, double-click it in the list. With <b>Columns</b>, at the top of the list, you choose what the log shows and in which order. While you type the callsign, <b>similar</b> ones from your log (✓) or from the cluster appear: click to use one.</p>
@@ -53,28 +53,28 @@ export const HELP_EN: Record<string, HelpText> = {
   adif: {
     title: 'Importing and exporting ADIF',
     body: `<p><b>Import log</b> merges the file into your log without duplicates (same callsign, date/time to the minute, band and mode). Confirmations in the file (LoTW, eQSL, card) are kept.</p>
-<p>It accepts <b>ADIF</b>, <b>CSV</b> (an Excel spreadsheet: the first row names the columns, such as Call, Date, Time, Frequency or Band, Mode, RST, Name, in Portuguese or English, separated by commas or semicolons; dates like 10/12/2026 or 2026-12-10; times in UTC, or with the offset attached, like 19:00-03:00, which ZuluLog converts to UTC) and <b>Cabrillo</b> (contest log: the exchange goes to STX/SRX and the contest name to CONTEST_ID). Columns that ZuluLog does not recognize are reported at the end.</p>
+<p>It accepts <b>ADIF</b>, <b>CSV</b> (an Excel spreadsheet: the first row names the columns, such as Call, Date, Time, Frequency or Band, Mode, RST, Name, in Portuguese or English, separated by commas or semicolons; dates like 10/12/2026 or 2026-12-10; times in UTC, or with the offset attached, like 19:00-03:00, which Papa Yankee Logger converts to UTC) and <b>Cabrillo</b> (contest log: the exchange goes to STX/SRX and the contest name to CONTEST_ID). Columns that Papa Yankee Logger does not recognize are reported at the end.</p>
 <p><b>Export ADIF</b> writes the whole log. To export only part of it, open <b>Utilities → QSO Manager</b>, filter, and click <b>Export ADIF</b>.</p>`,
   },
   backup: {
     title: 'Backup, trash and history',
-    body: `<p>Every day, when it opens, ZuluLog copies the database to <code>Documents\\ZuluLog\\backup</code> (it keeps the 10 newest). <b>Settings → Database</b> has a button to make a copy right now.</p>
-<p><b>Cloud backup</b>: if the PC has OneDrive, Google Drive for desktop or Dropbox, the tab shows the <b>☁ Use OneDrive</b> button (or Google Drive/Dropbox). One click creates the <code>ZuluLog\\backup</code> folder there and makes a backup; from then on every backup also goes to the cloud, uploaded by the cloud program itself.</p>
+    body: `<p>Every day, when it opens, Papa Yankee Logger copies the database to <code>Documents\\Papa Yankee Logger\\backup</code> (it keeps the 10 newest). <b>Settings → Database</b> has a button to make a copy right now.</p>
+<p><b>Cloud backup</b>: if the PC has OneDrive, Google Drive for desktop or Dropbox, the tab shows the <b>☁ Use OneDrive</b> button (or Google Drive/Dropbox). One click creates the <code>Papa Yankee Logger\\backup</code> folder there and makes a backup; from then on every backup also goes to the cloud, uploaded by the cloud program itself.</p>
 <p><b>Extra copy</b>: you can also pick a Google Drive, OneDrive or USB stick folder yourself, and every backup goes there too. If the PC's disk fails, the log is still safe. If the folder is not available (USB stick unplugged), the normal backup is still made and a warning appears.</p>
 <p><b>Trash</b>: a deleted QSO does not vanish. It goes to the trash, on the same tab, and stays there for 365 days, with a <b>Restore</b> button. A backup is also made before deleting QSOs in bulk (QSO Manager); if it fails, nothing is deleted.</p>
 <p><b>History</b>: each change to a QSO keeps the way it was before. In the <b>Edit QSO</b> window, the <b>History</b> button shows what changed and <b>Go back to this</b> puts the old version in the form (it is written when you click Save). Automatic confirmations from LoTW/eQSL/ClubLog/QRZ are not part of the history.</p>
 <p>To go back to a whole backup, use <b>Restore this one</b> in the backup list (or <b>Restore a backup…</b> to pick the file). The current log is not deleted: it is kept in the same folder under another name. Do not copy the file over it by hand.</p>`,
   },
   atualizar: {
-    title: 'Updating ZuluLog',
-    body: `<p>Once a day ZuluLog looks for a new version. When there is one, the footer shows <b>Version X available</b> with the <b>Update now</b> button (also in <b>Settings → Country data &amp; version</b> or in the <b>ⓘ About</b> window).</p>
-<p>When you click it, ZuluLog backs up the log, downloads the new version, checks ZuluLog's digital signature (a tampered file is refused) and installs it. The program closes and opens again, already updated. The log is not touched.</p>
+    title: 'Updating Papa Yankee Logger',
+    body: `<p>Once a day Papa Yankee Logger looks for a new version. When there is one, the footer shows <b>Version X available</b> with the <b>Update now</b> button (also in <b>Settings → Country data &amp; version</b> or in the <b>ⓘ About</b> window).</p>
+<p>When you click it, Papa Yankee Logger backs up the log, downloads the new version, checks Papa Yankee Logger's digital signature (a tampered file is refused) and installs it. The program closes and opens again, already updated. The log is not touched.</p>
 <p><b>Not now</b> hides the notice for that version; <b>Check for updates</b> shows it again.</p>`,
   },
   perfis: {
     title: 'Station profiles and another log file',
     body: `<p><b>Profiles</b>: in <b>Settings → Station</b>, <b>+ New profile</b> copies the current station; give it a name (Home, Portable, POTA, another callsign) and change whatever is different: callsign, grid, location, equipment, POTA/SOTA/IOTA. With more than one profile, a selector appears in the top bar to switch with one click. Each profile remembers the TQSL <b>Station Location</b> used for LoTW; in a new profile, choose its location in the QSL Manager before uploading. New QSOs carry the active profile's data; the ones already logged do not change. Fill in <b>Station owner</b> only when the station belongs to someone else or to a club; <b>Special activity</b> is for anything without a field of its own, unlike IOTA, SOTA, POTA and WWFF. The IARU region comes from the country.</p>
-<p><b>Another log file</b>: in <b>Settings → Database</b>, <b>New log…</b> creates a separate file (expedition, contest, another callsign) and <b>Open another log…</b> opens an existing one. ZuluLog reloads with it; the name appears in the footer, and its backup goes to a subfolder of its own (the log name plus a code made from the path, so that two logs with the same name do not get mixed up). <b>Back to the main log</b> returns to <code>zululog.db</code>. A database from another program (such as Log4OM's) is not opened: export an ADIF there and import it here.</p>`,
+<p><b>Another log file</b>: in <b>Settings → Database</b>, <b>New log…</b> creates a separate file (expedition, contest, another callsign) and <b>Open another log…</b> opens an existing one. Papa Yankee Logger reloads with it; the name appears in the footer, and its backup goes to a subfolder of its own (the log name plus a code made from the path, so that two logs with the same name do not get mixed up). <b>Back to the main log</b> returns to <code>zululog.db</code>. A database from another program (such as Log4OM's) is not opened: export an ADIF there and import it here.</p>`,
   },
   radio: {
     title: 'Connecting the radio (CAT)',
@@ -85,12 +85,12 @@ export const HELP_EN: Record<string, HelpText> = {
 <li><b>Flex</b>: create a port in SmartSDR CAT and choose its paired port here.</li>
 <li>Radio not on the list: use <b>Hamlib (rigctld)</b>.</li></ul>
 <p>With <b>split</b> on at the radio, a second display (TX, in red) shows the transmit frequency.</p>
-<p>A COM port can only be used by one program at a time. With WSJT-X open and CAT not answering, ZuluLog <b>follows the WSJT-X frequency by itself</b> and stops trying to open the port; when WSJT-X closes, it goes back to CAT in about 10 seconds. For that, turn on UDP in WSJT-X (WSJT-X tab).</p>
-<p>If ZuluLog already had the radio when you opened WSJT-X, click <b>Release CAT for WSJT-X</b> in the footer and then Retry in WSJT-X. While the frequency comes from WSJT-X, clicking a spot does not tune the radio.</p>
-<p><b>Sharing the radio</b> avoids that swap: check <b>Share the radio with WSJT-X and other programs</b> and save. ZuluLog keeps the COM port and WSJT-X uses the radio through it, both at the same time. In WSJT-X or JTDX, under <b>Settings → Radio</b>:</p>
+<p>A COM port can only be used by one program at a time. With WSJT-X open and CAT not answering, Papa Yankee Logger <b>follows the WSJT-X frequency by itself</b> and stops trying to open the port; when WSJT-X closes, it goes back to CAT in about 10 seconds. For that, turn on UDP in WSJT-X (WSJT-X tab).</p>
+<p>If Papa Yankee Logger already had the radio when you opened WSJT-X, click <b>Release CAT for WSJT-X</b> in the footer and then Retry in WSJT-X. While the frequency comes from WSJT-X, clicking a spot does not tune the radio.</p>
+<p><b>Sharing the radio</b> avoids that swap: check <b>Share the radio with WSJT-X and other programs</b> and save. Papa Yankee Logger keeps the COM port and WSJT-X uses the radio through it, both at the same time. In WSJT-X or JTDX, under <b>Settings → Radio</b>:</p>
 <ul><li><b>Rig</b>: Hamlib NET rigctl · <b>Network Server</b>: <code>127.0.0.1:4532</code></li>
 <li><b>PTT Method</b>: CAT · <b>Mode</b>: Data/Pkt · <b>Split Operation</b>: Fake It</li></ul>
-<p>Click <b>Test CAT</b>: it must turn green. Open ZuluLog before WSJT-X; if you close ZuluLog, WSJT-X loses the radio. The footer shows <b>Shared radio</b> and how many programs are connected. The WSJT-X "Rig" split does not work this way, and with the radio in split it reports an error: turn split off on the radio. Only programs on this computer can connect.</p>
+<p>Click <b>Test CAT</b>: it must turn green. Open Papa Yankee Logger before WSJT-X; if you close Papa Yankee Logger, WSJT-X loses the radio. The footer shows <b>Shared radio</b> and how many programs are connected. The WSJT-X "Rig" split does not work this way, and with the radio in split it reports an error: turn split off on the radio. Only programs on this computer can connect.</p>
 <p><b>Radio panel (FT-710)</b>: with the radio connected, a bar shows power, filter width, NB, DNR, DNF (removes whistles), attenuator, IPO/AMP, AGC and the tuner (ATU). Change it on the radio and the screen follows, and the other way round. With <b>＋</b> you create your own buttons: set the radio the way you want, give it a name and choose what the button stores.</p>
 <p>No button on the panel makes the radio transmit: ATU only turns on and off, and tuning is still done at the radio. While transmitting, the panel changes nothing. If you use an amplifier you can limit the <b>Maximum power from the panel (W)</b> in <b>Settings → Radio</b>, where you also show or hide the bar.</p>
 <p><b>Meters</b> (the button on the same bar shows and hides them): <b>S</b> on receive; <b>PO</b> (power, the peak of the last second), <b>SWR</b> and <b>ALC</b> on transmit, whoever transmits: microphone, key or WSJT-X. On receive those three are dimmed, with the last reading. The <b>SWR alarm</b> sounds and warns on screen when the SWR reaches the chosen value for half a second; it only warns, it does not stop the transmission, and it only works with the meters showing. The numbers are approximate, like the radio's own meter.</p>
@@ -98,32 +98,32 @@ export const HELP_EN: Record<string, HelpText> = {
   },
   wsjtx: {
     title: 'WSJT-X / JTDX and FT8 Alerts',
-    body: `<p>In WSJT-X: <b>Settings → Reporting → UDP Server</b> = <code>127.0.0.1</code>, port <code>2237</code>, and check <b>Accept UDP requests</b>. In ZuluLog, turn it on in <b>Settings → WSJT-X</b>.</p>
-<p>With <b>Automatically save each QSO</b> checked, every QSO that WSJT-X logs goes into ZuluLog (with name and QTH from QRZ, if enabled).</p>
+    body: `<p>In WSJT-X: <b>Settings → Reporting → UDP Server</b> = <code>127.0.0.1</code>, port <code>2237</code>, and check <b>Accept UDP requests</b>. In Papa Yankee Logger, turn it on in <b>Settings → WSJT-X</b>.</p>
+<p>With <b>Automatically save each QSO</b> checked, every QSO that WSJT-X logs goes into Papa Yankee Logger (with name and QTH from QRZ, if enabled).</p>
 <p>The <b>FT8 Alerts</b> tab (${k('F12')}) shows the decoded stations in color: new country, new band, new grid, already worked. Clicking a row answers that station in WSJT-X. In the options (the gear) you can <b>hide</b> your own country or whole continents: they leave the list, make no sound and are not painted in WSJT-X. A new country and anyone calling you always show.</p>
 <p>Also using JTAlert or GridTracker? Set <code>224.0.0.1</code> (multicast) on both sides.</p>
-<p>For safety, ZuluLog only accepts data from this PC. If WSJT-X runs on another computer on the network, check <b>Also accept from another computer on the network</b> in <b>Settings → WSJT-X</b> (for N1MM, FLDigi and JS8Call the option is under <b>Programs</b>).</p>`,
+<p>For safety, Papa Yankee Logger only accepts data from this PC. If WSJT-X runs on another computer on the network, check <b>Also accept from another computer on the network</b> in <b>Settings → WSJT-X</b> (for N1MM, FLDigi and JS8Call the option is under <b>Programs</b>).</p>`,
   },
   rotor: {
     title: 'Antenna rotator',
     body: `<p>In <b>Settings → Rotator</b>: GS-232 (Yaesu), SPID Rot2Prog/MD, rotctld (Hamlib) or PstRotator. The azimuth appears at the top; click it to open the compass.</p>
 <p>${k('Ctrl')}+${k('R')} turns to the short path of the typed callsign; ${k('Ctrl')}+${k('Shift')}+${k('R')} to the long path. On the azimuthal map, click a point to turn the antenna.</p>
-<p><b>Satellite</b>: check <i>The rotor also has elevation</i> for an az/el rotator (the elevation appears on the compass). With <i>Let Gpredict point the antenna</i> checked, ZuluLog opens a rotctld server (port 4535): in Gpredict, add a rotator at localhost and that port, type AZ/EL. ZuluLog passes it on to the real rotator; Gpredict still handles the radio's Doppler.</p>
+<p><b>Satellite</b>: check <i>The rotor also has elevation</i> for an az/el rotator (the elevation appears on the compass). With <i>Let Gpredict point the antenna</i> checked, Papa Yankee Logger opens a rotctld server (port 4535): in Gpredict, add a rotator at localhost and that port, type AZ/EL. Papa Yankee Logger passes it on to the real rotator; Gpredict still handles the radio's Doppler.</p>
 <p><b>Ready-made directions</b>: the compass has buttons such as Europe and Japan, worked out from your grid. In <b>Settings → Rotor</b> you can change the list, set a <b>park position</b> and enter the <b>indicator correction</b>, in degrees, when it does not match the true heading.</p>`,
   },
   programas: {
     title: 'N1MM, FLDigi, JS8Call and other programs',
     body: `<p>In <b>Settings → Programs</b>:</p>
-<p><b>Receive QSOs</b>: check <i>N1MM Logger+ and FLDigi</i> (UDP port 12060) and/or <i>JS8Call</i> (port 2242). In N1MM, under Config → Configure Ports → Broadcast Data, check Contact for 127.0.0.1:12060. In FLDigi, under Configure → Logging → N1MM, turn on UDP on the same port. In JS8Call, under Settings → Reporting, turn on the UDP Server API on 2242. Each QSO logged in those programs goes into ZuluLog right away, with name/QTH from QRZ; a duplicate QSO is not added again.</p>
-<p><b>Follow FLDigi</b>: the callsign you click in FLDigi appears in ZuluLog's QSO. With no radio connected to ZuluLog, frequency and mode also come from FLDigi.</p>
-<p><b>Forward QSOs</b>: each QSO logged in ZuluLog goes to another program (GridTracker, JTAlert…) in the WSJT-X format, through the chosen port (2238 by default).</p>
-<p><b>Open programs together</b>: add WSJT-X, JS8Call, FLDigi, PstRotator… The checked ones open when ZuluLog opens; anything already open is not opened again.</p>`,
+<p><b>Receive QSOs</b>: check <i>N1MM Logger+ and FLDigi</i> (UDP port 12060) and/or <i>JS8Call</i> (port 2242). In N1MM, under Config → Configure Ports → Broadcast Data, check Contact for 127.0.0.1:12060. In FLDigi, under Configure → Logging → N1MM, turn on UDP on the same port. In JS8Call, under Settings → Reporting, turn on the UDP Server API on 2242. Each QSO logged in those programs goes into Papa Yankee Logger right away, with name/QTH from QRZ; a duplicate QSO is not added again.</p>
+<p><b>Follow FLDigi</b>: the callsign you click in FLDigi appears in Papa Yankee Logger's QSO. With no radio connected to Papa Yankee Logger, frequency and mode also come from FLDigi.</p>
+<p><b>Forward QSOs</b>: each QSO logged in Papa Yankee Logger goes to another program (GridTracker, JTAlert…) in the WSJT-X format, through the chosen port (2238 by default).</p>
+<p><b>Open programs together</b>: add WSJT-X, JS8Call, FLDigi, PstRotator… The checked ones open when Papa Yankee Logger opens; anything already open is not opened again.</p>`,
   },
   clubes: {
     title: 'Clubs, weather at your QTH and password',
     body: `<p><b>Clubs</b> (Settings → Clubs): add SKCC, CWops, FOC, FISTS, 10-10, LABRE or a club of your own and load the member list (a text/CSV file, or paste the callsigns). When you type a member's callsign, the club badge appears with the number. SKCC, FISTS and 10-10 have an ADIF field: the number goes along with the QSO (also for QSOs from WSJT-X, N1MM etc.).</p>
 <p><b>Weather at your QTH</b>: on the <b>Weather (F11)</b> tab, below the DX weather, and in <b>My station (F4)</b>. It comes from open-meteo.com, using the station grid.</p>
-<p><b>Password to open</b> (Settings → Database): ZuluLog asks for the password before opening the log, connecting the radio or uploading QSOs. When you create the password, write down the <b>recovery code</b> (XXXX-XXXX-XXXX): it opens ZuluLog if you forget the password. The password does not encrypt the log file. The passwords of the services (LoTW, eQSL, QRZ, Club Log…) are kept encrypted in the Windows Credential Manager, only in your account on this PC.</p>`,
+<p><b>Password to open</b> (Settings → Database): Papa Yankee Logger asks for the password before opening the log, connecting the radio or uploading QSOs. When you create the password, write down the <b>recovery code</b> (XXXX-XXXX-XXXX): it opens Papa Yankee Logger if you forget the password. The password does not encrypt the log file. The passwords of the services (LoTW, eQSL, QRZ, Club Log…) are kept encrypted in the Windows Credential Manager, only in your account on this PC.</p>`,
   },
   voz: {
     title: 'Voice messages, spots and PSK Reporter',
@@ -136,7 +136,7 @@ export const HELP_EN: Record<string, HelpText> = {
     title: 'Propagation forecast and satellite in the QSO',
     body: `<p>On the <b>Propagation (F9)</b> tab, with a callsign typed in, the table shows UTC hour × band: strong green = likely, green = possible, yellow = difficult. Below it is the estimated MUF and, on the right, the best hours for each band. The outlined column is the current hour; the QSO's band is highlighted.</p>
 <p><b>Forecast to a country</b>: with no callsign, type the country in the box <b>or pick a country…</b> (to the right of the title) and the table shows the forecast to it. The ✕ goes back to the typed callsign.</p>
-<p>It is a simplified estimate made by ZuluLog itself from the day's solar flux and K index, the distance, and the Sun at each end of the path; it is not VOACAP. It helps you see which band to use and at what time.</p>
+<p>It is a simplified estimate made by Papa Yankee Logger itself from the day's solar flux and K index, the distance, and the Sun at each end of the path; it is not VOACAP. It helps you see which band to use and at what time.</p>
 <p><b>Satellite in the QSO</b>: under <b>Propagation</b> choose the mode (SAT, EME, Es, Tropo…) and under <b>Satellite</b> the name (SO-50, RS-44, QO-100…) and the satellite mode (V/U, U/V…). That goes into the ADIF (PROP_MODE, SAT_NAME, SAT_MODE) and to LoTW, which counts it for the satellite award. Lock it with the padlock for the whole session.</p>`,
   },
   manipulador: {
@@ -155,7 +155,7 @@ export const HELP_EN: Record<string, HelpText> = {
 <p><b>Filters:</b> the <b>Filters</b> button hides CW, phone or digital, removes FT8/FT4, hides stations already in your log on that band and in that type of mode, searches for part of a callsign (or with * and ?) and shows only spots from one <b>direction</b>, 30° to each side. With the rotator connected, choose <i>Where the antenna points</i>. The direction is that of the spot's country and needs the station grid. The filters apply to the list and to the band map; alerts still see everything.</p>
 <p><b>Band maps:</b> the <b>Band maps</b> tab shows up to 6 bands side by side, so you can see at a glance which one is open. Click the bands at the top to add or remove them; <i>Only what I need</i> keeps just what is missing from your log, and <i>No FT8/FT4</i> (on by default) removes digital, which all sits on the same frequency. Clicking a spot takes the radio to that band. The cluster panel's Filters do not apply here.</p>
 <p><b>Super Cluster:</b> on the same screen, check other sources (for example the <b>RBN</b>) to connect as well. The same spot from two sources becomes one, and the source appears on a tag. Since the RBN sends many spots, leave the option to <i>keep only spots that matter</i> checked.</p>
-<p><b>Alerts:</b> the rules are in <b>Settings → Alerts</b> (new country, new band/mode, watched callsigns with * and ?, words in the spot comment, bands and modes). To be told about all IOTA or POTA activity, create a rule with the words <code>IOTA, POTA</code> and, under Worth, <b>Any</b>: whole words count, commas separate and * completes (<code>SA-*</code>). To hear only about what you <b>need</b>, use the <b>New reference</b> rule (it comes switched off): it reads the IOTA, POTA, SOTA or WWFF reference in the comment and alerts if it is not in your log. In the cluster, a new reference has a green background, and one worked but not confirmed has only the outline. Clicking the spot puts the reference in the QSO's <b>Ref.</b> field, next to the grid, and that is how ZuluLog knows it was worked. When a spot matches, it beeps, ZuluLog flashes on the taskbar and the spot goes into the 🔔 list in the cluster panel. Each rule can also send to Telegram (bot token and chat id; there is a test button). During <b>quiet hours</b> alerts do not sound, do not flash and do not go to Telegram: they only go into the list.</p>`,
+<p><b>Alerts:</b> the rules are in <b>Settings → Alerts</b> (new country, new band/mode, watched callsigns with * and ?, words in the spot comment, bands and modes). To be told about all IOTA or POTA activity, create a rule with the words <code>IOTA, POTA</code> and, under Worth, <b>Any</b>: whole words count, commas separate and * completes (<code>SA-*</code>). To hear only about what you <b>need</b>, use the <b>New reference</b> rule (it comes switched off): it reads the IOTA, POTA, SOTA or WWFF reference in the comment and alerts if it is not in your log. In the cluster, a new reference has a green background, and one worked but not confirmed has only the outline. Clicking the spot puts the reference in the QSO's <b>Ref.</b> field, next to the grid, and that is how Papa Yankee Logger knows it was worked. When a spot matches, it beeps, Papa Yankee Logger flashes on the taskbar and the spot goes into the 🔔 list in the cluster panel. Each rule can also send to Telegram (bot token and chat id; there is a test button). During <b>quiet hours</b> alerts do not sound, do not flash and do not go to Telegram: they only go into the list.</p>`,
   },
   notas: {
     title: 'Notepad',
@@ -165,10 +165,10 @@ export const HELP_EN: Record<string, HelpText> = {
   agenda: {
     title: 'DXpedition calendar',
     body: `<p><b>Utilities → DXpedition calendar</b> shows who is on a DXpedition now and who is coming, with dates, callsign, QSL route and what each one <b>is worth to your log</b>: a new country or a country still to be confirmed.</p>
-<p>Click the <b>bell</b> and ZuluLog warns you, with sound, when it shows up on the cluster. If Telegram is set up in the alerts, the warning goes there too. Once you have worked the station on a band and type of mode, it stops warning there. The cluster must be connected. <b>Warn me about all I need</b> turns on the bell of all those worth a new country or a confirmation, at once. The ones added to the list later are not turned on by themselves.</p>
+<p>Click the <b>bell</b> and Papa Yankee Logger warns you, with sound, when it shows up on the cluster. If Telegram is set up in the alerts, the warning goes there too. Once you have worked the station on a band and type of mode, it stops warning there. The cluster must be connected. <b>Warn me about all I need</b> turns on the bell of all those worth a new country or a confirmation, at once. The ones added to the list later are not turned on by themselves.</p>
 <p><b>+ Add by hand</b> puts a DXpedition that is not in the list on the calendar, with the bell already on.</p>
 <p>If it is already on the cluster, the frequency shows next to the callsign: click to tune. When the list only gives the prefix (VK9, for example), the bell stays off until the callsign is announced.</p>
-<p>The list is <b>Announced DX Operations</b>, by Bill Feidt, NG3K (ng3k.com). ZuluLog downloads it when you open the window, at most every 12 hours.</p>`,
+<p>The list is <b>Announced DX Operations</b>, by Bill Feidt, NG3K (ng3k.com). Papa Yankee Logger downloads it when you open the window, at most every 12 hours.</p>`,
   },
   farois: {
     title: 'NCDXF beacons',
@@ -191,13 +191,13 @@ export const HELP_EN: Record<string, HelpText> = {
     body: `<p>In <b>QSL Manager → LoTW · eQSL · ClubLog · QRZ</b>:</p>
 <ul><li><b>LoTW</b>: uploading uses the installed <b>TQSL</b>, with your certificate and Station Location. The password it asks for is the one for the LoTW <i>website</i>, to download confirmations. Only QSOs that TQSL accepted are marked as sent; refused ones appear under Activity, with the reason. <b>Resend unconfirmed</b> sends again the ones marked as sent that were not confirmed: TQSL sorts out those LoTW already has. The first download can take a few minutes (the site builds the file on the spot); you can cancel it.</li>
 <li><b>eQSL</b>: your eQSL.cc username and password.</li>
-<li><b>ClubLog</b>: your personal <b>token</b> (it starts with <code>cl_</code>), created on the Club Log site under Settings → API → Create token. It is shown only once: copy it right away. Up to 500 QSOs go in batches of 100; more than that goes in an ADIF file that Club Log processes in its queue. If Club Log refuses the token or the callsign, ZuluLog stops uploading until you change it; at the request limit, it waits as long as Club Log asks.</li>
+<li><b>ClubLog</b>: your personal <b>token</b> (it starts with <code>cl_</code>), created on the Club Log site under Settings → API → Create token. It is shown only once: copy it right away. Up to 500 QSOs go in batches of 100; more than that goes in an ADIF file that Club Log processes in its queue. If Club Log refuses the token or the callsign, Papa Yankee Logger stops uploading until you change it; at the request limit, it waits as long as Club Log asks.</li>
 <li><b>QRZ.com logbook</b>: your logbook's API key (the logbook's Settings on the site).</li>
 <li><b>Wavelog / Cloudlog</b>: your server's address, the API key (read and write) and the station number (Station Locations).</li>
 <li><b>Ham365</b> (formerly HRDlog.net, same account and same log): callsign and the upload code that arrives by e-mail.</li></ul>
 <p>Each one has <b>Upload</b> (only what is missing) and <b>Download confirmations</b>.</p>
 <p>After the download, the <b>Confirmations received</b> window opens with the QSOs that were just confirmed. For LoTW and QRZ, each row shows whether it brought a <b>new country</b>, <b>new band</b> or <b>new mode</b> confirmed for DXCC. Below are the confirmations that did not match any QSO in the log. Double-click a row to open the QSO. Closed it by accident? The <b>See the last confirmed</b> button, next to Activity, opens it again.</p>
-<p><b>Automatic upload and schedule</b> (in the same place): check <b>On logging</b> to upload about 20 seconds after each QSO (several QSOs in a row go together) and <b>On schedule</b> to upload whatever is pending every 15 min… 24 h. You can also fetch confirmations from LoTW, eQSL and QRZ from time to time. The automatic upload only sends QSOs from the chosen date on (when you turn it on, today's date is set), so that it does not send your whole old log by itself. It works while ZuluLog is open, one service at a time; the result appears under Activity.</p>`,
+<p><b>Automatic upload and schedule</b> (in the same place): check <b>On logging</b> to upload about 20 seconds after each QSO (several QSOs in a row go together) and <b>On schedule</b> to upload whatever is pending every 15 min… 24 h. You can also fetch confirmations from LoTW, eQSL and QRZ from time to time. The automatic upload only sends QSOs from the chosen date on (when you turn it on, today's date is set), so that it does not send your whole old log by itself. It works while Papa Yankee Logger is open, one service at a time; the result appears under Activity.</p>`,
   },
   papel: {
     title: 'Paper QSL cards and labels',
@@ -236,7 +236,7 @@ export const HELP_EN: Record<string, HelpText> = {
     body: `<p><b>Settings → Preferences</b>:</p>
 <ul><li><b>Preferred bands and modes</b>: check only the ones you use and the QSO lists get shorter. None checked = all. Whatever comes from the radio or a spot always appears. You can also show only the preferred bands in the DX Cluster.</li>
 <li><b>Clear when tuning the VFO</b>: with the radio connected through CAT, if a callsign typed but not logged is left behind (the radio moved more than the limit, 10 kHz by default), the QSO clears by itself. Clicked spots and WSJT-X do not count.</li>
-<li><b>Keyboard PTT</b>: choose a key (e.g. <code>\\</code>, Pause, F12). Holding it transmits; or check the option to press once to start and again to stop. It uses the same line as the voice messages (CAT, DTR or RTS). A red <b>TX</b> appears at the top; click it to stop. It cuts off by itself after 3 minutes or if ZuluLog loses focus.</li></ul>
+<li><b>Keyboard PTT</b>: choose a key (e.g. <code>\\</code>, Pause, F12). Holding it transmits; or check the option to press once to start and again to stop. It uses the same line as the voice messages (CAT, DTR or RTS). A red <b>TX</b> appears at the top; click it to stop. It cuts off by itself after 3 minutes or if Papa Yankee Logger loses focus.</li></ul>
 <p><b>Transverter</b>: in Settings → Radio, on the radio, fill in <b>add to the radio frequency (kHz)</b>. E.g. 2 m with the radio on 10 m = 116000. The log records 144 MHz and, when you click a 144 MHz spot, the radio goes to 28 MHz.</p>
 <p><b>Grid from the map</b>: in Settings → Station, the <b>Map…</b> button next to the grid. Zoom with the mouse wheel and click your location.</p>
 <p><b>Google Earth</b>: Utilities → Export to Google Earth (KML) saves a map with every station in the log (green = confirmed, blue = only worked) and the line to it, starting from the grid where you made the QSO (home, portable, POTA).</p>`,

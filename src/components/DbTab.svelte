@@ -32,7 +32,7 @@
   }
   async function goBackFile() {
     const { open } = await import('@tauri-apps/plugin-dialog');
-    const f = await open({ title: t('Escolher o backup'), multiple: false, defaultPath: db.dir() || undefined, filters: [{ name: 'ZuluLog (SQLite)', extensions: ['db'] }] });
+    const f = await open({ title: t('Escolher o backup'), multiple: false, defaultPath: db.dir() || undefined, filters: [{ name: 'Papa Yankee Logger (SQLite)', extensions: ['db'] }] });
     if (typeof f === 'string') await goBack(f, f.split(/[\\/]/).pop() ?? f);
   }
 
@@ -63,7 +63,7 @@
   const norm = (x: string) => x.replace(/[\\/]+$/, '').toLowerCase();
   const mirrorCloud = $derived(clouds.find((c) => db.cfg.mirror && norm(db.cfg.mirror).startsWith(norm(c.path))));
   async function useCloud(c: { name: string; path: string }) {
-    const d = [c.path.replace(/[\\/]+$/, ''), 'ZuluLog', 'backup'].join(sep(c.path));
+    const d = [c.path.replace(/[\\/]+$/, ''), 'Papa Yankee Logger', 'backup'].join(sep(c.path));
     const { invoke } = await import('../lib/native');
     try {
       await invoke('ensure_dir', { path: d });
@@ -136,7 +136,7 @@
   <p class="note">
     {#if app.logFile}{t('Aberto agora: {0}. O backup dele vai numa subpasta só dele.', app.logLabel)}
     {:else}{t('Aberto agora: o log principal (zululog.db).')}{/if}
-    {t('Um log separado serve para expedição, concurso ou outro indicativo sem misturar com o principal. O ZuluLog recarrega ao trocar.')}
+    {t('Um log separado serve para expedição, concurso ou outro indicativo sem misturar com o principal. O Papa Yankee Logger recarrega ao trocar.')}
   </p>
   <div class="btns">
     <button class="ghost" onclick={() => app.openLogFile()}>{t('Abrir outro log…')}</button>
@@ -162,7 +162,7 @@
       <input class="mono" value={db.dir()} readonly />
     </label>
     <button class="ghost" onclick={pickDir}>{t('Escolher…')}</button>
-    {#if db.cfg.dir}<button class="ghost" onclick={resetDir} title={t('Voltar para Documentos\\ZuluLog\\backup')}>{t('Padrão')}</button>{/if}
+    {#if db.cfg.dir}<button class="ghost" onclick={resetDir} title={t('Voltar para Documentos\\Papa Yankee Logger\\backup')}>{t('Padrão')}</button>{/if}
     <label class="keep"
       >{t('Guardar os últimos')}
       <input class="mono" type="number" min="1" max="999" bind:value={db.cfg.keep} onchange={() => db.save()} />

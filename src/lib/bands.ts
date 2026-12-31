@@ -31,7 +31,7 @@ export const BANDS: { band: string; lo: number; hi: number; dial: number }[] = [
   { band: '1mm', lo: 241000.0, hi: 250000.0, dial: 241000.0 },
 ];
 
-/** Bandas do ADIF que o ZuluLog não oferece, mas que existem num log importado. */
+/** Bandas do ADIF que o Papa Yankee Logger não oferece, mas que existem num log importado. */
 const OTHER_BANDS = ['560m', '8m', '5m', 'submm'];
 /** A banda existe? "2OM" (letra O) não. */
 export const knownBand = (b: string): boolean => OTHER_BANDS.includes(b) || BANDS.some((x) => x.band === b);

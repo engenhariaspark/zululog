@@ -115,14 +115,14 @@
       <label class="ck"><input type="checkbox" bind:checked={profile.share} /> {t('Compartilhar o rádio com o WSJT-X e outros programas')}</label>
       {#if profile.share}
         <label class="ck">{t('Porta TCP')} <input class="mono port" type="number" min="1024" max="65535" bind:value={profile.sharePort} placeholder={String(SHARE_PORT)} /></label>
-        <label class="ck" title={t('Se o outro programa travar transmitindo, o ZuluLog solta o PTT depois deste tempo. 0 = sem limite.')}
+        <label class="ck" title={t('Se o outro programa travar transmitindo, o Papa Yankee Logger solta o PTT depois deste tempo. 0 = sem limite.')}
           >{t('Transmissão seguida, no máximo (min)')} <input class="mono port" type="number" min="0" max="120" bind:value={profile.shareMaxMin} placeholder={String(SHARE_MAX_MIN)} /></label
         >
         <p class="note">
-          {t('No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o ZuluLog aberto antes do WSJT-X.', `127.0.0.1:${sharePortOf(profile)}`)}
+          {t('No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o Papa Yankee Logger aberto antes do WSJT-X.', `127.0.0.1:${sharePortOf(profile)}`)}
         </p>
       {:else}
-        <p class="note">{t('O ZuluLog fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.')}</p>
+        <p class="note">{t('O Papa Yankee Logger fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.')}</p>
       {/if}
     </div>
     {#if profile.kind === 'yaesu'}
@@ -141,7 +141,7 @@
     </div>
   {:else}
     <p class="note">
-      {t('O ZuluLog lê a frequência que o WSJT-X/JTDX manda pela rede. Ligue o UDP no WSJT-X (aba WSJT-X/JTDX) e deixe-o aberto.')}
+      {t('O Papa Yankee Logger lê a frequência que o WSJT-X/JTDX manda pela rede. Ligue o UDP no WSJT-X (aba WSJT-X/JTDX) e deixe-o aberto.')}
     </p>
   {/if}
 

@@ -64,7 +64,7 @@ export function logbookHtml(qsos: Qso[], st: Station, o: LogbookOptions): string
     pages.push(
       `<section class="pg"><div class="hd"><b>${esc(o.title || `Logbook ${st.call}`)}</b><span>${esc(st.call)} · ${esc(st.name)} · ${esc(st.grid)}</span></div>` +
         `<table>${head}${rows}</table>` +
-        `<div class="ft"><span>ZuluLog · ${esc(t('QSL: Q = cartão, L = LoTW, E = eQSL'))}</span><span>${p + 1} / ${total}</span></div></section>`,
+        `<div class="ft"><span>Papa Yankee Logger · ${esc(t('QSL: Q = cartão, L = LoTW, E = eQSL'))}</span><span>${p + 1} / ${total}</span></div></section>`,
     );
   }
   const land = o.paper === 'a4l';
@@ -187,6 +187,6 @@ export function awardReportHtml(d: AwardId | AwardDef, rows: AwardReportRow[], s
     .tot{margin-top:3mm;font-size:9pt}`,
     `<h1>${esc(name)} — ${esc(st.call)}</h1><div class="sub">${esc(st.name)} · ${esc(st.grid)} · ${esc(subtitle)} · ${new Date().toISOString().slice(0, 10)}</div>` +
       `<table><thead><tr><th>#</th>${th(t('ITEM'))}${th(t('CÓDIGO'))}${th(t('INDICATIVO'))}${multi ? th(t('ESTAÇÃO')) : ''}${th(t('DATA'))}<th>UTC</th>${th(t('BANDA'))}${th(t('MODO'))}${th(t('CONFIRMAÇÃO'))}</tr></thead><tbody>${body}</tbody></table>` +
-      `<div class="tot">${esc(t('{0} itens · {1} confirmados · gerado pelo ZuluLog', rows.length.toLocaleString(LOCALE), conf.toLocaleString(LOCALE)))}</div>`,
+      `<div class="tot">${esc(t('{0} itens · {1} confirmados · gerado pelo Papa Yankee Logger', rows.length.toLocaleString(LOCALE), conf.toLocaleString(LOCALE)))}</div>`,
   );
 }

@@ -46,7 +46,7 @@ fn anota(dir: &Path, quando: &str, onde: &str, linha: &str, texto: &str) -> std:
     }
     let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&arq)?;
     let reg = format!(
-        "{quando}\r\nZuluLog {} ({} {})\r\nonde: {onde}\r\nlinha de execução: {linha}\r\nerro: {texto}\r\n\r\n",
+        "{quando}\r\nPapa Yankee Logger {} ({} {})\r\nonde: {onde}\r\nlinha de execução: {linha}\r\nerro: {texto}\r\n\r\n",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,

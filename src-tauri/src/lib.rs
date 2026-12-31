@@ -1,4 +1,4 @@
-//! Núcleo do ZuluLog: janela, SQLite, arquivos, rádio (CAT), rotor, WSJT-X/JTDX, DX Cluster e backup.
+//! Núcleo do Papa Yankee Logger: janela, SQLite, arquivos, rádio (CAT), rotor, WSJT-X/JTDX, DX Cluster e backup.
 
 #[macro_use]
 mod msg;
@@ -21,7 +21,7 @@ mod wsjtx;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // um ZuluLog só: abrir de novo traz o que já está aberto (um segundo ficava com a tela escura)
+        // um Papa Yankee Logger só: abrir de novo traz o que já está aberto (um segundo ficava com a tela escura)
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
                 let _ = w.unminimize();
@@ -109,7 +109,7 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     std::thread::sleep(std::time::Duration::from_secs(4));
                     if let Some(m) = tauri::Manager::get_webview_window(&h, "main") {
-                        let _ = m.eval("window.__TAURI_INTERNALS__.invoke('abrir_janela',{label:'imprimir',title:'ZuluLog — Imprimir',width:600,height:400,recriar:true}).then(()=>location.hash='invoke-ok').catch(e=>location.hash='invoke-erro-'+encodeURIComponent(String(e)))");
+                        let _ = m.eval("window.__TAURI_INTERNALS__.invoke('abrir_janela',{label:'imprimir',title:'Papa Yankee Logger — Imprimir',width:600,height:400,recriar:true}).then(()=>location.hash='invoke-ok').catch(e=>location.hash='invoke-erro-'+encodeURIComponent(String(e)))");
                         std::thread::sleep(std::time::Duration::from_secs(5));
                         eprintln!("autoteste main url: {:?}", m.url().map(|u| u.to_string()));
                     }
@@ -123,7 +123,7 @@ pub fn run() {
                 let h = _app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     std::thread::sleep(std::time::Duration::from_secs(3));
-                    let r = janelas::abrir_janela(h.clone(), label, "ZuluLog — Imprimir".into(), 600.0, 400.0, None, Some(true)).await;
+                    let r = janelas::abrir_janela(h.clone(), label, "Papa Yankee Logger — Imprimir".into(), 600.0, 400.0, None, Some(true)).await;
                     eprintln!("autoteste abrir_janela: {r:?}");
                     std::thread::sleep(std::time::Duration::from_secs(4));
                     if let Some(w) = tauri::Manager::get_webview_window(&h, "imprimir") {
@@ -136,7 +136,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("erro ao iniciar o ZuluLog")
+        .expect("erro ao iniciar o Papa Yankee Logger")
         .run(|app, ev| {
             // fechar no meio de uma mensagem não pode deixar o rádio transmitindo
             if let tauri::RunEvent::Exit = ev {

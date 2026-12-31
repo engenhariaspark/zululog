@@ -31,7 +31,7 @@
       <!-- texto fixo de lib/help.ts, escrito no próprio programa -->
       {@html topic.body}
     {/if}
-    <p class="foot">ZuluLog · {t('código aberto (GPL)')} · github.com/engenhariaspark/zululog</p>
+    <p class="foot">Papa Yankee Logger · {t('código aberto (GPL)')} · github.com/engenhariaspark/zululog</p>
   </article>
 </div>
 

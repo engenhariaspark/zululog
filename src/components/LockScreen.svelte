@@ -3,7 +3,7 @@
   import { checkLock, type LockData } from '../lib/lock';
   import { onMount } from 'svelte';
 
-  /** Tela de senha antes de abrir o ZuluLog. */
+  /** Tela de senha antes de abrir o Papa Yankee Logger. */
   let { lock, onunlock }: { lock: LockData; onunlock: () => void } = $props();
   let pw = $state('');
   let err = $state('');
@@ -30,13 +30,13 @@
 <div class="lock">
   <form onsubmit={go}>
     <img src="/icone.svg" alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
-    <h2>ZuluLog</h2>
+    <h2>Papa Yankee Logger</h2>
     <p>{t('Digite a senha para abrir o log.')}</p>
     <input bind:this={input} type="password" bind:value={pw} autocomplete="current-password" aria-label={t('Senha')} />
     <button type="submit" disabled={busy || !pw}>{busy ? t('Conferindo…') : t('Abrir')}</button>
     {#if err}<p class="err">{err}</p>{/if}
     <button type="button" class="ghost small" onclick={() => (help = !help)}>{t('Esqueci a senha')}</button>
-    {#if help}<p class="note">{t('Digite no lugar da senha o código de recuperação que o ZuluLog mostrou quando você criou a senha (XXXX-XXXX-XXXX). Depois troque a senha em Configurações → Banco de dados.')}</p>{/if}
+    {#if help}<p class="note">{t('Digite no lugar da senha o código de recuperação que o Papa Yankee Logger mostrou quando você criou a senha (XXXX-XXXX-XXXX). Depois troque a senha em Configurações → Banco de dados.')}</p>{/if}
   </form>
 </div>
 

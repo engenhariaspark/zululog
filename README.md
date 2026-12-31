@@ -1,21 +1,25 @@
-<p align="center"><img src="marca/zululog-marca-social.png" alt="ZuluLog Ham Radio Logger" width="760"></p>
+<p align="center"><img src="marca/papa-yankee-marca-social.png" alt="Papa Yankee Logger" width="760"></p>
 
 <p align="center">
 <b>Free, open-source, lightweight ham radio logbook for Windows</b><br>
 <b>Log de radioamador grátis, de código aberto e leve para Windows</b>
 </p>
 
-<p align="center"><a href="https://github.com/engenhariaspark/zululog/releases/latest/download/ZuluLog-setup.exe"><b>⬇ Download / Baixar ZuluLog-setup.exe</b></a> · <a href="download/">pasta download</a></p>
+<p align="center"><a href="https://github.com/engenhariaspark/zululog/releases/latest/download/PapaYankeeLogger-setup.exe"><b>⬇ Download / Baixar PapaYankeeLogger-setup.exe</b></a> · <a href="download/">pasta download</a></p>
 
 <p align="center"><sub>Windows may show “Windows protected your PC”: click <b>More info → Run anyway</b>. · O Windows pode mostrar “O Windows protegeu o computador”: clique em <b>Mais informações → Executar assim mesmo</b>.</sub></p>
 
-<p align="center"><img src="docs/img/zululog-tela.jpg" alt="ZuluLog main screen" width="900"></p>
+<p align="center"><img src="docs/img/zululog-tela.jpg" alt="Papa Yankee Logger main screen" width="900"></p>
+
+> **Papa Yankee Logger is the new name of ZuluLog** (up to version 0.48). Same program, same author; the name changed because another, unrelated product was already called ZuluLog. Your log and settings are kept.
+>
+> **Papa Yankee Logger é o novo nome do ZuluLog** (até a versão 0.48). Mesmo programa, mesmo autor; o nome mudou porque já existia outro produto chamado ZuluLog, sem relação com este. Seu log e suas configurações são mantidos.
 
 ---
 
 ## 🇧🇷 Português
 
-O **ZuluLog** nasceu da vontade de ter um log rápido, no estilo dos logs clássicos para DX (como o
+O **Papa Yankee Logger** nasceu da vontade de ter um log rápido, no estilo dos logs clássicos para DX (como o
 Logger32), mas com uma interface moderna. Abre em menos de um segundo, pesa poucos MB e é grátis para
 sempre (GPL).
 
@@ -56,7 +60,7 @@ sempre (GPL).
 
 ### Instalar
 
-1. Baixe o **[ZuluLog-setup.exe](download/ZuluLog-setup.exe)** da pasta [download](download/) (ou em [Releases](../../releases/latest)) e instale.
+1. Baixe o **[PapaYankeeLogger-setup.exe](download/PapaYankeeLogger-setup.exe)** da pasta [download](download/) (ou em [Releases](../../releases/latest)) e instale.
 2. O assistente abre sozinho: indicativo, grid, rádio, WSJT-X e internet (cluster e QRZ).
 3. Para trazer o log antigo: no Log4OM (ou outro), exporte em ADIF e use **Importar ADIF**.
 
@@ -68,14 +72,14 @@ Configurações comuns de rádio:
 | FT-817 / FT-857 / FT-897 | interface CAT | 4800 (menu 019 no 897) | 8N2, já vem pronto |
 | Icom (CI-V) | USB | 19200 | endereço CI-V do modelo |
 
-A porta COM só abre em um programa de cada vez. Para usar o ZuluLog e o WSJT-X juntos, marque *Compartilhar o rádio*
+A porta COM só abre em um programa de cada vez. Para usar o Papa Yankee Logger e o WSJT-X juntos, marque *Compartilhar o rádio*
 em Configurações → Rádio e, no WSJT-X, escolha *Hamlib NET rigctl* em `127.0.0.1:4532`.
 
 ---
 
 ## 🇺🇸 English
 
-**ZuluLog** is a fast logbook in the spirit of the classic DX loggers, with a modern interface. It starts
+**Papa Yankee Logger** is a fast logbook in the spirit of the classic DX loggers, with a modern interface. It starts
 in under a second, the installer is a few MB, and it is free forever (GPL).
 
 ### Features

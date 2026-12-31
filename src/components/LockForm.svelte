@@ -2,7 +2,7 @@
   import { t } from '../lib/i18n';
   import { LOCK_KEY, checkLock, makeLock, newRecoveryCode, readLock } from '../lib/lock';
 
-  /** Criar, trocar ou tirar a senha para abrir o ZuluLog. */
+  /** Criar, trocar ou tirar a senha para abrir o Papa Yankee Logger. */
   let has = $state(!!readLock());
   let current = $state('');
   let pw1 = $state('');
@@ -30,7 +30,7 @@
     has = true;
     current = pw1 = pw2 = '';
     open = false;
-    msg = t('Senha gravada. Vale a partir da próxima vez que o ZuluLog abrir.');
+    msg = t('Senha gravada. Vale a partir da próxima vez que o Papa Yankee Logger abrir.');
   }
 
   async function remove() {
@@ -41,18 +41,18 @@
     current = '';
     code = '';
     open = false;
-    msg = t('Senha tirada: o ZuluLog abre direto.');
+    msg = t('Senha tirada: o Papa Yankee Logger abre direto.');
   }
 </script>
 
 <h3>{t('Senha para abrir')}</h3>
 <p class="note">
-  {has ? t('O ZuluLog pede senha ao abrir.') : t('O ZuluLog abre sem senha.')}
+  {has ? t('O Papa Yankee Logger pede senha ao abrir.') : t('O Papa Yankee Logger abre sem senha.')}
   {t('A senha só impede abrir o programa neste computador; o arquivo do log não é cifrado (proteja também a conta do Windows).')}
 </p>
 {#if code}
   <p class="code">
-    {t('Anote o código de recuperação, em papel, longe do computador. Ele abre o ZuluLog se você esquecer a senha:')}
+    {t('Anote o código de recuperação, em papel, longe do computador. Ele abre o Papa Yankee Logger se você esquecer a senha:')}
     <b class="mono">{code}</b>
   </p>
 {/if}

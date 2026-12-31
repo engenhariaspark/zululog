@@ -591,7 +591,7 @@ impl Rig for AsciiRig {
             Some(false) => return Err(msg!("o painel do rádio só funciona com o FT-710")),
             None => return Err(msg!("o rádio não respondeu (confira porta, velocidade e o menu CAT do rádio)")),
         }
-        // transmitindo pelo microfone ou pelo manipulador o ZuluLog não sabe: pergunta ao rádio
+        // transmitindo pelo microfone ou pelo manipulador o Papa Yankee Logger não sabe: pergunta ao rádio
         if self.ask("TX;", "TX")? != "TX0;" {
             return Err(msg!("o rádio está transmitindo: mude o ajuste em RX"));
         }
@@ -1180,12 +1180,12 @@ pub(crate) enum Cmd {
     StopCw,
     /// Ajuste do painel do rádio (ver panel.rs).
     Panel(String, i32),
-    /// PTT: `line` "cat", "dtr" ou "rts". `who` = quem pediu: 0 é a voz do ZuluLog e KEY a tecla de PTT; os outros
+    /// PTT: `line` "cat", "dtr" ou "rts". `who` = quem pediu: 0 é a voz do Papa Yankee Logger e KEY a tecla de PTT; os outros
     /// programas têm um número cada.
     Ptt { on: bool, line: String, who: u64 },
 }
 
-/// A tecla de PTT do ZuluLog. É outra dona, separada da voz: soltar a tecla não corta a mensagem, nem o contrário.
+/// A tecla de PTT do Papa Yankee Logger. É outra dona, separada da voz: soltar a tecla não corta a mensagem, nem o contrário.
 pub(crate) const KEY: u64 = u64::MAX;
 
 /// Avisos para a tela (evento, dados). Assim o laço roda também nos testes, sem janela.

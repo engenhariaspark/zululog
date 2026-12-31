@@ -1,13 +1,13 @@
-# ZuluLog — textos de divulgação
+# Papa Yankee Logger — textos de divulgação
 
 Link para usar em todos: https://www.qrz.com/db/PR8EP (bio com tela, recursos e botão de download)
-Download direto: https://github.com/engenhariaspark/zululog/releases/latest/download/ZuluLog-setup.exe
+Download direto: https://github.com/engenhariaspark/zululog/releases/latest/download/PapaYankeeLogger-setup.exe
 
 ---
 
 ## 1. Grupos de WhatsApp / Telegram (português)
 
-📡 **ZuluLog — log de radioamador grátis, leve e em português**
+📡 **Papa Yankee Logger — log de radioamador grátis, leve e em português**
 
 Colegas, depois de anos usando programas pesados, escrevi o meu próprio log e estou distribuindo grátis (código aberto, GPL):
 
@@ -30,11 +30,11 @@ Sugestões e erros são muito bem-vindos. 73 de PR8EP, Bacabal-MA.
 
 ## 2. Fóruns (QRZ Forums, eHam, Reddit r/amateurradio) — English
 
-**Title:** ZuluLog — a free, open-source, lightweight logger for Windows
+**Title:** Papa Yankee Logger — a free, open-source, lightweight logger for Windows
 
 Hi all,
 
-I got tired of heavy logging software, so I wrote my own and I'm giving it away for free (GPL, source on GitHub). It's called **ZuluLog**:
+I got tired of heavy logging software, so I wrote my own and I'm giving it away for free (GPL, source on GitHub). It's called **Papa Yankee Logger**:
 
 - CAT control: Yaesu, Icom, Kenwood, Elecraft, Hamlib
 - WSJT-X / JTDX: FT8 and FT4 QSOs logged automatically
@@ -58,7 +58,7 @@ Feedback, bug reports and translations are very welcome.
 
 ## 3. Instagram / Facebook (curto, com a imagem docs/img/zululog-tela.jpg)
 
-📡 ZuluLog: o log de radioamador grátis, leve e em português, feito por PR8EP.
+📡 Papa Yankee Logger: o log de radioamador grátis, leve e em português, feito por PR8EP.
 FT8 automático, DX Cluster, LoTW/eQSL/Club Log/QRZ, diplomas e mapa com linha cinza.
 Baixe pelo link na página do QRZ: qrz.com/db/PR8EP
 #radioamador #hamradio #ft8 #dx #zululog #pr8ep
@@ -67,4 +67,4 @@ Baixe pelo link na página do QRZ: qrz.com/db/PR8EP
 
 ## 4. Comentário do QSL no LoTW/QRZ ou no QSO (bem curto)
 
-Logged with ZuluLog — free logger by PR8EP: qrz.com/db/PR8EP
+Logged with Papa Yankee Logger — free logger by PR8EP: qrz.com/db/PR8EP

@@ -6,7 +6,7 @@ import { parseSolarXml, parseWeather, weatherUrl, type Solar, type Weather } fro
 const SOLAR_URL = 'https://www.hamqsl.com/solarxml.php';
 
 async function get(url: string): Promise<string> {
-  const r = await httpGo(url, isTauri() ? { headers: { 'User-Agent': 'ZuluLog' } } : {}, 30_000);
+  const r = await httpGo(url, isTauri() ? { headers: { 'User-Agent': 'PapaYankeeLogger' } } : {}, 30_000);
   if (!r.ok) throw new Error(String(r.status));
   return r.text;
 }

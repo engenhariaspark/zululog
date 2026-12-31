@@ -80,7 +80,7 @@
           >{showMissing ? t('Esconder') : r.missing.length === 1 ? t('1 confirmação sem QSO certo no log') : t('{0} confirmações sem QSO certo no log', r.missing.length)}</button
         >
         {#if showMissing}
-          <p class="note">{t('O serviço confirmou, mas o ZuluLog não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.')}</p>
+          <p class="note">{t('O serviço confirmou, mas o Papa Yankee Logger não achou o QSO (indicativo, banda, modo e horário até 30 min). Confira se ele está no log com outro horário ou indicativo.')}</p>
           {#if r.missing.some((c) => c.ambiguous)}
             <p class="note">{t('“Dois QSOs possíveis”: há mais de um QSO no log que combina com a confirmação, e ela não diz o que os separa (horário, modo, país ou satélite). Veja qual é o certo e marque a confirmação nele (editar o QSO).')}</p>
           {/if}
@@ -88,7 +88,7 @@
             <p class="note">{t('“Confirmações que se contradizem”: o serviço mandou mais de uma para o mesmo QSO, com país, modo ou satélite diferentes. Não marquei nenhuma; veja no site qual é a certa.')}</p>
           {/if}
           {#if r.missing.some((c) => c.otherDxcc)}
-            <p class="note">{t('País diferente: o serviço confirmou o contato em outro país, e o ZuluLog não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.')}</p>
+            <p class="note">{t('País diferente: o serviço confirmou o contato em outro país, e o Papa Yankee Logger não confirmou o que está no log. Se o serviço tem razão, use o botão; se não, deixe como está.')}</p>
           {/if}
           <div class="wrap small">
             <table>

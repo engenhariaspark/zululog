@@ -31,7 +31,7 @@
   <textarea class="mono" rows="2" bind:value={c.init} placeholder={t('set/skimmer\nset/ft8')}></textarea>
 </label>
 <h4>{t('Super Cluster: fontes juntas')}</h4>
-<p class="note">{t('Além do cluster acima, o ZuluLog pode ligar outras fontes ao mesmo tempo e juntar os spots (o mesmo spot de duas fontes vira um só). Bom para somar o RBN (skimmers de CW e FT8) a um cluster normal.')}</p>
+<p class="note">{t('Além do cluster acima, o Papa Yankee Logger pode ligar outras fontes ao mesmo tempo e juntar os spots (o mesmo spot de duas fontes vira um só). Bom para somar o RBN (skimmers de CW e FT8) a um cluster normal.')}</p>
 <div class="srcs">
   {#each CLUSTERS.filter((n) => n.id !== c.nodeId) as n (n.id)}
     <label class="ck"><input type="checkbox" checked={c.extra?.includes(n.id)} onchange={(e) => (c.extra = (e.currentTarget as HTMLInputElement).checked ? [...(c.extra ?? []), n.id] : (c.extra ?? []).filter((x) => x !== n.id))} /> {n.label}</label>
@@ -40,7 +40,7 @@
 <label class="ck"><input type="checkbox" bind:checked={c.extraOnlyNeeded} /> {t('Das fontes extras, só guardar spots que interessam (país/banda/modo novo ou indicativo vigiado) — o RBN manda centenas por minuto')}</label>
 
 <p class="note">
-  {t('O ZuluLog entra com o seu indicativo. Clusters da América do Norte trazem mais spots do mundo todo; o')} <b>RBN</b> {t('traz o que os skimmers ouvem (bom para ver se o seu sinal está chegando). Todos foram testados no ar em dezembro de 2026.')}
+  {t('O Papa Yankee Logger entra com o seu indicativo. Clusters da América do Norte trazem mais spots do mundo todo; o')} <b>RBN</b> {t('traz o que os skimmers ouvem (bom para ver se o seu sinal está chegando). Todos foram testados no ar em dezembro de 2026.')}
 </p>
 
 <style>
