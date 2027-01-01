@@ -113,7 +113,7 @@ class AppState {
   /** QSOs que se perderiam ao fechar agora: os que estão sendo gravados, os que chegaram de outro programa, o digitado e os da espera. */
   get unsaved(): string[] {
     // o WSJT-X manda o mesmo QSO duas vezes: conta uma
-    return [...this.saving.map((p) => p.draft.call), ...new Set([...this.incoming.map((x) => x.label), ...this.stuck.map((x) => x.q.call)]), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked)];
+    return [...this.saving.map((p) => p.draft.call), ...new Set([...this.incoming.map((x) => x.label), ...this.stuck.map((x) => x.q.call)]), ...unsavedCalls(this.draft, this.byHand, this.locks, this.parked, this.cameAlone)];
   }
   /** Um nome para cada QSO de `unsaved`: outro QSO com o mesmo indicativo é outro, e quem aceitou perder um não aceitou perder o outro (0.48.4). */
   get unsavedIds(): string[] {
@@ -121,10 +121,16 @@ class AppState {
       ...this.saving.map((p) => `e${p.id}`),
       ...this.incoming.map((x) => `r${x.id}`),
       ...this.stuck.map((x) => `s${x.id}`),
-      ...(unsavedCalls(this.draft, this.byHand, this.locks, []).length ? [`d${this.draftSeq}`] : []),
+      ...(unsavedCalls(this.draft, this.byHand, this.locks, [], this.cameAlone).length ? [`d${this.draftSeq}`] : []),
       ...this.parked.map((p) => `e${p.id}`),
     ];
   }
+  /** O que está na entrada e não foi o operador que escreveu. */
+  private get cameAlone(): Record<string, string | undefined> {
+    return { ...this.autoVals, refs: this.spotRef };
+  }
+  /** A referência que o spot pôs na entrada. */
+  private spotRef = '';
   /** Muda quando a entrada passa a ser de outro QSO. */
   private draftSeq = 0;
   /** Espera o que está na fila para gravar (o do operador, os de outros programas e as senhas), sem prender a saída se o banco travar. */
@@ -183,7 +189,7 @@ class AppState {
 
   /** O perfil vai mudar: o QSO que o operador já começou fica com a estação de quando começou; a tela avisa e deixa trocar (0.43.1). */
   private keepStation() {
-    if (this.draftStation || !unsavedCalls(this.draft, this.byHand, this.locks, []).length) return;
+    if (this.draftStation || !unsavedCalls(this.draft, this.byHand, this.locks, [], this.cameAlone).length) return;
     this.draftStation = this.stationNow();
   }
 
@@ -553,7 +559,7 @@ class AppState {
     this.setCall(s.call);
     // a referência do spot vai para o QSO: sem ela no log, o diploma e o alerta não sabem que foi trabalhada (0.37.0)
     const refs = this.spotRefs(s);
-    if (refs) this.draft.refs = refs;
+    if (refs) this.draft.refs = this.spotRef = refs;
     this.draft.band = s.band;
     this.draft.freq = (s.freqKhz / 1000).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
     this.setMode(s.mode);
@@ -979,9 +985,37 @@ class AppState {
   /** Uma gravação de cada vez: o operador e a sincronização podem mexer no mesmo QSO. */
   private writeChain: Promise<unknown> = Promise.resolve();
   private locked<T>(fn: () => Promise<T>): Promise<T> {
-    const p = this.writeChain.then(fn);
+    const p = this.writeChain.then(async () => {
+      // a tela não sabe o que está no banco: gravar em cima disso repetiria QSOs (0.49.1)
+      if (this.blind) await this.reread();
+      return fn();
+    });
     this.writeChain = p.catch(() => undefined);
     return p;
+  }
+  /** O banco gravou (ou pode ter gravado) e não deu para ler de volta: `log` está atrasado até uma leitura dar certo (0.49.1). */
+  private blind = false;
+  private blindTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Lê o log inteiro de novo. Só na vez de gravar. */
+  private async reread() {
+    try {
+      this.log = await this.need().all();
+    } catch (e) {
+      this.blind = true;
+      this.blindTimer ??= setTimeout(() => {
+        this.blindTimer = undefined;
+        // `locked` já relê; se falhar de novo, marca outra tentativa
+        void this.locked(async () => undefined).catch(() => undefined);
+      }, 10_000);
+      throw new Error(t('não consegui ler o log do disco ({0}). Nada mais é gravado até ele voltar; tento de novo a cada 10 segundos', e instanceof Error ? e.message : String(e)));
+    }
+    if (!this.blind) return;
+    this.blind = false;
+    clearTimeout(this.blindTimer);
+    this.blindTimer = undefined;
+    // não se sabe o que entrou: as confirmações são buscadas de novo, e buscar à toa não faz mal
+    this.onLogBehind();
+    this.notify(t('O log foi lido de novo: {0} QSOs.', this.log.length));
   }
   private addToLog(q: Qso): Promise<Qso>;
   private addToLog(q: Qso, onlyNew: true): Promise<Qso | undefined>;
@@ -1143,7 +1177,16 @@ class AppState {
 
   async restoreQso(id: number): Promise<boolean> {
     const q = await this.locked(async () => {
-      const back = await this.need().restore(id);
+      let back: Qso | undefined;
+      try {
+        back = await this.need().restore(id);
+      } catch (e) {
+        // o erro pode ter vindo depois de ele voltar, ao ler: mostra o que está no banco (0.49.1)
+        const had = new Set(this.log.map((x) => x.id));
+        await this.reread();
+        back = this.log.find((x) => !had.has(x.id));
+        if (!back) throw e;
+      }
       if (back && !this.log.some((x) => x.id === back.id)) this.log = [...this.log, back].sort((a, b) => a.start.localeCompare(b.start));
       return back;
     });
@@ -1343,7 +1386,7 @@ class AppState {
       valid.push(this.fillEntity(q));
     }
     let plan = importPlan(this.log, valid);
-    if (plan.fresh.length || plan.named.length || plan.sat.length) {
+    if (plan.fresh.length || plan.named.length || plan.sat.length || plan.filled.length) {
       // cópia antes: um arquivo errado (log de outra pessoa) entra com milhares de QSOs
       if (this.store.backupTo) {
         try {
@@ -1358,28 +1401,35 @@ class AppState {
         await this.locked(async () => {
           // de novo na vez de gravar: outro QSO (ou outra importação) pode ter entrado durante o backup
           plan = importPlan(this.log, valid);
-          const changed = [...plan.named, ...plan.sat];
+          const changed = [...plan.named, ...plan.sat, ...plan.filled];
           if (changed.length || plan.fresh.length) this.log = await store.importMany(changed, plan.fresh);
         });
       } catch (e) {
         // a gravação é tudo ou nada, mas o erro pode ter vindo depois dela (ao reler): mostra o que está no banco
-        const store = this.store;
-        const missing = await this.locked(async () => {
-          this.log = await store.all().catch(() => this.log);
-          return importPlan(this.log, valid).fresh.length;
-        });
+        let missing: number;
+        try {
+          missing = await this.locked(async () => {
+            await this.reread();
+            return importPlan(this.log, valid).fresh.length;
+          });
+        } catch (e2) {
+          // nem gravou com certeza, nem dá para saber: dizer "entraram 0" faria importar de novo (0.49.1)
+          this.notify(t('Não sei se a importação entrou: {0}. Não precisa importar de novo agora; espere o aviso de que o log foi lido.', e2 instanceof Error ? e2.message : String(e2)), 'erro', 60_000);
+          return;
+        }
         // pode ter entrado: as confirmações desses dias precisam ser buscadas de novo, e buscar à toa não faz mal
         this.behind([...plan.fresh, ...plan.named, ...plan.sat].map((q) => [undefined, q]));
         this.notify(t('A importação falhou ({0}). Entraram {1} de {2} QSOs.', String(e), Math.max(0, plan.fresh.length - missing), plan.fresh.length), 'erro');
         return;
       }
     }
-    const { fresh, named, sat, dups, ambiguous, near } = plan;
+    const { fresh, named, sat, filled, dups, ambiguous, near } = plan;
     this.behind([...fresh, ...named, ...sat].map((q) => [undefined, q]));
     const generic = fresh.filter((q) => q.mode === 'DATA').length;
     const parts = [t('{0} QSOs importados de {1}', fresh.length, f.name)];
     if (named.length) parts.push(t('{0} que estavam como DATA ganharam o modo certo', named.length));
     if (dups) parts.push(t('{0} já estavam no log', dups));
+    if (filled.length) parts.push(t('{0} que já estavam no log ganharam nome, grid ou confirmação que faltavam', filled.length));
     if (sat.length) parts.push(t('{0} que já estavam no log ganharam o satélite que o arquivo informa', sat.length));
     const few = (l: string[]) => l.slice(0, 5).join(', ') + (l.length > 5 ? '…' : '');
     if (ambiguous.length)

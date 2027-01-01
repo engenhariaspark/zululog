@@ -2418,5 +2418,15 @@
  "Por que mudou: já existia outro produto chamado ZuluLog, sem relação com este. O nome novo evita confusão. Papa Yankee é PY, o prefixo brasileiro mais conhecido no rádio.": "Por qué cambió: ya existía otro producto llamado ZuluLog, sin relación con este. El nombre nuevo evita confusiones. Papa Yankee es PY, el prefijo brasileño más conocido en la radio.",
  "Seu log, suas senhas, configurações e backups continuam no mesmo lugar. Não precisa fazer nada.": "Su log, contraseñas, configuración y copias siguen en el mismo lugar. No tiene que hacer nada.",
  "Entendi": "Entendido",
- "Até a versão 0.48 o nome era ZuluLog.": "Hasta la versión 0.48 se llamaba ZuluLog."
+ "Até a versão 0.48 o nome era ZuluLog.": "Hasta la versión 0.48 se llamaba ZuluLog.",
+ "{0} QSOs esperam: foram feitos em outro grid seu ({1}). Crie um perfil com esse indicativo e grid (Configurações → Estação) e escolha aqui o Station Location dele. Se o grid do QSO está errado, corrija-o no QSO.": "{0} QSO en espera: se hicieron en otro grid suyo ({1}). Cree un perfil con ese indicativo y grid (Configuración → Estación) y elija aquí su Station Location. Si el grid del QSO está mal, corríjalo en el QSO.",
+ "LoTW: {0} QSOs não foram, porque são de outro grid seu ({1}) e nenhum perfil com esse indicativo e grid tem Station Location: {2}": "LoTW: {0} QSO no se enviaron: son de otro grid suyo ({1}) y ningún perfil con ese indicativo y grid tiene Station Location: {2}",
+ "{0} que já estavam no log ganharam nome, grid ou confirmação que faltavam": "{0} que ya estaban en el log recibieron el nombre, grid o confirmación que faltaba",
+ "não consegui ler o log do disco ({0}). Nada mais é gravado até ele voltar; tento de novo a cada 10 segundos": "no pude leer el log del disco ({0}). No se guarda nada más hasta que vuelva; lo intento de nuevo cada 10 segundos",
+ "O log foi lido de novo: {0} QSOs.": "El log se leyó de nuevo: {0} QSO.",
+ "Não sei se a importação entrou: {0}. Não precisa importar de novo agora; espere o aviso de que o log foi lido.": "No sé si la importación entró: {0}. No importe de nuevo ahora; espere el aviso de que el log se leyó.",
+ "O QSO não voltou para o log: {0}": "El QSO no volvió al log: {0}",
+ "Última troca de frequência pedida por outro programa: {0} MHz. A ordem saiu em {1} ms, e o rádio mostrou a frequência nova em {2} ms.": "Último cambio de frecuencia pedido por otro programa: {0} MHz. La orden salió en {1} ms y la radio mostró la frecuencia nueva en {2} ms.",
+ "Última troca de frequência pedida por outro programa: {0} MHz. A ordem saiu em {1} ms, mas o rádio não mostrou a frequência nova em {2} ms.": "Último cambio de frecuencia pedido por otro programa: {0} MHz. La orden salió en {1} ms, pero la radio no mostró la frecuencia nueva en {2} ms.",
+ "Ordens repetidas: {0}.": "Órdenes repetidas: {0}."
 }

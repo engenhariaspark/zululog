@@ -4,7 +4,7 @@ import { parseAdif, writeAdif } from './adif';
 import { isTauri } from './store';
 import { httpGo, HttpTimeout } from './nethttp';
 import { sameContact } from './qsodiff';
-import { lotwAdif, lotwSettle, outsideCert, type LotwCert } from './lotw';
+import { lotwAdif, lotwPlacer, lotwSettle, outsideCert, type LotwCert } from './lotw';
 import type { Qso } from './types';
 import { confirmationReport, type ConfReport } from './confreport';
 import { readReply } from './reply';
@@ -270,8 +270,25 @@ class QslSync {
     return !this.cfg.location && this.tqsl.locations.length > 0;
   }
 
+  /** O Station Location com que cada QSO vai; undefined = feito em outro lugar, sem perfil que diga qual (0.49.1). */
+  private readonly placer = $derived.by(() => {
+    // sem a lista do TQSL não há o que escolher
+    if (!this.tqsl.locations.length) return () => this.cfg.location as string | undefined;
+    const { active, list } = app.profiles;
+    return lotwPlacer(
+      list.map((p) =>
+        p.id === active
+          ? { call: app.station.call, grid: app.station.grid, location: this.cfg.location, active: true }
+          : { call: p.station.call, grid: p.station.grid, location: p.lotwLocation, active: false },
+      ),
+    );
+  });
+  noPlace = (q: Qso): boolean => this.placer(q) === undefined;
+  /** O LoTW não vai receber este QSO como está: data sem certificado ou lugar sem perfil. */
+  lotwHeld = (q: Qso): boolean => this.noCert(q) || this.noPlace(q);
+
   pendingLotw(): Qso[] {
-    return app.log.filter((q) => lotwPending(q) && !this.noCert(q));
+    return app.log.filter((q) => lotwPending(q) && !this.lotwHeld(q));
   }
   pendingEqsl(): Qso[] {
     return app.log.filter((q) => eqslPending(q) && !this.foreign('eqsl', q));
@@ -754,11 +771,19 @@ class QslSync {
     this.busy = 'lotw-up';
     try {
       await this.loadCerts();
-      const all = (again ? this.sentNoConf() : this.pendingLotw()).filter(only);
+      const asked = (again ? this.sentNoConf() : app.log.filter((q) => lotwPending(q) && !this.noCert(q))).filter(only);
+      const placer = this.placer;
+      const all = asked.filter((q) => this.noCert(q) || placer(q) !== undefined);
+      const held = asked.filter((q) => !this.noCert(q) && placer(q) === undefined);
+      if (held.length)
+        this.say(
+          t('LoTW: {0} QSOs não foram, porque são de outro grid seu ({1}) e nenhum perfil com esse indicativo e grid tem Station Location: {2}', held.length, [...new Set(held.map((q) => q.myGrid))].slice(0, 4).join(', '), held.slice(0, 8).map((q) => `${q.call} ${showDate(q.start)}`).join('; ') + (held.length > 8 ? t(' e mais {0}', held.length - 8) : '')),
+          'erro',
+        );
+      if (!all.length && held.length) return;
       if (!all.length) return this.say(t('LoTW: nenhum QSO pendente de envio.'), 'ok');
       // o local é o de quando o envio começou: trocar de perfil no meio só vale para o próximo
       const { path } = this.tqsl;
-      const { location } = this.cfg;
       if (!path) return this.say(t('LoTW: TQSL não encontrado. Instale o TQSL da ARRL ou informe o caminho.'), 'erro');
       if (this.lotwNeedsLocation) return this.say(t('LoTW: escolha o Station Location deste perfil antes de enviar.'), 'erro');
       const label = (q: Qso) => `${q.call} ${showDate(q.start)}`;
@@ -774,29 +799,38 @@ class QslSync {
         this.say(t('LoTW: {0} QSOs ficaram de fora porque nenhum certificado seu cobre a data deles: {1}', out.length, list(out.map(label))), 'erro');
       }
       if (!qs.length) return;
-      this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, location || t('local padrão')));
-      const r = await invoke<{ code: number; ok: boolean; message: string; output: string }>('tqsl_upload', {
-        tqsl: path,
-        location,
-        adif: lotwAdif(qs),
-      });
-      if (!r.ok) {
-        const detail = r.output.trim().split('\n').slice(-2).join(' ');
-        this.say(t('LoTW: {0} (código {1}){2}', r.message, r.code, detail ? ' — ' + detail : ''), 'erro');
-        return;
+      // um envio por Station Location: cada QSO vai com o do lugar onde foi feito (0.49.1)
+      const groups = new Map<string, Qso[]>();
+      for (const q of qs) {
+        const g = groups.get(placer(q)!);
+        if (g) g.push(q);
+        else groups.set(placer(q)!, [q]);
       }
-      const st = lotwSettle(qs, r.code, r.output);
-      if (st.sent.length) {
-        await this.markSent(st.sent, 'lotw');
-        this.say(r.code === 8 ? t('LoTW: {0} QSOs já tinham sido enviados antes.', st.sent.length) : t('LoTW: {0} QSOs entregues (os novos e os que já estavam lá).', st.sent.length), 'ok');
+      for (const [location, qs] of groups) {
+        this.say(t('LoTW: assinando e enviando {0} QSOs pelo TQSL ({1})…', qs.length, location || t('local padrão')));
+        const r = await invoke<{ code: number; ok: boolean; message: string; output: string }>('tqsl_upload', {
+          tqsl: path,
+          location,
+          adif: lotwAdif(qs),
+        });
+        if (!r.ok) {
+          const detail = r.output.trim().split('\n').slice(-2).join(' ');
+          this.say(t('LoTW: {0} (código {1}){2}', r.message, r.code, detail ? ' — ' + detail : ''), 'erro');
+          continue;
+        }
+        const st = lotwSettle(qs, r.code, r.output);
+        if (st.sent.length) {
+          await this.markSent(st.sent, 'lotw');
+          this.say(r.code === 8 ? t('LoTW: {0} QSOs já tinham sido enviados antes.', st.sent.length) : t('LoTW: {0} QSOs entregues (os novos e os que já estavam lá).', st.sent.length), 'ok');
+        }
+        await unmark(st.rejected.map((x) => x.q));
+        this.refused('LoTW (TQSL)', st.rejected);
+        if (st.unsure.length)
+          this.say(
+            t('LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}', st.unsure.length, r.output.trim().split('\n').slice(-3).join(' ') || r.code),
+            'erro',
+          );
       }
-      await unmark(st.rejected.map((x) => x.q));
-      this.refused('LoTW (TQSL)', st.rejected);
-      if (st.unsure.length)
-        this.say(
-          t('LoTW: o TQSL deixou QSOs de fora sem dizer quais; não marquei {0} como enviados. Resposta dele: {1}', st.unsure.length, r.output.trim().split('\n').slice(-3).join(' ') || r.code),
-          'erro',
-        );
     } catch (e) {
       this.say(t('LoTW: ') + String(e), 'erro');
     } finally {

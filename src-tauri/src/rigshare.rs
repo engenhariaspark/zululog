@@ -11,7 +11,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Códigos de erro do Hamlib.
 const EINVAL: i32 = -1;
@@ -52,6 +52,8 @@ pub(crate) struct Net {
     pub done: Sender<Result<(), String>>,
     pub gone: Arc<AtomicBool>,
     pub ui: bool,
+    /// Quando o pedido chegou.
+    pub at: Instant,
 }
 
 /// Nome do modo no Hamlib, para responder. Modo que não sabemos dizer: "NONE".
@@ -181,7 +183,7 @@ pub(crate) fn answer(line: &str, sh: &Shared, live: bool, run: &mut dyn FnMut(Cm
 fn run_cmd(tx: &Sender<Cmd>, cmd: Cmd, wait: Duration) -> i32 {
     let (done, back) = mpsc::channel();
     let gone = Arc::new(AtomicBool::new(false));
-    if tx.send(Cmd::Net(Net { cmd: Box::new(cmd), done, gone: gone.clone(), ui: false })).is_err() {
+    if tx.send(Cmd::Net(Net { cmd: Box::new(cmd), done, gone: gone.clone(), ui: false, at: Instant::now() })).is_err() {
         return EIO;
     }
     match back.recv_timeout(wait) {

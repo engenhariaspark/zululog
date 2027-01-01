@@ -38,8 +38,9 @@
   onMount(() => qsl.findTqsl().catch(() => undefined));
 
   const lotw = $derived({
-    pend: app.log.filter((q) => lotwPending(q) && !qsl.noCert(q)).length,
+    pend: app.log.filter((q) => lotwPending(q) && !qsl.lotwHeld(q)).length,
     noCert: app.log.filter((q) => lotwPending(q) && qsl.noCert(q)),
+    noPlace: app.log.filter((q) => lotwPending(q) && !qsl.noCert(q) && qsl.noPlace(q)),
     sent: app.log.filter((q) => q.lotwSent === 'Y').length,
     conf: app.log.filter((q) => q.lotwRcvd === 'Y').length,
   });
@@ -124,6 +125,11 @@
       {#if lotw.noCert.length}
         <p class="note out" title={lotw.noCert.slice(0, 20).map((q) => `${q.call} ${fmt(q.start.slice(0, 10))}`).join('\n')}>
           {t('{0} QSOs ficam de fora: são de datas que o seu certificado não cobre ({1}). O LoTW não aceita. Se são de antes, peça à ARRL um certificado com início mais antigo.', lotw.noCert.length, certDates)}
+        </p>
+      {/if}
+      {#if lotw.noPlace.length}
+        <p class="note out" title={lotw.noPlace.slice(0, 20).map((q) => `${q.call} ${fmt(q.start.slice(0, 10))} ${q.myGrid}`).join('\n')}>
+          {t('{0} QSOs esperam: foram feitos em outro grid seu ({1}). Crie um perfil com esse indicativo e grid (Configurações → Estação) e escolha aqui o Station Location dele. Se o grid do QSO está errado, corrija-o no QSO.', lotw.noPlace.length, [...new Set(lotw.noPlace.map((q) => q.myGrid))].slice(0, 4).join(', '))}
         </p>
       {/if}
       {#if qsl.busy === 'lotw-down' && qsl.progress}<p class="note">{qsl.progress}</p>{/if}

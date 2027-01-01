@@ -1330,7 +1330,7 @@ impl Running {
         let off = matches!(cmd, Cmd::Ptt { on: false, .. });
         let (done, back) = mpsc::channel();
         let gone = Arc::new(AtomicBool::new(false));
-        let net = Cmd::Net(Net { cmd: Box::new(cmd), done, gone: gone.clone(), ui: true });
+        let net = Cmd::Net(Net { cmd: Box::new(cmd), done, gone: gone.clone(), ui: true, at: Instant::now() });
         if off {
             self.tx.send(net).map_err(|e| e.to_string())?;
         } else {
@@ -1513,53 +1513,125 @@ impl PttDesk {
     }
 }
 
-/// Troca a frequência ou o modo e conta ao servidor o que o rádio passou a mostrar: o outro programa
-/// pergunta logo em seguida, e a leitura de antes diria o valor velho.
-fn set_and_check(rig: &mut Box<dyn Rig>, cmd: &Cmd, sh: &Shared) -> Result<(), String> {
-    let want = match cmd {
-        Cmd::SetFreq(hz) => {
-            rig.set_freq(*hz)?;
-            Some(*hz)
+/// Troca pedida por outro programa que o rádio ainda não mostrou: trocando de banda ele fica mudo, e às vezes
+/// perde a ordem (os Yaesu e Kenwood não confirmam). Enquanto durar, a espera é curta e a ordem é repetida (0.49.1).
+struct Wanted {
+    hz: Option<u64>,
+    mode: Option<String>,
+    /// O que o rádio mostrava antes: se ainda mostra, a ordem se perdeu. Outro valor é o rádio ou o operador que escolheu.
+    old_hz: Vec<u64>,
+    old_mode: Vec<String>,
+    /// Quando o pedido chegou e quanto esperou para sair pela porta.
+    at: Instant,
+    queue_ms: u64,
+    until: Instant,
+    again: u8,
+}
+
+/// Quanto se insiste numa troca, e quantas vezes a ordem é repetida.
+const WANTED_MAX: Duration = Duration::from_secs(6);
+const WANTED_AGAIN: u8 = 2;
+
+impl Wanted {
+    /// O que o rádio mostrou agora resolve o pedido? `false` = ainda mostra o de antes.
+    fn done(&self, hz: u64, mode: &str) -> bool {
+        let f = self.hz.is_none_or(|w| w == hz || !self.old_hz.contains(&hz));
+        let m = self.mode.as_ref().is_none_or(|w| w == mode || !self.old_mode.iter().any(|o| o == mode));
+        f && m
+    }
+    /// Manda outra vez o que ainda não pegou.
+    fn repeat(&mut self, rig: &mut Box<dyn Rig>, hz: u64, mode: &str) {
+        self.again += 1;
+        if let Some(w) = self.hz.filter(|w| *w != hz) {
+            let _ = rig.set_freq(w);
         }
-        Cmd::SetMode(m) => {
-            rig.set_mode(m)?;
-            None
-        }
-        _ => return Ok(()),
-    };
-    let mut st = sh.state.lock().unwrap().clone();
-    if st.rx_vfo == "B" {
-        // a leitura simples é a do VFO A: fica o pedido até a próxima volta do laço
-        match cmd {
-            Cmd::SetFreq(hz) => st.freq_hz = *hz,
-            Cmd::SetMode(m) => st.mode = m.clone(),
-            _ => {}
-        }
-    } else {
-        let mut heard = false;
-        for last in [false, true] {
-            if let Ok((hz, mode)) = rig.read_soon() {
-                heard = true;
-                (st.freq_hz, st.mode) = (hz, mode);
-                // rádio que ainda não trocou: lê mais uma vez. Se arredondou, vale o que ele diz
-                if last || want.is_none_or(|w| w == hz) {
-                    break;
-                }
-            }
-            std::thread::sleep(Duration::from_millis(60));
-        }
-        // mudo (trocando de banda): vale o pedido até a próxima volta do laço, e não a frequência de antes (0.48.8)
-        if !heard {
-            match cmd {
-                Cmd::SetFreq(hz) => st.freq_hz = *hz,
-                Cmd::SetMode(m) => st.mode = m.clone(),
-                _ => {}
-            }
+        if let Some(w) = self.mode.as_ref().filter(|w| *w != mode) {
+            let _ = rig.set_mode(w);
         }
     }
+    /// Quanto demorou, para a tela de Configurações → Rádio.
+    fn report(&self, ok: bool) -> Value {
+        json!({ "hz": self.hz, "queueMs": self.queue_ms, "ms": self.at.elapsed().as_millis() as u64, "again": self.again, "ok": ok })
+    }
+}
+
+/// Troca a frequência ou o modo e conta ao servidor o que o rádio passou a mostrar: o outro programa
+/// pergunta logo em seguida, e a leitura de antes diria o valor velho. `blind` = o rádio não confirma ordens, e
+/// `wanted` guarda a que ele ainda não mostrou.
+fn set_and_check(rig: &mut Box<dyn Rig>, cmd: &Cmd, sh: &Shared, at: Instant, blind: bool, wanted: &mut Option<Wanted>, ev: Events) -> Result<(), String> {
+    let mut st = sh.state.lock().unwrap().clone();
+    let queue_ms = at.elapsed().as_millis() as u64;
+    match cmd {
+        Cmd::SetFreq(hz) => rig.set_freq(*hz)?,
+        Cmd::SetMode(m) => rig.set_mode(m)?,
+        _ => return Ok(()),
+    }
+    let (old_hz, old_mode) = (st.freq_hz, st.mode.clone());
+    let moved = match cmd {
+        Cmd::SetFreq(hz) => *hz != old_hz,
+        Cmd::SetMode(m) => *m != old_mode,
+        _ => false,
+    };
+    // vale o pedido até o rádio mostrar o que fez
+    match cmd {
+        Cmd::SetFreq(hz) => st.freq_hz = *hz,
+        Cmd::SetMode(m) => st.mode = m.clone(),
+        _ => {}
+    }
+    // a leitura simples é a do VFO A: recebendo no B, fica o pedido até a próxima volta do laço
+    if st.rx_vfo == "B" {
+        sh.set(&st);
+        return Ok(());
+    }
+    let waiting = wanted.is_some();
+    let mut w = wanted.take().unwrap_or(Wanted { hz: None, mode: None, old_hz: vec![], old_mode: vec![], at, queue_ms, until: at, again: 0 });
+    match cmd {
+        Cmd::SetFreq(hz) => {
+            (w.hz, w.at, w.queue_ms) = (Some(*hz), at, queue_ms);
+            w.old_hz.retain(|o| o != hz);
+            if moved {
+                w.old_hz.push(old_hz);
+            }
+        }
+        Cmd::SetMode(m) => {
+            w.mode = Some(m.clone());
+            w.old_mode.retain(|o| o != m);
+            if moved {
+                w.old_mode.push(old_mode);
+            }
+        }
+        _ => {}
+    }
+    (w.until, w.again) = (Instant::now() + WANTED_MAX, 0);
+    // já se sabe que o rádio está mudo: a ordem saiu, e quem pediu não espera por ele
+    if waiting {
+        sh.set(&st);
+        *wanted = Some(w);
+        return Ok(());
+    }
+    for turn in 0..3 {
+        let Ok((hz, mode)) = rig.read_soon() else { break };
+        if w.done(hz, &mode) || !blind && turn > 0 {
+            (st.freq_hz, st.mode) = (hz, mode);
+            sh.set(&st);
+            if moved && w.hz.is_some() {
+                ev("rig-change", w.report(true));
+            }
+            return Ok(());
+        }
+        // ainda o de antes: dá um tempo, e na segunda vez repete a ordem
+        if turn == 1 {
+            w.repeat(rig, hz, &mode);
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
     sh.set(&st);
+    *wanted = Some(w);
     Ok(())
 }
+
+/// Quanto se espera pela ordem seguinte do outro programa antes de voltar à leitura de rotina.
+const NEXT_ORDER: Duration = Duration::from_millis(120);
 
 fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicBool>, rx: Receiver<Cmd>, sh: Arc<Shared>) {
     let mut last = RigState::default();
@@ -1594,6 +1666,8 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
         let mut later: VecDeque<Cmd> = VecDeque::new();
         let mut panel = Panel::default();
         let mut meters = Meters::default();
+        let mut wanted: Option<Wanted> = None;
+        let blind = matches!(cfg.kind.as_str(), "yaesu" | "kenwood");
         // com PTT por soltar, não espera o intervalo inteiro
         let pause = |d: &PttDesk| Duration::from_millis(if d.pending.is_empty() { cfg.poll_ms.clamp(200, 5000) } else { 200 });
         while !stop.load(Ordering::Relaxed) {
@@ -1616,13 +1690,21 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                             continue;
                         }
                         if !n.ui && !matches!(*n.cmd, Cmd::Ptt { .. }) {
-                            let _ = n.done.send(set_and_check(&mut rig, &n.cmd, &sh));
+                            let _ = n.done.send(set_and_check(&mut rig, &n.cmd, &sh, n.at, blind, &mut wanted, ev));
+                            // o outro programa manda a ordem seguinte (o modo, o split) assim que recebe esta resposta:
+                            // começar a leitura de rotina agora faria essa ordem esperar por ela (0.49.1)
+                            if later.is_empty() {
+                                wait_cmd(&rx, &mut later, &stop, NEXT_ORDER);
+                            }
                             continue;
                         }
                         (*n.cmd, Some(n.done))
                     }
                     c => (c, None),
                 };
+                if matches!(cmd, Cmd::SetFreq(_) | Cmd::SetMode(_)) {
+                    wanted = None; // o operador mandou outra coisa pela tela
+                }
                 match cmd {
                     Cmd::Net(_) => {}
                     Cmd::SetFreq(hz) => {
@@ -1670,6 +1752,33 @@ fn run_loop(ev: Events, cfg: RigConfig, stop: Arc<AtomicBool>, live: Arc<AtomicB
                         }
                         ev("rig-ptt", json!(PttState { on: desk.on_air(), error: r.err(), warn: false }));
                     }
+                }
+            }
+            // trocando de banda: só a leitura curta, sem contar o silêncio como queda nem ler o resto
+            if let Some(mut w) = wanted.take_if(|w| !desk.on_air() || Instant::now() >= w.until) {
+                let now = rig.read_soon();
+                let late = Instant::now() >= w.until;
+                match now {
+                    Ok((hz, mode)) if w.done(hz, &mode) => {
+                        if w.hz.is_some() {
+                            ev("rig-change", w.report(true));
+                        }
+                    }
+                    Ok((hz, mode)) if !late && blind && w.again < WANTED_AGAIN => {
+                        w.repeat(&mut rig, hz, &mode);
+                        wanted = Some(w);
+                    }
+                    Err(_) if !late => wanted = Some(w),
+                    // desistiu: daqui em diante vale o que o rádio diz
+                    _ => {
+                        if w.hz.is_some() {
+                            ev("rig-change", w.report(false));
+                        }
+                    }
+                }
+                if wanted.is_some() {
+                    wait_cmd(&rx, &mut later, &stop, Duration::from_millis(100));
+                    continue;
                 }
             }
             match rig.read() {
@@ -2486,7 +2595,7 @@ mod tests {
             let (tx, rx) = mpsc::channel();
             let (done, _keep) = mpsc::channel();
             let c = Box::new(by(who, false));
-            tx.send(Cmd::Net(Net { cmd: c, done, gone: Default::default(), ui: true })).unwrap();
+            tx.send(Cmd::Net(Net { cmd: c, done, gone: Default::default(), ui: true, at: Instant::now() })).unwrap();
             let mut later = VecDeque::new();
             let mut rig: Box<dyn Rig> = Box::new(CwRig(log.clone()));
             let t = Instant::now();
@@ -2624,6 +2733,106 @@ mod tests {
         (cfg, log, st)
     }
 
+    /// FT-710 que fica mudo ao trocar de banda e, com `deaf`, ignora as primeiras ordens de frequência. Anota quando cada ordem chegou.
+    #[cfg(unix)]
+    fn ft710_muda(mute: u64, deaf: usize) -> (RigConfig, Arc<Mutex<Vec<(String, Instant)>>>) {
+        use serialport::SerialPort;
+        let (mut m, s) = serialport::TTYPort::pair().unwrap();
+        let port = s.name().unwrap();
+        m.set_timeout(Duration::from_millis(10)).unwrap();
+        let log: Arc<Mutex<Vec<(String, Instant)>>> = Default::default();
+        let l2 = log.clone();
+        std::thread::spawn(move || {
+            let _keep = s;
+            let (mut buf, mut b) = (Vec::new(), [0u8; 64]);
+            let (mut fa, mut md, mut deaf) = ("014074000".to_string(), "C".to_string(), deaf);
+            let mut quiet = Instant::now();
+            loop {
+                match m.read(&mut b) {
+                    Ok(n) => buf.extend_from_slice(&b[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
+                    Err(_) => return,
+                }
+                while let Some(p) = buf.iter().position(|&c| c == b';') {
+                    let c: Vec<u8> = buf.drain(..=p).collect();
+                    let c = String::from_utf8(c).unwrap().trim_end_matches(';').to_string();
+                    let set = (c.starts_with("FA") && c.len() > 2) || (c.starts_with("MD0") && c.len() > 3);
+                    if set {
+                        l2.lock().unwrap().push((c.clone(), Instant::now()));
+                        if let Some(f) = c.strip_prefix("FA") {
+                            if deaf > 0 { deaf -= 1; continue; }
+                            if f[..4] != fa[..4] { quiet = Instant::now() + Duration::from_millis(mute); }
+                            fa = f.into();
+                        } else {
+                            md = c[3..].into();
+                        }
+                        continue;
+                    }
+                    if Instant::now() < quiet { continue; }
+                    std::thread::sleep(Duration::from_millis(15));
+                    let r = match c.as_str() { "ID" => "ID0800;".into(), "FA" => format!("FA{fa};"), "FB" => "FB007100000;".into(), "FT" => "FT0;".into(), "MD0" => format!("MD0{md};"), "TX" => "TX0;".into(), "SM0" => "SM0130;".into(), _ => "?;".to_string() };
+                    if m.write_all(r.as_bytes()).is_err() { return; }
+                }
+            }
+        });
+        (serde_json::from_value(json!({ "kind": "yaesu", "port": port, "pollMs": 500 })).unwrap(), log)
+    }
+
+    /// Como o WSJT-X: frequência e, logo depois da resposta, o modo. Devolve (ordem F no rádio, resposta F, ordem M no rádio, resposta M) em ms.
+    #[cfg(unix)]
+    fn troca_de_banda(mute: u64, deaf: usize, screen: bool) -> ([u128; 4], Vec<String>, u64, bool) {
+        let (cfg, log) = ft710_muda(mute, deaf);
+        let (stop, live, sh) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), Arc::new(Shared::default()));
+        sh.panel.store(screen, Ordering::Relaxed);
+        sh.meters.store(screen, Ordering::Relaxed);
+        let (tx, rx) = mpsc::channel();
+        let (s2, l2, h2) = (stop.clone(), live.clone(), sh.clone());
+        let join = std::thread::spawn(move || run_loop(&|_: &str, _: Value| {}, cfg, s2, l2, rx, h2));
+        let r = Running { stop, live: live.clone(), tx: tx.clone(), join: Some(join), server: None, shared: sh.clone() };
+        wait_live(&r);
+        std::thread::sleep(Duration::from_millis(1200));
+        let t = Instant::now();
+        let ask = |c: Cmd| {
+            let (done, back) = mpsc::channel();
+            tx.send(Cmd::Net(Net { cmd: Box::new(c), done, gone: Arc::new(AtomicBool::new(false)), ui: false, at: Instant::now() })).unwrap();
+            back.recv_timeout(Duration::from_secs(9)).unwrap().unwrap();
+            t.elapsed().as_millis()
+        };
+        let f = ask(Cmd::SetFreq(7_074_000));
+        std::thread::sleep(Duration::from_millis(3));
+        let m = ask(Cmd::SetMode("DATA-U".into()));
+        let up = live.load(Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(mute + 2500));
+        let l = log.lock().unwrap().clone();
+        let at = |p: &str| l.iter().find(|x| x.0.starts_with(p)).map_or(99_999, |x| x.1.duration_since(t).as_millis());
+        let hz = sh.state.lock().unwrap().freq_hz;
+        let ok = up && live.load(Ordering::Relaxed);
+        end(r);
+        ([at("FA"), f, at("MD0"), m], l.into_iter().map(|x| x.0).collect(), hz, ok)
+    }
+
+    /// 0.49.1: o modo não espera a leitura de rotina, e a ordem que o rádio perdeu é repetida.
+    #[cfg(unix)]
+    #[test]
+    fn troca_de_banda_sem_espera() {
+        for (mute, deaf, screen) in [(0, 0, true), (1000, 0, true), (4000, 0, false), (0, 1, true), (0, 2, false)] {
+            let ([_, f, m, m2], log, hz, ok) = troca_de_banda(mute, deaf, screen);
+            let case = format!("mudo {mute} surdo {deaf}: {f} {m} {m2} {log:?}");
+            assert!(f < 700 && m - f < 150 && m2 - f < 350, "{case}");
+            assert_eq!((hz, ok), (7_074_000, true), "{case}");
+            assert_eq!(log.iter().filter(|x| x.starts_with("FA")).count(), 1 + deaf, "{case}");
+        }
+    }
+
+    /// Rádio que recusa de vez: desiste logo, e quem pergunta fica sabendo onde ele está.
+    #[cfg(unix)]
+    #[test]
+    fn troca_recusada_desiste() {
+        let (_, log, hz, ok) = troca_de_banda(0, 99, false);
+        assert_eq!((hz, ok), (14_074_000, true));
+        assert!(log.iter().filter(|x| x.starts_with("FA")).count() <= 4, "{log:?}");
+    }
+
     /// Trocando de banda o rádio fica mudo: o WSJT-X recebe a resposta logo, e com a frequência nova.
     #[cfg(unix)]
     #[test]
@@ -2636,7 +2845,9 @@ mod tests {
         let sh = Shared::default();
         sh.set(&RigState { connected: true, freq_hz: 14_074_000, mode: "DATA-U".into(), rx_vfo: "A".into(), ..Default::default() });
         let t = Instant::now();
-        set_and_check(&mut rig, &Cmd::SetFreq(7_074_000), &sh).unwrap();
+        let mut wanted = None;
+        set_and_check(&mut rig, &Cmd::SetFreq(7_074_000), &sh, t, true, &mut wanted, &|_, _| {}).unwrap();
+        assert!(wanted.is_some());
         assert!(t.elapsed() < Duration::from_millis(900), "{:?}", t.elapsed());
         let st = sh.state.lock().unwrap().clone();
         assert_eq!((st.freq_hz, st.mode.as_str()), (7_074_000, "DATA-U"));

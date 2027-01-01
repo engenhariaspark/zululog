@@ -146,13 +146,20 @@ export interface Parked {
 /** Quantos QSOs cabem na espera: o mais antigo NÃO sai sozinho, o novo é que não entra. */
 export const MAX_PARKED = 6;
 
-/** O mesmo QSO: indicativo, estação (PR8EP em casa e PR8EP/P são dois), banda e modo (20 m e 40 m são dois contatos, 0.43.1). */
+/** O que o operador escreve num QSO: se `b` não traz igual o que `a` tem, trocar um pelo outro perderia isso. */
+const WRITTEN = ['name', 'qth', 'grid', 'comment', 'refs', 'note', 'date', 'time', 'endDate', 'endTime', 'rxFreq'] as const;
+const loses = (a: Parked, b: Parked) => WRITTEN.some((k) => a.draft[k] && a.draft[k] !== a.auto?.[k] && a.draft[k] !== b.draft[k]);
+/** Começados com mais de 10 minutos entre um e outro são dois contatos. */
+const apart = (a: Parked, b: Parked) => Math.abs(Date.parse(a.startedAt) - Date.parse(b.startedAt)) > 600_000;
+
+/** O mesmo QSO: indicativo, estação (PR8EP em casa e PR8EP/P são dois), banda e modo (20 m e 40 m são dois contatos, 0.43.1), satélite e hora (0.49.1). */
 const sameParked = (a: Parked, b: Parked) =>
+  a.draft.satName === b.draft.satName && a.draft.propMode === b.draft.propMode && !apart(a, b) &&
   a.draft.call === b.draft.call && a.draft.band === b.draft.band && a.draft.mode === b.draft.mode && (a.station?.call ?? '') === (b.station?.call ?? '') && (a.station?.grid ?? '') === (b.station?.grid ?? '');
 
-/** Põe na espera; o mesmo indicativo de novo, na mesma estação, banda e modo, troca o que estava lá. undefined = cheio. */
+/** Põe na espera; o mesmo QSO de novo troca o que estava lá, se nada do que foi escrito se perder (0.49.1). undefined = cheio. */
 export function parkIn(list: Parked[], p: Parked): Parked[] | undefined {
-  const rest = list.filter((x) => !sameParked(x, p));
+  const rest = list.filter((x) => !sameParked(x, p) || loses(x, p));
   return rest.length >= MAX_PARKED ? undefined : [...rest, p];
 }
 
@@ -214,12 +221,21 @@ export function bandConflict(mhz: number | undefined, band: string): string | un
   return b && band && b !== band ? b : undefined;
 }
 
+type Typed = Pick<Draft, 'call' | 'comment' | 'note'> & Partial<Draft>;
+/** O que o operador escreveu na entrada, fora o travado e o que veio sozinho (`auto`: QRZ, spot, WSJT-X). Vazio = nada (0.49.1). */
+export function writtenIn(d: Typed, locks: Partial<Record<LockField, boolean>>, auto: Record<string, string | undefined> = {}): string {
+  const l = (['name', 'qth', 'grid', 'refs', 'comment', 'note'] as const).map((k) => {
+    const v = (d[k] ?? '').trim();
+    return (k === 'comment' || k === 'note') && locks[k] ? '' : v && v !== auto[k]?.trim() ? v : '';
+  });
+  return l.some(Boolean) ? JSON.stringify(l) : '';
+}
+
 /**
  * QSOs que se perdem ao fechar o programa: os da espera e o que está na entrada, se foi o operador que digitou.
- * Spot clicado e indicativo vindo do WSJT-X não contam, a não ser que já tenham comentário ou nota (0.43.0). Dois com o mesmo indicativo contam dois (0.43.1).
+ * Spot clicado e indicativo vindo do WSJT-X não contam, a não ser que o operador já tenha escrito algo (0.43.0). Dois com o mesmo indicativo contam dois (0.43.1).
  */
-export function unsavedCalls(d: Pick<Draft, 'call' | 'comment' | 'note'>, byHand: string, locks: Partial<Record<LockField, boolean>>, parked: Parked[]): string[] {
-  const wrote = (!locks.comment && !!d.comment.trim()) || (!locks.note && !!d.note.trim());
-  const typed = d.call.length >= 3 && (d.call === byHand || wrote);
+export function unsavedCalls(d: Typed, byHand: string, locks: Partial<Record<LockField, boolean>>, parked: Parked[], auto: Record<string, string | undefined> = {}): string[] {
+  const typed = d.call.length >= 3 && (d.call === byHand || !!writtenIn(d, locks, auto));
   return [...(typed ? [d.call] : []), ...parked.map((p) => p.draft.call)];
 }

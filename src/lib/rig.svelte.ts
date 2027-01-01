@@ -300,6 +300,8 @@ class RigStore {
     return this.usesPort && !!this.active?.share;
   }
   /** Programas ligados no rádio compartilhado, ou por que a porta não abriu. */
+  /** A última troca pedida por outro programa (WSJT-X): quanto demorou no rádio (0.49.1). */
+  lastChange = $state<{ hz: number; queueMs: number; ms: number; again: number; ok: boolean } | null>(null);
   shareState = $state<{ clients: number; error: string | null }>({ clients: 0, error: null });
 
   /** Estado que chega do CAT. */
@@ -366,6 +368,7 @@ class RigStore {
     const { listen } = await import('./native');
     await listen<RigLive>('rig-state', (e) => this.catState(e.payload));
     await listen<{ clients: number; error: string | null }>('rig-share', (e) => (this.shareState = e.payload));
+    await listen<NonNullable<typeof this.lastChange>>('rig-change', (e) => (this.lastChange = e.payload));
     await listen<WsjtxStatus>('wsjtx-status', (e) => {
       this.wsjtxStatus(e.payload);
     });

@@ -34,6 +34,44 @@ export function outsideCert(q: Qso, certs: LotwCert[], myCall: string): boolean 
   return list.length > 0 && !list.some((c) => day >= c.from && day <= c.to);
 }
 
+/** Um perfil de estação, para achar o Station Location de um QSO. */
+export interface LotwPlace {
+  call: string;
+  grid: string;
+  location: string;
+  active: boolean;
+}
+
+/**
+ * O Station Location de cada QSO, pelo indicativo e pelo grid em que ele foi feito (0.49.1). undefined = foi feito em
+ * outro lugar e nenhum perfil diz qual: mandar com o local de agora assinaria o contato no lugar errado.
+ * Sem o grid da estação no QSO ou no perfil, não há o que comparar, e vale o local de agora.
+ */
+export function lotwPlacer(places: LotwPlace[]): (q: Qso) => string | undefined {
+  const up = (s: string | undefined) => (s ?? '').trim().toUpperCase();
+  const isLoc = (g: string) => /^[A-R]{2}\d\d/.test(g);
+  const now = places.find((p) => p.active);
+  const find = (call: string, grid: string): string | undefined => {
+    const own = places.filter((p) => up(p.call) === call);
+    // indicativo que não é de perfil nenhum: o TQSL compara com o do certificado e recusa sozinho
+    if (!isLoc(grid) || !own.length) return now?.location ?? '';
+    const near = own.filter((p) => up(p.grid).slice(0, 4) === grid.slice(0, 4));
+    const exact = near.filter((p) => up(p.grid).length >= 6 && grid.length >= 6 && up(p.grid).slice(0, 6) === grid.slice(0, 6));
+    const fit = exact.length ? exact : near;
+    if (fit.some((p) => p.active)) return now!.location;
+    const locs = new Set(fit.map((p) => p.location).filter(Boolean));
+    if (locs.size === 1) return [...locs][0];
+    return !fit.length && own.some((p) => p.active && !isLoc(up(p.grid))) ? now!.location : undefined;
+  };
+  const memo = new Map<string, string | undefined>();
+  return (q) => {
+    const [call, grid] = [up(q.stationCall) || up(now?.call), up(q.myGrid)];
+    const k = call + '|' + grid;
+    if (!memo.has(k)) memo.set(k, find(call, grid));
+    return memo.get(k);
+  };
+}
+
 // o TQSL fala o idioma do Windows: "N QSO records were outside the selected date range"
 const OUTSIDE = /outside|außerhalb|fuera del rango|ulkopuolella|en dehors|al di fuori|範囲外|fora do intervalo|вне выбранного|超出/i;
 // "Duplicate QSO detected" (repetido no arquivo) e "Previously Signed QSO detected" (já foi antes), nos idiomas do TQSL 2.8

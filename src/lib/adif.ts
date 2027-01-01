@@ -480,18 +480,31 @@ function withSat(cur: Qso, q: Qso): Qso | undefined {
   return Object.keys(add).length ? { ...cur, extra: { ...cur.extra, ...add } } : undefined;
 }
 
+/** O que um repetido exato pode completar: nome, lugar, referências e confirmações. Marca de envio e campo de outro programa não entram. */
+const DUP_FILL = ['name', 'qth', 'grid', 'comment', 'qslRcvd', 'lotwRcvd', 'eqslRcvd'] as const;
+const DUP_EXTRA = ['IOTA', 'SOTA_REF', 'POTA_REF', 'WWFF_REF', 'STATE', 'CNTY', 'QSLRDATE', 'LOTW_QSLRDATE', 'EQSL_QSLRDATE', 'QRZCOM_QSO_DOWNLOAD_STATUS', 'QRZCOM_QSO_DOWNLOAD_DATE'];
+/** O QSO do log com o que só o repetido informa; undefined se não há nada a completar (0.49.1). */
+function withMore(cur: Qso, q: Qso): Qso | undefined {
+  const extra = Object.fromEntries(DUP_EXTRA.filter((k) => q.extra?.[k]).map((k) => [k, q.extra[k]]));
+  const some = Object.fromEntries(DUP_FILL.filter((k) => q[k]).map((k) => [k, q[k]]));
+  if (!DUP_FILL.some((k) => some[k] && !cur[k]) && !Object.keys(extra).some((k) => !cur.extra?.[k])) return undefined;
+  const out = fillBlank(cur, { ...some, call: q.call, start: q.start, band: q.band, mode: cur.mode, dxcc: cur.dxcc && q.dxcc, extra } as Qso);
+  return [...DUP_FILL.map((k) => out[k] !== cur[k]), ...DUP_EXTRA.map((k) => out.extra[k] !== cur.extra?.[k])].some(Boolean) ? out : undefined;
+}
+
 /**
  * O que uma importação faz no log: QSOs novos, os "DATA" que ganham o modo certo, os que ganham o satélite e os que
- * já estavam. `ambiguous`: trazem um satélite que serve igualmente a dois QSOs do log, ou são FT8 e FT4 do mesmo minuto
+ * já estavam. `filled`: já estavam iguais e ganharam nome, grid ou confirmação que faltavam (0.49.1). `ambiguous`: trazem um satélite que serve igualmente a dois QSOs do log, ou são FT8 e FT4 do mesmo minuto
  * em que o log só tem um "DATA": o log fica como está, e o operador decide.
  * `near`: mesmo minuto com segundos diferentes, entre dois do arquivo ou entre o do arquivo e o do log (0.47.1). Fica um; o outro pode ser o mesmo contato gravado
  * por dois programas ou um segundo contato, e só o operador sabe (0.38.2).
  */
-export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; dups: number; ambiguous: Qso[]; near: Qso[] } {
+export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: Qso[]; sat: Qso[]; filled: Qso[]; dups: number; ambiguous: Qso[]; near: Qso[] } {
   const idx = new DupIndex(log);
   const fresh: Qso[] = [];
   const named: Qso[] = [];
   const sat: Qso[] = [];
+  const filled: Qso[] = [];
   const ambiguous: Qso[] = [];
   const before = new DupIndex(log);
   // os do arquivo que dizem o modo, para saber se mais de um disputa o mesmo "DATA" (a ordem deles não pode decidir)
@@ -510,7 +523,7 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
     idx.replace(old, out);
     claims.set(out, claims.get(old) ?? []);
     claims.delete(old);
-    for (const l of [fresh, named, sat]) {
+    for (const l of [fresh, named, sat, filled]) {
       const at = l.indexOf(old);
       if (at >= 0) return void (l[at] = out);
     }
@@ -537,7 +550,14 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
         swap(had.qso, out, sat);
         used.add(q);
       }
-      claim(out ?? had.qso, q);
+      let to = out ?? had.qso;
+      // só quando não há outro candidato: com dois, não dá para saber de quem é o nome
+      const more = had.only && !farSecond(to.start, q.start) ? withMore(to, q) : undefined;
+      if (more) {
+        swap(to, more, filled);
+        to = more;
+      }
+      claim(to, q);
       dups++;
       continue;
     }
@@ -580,5 +600,5 @@ export function importPlan(log: Qso[], incoming: Qso[]): { fresh: Qso[]; named: 
         near.push(x);
       }
   }
-  return { fresh, named, sat, dups: dups - near.length, ambiguous, near };
+  return { fresh, named, sat, filled, dups: dups - near.length, ambiguous, near };
 }

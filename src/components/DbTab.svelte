@@ -23,7 +23,11 @@
 
   async function restore(id: number | undefined) {
     if (id === undefined) return;
-    if (await app.restoreQso(id)) await loadTrash();
+    try {
+      if (await app.restoreQso(id)) await loadTrash();
+    } catch (e) {
+      app.notify(t('O QSO não voltou para o log: {0}', e instanceof Error ? e.message : String(e)), 'erro');
+    }
   }
 
   async function goBack(path: string, name: string) {

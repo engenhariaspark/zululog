@@ -121,6 +121,15 @@
         <p class="note">
           {t('No WSJT-X/JTDX, em Settings → Radio: Rig = Hamlib NET rigctl, Network Server = {0}, PTT Method = CAT, Mode = Data/Pkt, Split = Fake It. Deixe o Papa Yankee Logger aberto antes do WSJT-X.', `127.0.0.1:${sharePortOf(profile)}`)}
         </p>
+        {#if rig.lastChange}
+          {@const c = rig.lastChange}
+          <p class="note">
+            {c.ok
+              ? t('Última troca de frequência pedida por outro programa: {0} MHz. A ordem saiu em {1} ms, e o rádio mostrou a frequência nova em {2} ms.', c.hz / 1e6, c.queueMs, c.ms)
+              : t('Última troca de frequência pedida por outro programa: {0} MHz. A ordem saiu em {1} ms, mas o rádio não mostrou a frequência nova em {2} ms.', c.hz / 1e6, c.queueMs, c.ms)}
+            {#if c.again}{t('Ordens repetidas: {0}.', c.again)}{/if}
+          </p>
+        {/if}
       {:else}
         <p class="note">{t('O Papa Yankee Logger fica com a porta COM e o WSJT-X usa o rádio por ele: os dois mandam no rádio ao mesmo tempo.')}</p>
       {/if}

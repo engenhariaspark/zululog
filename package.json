@@ -1,7 +1,7 @@
 {
   "name": "zululog",
   "private": true,
-  "version": "0.49.0",
+  "version": "0.49.1",
   "description": "Papa Yankee Logger — lightweight ham radio logger",
   "author": "Edimilson Pereira de Lucena PR8EP",
   "license": "GPL-3.0-or-later",

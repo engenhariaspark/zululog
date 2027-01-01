@@ -2418,5 +2418,15 @@
  "Por que mudou: já existia outro produto chamado ZuluLog, sem relação com este. O nome novo evita confusão. Papa Yankee é PY, o prefixo brasileiro mais conhecido no rádio.": "Why it changed: another, unrelated product was already called ZuluLog. The new name avoids confusion. Papa Yankee is PY, the best-known Brazilian prefix on the air.",
  "Seu log, suas senhas, configurações e backups continuam no mesmo lugar. Não precisa fazer nada.": "Your log, passwords, settings and backups stay where they were. There is nothing you need to do.",
  "Entendi": "Got it",
- "Até a versão 0.48 o nome era ZuluLog.": "Called ZuluLog up to version 0.48."
+ "Até a versão 0.48 o nome era ZuluLog.": "Called ZuluLog up to version 0.48.",
+ "{0} QSOs esperam: foram feitos em outro grid seu ({1}). Crie um perfil com esse indicativo e grid (Configurações → Estação) e escolha aqui o Station Location dele. Se o grid do QSO está errado, corrija-o no QSO.": "{0} QSOs are on hold: they were made from another grid of yours ({1}). Create a profile with that callsign and grid (Settings → Station) and pick its Station Location here. If the grid in the QSO is wrong, correct it in the QSO.",
+ "LoTW: {0} QSOs não foram, porque são de outro grid seu ({1}) e nenhum perfil com esse indicativo e grid tem Station Location: {2}": "LoTW: {0} QSOs were not sent: they are from another grid of yours ({1}) and no profile with that callsign and grid has a Station Location: {2}",
+ "{0} que já estavam no log ganharam nome, grid ou confirmação que faltavam": "{0} already in the log got a missing name, grid or confirmation",
+ "não consegui ler o log do disco ({0}). Nada mais é gravado até ele voltar; tento de novo a cada 10 segundos": "could not read the log from disk ({0}). Nothing else is saved until it comes back; retrying every 10 seconds",
+ "O log foi lido de novo: {0} QSOs.": "The log was read again: {0} QSOs.",
+ "Não sei se a importação entrou: {0}. Não precisa importar de novo agora; espere o aviso de que o log foi lido.": "I can't tell whether the import went in: {0}. Don't import again yet; wait for the message saying the log was read.",
+ "O QSO não voltou para o log: {0}": "The QSO did not return to the log: {0}",
+ "Última troca de frequência pedida por outro programa: {0} MHz. A ordem saiu em {1} ms, e o rádio mostrou a frequência nova em {2} ms.": "Last frequency change requested by another program: {0} MHz. The command went out in {1} ms, and the radio showed the new frequency in {2} ms.",
+ "Última troca de frequência pedida por outro programa: {0} MHz. A ordem saiu em {1} ms, mas o rádio não mostrou a frequência nova em {2} ms.": "Last frequency change requested by another program: {0} MHz. The command went out in {1} ms, but the radio did not show the new frequency within {2} ms.",
+ "Ordens repetidas: {0}.": "Commands repeated: {0}."
 }
